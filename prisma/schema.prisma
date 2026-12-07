@@ -134,6 +134,7 @@ model Tenant {
 
   memberships            Membership[]
   ledgerEntries          LedgerEntry[]
+  referralCashEntries    ReferralCashEntry[]
   staff                  Staff[]
   staffDevices           StaffDevice[]
   sessions               Session[]
@@ -247,6 +248,10 @@ model Membership {
   /// Заметка заведения о госте: аллергии, предпочтения. До 1000 знаков — проверяет контракт.
   /// Гостю не показывается. docs/11, У5.
   note           String?
+  /// Чем гость получает награду за приглашённых друзей: баллами или деньгами.
+  /// Выбирает заведение каждому гостю отдельно — владелец 07.12.2026: «и так и так,
+  /// в зависимости кому что я выберу». Деньги копятся в ReferralCashEntry.
+  referralRewardMode ReferralRewardMode @default(POINTS)
 
   guest         Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -256,6 +261,7 @@ model Membership {
   referredBy    Membership?          @relation("MembershipReferrals", fields: [referredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   referrals     Membership[]         @relation("MembershipReferrals")
   channel       AcquisitionChannel?  @relation(fields: [channelId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  referralCash  ReferralCashEntry[]
 
   @@unique([guestId, tenantId])
   @@unique([tenantId, referralCode])
@@ -267,6 +273,61 @@ model Membership {
   @@index([tenantId, lastVisitAt])
   @@index([tenantId, referredById])
   @@index([tenantId, channelId])
+}
+
+/// Награда за друзей баллами или деньгами — у каждого гостя своя. docs/02, раздел 5.6.9.
+enum ReferralRewardMode {
+  POINTS
+  CASH
+}
+
+enum ReferralCashType {
+  /// Начислено: друг впервые купил или процент с его покупки.
+  EARN
+  /// Чек друга отменён — начисление забрано.
+  REVERSAL
+  /// Заведение выплатило деньги и отметило «Выплачено».
+  PAYOUT
+}
+
+/// Деньги за приглашённых друзей — у гостя с наградой CASH. docs/02, раздел 5.6.9.
+///
+/// ОТДЕЛЬНО ОТ ЖУРНАЛА БАЛЛОВ, А НЕ ЕЩЁ ОДИН ТИП В НЁМ: баллы — долг заведения
+/// товаром, их баланс уходит в чек; эти деньги — долг наличными, их гасит только
+/// выплата. Смешай их — и «к выплате» начнёт тратиться на кассе.
+///
+/// Append-only, как LedgerEntry: UPDATE/DELETE/TRUNCATE роняет триггер. К выплате =
+/// сумма `amount` (EARN плюсом, REVERSAL и PAYOUT минусом).
+///
+/// Ключи EARN совпадают с ключами баллов (`referral:…`, `referral-share:…`): одна
+/// награда за друга и один процент с чека — в одной из двух таблиц, не в обеих.
+model ReferralCashEntry {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  /// Кто получает деньги — пригласивший.
+  membershipId       String
+  type               ReferralCashType
+  /// Минорные единицы со знаком: EARN > 0, REVERSAL и PAYOUT < 0.
+  amount             Int
+  idempotencyKey     String           @unique
+  /// Чья покупка принесла начисление (EARN, REVERSAL).
+  friendMembershipId String?
+  /// Номер чека друга (процент с покупки).
+  receiptId          String?
+  reversalOfId       String?          @unique
+  /// Сотрудник, отметивший выплату.
+  actorId            String?
+  /// Как выплатили: «наличными», «переводом на KBank».
+  comment            String?
+  createdAt          DateTime         @default(now())
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership         @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversalOf ReferralCashEntry? @relation("ReferralCashReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy ReferralCashEntry? @relation("ReferralCashReversal")
+
+  @@index([tenantId, membershipId, createdAt])
+  @@index([tenantId, receiptId])
 }
 
 /// Журнал операций с баллами. Append-only: единственная разрешённая операция — INSERT.

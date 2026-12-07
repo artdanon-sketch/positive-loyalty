@@ -3234,6 +3234,75 @@ describe('Гости: поиск и карточка', () => {
     expect(new Headers(init.headers).get('Idempotency-Key')).toMatch(/^[\w-]{8,}$/)
   })
 
+  it('НАГРАДА ЗА ДРУЗЕЙ: ВЛАДЕЛЕЦ ВЫБИРАЕТ ДЕНЬГИ И ОТМЕЧАЕТ ВЫПЛАТУ С КЛЮЧОМ ПОВТОРА', async () => {
+    // Владелец 07.12.2026: «и так и так, в зависимости кому что я выберу».
+    const cashCard = {
+      mode: 'CASH',
+      earned: 15_000,
+      toPay: 15_000,
+      paidOut: 0,
+      history: [
+        {
+          id: '19191919-1919-4191-8191-191919191919',
+          type: 'EARN',
+          amount: 15_000,
+          comment: null,
+          createdAt: '2026-12-07T08:00:00.000Z',
+        },
+      ],
+    }
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      [`/v1/admin/guests/${GUEST_ID}/referral-cash/payouts`]: () =>
+        json({
+          entryId: '20202020-2020-4202-8202-202020202020',
+          amount: 10_000,
+          toPay: 5_000,
+          replayed: false,
+        }),
+      [`/v1/admin/guests/${GUEST_ID}/referral-cash/mode`]: () => json(cashCard),
+      [`/v1/admin/guests/${GUEST_ID}/referral-cash`]: () =>
+        json({ ...cashCard, mode: 'POINTS', toPay: 15_000 }),
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
+    })
+    render(<App />)
+
+    await openGuests()
+    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
+    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+
+    fireEvent.click(await within(card).findByRole('button', { name: t('referralCash.modeCash') }))
+    await waitFor(() => {
+      expect(
+        within(card).getByRole('button', { name: t('referralCash.modeCash') }),
+      ).toHaveAttribute('aria-pressed', 'true')
+    })
+    const modeCall = fetchMock.mock.calls.find(([input]) =>
+      requestOf(input as RequestInfo | URL).endsWith('/referral-cash/mode'),
+    )
+    expect(JSON.parse((modeCall?.[1] as RequestInit).body as string)).toEqual({ mode: 'CASH' })
+
+    fireEvent.click(within(card).getByRole('button', { name: t('referralCash.payOpen') }))
+    fireEvent.change(within(card).getByLabelText(t('referralCash.amount')), {
+      target: { value: '100' },
+    })
+    fireEvent.change(within(card).getByLabelText(t('referralCash.comment')), {
+      target: { value: 'наличными' },
+    })
+    fireEvent.click(within(card).getByRole('button', { name: t('referralCash.paySubmit') }))
+
+    await waitFor(() => {
+      expect(within(card).queryByLabelText(t('referralCash.amount'))).not.toBeInTheDocument()
+    })
+    const payCall = fetchMock.mock.calls.find(([input]) =>
+      requestOf(input as RequestInfo | URL).endsWith('/referral-cash/payouts'),
+    )
+    const init = payCall?.[1] as RequestInit
+    expect(JSON.parse(init.body as string)).toEqual({ amount: 10_000, comment: 'наличными' })
+    expect(new Headers(init.headers).get('Idempotency-Key')).toMatch(/^[\w-]{8,}$/)
+  })
+
   it('ТЕГИ ГОСТЯ СОХРАНЯЮТСЯ НАБОРОМ: ЧТО ОТМЕЧЕНО ГАЛОЧКАМИ, ТО И УШЛО', async () => {
     const fetchMock = stubApi({
       '/v1/admin/tags': () => json([TAG_VIP, TAG_BLOGGER]),

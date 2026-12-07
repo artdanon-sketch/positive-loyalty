@@ -194,5 +194,18 @@
   "invite.level.1": "{pct}% of every purchase your friend makes, in points.",
   "invite.level.2": "{pct}% of purchases by their friends.",
   "invite.level.3": "And {pct}% from the next circle.",
-  "invite.statsInvited": "Friends joined: {invited}"
+  "invite.statsInvited": "Friends joined: {invited}",
+  "invite.rewardCash": "For each friend — {amount} in cash when they make their first purchase.",
+  "invite.level.1cash": "From every purchase of your friend — {pct} % in cash.",
+  "invite.qrLabel": "Invitation QR code",
+  "invite.qrHint": "Show it to a friend — they scan it and join with your link.",
+  "invite.earned": "Earned from friends",
+  "invite.earnedRecent": "last 30 days {amount}",
+  "invite.toPay": "to be paid {amount} · paid {paid}",
+  "invite.friends": "My friends",
+  "invite.friendsEmpty": "No one has joined with your link yet.",
+  "invite.friendNoName": "Friend",
+  "invite.friendPurchases": "purchases: {count}",
+  "invite.friendWaiting": "no purchases yet",
+  "invite.friendsMore": "And {count} more friends"
 }

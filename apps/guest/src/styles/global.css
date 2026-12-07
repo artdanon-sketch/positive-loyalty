@@ -637,6 +637,84 @@ output {
   cursor: pointer;
 }
 
+/* QR приглашения и «Заработано на друзьях» — docs/02, раздел 5.6.9. */
+.venue__inviteQr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.venue__earn {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.venue__earnHero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surf-2);
+}
+
+.venue__earnLabel {
+  font-size: 12px;
+  color: var(--tx-2);
+}
+
+.venue__earnValue {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--tx);
+}
+
+.venue__earnSub {
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.venue__earnTitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.venue__friends {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue__friend {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+
+.venue__friend:last-child {
+  border-bottom: 0;
+}
+
+.venue__friendMeta {
+  color: var(--tx-3);
+}
+
+.venue__friendEarned {
+  font-weight: 700;
+  color: var(--good);
+  white-space: nowrap;
+}
+
 /* Ответ на приглашение — строкой над картой. */
 .invite-claim {
   display: flex;

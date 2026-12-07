@@ -18,7 +18,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import { AcceptReferralInput } from '@positive/contracts'
-import type { AcceptReferralResult, GuestReferral } from '@positive/contracts'
+import type {
+  AcceptReferralResult,
+  GuestReferral,
+  GuestReferralEarnings,
+} from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -47,6 +51,16 @@ export class GuestReferralController {
   @ApiNotFoundResponse({ description: 'Гость ещё не бывал в этом заведении' })
   async referral(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<GuestReferral> {
     return this.referrals.referral(tenantId)
+  }
+
+  @Get('earnings')
+  @ApiOperation({ summary: 'Сколько заработано на друзьях, к выплате и список друзей' })
+  @ApiOkResponse({ description: 'Сумма — баллы и деньги вместе; имена друзей сокращены' })
+  @ApiNotFoundResponse({ description: 'Гость ещё не бывал в этом заведении' })
+  async earnings(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  ): Promise<GuestReferralEarnings> {
+    return this.referrals.earnings(tenantId)
   }
 
   @Post('accept')

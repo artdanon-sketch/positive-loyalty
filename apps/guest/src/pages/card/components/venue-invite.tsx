@@ -4,7 +4,9 @@ import type { WalletMembership } from '@positive/contracts'
 
 import { formatBaht } from '../../../shared/format/baht'
 import { useT } from '../../../shared/i18n/i18n-context'
-import { useReferral } from '../hooks'
+import { useReferral, useReferralEarnings } from '../hooks'
+import { QrCode } from './qr-code'
+import { ReferralEarnings } from './referral-earnings'
 
 /**
  * «Пригласить друга» у заведения в кошельке. docs/02, раздел 2.5 · docs/11, У6.
@@ -14,6 +16,10 @@ import { useReferral } from '../hooks'
  *
  * ПОДЕЛИТЬСЯ — СИСТЕМНЫМ ОКНОМ ТЕЛЕФОНА, где оно есть: гость отправит ссылку
  * в тот мессенджер, где его друзья. Нет окна — ссылка копируется.
+ *
+ * QR ТОЙ ЖЕ ССЫЛКИ — другу за соседним столом (владелец 07.12.2026: «какой кюар
+ * или промокод он может создать»). Ниже — «Заработано на друзьях» и список друзей;
+ * награда баллами или деньгами — как выбрало заведение этому гостю.
  */
 
 /** Подписи процента по кругам: друг, его друзья, третий круг. */
@@ -30,6 +36,8 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const referral = useReferral(membership.tenantId, open)
+  const earnings = useReferralEarnings(membership.tenantId, open)
+  const cash = earnings.data?.mode === 'CASH'
 
   if (membership.inviteReward === null) {
     return null
@@ -109,17 +117,28 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
         <>
           {ready.reward > 0 ? (
             <p className="venue__inviteHint">
-              {t('invite.reward').replace('{amount}', formatBaht(ready.reward))}
+              {t(cash ? 'invite.rewardCash' : 'invite.reward').replace(
+                '{amount}',
+                formatBaht(ready.reward),
+              )}
             </p>
           ) : null}
           {/* Процент с покупок друзей — по кругам; нулевой круг не упоминаем. */}
           {ready.levels.map((pct, index) =>
             pct > 0 ? (
               <p className="venue__inviteHint" key={LEVEL_KEYS[index] ?? index}>
-                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', PERCENT.format(pct))}
+                {t(
+                  cash && index === 0
+                    ? 'invite.level.1cash'
+                    : (LEVEL_KEYS[index] ?? 'invite.level.1'),
+                ).replace('{pct}', PERCENT.format(pct))}
               </p>
             ) : null,
           )}
+          <div className="venue__inviteQr">
+            <QrCode value={link} label={t('invite.qrLabel')} size={180} />
+            <p className="venue__inviteHint">{t('invite.qrHint')}</p>
+          </div>
           <label className="venue__inviteLabel" htmlFor={inputId}>
             {t('invite.link')}
           </label>
@@ -158,6 +177,7 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
                   .replace('{limit}', String(ready.limit))
               : t('invite.statsInvited').replace('{invited}', String(ready.invited))}
           </p>
+          {earnings.isSuccess ? <ReferralEarnings data={earnings.data} /> : null}
         </>
       )}
       <button

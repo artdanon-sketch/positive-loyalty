@@ -4,10 +4,16 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common'
-import type { AcceptReferralResult, GuestReferral, ReferralConfig } from '@positive/contracts'
+import type {
+  AcceptReferralResult,
+  GuestReferral,
+  GuestReferralEarnings,
+  ReferralConfig,
+} from '@positive/contracts'
 import { NO_REFERRAL_LEVELS, ProgramConfig, REFERRAL_CODE_LENGTH } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
+import { ReferralEarningsService } from '../core/referral-earnings.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { isUniqueViolation, randomCode } from '../core/random-code'
 import { currentGuestId } from './current-guest'
@@ -43,7 +49,42 @@ const referralOf = (settings: unknown): ReferralConfig | null => {
 
 @Injectable()
 export class GuestReferralService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly earningsOf: ReferralEarningsService,
+  ) {}
+
+  /**
+   * «Заработано на друзьях»: сумма, к выплате и список друзей. docs/02, раздел 5.6.9.
+   *
+   * Своё участие — гостевым контуром, как в `referral`: заведение из адреса,
+   * где гость не бывал, ответит 404, а не чужой сводкой.
+   */
+  async earnings(tenantId: string): Promise<GuestReferralEarnings> {
+    const guestId = currentGuestId()
+    const own = await this.prisma.forGuest(guestId, async (tx) =>
+      tx.membership.findFirst({ where: { guestId, tenantId }, select: { id: true } }),
+    )
+
+    if (own === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Вы ещё не гость этого заведения' },
+      })
+    }
+
+    const summary = await this.earningsOf.summary(tenantId, own.id)
+
+    return {
+      tenantId,
+      mode: summary.mode,
+      earned: summary.earned,
+      earnedRecent: summary.earnedRecent,
+      toPay: summary.toPay,
+      paidOut: summary.paidOut,
+      friendsTotal: summary.friendsTotal,
+      friends: summary.friends,
+    }
+  }
 
   async referral(tenantId: string): Promise<GuestReferral> {
     const guestId = currentGuestId()
@@ -82,20 +123,32 @@ export class GuestReferralService {
     const code =
       program === null ? null : (own.referralCode ?? (await this.issueCode(tenantId, own.id)))
 
-    const [invited, rewarded] = await this.prisma.forTenant(tenantId, async (tx) =>
-      Promise.all([
-        tx.membership.count({ where: { tenantId, referredById: own.id } }),
-        tx.ledgerEntry.count({
-          where: {
-            tenantId,
-            membershipId: own.id,
-            type: 'GRANT',
-            refType: 'referral',
-            idempotencyKey: { startsWith: REFERRAL_REWARD_KEY_PREFIX },
-          },
-        }),
-      ]),
+    const [invited, rewardedPoints, rewardedCash] = await this.prisma.forTenant(
+      tenantId,
+      async (tx) =>
+        Promise.all([
+          tx.membership.count({ where: { tenantId, referredById: own.id } }),
+          tx.ledgerEntry.count({
+            where: {
+              tenantId,
+              membershipId: own.id,
+              type: 'GRANT',
+              refType: 'referral',
+              idempotencyKey: { startsWith: REFERRAL_REWARD_KEY_PREFIX },
+            },
+          }),
+          // Награда деньгами (docs/02, раздел 5.6.9) — та же разовая награда.
+          tx.referralCashEntry.count({
+            where: {
+              tenantId,
+              membershipId: own.id,
+              type: 'EARN',
+              idempotencyKey: { startsWith: REFERRAL_REWARD_KEY_PREFIX },
+            },
+          }),
+        ]),
     )
+    const rewarded = rewardedPoints + rewardedCash
 
     return {
       tenantId,

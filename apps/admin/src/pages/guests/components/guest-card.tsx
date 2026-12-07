@@ -7,6 +7,7 @@ import { useGuestCard } from '../hooks'
 import { GiftForm } from './gift-form'
 import { GuestNoteForm } from './guest-note-form'
 import { GuestPointsForm } from './guest-points-form'
+import { GuestReferralCash } from './guest-referral-cash'
 import { GuestSummary } from './guest-summary'
 import { GuestTagsForm } from './guest-tags-form'
 import { GuestTierForm } from './guest-tier-form'
@@ -115,6 +116,7 @@ export function GuestCard({
             <GuestTagsForm guestId={guestId} current={card.data.tags} />
             {isOwner ? <GuestTierForm guestId={guestId} current={card.data.tier} /> : null}
             {isOwner ? <GuestPointsForm guestId={guestId} /> : null}
+            {isOwner ? <GuestReferralCash guestId={guestId} /> : null}
             <GiftForm guestId={guestId} />
             <GuestTimeline card={card.data} />
           </>

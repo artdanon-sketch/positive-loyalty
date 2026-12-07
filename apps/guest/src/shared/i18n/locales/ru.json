@@ -194,5 +194,18 @@
   "invite.level.1": "С каждой покупки друга — {pct} % баллами.",
   "invite.level.2": "С покупок его друзей — {pct} %.",
   "invite.level.3": "И со следующего круга — {pct} %.",
-  "invite.statsInvited": "Пришло друзей: {invited}"
+  "invite.statsInvited": "Пришло друзей: {invited}",
+  "invite.rewardCash": "За каждого друга — {amount} деньгами, когда он впервые что-нибудь купит.",
+  "invite.level.1cash": "С каждой покупки друга — {pct} % деньгами.",
+  "invite.qrLabel": "QR-код приглашения",
+  "invite.qrHint": "Покажите другу — он наведёт камеру и станет гостем по вашей ссылке.",
+  "invite.earned": "Заработано на друзьях",
+  "invite.earnedRecent": "за 30 дней {amount}",
+  "invite.toPay": "к выплате {amount} · выплачено {paid}",
+  "invite.friends": "Мои друзья",
+  "invite.friendsEmpty": "Пока никто не пришёл по вашей ссылке.",
+  "invite.friendNoName": "Друг",
+  "invite.friendPurchases": "покупок: {count}",
+  "invite.friendWaiting": "ещё не покупал",
+  "invite.friendsMore": "И ещё друзей: {count}"
 }

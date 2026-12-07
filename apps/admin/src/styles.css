@@ -2384,6 +2384,49 @@ body {
   align-self: flex-start;
 }
 
+/* Награда за друзей в карточке гостя — docs/02, раздел 5.6.9. */
+.referral-cash__sums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+}
+
+.referral-cash__sums dt {
+  color: var(--tx-3);
+  font-size: var(--fs-secondary-lg);
+}
+
+.referral-cash__sums dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.referral-cash__minus {
+  color: var(--bad);
+}
+
+.referral-cash__history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-secondary-lg);
+  color: var(--tx-2);
+}
+
+.referral-cash__history li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.referral-cash__history li:last-child {
+  border-bottom: 0;
+}
+
 .gift__form {
   display: flex;
   flex-direction: column;
