@@ -15,6 +15,7 @@ import type {
   GuestQrToken,
   CreateReviewInput,
   GuestReferral,
+  GuestReferralEarnings,
   GuestReview,
   GuestReviews,
   GuestWallet,
@@ -38,6 +39,7 @@ import {
   fetchPromos,
   fetchQrToken,
   fetchReferral,
+  fetchReferralEarnings,
   fetchReviews,
   fetchWallet,
   joinVenue,
@@ -102,6 +104,20 @@ export function useReferral(
   return useQuery({
     queryKey: ['guest', 'referral', tenantId],
     queryFn: () => fetchReferral(authGet, tenantId),
+    enabled: enabled && session !== null,
+  })
+}
+
+/** «Заработано на друзьях» — вместе с кодом приглашения, по нажатию. */
+export function useReferralEarnings(
+  tenantId: string,
+  enabled: boolean,
+): UseQueryResult<GuestReferralEarnings, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'referral-earnings', tenantId],
+    queryFn: () => fetchReferralEarnings(authGet, tenantId),
     enabled: enabled && session !== null,
   })
 }

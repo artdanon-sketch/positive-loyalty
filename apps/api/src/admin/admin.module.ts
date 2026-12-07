@@ -16,6 +16,8 @@ import { SaleKindsController } from './sale-kinds.controller'
 import { SaleKindsService } from './sale-kinds.service'
 import { GuestGiftsController } from './guest-gifts.controller'
 import { GuestGiftsService } from './guest-gifts.service'
+import { GuestReferralCashController } from './guest-referral-cash.controller'
+import { GuestReferralCashService } from './guest-referral-cash.service'
 import { GuestTierController } from './guest-tier.controller'
 import { GuestTierService } from './guest-tier.service'
 import { GuestNoteController } from './guest-note.controller'
@@ -75,6 +77,7 @@ import { StaffService } from './staff.service'
     StaffController,
     GuestGiftsController,
     GuestTierController,
+    GuestReferralCashController,
     GuestPointsController,
     GuestNoteController,
     TagsController,
@@ -104,6 +107,7 @@ import { StaffService } from './staff.service'
     StaffService,
     GuestGiftsService,
     GuestTierService,
+    GuestReferralCashService,
     GuestPointsService,
     GuestNoteService,
     TagsService,

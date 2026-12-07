@@ -11,6 +11,8 @@ import { OfferGrantService } from './offer-grant.service'
 import { PointsExpiryService } from './points-expiry.service'
 import { PointsExpirySweeper } from './points-expiry.sweeper'
 import { PrismaService } from './prisma.service'
+import { ReferralCashService } from './referral-cash.service'
+import { ReferralEarningsService } from './referral-earnings.service'
 import { ReferralSharesService } from './referral-shares.service'
 
 /**
@@ -50,6 +52,8 @@ import { ReferralSharesService } from './referral-shares.service'
     OfferGrantService,
     MembershipRulesService,
     ReferralSharesService,
+    ReferralCashService,
+    ReferralEarningsService,
     BirthdayService,
   ],
   exports: [
@@ -62,6 +66,8 @@ import { ReferralSharesService } from './referral-shares.service'
     OfferGrantService,
     MembershipRulesService,
     ReferralSharesService,
+    ReferralCashService,
+    ReferralEarningsService,
     BirthdayService,
   ],
 })

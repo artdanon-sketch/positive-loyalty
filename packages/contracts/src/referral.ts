@@ -139,3 +139,119 @@ export const AdminGuestReferral = z
   .strict()
 
 export type AdminGuestReferral = z.infer<typeof AdminGuestReferral>
+
+/*
+ * ─── НАГРАДА ДЕНЬГАМИ И «СКОЛЬКО ЗАРАБОТАЛ» ────────────────────────────────
+ *
+ * Владелец 07.12.2026: тот, кто привёл гостя, «должен увидеть, сколько он
+ * заработал», а награду получает «либо в реальных деньгах, либо в кэшбэке, либо
+ * в баллах» — «в зависимости кому что я выберу». Способ — у каждого гостя свой,
+ * по умолчанию баллы. Деньги копятся к выплате и гасятся отметкой «Выплачено».
+ *
+ * ОТДЕЛЬНЫЕ МАРШРУТЫ, А НЕ НОВЫЕ ПОЛЯ В GuestReferral И AdminGuestReferral: обе
+ * схемы `.strict()`, и приложение гостя, собранное до этого релиза, отбросило бы
+ * ответ с незнакомым полем целиком. docs/02, раздел 5.6.9.
+ */
+
+/** Чем гость получает награду за друзей. */
+export const ReferralRewardMode = z.enum(['POINTS', 'CASH'])
+
+export type ReferralRewardMode = z.infer<typeof ReferralRewardMode>
+
+/** Сколько друзей отдаём списком: дальше — только общим числом. */
+export const REFERRAL_FRIENDS_LIST_MAX = 50
+
+/** Друг в «Мои друзья». Имя — сокращённое, телефона нет: это чужой гость. */
+export const GuestReferralFriend = z
+  .object({
+    /** «Анна К.» — первое слово и инициал второго. null — имени гость не указал. */
+    name: z.string().nullable(),
+    /** Покупок у друга в заведении. 0 — пришёл, но ещё не покупал. */
+    purchases: z.number().int().nonnegative(),
+    /** Сколько принёс этот друг, в минорных единицах (баллы или деньги). */
+    earned: z.number().int(),
+    joinedAt: z.iso.datetime(),
+  })
+  .strict()
+
+export type GuestReferralFriend = z.infer<typeof GuestReferralFriend>
+
+/** «Заработано на друзьях» в приложении гостя — по одному заведению. */
+export const GuestReferralEarnings = z
+  .object({
+    tenantId: z.uuid(),
+    mode: ReferralRewardMode,
+    /** Всего заработано за друзей — баллы и деньги вместе, без отменённого. Минорные единицы. */
+    earned: z.number().int(),
+    /** Из них за последние 30 дней. */
+    earnedRecent: z.number().int(),
+    /** Деньги, которые заведение ещё не выплатило. Отмена чека после выплаты уводит в минус. */
+    toPay: z.number().int(),
+    /** Уже выплачено деньгами. */
+    paidOut: z.number().int().nonnegative(),
+    /** Сколько друзей всего пришло по ссылке — список ниже обрезан до REFERRAL_FRIENDS_LIST_MAX. */
+    friendsTotal: z.number().int().nonnegative(),
+    friends: z.array(GuestReferralFriend).max(REFERRAL_FRIENDS_LIST_MAX),
+  })
+  .strict()
+
+export type GuestReferralEarnings = z.infer<typeof GuestReferralEarnings>
+
+/** Строка истории денег за друзей в бэк-офисе. */
+export const AdminReferralCashEntry = z
+  .object({
+    id: z.uuid(),
+    type: z.enum(['EARN', 'REVERSAL', 'PAYOUT']),
+    amount: z.number().int(),
+    comment: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+  })
+  .strict()
+
+export type AdminReferralCashEntry = z.infer<typeof AdminReferralCashEntry>
+
+/** Сколько последних строк истории отдаёт карточка. */
+export const REFERRAL_CASH_HISTORY_MAX = 20
+
+/** Награда за друзей в карточке гостя: способ, к выплате, история. */
+export const AdminReferralCash = z
+  .object({
+    mode: ReferralRewardMode,
+    /** Всего заработано за друзей — баллы и деньги вместе. */
+    earned: z.number().int(),
+    toPay: z.number().int(),
+    paidOut: z.number().int().nonnegative(),
+    history: z.array(AdminReferralCashEntry).max(REFERRAL_CASH_HISTORY_MAX),
+  })
+  .strict()
+
+export type AdminReferralCash = z.infer<typeof AdminReferralCash>
+
+export const SetReferralModeInput = z.object({ mode: ReferralRewardMode }).strict()
+
+export type SetReferralModeInput = z.infer<typeof SetReferralModeInput>
+
+/** Потолок одной выплаты: ฿100 000 — опечатка, а не выплата за друзей. */
+export const REFERRAL_PAYOUT_MAX = 10_000_000
+
+export const ReferralPayoutInput = z
+  .object({
+    /** Сколько выплатили, минорные единицы. Не больше, чем к выплате. */
+    amount: z.number().int().positive().max(REFERRAL_PAYOUT_MAX),
+    /** Как выплатили: «наличными», «переводом». Без этого через месяц строку не объяснить. */
+    comment: z.string().trim().min(1).max(200),
+  })
+  .strict()
+
+export type ReferralPayoutInput = z.infer<typeof ReferralPayoutInput>
+
+export const ReferralPayoutResult = z
+  .object({
+    entryId: z.uuid(),
+    amount: z.number().int(),
+    toPay: z.number().int(),
+    replayed: z.boolean(),
+  })
+  .strict()
+
+export type ReferralPayoutResult = z.infer<typeof ReferralPayoutResult>

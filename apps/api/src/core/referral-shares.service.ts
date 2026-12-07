@@ -4,6 +4,7 @@ import type { ProgramConfig } from '@positive/contracts'
 import { AlreadyReversedError, IdempotencyKeyReusedError } from './ledger.errors'
 import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
+import { ReferralCashService } from './referral-cash.service'
 import { referralShareAmount, referralShareKey, referralSharePrefix } from './referral-shares'
 
 /** Что нужно знать о покупателе, чтобы заплатить его пригласившим. */
@@ -11,6 +12,12 @@ export interface ShareBuyer {
   readonly id: string
   readonly referredById: string | null
   readonly isControlGroup: boolean
+}
+
+interface Inviter {
+  readonly id: string
+  readonly isControlGroup: boolean
+  readonly mode: 'POINTS' | 'CASH'
 }
 
 /**
@@ -38,12 +45,19 @@ export interface ShareBuyer {
  * Отмена чека забирает проценты обратно. Если пригласивший уже потратил их,
  * его баланс уходит в минус (решение владельца 13.11.2026, docs/05, раздел 6.6):
  * заведение не платит процент за покупку, которой не было.
+ *
+ * ─── БАЛЛАМИ ИЛИ ДЕНЬГАМИ ──────────────────────────────────────────────────
+ *
+ * Каждому пригласившему заведение выбирает способ (`referralRewardMode`,
+ * владелец 07.12.2026). CASH — процент ложится в ReferralCashEntry с тем же
+ * ключом; ключ, уже записанный в любой из двух таблиц, второй раз не платит.
  */
 @Injectable()
 export class ReferralSharesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly cash: ReferralCashService,
   ) {}
 
   async give(
@@ -74,12 +88,29 @@ export class ReferralSharesService {
         continue
       }
 
+      const idempotencyKey = referralShareKey(buyer.id, receiptId, index + 1)
+
+      if (await this.cash.keyTaken(tenantId, idempotencyKey)) {
+        continue
+      }
+
+      if (inviter.mode === 'CASH') {
+        await this.cash.earn(tenantId, {
+          membershipId: inviter.id,
+          amount,
+          idempotencyKey,
+          friendMembershipId: buyer.id,
+          receiptId,
+        })
+        continue
+      }
+
       try {
         await this.ledger.grant(
           {
             membershipId: inviter.id,
             amount,
-            idempotencyKey: referralShareKey(buyer.id, receiptId, index + 1),
+            idempotencyKey,
             refType: 'referral',
             refId: receiptId,
             source: 'SYSTEM',
@@ -101,6 +132,8 @@ export class ReferralSharesService {
 
   /** Отмена чека: забрать проценты этого чека у всех кругов. */
   async takeBack(tenantId: string, buyerMembershipId: string, receiptId: string): Promise<void> {
+    await this.cash.takeBack(tenantId, referralSharePrefix(buyerMembershipId, receiptId), receiptId)
+
     const shares = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.ledgerEntry.findMany({
         where: {
@@ -138,20 +171,21 @@ export class ReferralSharesService {
   }
 
   /** Пригласившие по кругам, ближний первым. Обрывается на чужом и на петле. */
-  private async inviters(
-    tenantId: string,
-    buyer: ShareBuyer,
-    depth: number,
-  ): Promise<Array<{ id: string; isControlGroup: boolean }>> {
+  private async inviters(tenantId: string, buyer: ShareBuyer, depth: number): Promise<Inviter[]> {
     return this.prisma.forTenant(tenantId, async (tx) => {
-      const chain: Array<{ id: string; isControlGroup: boolean }> = []
+      const chain: Inviter[] = []
       const seen = new Set<string>([buyer.id])
       let next = buyer.referredById
 
       while (next !== null && chain.length < depth && !seen.has(next)) {
         const inviter = await tx.membership.findFirst({
           where: { id: next, tenantId },
-          select: { id: true, isControlGroup: true, referredById: true },
+          select: {
+            id: true,
+            isControlGroup: true,
+            referredById: true,
+            referralRewardMode: true,
+          },
         })
 
         if (inviter === null) {
@@ -159,7 +193,11 @@ export class ReferralSharesService {
         }
 
         seen.add(inviter.id)
-        chain.push({ id: inviter.id, isControlGroup: inviter.isControlGroup })
+        chain.push({
+          id: inviter.id,
+          isControlGroup: inviter.isControlGroup,
+          mode: inviter.referralRewardMode,
+        })
         next = inviter.referredById
       }
 

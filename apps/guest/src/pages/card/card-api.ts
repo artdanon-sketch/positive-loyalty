@@ -10,6 +10,7 @@ import {
   GuestNewsSeen,
   GuestQrToken,
   GuestReferral,
+  GuestReferralEarnings,
   GuestReview,
   GuestReviews,
   GuestWallet,
@@ -51,6 +52,17 @@ export function fetchQrToken(authGet: AuthGet): Promise<GuestQrToken> {
 /** Код приглашения в заведении и счётчики друзей (docs/02, раздел 2.5). */
 export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferral> {
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/referral`, GuestReferral)
+}
+
+/** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */
+export function fetchReferralEarnings(
+  authGet: AuthGet,
+  tenantId: string,
+): Promise<GuestReferralEarnings> {
+  return authGet(
+    `/guest/venues/${encodeURIComponent(tenantId)}/referral/earnings`,
+    GuestReferralEarnings,
+  )
 }
 
 /** Стать гостем заведения по приглашению друга. */

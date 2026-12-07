@@ -488,6 +488,54 @@ describe('Пригласить друга: процент с покупок', ()
   })
 })
 
+describe('Пригласить друга: сколько заработано', () => {
+  it('ДЕНЬГАМИ: ЗАРАБОТАНО, К ВЫПЛАТЕ, QR ПРИГЛАШЕНИЯ И ДРУЗЬЯ С СОКРАЩЁННЫМ ИМЕНЕМ', async () => {
+    // Владелец 07.12.2026: тот, кто привёл, «должен увидеть, сколько он заработал».
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () =>
+        json({
+          tenantId: KATA_ID,
+          mode: 'CASH',
+          earned: 68_500,
+          earnedRecent: 21_000,
+          toPay: 18_400,
+          paidOut: 50_100,
+          friendsTotal: 2,
+          friends: [
+            { name: 'Анна К.', purchases: 6, earned: 41_200, joinedAt: '2026-11-02T10:00:00.000Z' },
+            { name: null, purchases: 0, earned: 0, joinedAt: '2026-12-01T10:00:00.000Z' },
+          ],
+        }),
+      [`/v1/guest/venues/${KATA_ID}/referral`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          enabled: true,
+          code: INVITE_CODE,
+          reward: 10_000,
+          limit: 10,
+          levels: [5, 0, 0],
+          invited: 2,
+          rewarded: 1,
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    fireEvent.click(venues.getByRole('button', { name: t('invite.open') }))
+
+    expect(await venues.findByText(t('invite.earned'))).toBeInTheDocument()
+    expect(venues.getByRole('img', { name: t('invite.qrLabel') })).toBeInTheDocument()
+    // Награда деньгами — и подписи про деньги, а не про баллы.
+    expect(venues.getByText(t('invite.level.1cash').replace('{pct}', '5'))).toBeInTheDocument()
+    expect(venues.getByText(/^Анна К\./)).toBeInTheDocument()
+    expect(venues.getByText(t('invite.friendWaiting'), { exact: false })).toBeInTheDocument()
+    expect(venues.getByText(/к выплате/)).toBeInTheDocument()
+  })
+})
+
 describe('Ссылка источника', () => {
   it('ССЫЛКА ТАБЛИЧКИ, ОТКРЫТАЯ ДО ВХОДА, ДЕЛАЕТ ГОСТЕМ ЗАВЕДЕНИЯ СРАЗУ ПОСЛЕ ВХОДА', async () => {
     window.history.replaceState(null, '', `/?venue=${KATA_ID}&src=tbr2k7qx`)

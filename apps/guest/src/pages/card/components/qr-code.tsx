@@ -15,12 +15,20 @@ import type { ReactElement } from 'react'
  * и под углом. «L» экономит пиксели, но начинает промахиваться на солнце,
  * а солнце на Пхукете есть всегда.
  */
-export function QrCode({ value, label }: { value: string; label: string }): ReactElement {
+export function QrCode({
+  value,
+  label,
+  size = 220,
+}: {
+  value: string
+  label: string
+  size?: number
+}): ReactElement {
   return (
     <div className="qr">
       <QRCodeSVG
         value={value}
-        size={220}
+        size={size}
         level="M"
         bgColor="#FFFFFF"
         fgColor="#0A0E14"
