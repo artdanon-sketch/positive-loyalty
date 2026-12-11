@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { GuestLocale, GuestMe } from '@positive/contracts'
 
@@ -114,14 +114,29 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
   )
 }
 
+/** Аватар в шапке ведёт сюда (`#profile`) — и раскрывает «О себе». */
+const PROFILE_HASH = '#profile'
+
 export function ProfileCard(): ReactElement {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => window.location.hash === PROFILE_HASH)
   const me = useMe()
+
+  useEffect(() => {
+    const onHash = (): void => {
+      if (window.location.hash === PROFILE_HASH) {
+        setOpen(true)
+      }
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+    }
+  }, [])
 
   if (!open) {
     return (
-      <section className="history">
+      <section className="history" id="profile">
         <button
           className="history__toggle"
           type="button"
@@ -136,7 +151,7 @@ export function ProfileCard(): ReactElement {
   }
 
   return (
-    <section className="history" aria-labelledby="profile-title">
+    <section className="history" id="profile" aria-labelledby="profile-title">
       <h2 className="card__sectionTitle" id="profile-title">
         {t('profile.title')}
       </h2>

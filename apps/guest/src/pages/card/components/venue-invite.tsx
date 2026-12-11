@@ -21,37 +21,24 @@ const LEVEL_KEYS = ['invite.level.1', 'invite.level.2', 'invite.level.3'] as con
 const inviteLink = (tenantId: string, code: string): string =>
   `${window.location.origin}/?venue=${encodeURIComponent(tenantId)}&ref=${encodeURIComponent(code)}`
 
+/**
+ * Раскрытое приглашение: ссылка, код, условия и счётчики. Открывается плиткой
+ * «Заработано на друзьях» под картой заведения (вид A+C); закрывается «Скрыть».
+ */
 export function VenueInvite({
   membership,
-  showVenue = false,
+  onClose,
 }: {
   membership: WalletMembership
-  /** Заведений несколько — на кнопке видно, куда зовём. */
-  showVenue?: boolean
+  onClose: () => void
 }): ReactElement | null {
   const t = useT()
   const format = useFormat()
-  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const referral = useReferral(membership.tenantId, open)
+  const referral = useReferral(membership.tenantId, true)
 
   if (membership.inviteReward === null) {
     return null
-  }
-
-  if (!open) {
-    return (
-      <button
-        className="venue__inviteOpen"
-        type="button"
-        onClick={() => {
-          setOpen(true)
-        }}
-      >
-        {t('invite.open')}
-        {showVenue ? <span className="venue__inviteVenue"> · {membership.brandName}</span> : null}
-      </button>
-    )
   }
 
   const ready =
@@ -90,7 +77,7 @@ export function VenueInvite({
   const inputId = `invite-link-${membership.tenantId}`
 
   return (
-    <div className="venue__invite">
+    <div className="venue__invite" id={`invite-${membership.tenantId}`}>
       {referral.isPending ? (
         <p className="venue__inviteHint" role="status">
           {t('invite.loading')}
@@ -165,17 +152,11 @@ export function VenueInvite({
           </p>
           {/* Итог — суммой журнала: разовые награды плюс проценты, минус отменённое (круг 3, В1). */}
           <p className="venue__inviteHint venue__inviteEarned">
-            {t('invite.earned').replace('{amount}', format.baht(ready.earned))}
+            {t('invite.earned').replace('{amount}', format.points(ready.earned))}
           </p>
         </>
       )}
-      <button
-        className="venue__inviteLink"
-        type="button"
-        onClick={() => {
-          setOpen(false)
-        }}
-      >
+      <button className="venue__inviteLink" type="button" onClick={onClose}>
         {t('invite.close')}
       </button>
     </div>

@@ -510,7 +510,7 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
       .set('Authorization', `Bearer ${cashier}`)
       .expect(404)
-    expect(JSON.stringify(byPhone.body)).toMatch(/Показать код для кассира/)
+    expect(JSON.stringify(byPhone.body)).toMatch(/Показать код на кассе/)
 
     const card = await request(server())
       .get('/v1/guest/card-code')
@@ -659,7 +659,7 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
         .expect(400)
       const error = (response.body as { error: { code: string; message: string } }).error
       expect(error.code).toBe('VALIDATION_FAILED')
-      expect(error.message).toContain('«Показать код для кассира»')
+      expect(error.message).toContain('«Показать код на кассе»')
     }
   })
 })

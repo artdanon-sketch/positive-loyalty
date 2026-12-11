@@ -17,7 +17,10 @@ import type { Locale } from '../i18n/dictionaries'
 const INTL: Readonly<Record<Locale, string>> = { ru: 'ru-RU', en: 'en-GB', th: 'th-TH' }
 
 const money = new Map<Locale, Intl.NumberFormat>()
+const moneyShort = new Map<Locale, Intl.NumberFormat>()
+const points = new Map<Locale, Intl.NumberFormat>()
 const percent = new Map<Locale, Intl.NumberFormat>()
+const plurals = new Map<Locale, Intl.PluralRules>()
 
 const cached = (
   cache: Map<Locale, Intl.NumberFormat>,
@@ -40,6 +43,41 @@ export const formatBaht = (minor: number, locale: Locale = 'ru'): string => {
   }).format(minor / 100)
 
   return locale === 'ru' ? `${value} ฿` : `฿${value}`
+}
+
+/** То же без нулевых копеек: «604 ฿», но «301,75 ฿». Для крупных цифр карты. */
+export const formatBahtShort = (minor: number, locale: Locale = 'ru'): string => {
+  const value = cached(moneyShort, locale, {
+    minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(minor / 100)
+
+  return locale === 'ru' ? `${value} ฿` : `฿${value}`
+}
+
+/**
+ * Баллы числом, без знака валюты (вид A+C, 12.12.2026: «баллы — баллами, а не ฿»).
+ *
+ * Балл равен бату скидки, хранится в минорных единицах, как деньги: 60 400 → «604»,
+ * 30 175 → «301,75». Дробь бывает — кешбэк в процентах.
+ */
+export const formatPoints = (minor: number, locale: Locale = 'ru'): string =>
+  cached(points, locale, { maximumFractionDigits: 2 }).format(minor / 100)
+
+type PointsForm = 'one' | 'few' | 'many' | 'other'
+
+/**
+ * Форма слова «балл» для числа по правилам языка: 1 балл, 2 балла, 5 баллов,
+ * 301,75 балла. В наших трёх языках других форм нет; на всякий случай — other.
+ */
+export const pointsPlural = (minor: number, locale: Locale = 'ru'): PointsForm => {
+  let rules = plurals.get(locale)
+  if (rules === undefined) {
+    rules = new Intl.PluralRules(INTL[locale])
+    plurals.set(locale, rules)
+  }
+  const form = rules.select(minor / 100)
+  return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
 }
 
 /** 0.5 → «0,5» (ru) или «0.5». Знак процента — в строке перевода. */

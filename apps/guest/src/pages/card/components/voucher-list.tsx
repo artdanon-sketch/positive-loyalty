@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import type { WalletVoucher } from '@positive/contracts'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { voucherExpiryText } from '../voucher-expiry'
 
 /**
  * Подарки гостя: промокоды, которые можно предъявить прямо сейчас.
@@ -47,7 +48,7 @@ export function VoucherList({ vouchers }: { vouchers: readonly WalletVoucher[] }
               <span
                 className={`voucher__expiry${left <= SOON_DAYS ? ' voucher__expiry--soon' : ''}`}
               >
-                {left <= 0 ? t('card.vouchers.lastDay') : `${t('card.vouchers.daysLeft')} ${left}`}
+                {voucherExpiryText(left, t)}
               </span>
 
               {voucher.howTo.length > 0 ? (

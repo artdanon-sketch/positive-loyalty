@@ -16,7 +16,7 @@ const guestRu = JSON.parse(
 
 describe('Слова кассиру о коде карты (круг 2, В8)', () => {
   it('кнопка называется так же, как на карте гостя', () => {
-    expect(guestRu['card.qr.showCode']).toContain(CARD_CODE_BUTTON)
+    expect(guestRu['code.open']).toContain(CARD_CODE_BUTTON)
   })
 
   it('каждый отказ называет эту кнопку', () => {

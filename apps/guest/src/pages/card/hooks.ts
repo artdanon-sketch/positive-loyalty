@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AcceptReferralResult,
   CreateGuestMessageInput,
@@ -22,6 +22,7 @@ import type {
   GuestReviews,
   GuestWallet,
   JoinVenueResult,
+  WalletMembership,
   ClaimedPromoCertificate,
   PromoCertificateList,
 } from '@positive/contracts'
@@ -151,8 +152,10 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
 }
 
 /**
- * Код приглашения — по нажатию «Пригласить друга», а не при открытии карты:
- * сервер заводит код при первом запросе, и заводить его каждому гостю незачем.
+ * Код приглашения и «заработано на друзьях». С вида A+C (12.12.2026) — при показе
+ * карты заведения, где приглашения включены (плитка под картой); сервер заводит
+ * код при первом запросе. Свежесть в пределах минут не важна — переключение
+ * между заведениями не повторяет запрос.
  */
 export function useReferral(
   tenantId: string,
@@ -164,6 +167,7 @@ export function useReferral(
     queryKey: ['guest', 'referral', tenantId],
     queryFn: () => fetchReferral(authGet, tenantId),
     enabled: enabled && session !== null,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -352,6 +356,8 @@ export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
     queryKey: CATALOG_QUERY_KEY,
     queryFn: () => fetchGuestCatalog(authGet),
     enabled: session !== null,
+    // Перечитывается, когда меняется баланс (`useWallet`); по таймеру — незачем.
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -386,4 +392,39 @@ export function useClaimPromo(): UseMutationResult<ClaimedPromoCertificate, Erro
       void queryClient.invalidateQueries({ queryKey: PROMO_QUERY_KEY })
     },
   })
+}
+
+const VENUE_STORAGE_KEY = 'positive.guest.venue'
+
+const readStoredVenue = (): string | null => {
+  try {
+    return window.localStorage.getItem(VENUE_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Какое заведение на экране (вид A+C). Выбор переживает перезагрузку: гость,
+ * открывший ThaiNuki, вернётся к ThaiNuki, а не к первому в списке. Выбранного
+ * больше нет в кошельке (или не было) — первое. Заведений нет — null.
+ */
+export function useSelectedVenue(
+  memberships: readonly WalletMembership[],
+): readonly [WalletMembership | null, (tenantId: string) => void] {
+  const [chosen, setChosen] = useState<string | null>(readStoredVenue)
+
+  const select = useCallback((tenantId: string) => {
+    setChosen(tenantId)
+    try {
+      window.localStorage.setItem(VENUE_STORAGE_KEY, tenantId)
+    } catch {
+      // Не запомнили — на этом экране выбор всё равно сделан.
+    }
+  }, [])
+
+  const selected =
+    memberships.find((membership) => membership.tenantId === chosen) ?? memberships[0] ?? null
+
+  return [selected, select] as const
 }

@@ -439,73 +439,6 @@ output {
   cursor: pointer;
 }
 
-.card__points {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 20px;
-  border-radius: 22px;
-  background: var(--surf);
-  border: 1px solid var(--line);
-}
-
-.card__pointsLabel {
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
-}
-
-.card__pointsValue {
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  background: var(--grad);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.card__pointsHint {
-  font-size: 12.5px;
-  color: var(--tx-2);
-}
-
-/* Несколько заведений: строка на каждое вместо общей суммы (круг 1, В3). */
-.card__pointsVenues {
-  list-style: none;
-  margin: 4px 0 2px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.card__pointsVenue {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.card__pointsVenueName {
-  font-size: var(--fs-body);
-  color: var(--tx-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card__pointsVenueValue {
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  color: var(--tx);
-}
-
 .card__sectionTitle {
   margin: 0 0 10px;
   font-size: 15px;
@@ -513,195 +446,11 @@ output {
   letter-spacing: -0.015em;
 }
 
-.card__qr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 18px;
-  border-radius: 22px;
-  background: var(--surf);
-  border: 1px solid var(--line);
-}
-
 .qr {
   background: #ffffff;
   padding: 12px;
   border-radius: 16px;
   line-height: 0;
-}
-
-.card__qrHint {
-  margin: 12px 0 0;
-  font-size: 12.5px;
-  color: var(--tx-2);
-  text-align: center;
-}
-
-.card__qrHint--error {
-  color: var(--bad);
-}
-
-/* Кнопка «Показать код для кассира» под QR. */
-.card__qrReveal {
-  margin: 12px 0 0;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surf-2);
-  color: var(--tx);
-  font-size: 13.5px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-/* Шесть цифр под QR: кассир без сканера набирает их руками. */
-.card__qrCode {
-  margin: 12px 0 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.card__qrCodeLabel {
-  font-size: var(--fs-secondary);
-  color: var(--tx-2);
-}
-
-.card__qrCodeValue {
-  font-family: var(--font-mono);
-  font-size: var(--fs-number);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: var(--tx);
-}
-
-.venue-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.venue {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--surf);
-  border: 1px solid var(--line);
-}
-
-.venue__main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.venue__name {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.venue__meta {
-  font-size: 12.5px;
-  color: var(--tx-2);
-}
-
-/* Статус и дорога к следующему: цвет у названия, остальное — подпись. */
-.venue__tier {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  font-size: 12.5px;
-}
-
-.venue__tierName {
-  color: var(--mint);
-  font-weight: 700;
-}
-
-.venue__next {
-  color: var(--tx-2);
-}
-
-.venue__side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-  flex: none;
-}
-
-.venue__points {
-  font-size: 16px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-}
-
-.venue__badge {
-  font-size: 11px;
-  color: var(--tx-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill, 99px);
-  padding: 2px 8px;
-}
-
-/* ── «Пригласить друга» ─────────────────────────────────────────────────────
-   Кнопка и панель — во всю ширину карточки заведения, под названием и баллами. */
-
-.venue {
-  flex-wrap: wrap;
-}
-
-.venue__inviteOpen,
-.venue__invite {
-  flex-basis: 100%;
-}
-
-.venue__inviteOpen,
-.venue__inviteLink {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--mint);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-/* Блок под подарками (круг 3, В1): кнопка крупнее, чем была в строке заведения. */
-.card__invite {
-  display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--mint) 30%, var(--line));
-  border-radius: 14px;
-  background: var(--surf);
-}
-
-.card__invite .venue__inviteOpen {
-  font-size: 15px;
-}
-
-.card__invite .venue__invite {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.venue__inviteVenue {
-  font-weight: 500;
-  color: var(--tx-2);
 }
 
 .venue__inviteEarned {
@@ -713,8 +462,10 @@ output {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
 }
 
 .venue__inviteHint {
@@ -1505,79 +1256,6 @@ output {
   object-fit: cover;
 }
 
-/* Витрина наград: цель, ради которой копят. Недостижимое пока — приглушено,
-   но видно: именно оно и держит гостя. */
-.rewards {
-  display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surf);
-}
-
-.rewards__hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--tx-2);
-}
-
-.rewards__list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.rewards__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.rewards__item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.rewards__item--far {
-  opacity: 0.6;
-}
-
-.rewards__image {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.rewards__main {
-  display: grid;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.rewards__name {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.rewards__venue {
-  font-size: 12.5px;
-  color: var(--tx-3);
-}
-
-.rewards__price {
-  font-size: 14px;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 /* Промо-сертификаты: витрина «забрать бесплатно». Каркас — как у rewards,
    но с кнопкой действия справа вместо цены. */
 .promo {
@@ -1682,8 +1360,653 @@ output {
   cursor: default;
 }
 
-/* «Баллы сгорят»: предупреждение, а не тревога — цвет внимания, не ошибки. */
-.venue__expiry {
+/* ── Карта гостя, вид «гибрид A+C» (12.12.2026) ──────────────────────────────
+   Владелец: «Да, делаем так». Первый экран — одно заведение: чипы, карта в его
+   цвете, кнопка кода, ближайший подарок, друзья, лента «За баллы». Цвета —
+   только токены (packages/ui/src/tokens.css): тоны --venue-N, монета, плитка
+   друзей. Карта заведения яркая в обеих темах, остальное — спокойное. */
+
+.card__first,
+.card__venueExtras {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card__head {
+  flex-wrap: nowrap;
+}
+
+.card__hello {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--tx-2);
+}
+
+.card__helloName {
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--tx);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card__headSide {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.card__head .lang {
+  padding: 3px;
+  border-radius: var(--r-pill);
+}
+
+.card__head .lang__option {
+  min-width: 34px;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.card__head .theme-toggle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.card__avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--avatar);
+  color: var(--avatar-ink);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.card__avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* Переключатель заведений: чип с балансом, выбранный — контрастной плашкой. */
+.venue-switch {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px 2px;
+}
+
+.venue-switch::-webkit-scrollbar {
+  display: none;
+}
+
+.venue-switch__chip {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 6px;
+  min-height: var(--hit-target);
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surf);
+  color: var(--tx-2);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+  transition:
+    background var(--dur-press) var(--ease),
+    color var(--dur-press) var(--ease);
+}
+
+.venue-switch__points {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.venue-switch__chip[aria-pressed='true'] {
+  border-color: var(--tx);
+  background: var(--tx);
+  color: var(--bg);
+}
+
+/* Карта заведения. */
+.venue-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: var(--r-block-lg);
+  background: var(--tone);
+  box-shadow: 0 14px 30px var(--tone-glow);
+  color: var(--venue-ink);
+  isolation: isolate;
+}
+
+.venue-card::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -70px;
+  bottom: -90px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: var(--venue-glow);
+}
+
+.venue-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 6px;
+}
+
+.venue-card__logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--venue-ink);
+  color: var(--tone-mark);
+  font-weight: 900;
+}
+
+.venue-card__name {
+  display: -webkit-box;
+  overflow: hidden;
+  flex: 1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.venue-card__tier {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  font-size: 12px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Монета с буквой — справа, на уровне баланса; не мешает длинному числу. */
+.venue-card__coin {
+  position: absolute;
+  top: 66px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  background: var(--coin);
+  box-shadow: var(--coin-shadow);
+  color: var(--coin-ink);
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.venue-card__balance {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding-right: 72px;
+  line-height: 1;
+}
+
+.venue-card__points {
+  font-size: 54px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.venue-card__unit {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.venue-card__worth,
+.venue-card__emptyTitle {
+  padding-right: 72px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+.venue-card__emptyTitle {
+  margin-top: 8px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  opacity: 1;
+}
+
+.venue-card__next {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm-lg);
+  background: var(--venue-shade);
   font-size: 12.5px;
-  color: var(--amber, var(--tx-2));
+  font-weight: 600;
+}
+
+.venue-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.88;
+}
+
+.venue-card__expiry {
+  font-weight: 700;
+}
+
+.venue-card__badge {
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+}
+
+/* «Показать код на кассе»: в тёмной теме светлая плашка, в светлой — тёмная. */
+.code-button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--r-card-lg);
+  background: var(--tx);
+  color: var(--bg);
+  text-align: left;
+  transition: transform var(--dur-press) var(--spring);
+}
+
+.code-button:active {
+  transform: scale(0.98);
+}
+
+.code-button__glyph {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.code-button__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.code-button__title {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.code-button__hint {
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+/* Лист снизу с QR и шестью цифрами. Бумага листа белая в обеих темах:
+   QR и цифры читает сканер или кассир, а им нужен наибольший контраст. */
+.sheet {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--sheet-veil);
+  animation: sheet-fade var(--dur-screen-fade) var(--ease);
+}
+
+.sheet__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 22px max(28px, env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  text-align: center;
+  animation: sheet-up var(--dur-sheet) var(--spring);
+}
+
+.sheet__grab {
+  width: 44px;
+  height: 5px;
+  margin-bottom: 8px;
+  border-radius: var(--r-pill);
+  background: var(--qr-ink);
+  opacity: 0.15;
+}
+
+.sheet__title {
+  font-size: 18px;
+  font-weight: 750;
+}
+
+.sheet__sub,
+.sheet__hint {
+  font-size: 13px;
+  opacity: 0.66;
+}
+
+.sheet__hint--error {
+  opacity: 1;
+  color: var(--bad);
+}
+
+.sheet__qr {
+  display: grid;
+  place-items: center;
+  min-height: 244px;
+  margin: 10px 0 12px;
+}
+
+.sheet__qr .qr {
+  padding: 8px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.sheet__digits {
+  font-family: var(--font-mono);
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.sheet__done {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--qr-ink);
+  color: var(--qr-paper);
+  font-weight: 800;
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+  }
+}
+
+/* Ближайший подарок — на месте штампов макета (штампов в данных нет). */
+.near-gift {
+  display: grid;
+  gap: 6px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+}
+
+.near-gift__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.near-gift__label {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--tx-2);
+}
+
+.near-gift__price {
+  font-size: 14px;
+  color: var(--price-ink);
+  white-space: nowrap;
+}
+
+.near-gift__name {
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.near-gift__bar {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surf-3);
+}
+
+.near-gift__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--avatar);
+  transition: inline-size var(--dur-progress) var(--ease);
+}
+
+.near-gift__hint {
+  font-size: 12.5px;
+  color: var(--good);
+}
+
+/* Друзья и промокод — две плитки рядом; одна — во всю ширину. */
+.perks {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 10px;
+}
+
+.perk {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+.perk--friends {
+  border-color: var(--friends-line);
+  background: var(--friends-bg);
+}
+
+.perk__title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.perk__big {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--friends-num);
+}
+
+.perk__code {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perk__note {
+  font-size: 11.5px;
+  opacity: 0.8;
+}
+
+.venue__inviteLink {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mint);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* «За баллы» — лентой. Недостижимое приглушено, но видно: именно оно держит. */
+.rewards {
+  display: grid;
+  gap: 6px;
+}
+
+.rewards__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.rewards__head .card__sectionTitle {
+  margin: 0;
+}
+
+.rewards__count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--price-ink);
+}
+
+.rewards__hint {
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.rewards__list {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  margin: 4px -16px 0;
+  padding: 0 16px 4px;
+  list-style: none;
+}
+
+.rewards__list::-webkit-scrollbar {
+  display: none;
+}
+
+.rewards__item {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 124px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surf);
+  scroll-snap-align: start;
+}
+
+.rewards__item--far {
+  opacity: 0.6;
+}
+
+.rewards__image {
+  display: block;
+  width: 100%;
+  height: 62px;
+  margin-bottom: 5px;
+  border-radius: var(--r-sm-lg);
+  object-fit: cover;
+}
+
+.rewards__image--tone-1 {
+  background: var(--gift-1);
+}
+
+.rewards__image--tone-2 {
+  background: var(--gift-2);
+}
+
+.rewards__image--tone-3 {
+  background: var(--gift-3);
+}
+
+.rewards__name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rewards__price {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--price-ink);
+}
+
+.rewards__item--far .rewards__price {
+  color: var(--tx-3);
+}
+
+/* Тайский выше латиницы — крупные цифры и плитки не должны вылезать. */
+:lang(th) .venue-card__points {
+  font-size: 50px;
+}
+
+:lang(th) .code-button__title {
+  font-size: 15px;
 }
