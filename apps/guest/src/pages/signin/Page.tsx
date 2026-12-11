@@ -21,6 +21,16 @@ import { SocialSection } from './SocialSection'
  * production) — показываем его подсказкой. Появится провайдер — подсказка
  * исчезнет сама: поля в ответе не будет.
  */
+
+/**
+ * Поле начинается с «+66», и тайский номер по привычке набирают с нулём:
+ * «+66 091…» уходил как +66091… — другой человек для кассы, которая ищет +6691…
+ * (круг 1, попутно). Ноль после кода страны в E.164 не бывает — убираем его.
+ */
+const normalizePhone = (raw: string): string => {
+  const compact = raw.replace(/[\s()-]/g, '')
+  return compact.startsWith('+660') ? `+66${compact.slice(4)}` : compact
+}
 export function Page(): ReactElement {
   const t = useT()
   const session = useSession()
@@ -47,7 +57,7 @@ export function Page(): ReactElement {
     setError(null)
 
     void session
-      .requestCode(phone.trim())
+      .requestCode(normalizePhone(phone))
       .then((result) => {
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)

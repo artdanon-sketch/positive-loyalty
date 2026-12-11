@@ -256,6 +256,23 @@ describe('Гостевое приложение', () => {
     expect(screen.getByText(t('card.qr.code'))).toBeInTheDocument()
   })
 
+  it('местный номер с нулём после +66 уходит без нуля', async () => {
+    stubApi()
+    render(<App />)
+
+    fireEvent.change(await screen.findByLabelText(t('signin.phone')), {
+      target: { value: '+66 0910000951' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    await screen.findByText(OTP_RESPONSE.devCode)
+
+    const calls = (
+      fetch as unknown as { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }
+    ).mock.calls
+    const request = calls.find(([input]) => pathOf(input).startsWith('/v1/auth/otp/request'))
+    expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({ phone: '+66910000951' })
+  })
+
   it('код подсказывается на экране, пока нет SMS-провайдера', async () => {
     stubApi()
     render(<App />)
