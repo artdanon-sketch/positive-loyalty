@@ -438,6 +438,39 @@ output {
   color: var(--tx-2);
 }
 
+/* Несколько заведений: строка на каждое вместо общей суммы (круг 1, В3). */
+.card__pointsVenues {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card__pointsVenue {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card__pointsVenueName {
+  font-size: var(--fs-body);
+  color: var(--tx-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card__pointsVenueValue {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--tx);
+}
+
 .card__sectionTitle {
   margin: 0 0 10px;
   font-size: 15px;

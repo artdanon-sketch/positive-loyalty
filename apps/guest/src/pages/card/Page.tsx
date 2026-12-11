@@ -9,6 +9,7 @@ import { CardEmpty } from './components/card-empty'
 import { CardError } from './components/card-error'
 import { CardLoading } from './components/card-loading'
 import { InviteClaim } from './components/invite-claim'
+import { PointsSummary } from './components/points-summary'
 import { QrCode } from './components/qr-code'
 import { ReviewPrompt } from './components/review-prompt'
 import { ReviewReplies } from './components/review-replies'
@@ -73,15 +74,7 @@ export function Page(): ReactElement {
         />
       ) : (
         <>
-          <section className="card__points" aria-live="polite">
-            <span className="card__pointsLabel">{t('card.points.label')}</span>
-            <b className="card__pointsValue">{formatBaht(wallet.data.totalPoints)}</b>
-            <span className="card__pointsHint">
-              {wallet.data.memberships.length > 0
-                ? `${t('card.points.venues')} ${wallet.data.memberships.length}`
-                : t('card.points.none')}
-            </span>
-          </section>
+          <PointsSummary wallet={wallet.data} />
 
           <section className="card__qr">
             <h2 className="card__sectionTitle">{t('card.qr.title')}</h2>

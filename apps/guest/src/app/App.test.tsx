@@ -195,9 +195,13 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
-    // Баллы показаны в батах, хотя приходят целыми в сатангах.
-    expect(await screen.findByText('425,00 ฿')).toBeInTheDocument()
-    expect(screen.getByText('301,75 ฿')).toBeInTheDocument()
+    // Баллы показаны в батах, хотя приходят целыми в сатангах. Заведений два —
+    // наверху по строке на каждое, а не общая сумма 425,00 (круг 1, В3): баллы
+    // тратятся только там, где начислены, и касса Kata видит 301,75.
+    expect(await screen.findByText(t('card.points.separate'))).toBeInTheDocument()
+    expect(screen.getAllByText('301,75 ฿').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('123,25 ฿').length).toBeGreaterThan(0)
+    expect(screen.queryByText('425,00 ฿')).not.toBeInTheDocument()
 
     // Заведение ищем В СПИСКЕ «где у вас баллы»: с появлением подарков то же
     // имя встречается на экране дважды, и проверка без границы прошла бы
@@ -211,14 +215,21 @@ describe('Гостевое приложение', () => {
   })
 
   it('возврат на вкладку перечитывает баллы — после покупки цифра свежая (круг 1, В2)', async () => {
-    let total = WALLET_RESPONSE.totalPoints
+    // Одно заведение — одна крупная цифра.
+    const [kata] = WALLET_RESPONSE.memberships
+    let total = 42_500
     stubApi({
-      '/v1/guest/wallet': () => json({ ...WALLET_RESPONSE, totalPoints: total }),
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_RESPONSE,
+          totalPoints: total,
+          memberships: [{ ...kata, points: total }],
+        }),
     })
     render(<App />)
 
     await signIn()
-    expect(await screen.findByText('425,00 ฿')).toBeInTheDocument()
+    expect((await screen.findAllByText('425,00 ฿')).length).toBeGreaterThan(0)
 
     // Касса провела чек, гость вернулся на вкладку с картой.
     total = 48_750
@@ -226,7 +237,7 @@ describe('Гостевое приложение', () => {
       window.dispatchEvent(new Event('visibilitychange'))
     })
 
-    expect(await screen.findByText('487,50 ฿')).toBeInTheDocument()
+    expect((await screen.findAllByText('487,50 ฿')).length).toBeGreaterThan(0)
   })
 
   it('под QR — шесть цифр для кассы без сканера (круг 1, Б2)', async () => {
@@ -326,7 +337,7 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
-    expect(await screen.findByText('Kata Beach Kitchen')).toBeInTheDocument()
+    expect((await screen.findAllByText('Kata Beach Kitchen')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('region', { name: t('card.vouchers.title') })).not.toBeInTheDocument()
   })
 

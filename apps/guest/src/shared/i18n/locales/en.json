@@ -21,6 +21,7 @@
   "card.points.label": "Your points",
   "card.points.venues": "Venues in wallet:",
   "card.points.none": "No venues yet",
+  "card.points.separate": "Each venue keeps its own points — spend them there.",
   "card.qr.title": "Show this code at the till",
   "card.qr.hint": "The code refreshes itself. The cashier scans it or types the six digits.",
   "card.qr.code": "No scanner? Code for the cashier",
