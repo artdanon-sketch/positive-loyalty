@@ -9,7 +9,8 @@ import type { Prisma } from '../generated/prisma/client'
  * попадает в выдачу, если совпало хоть что-то:
  *
  * - имя — по вхождению, без учёта регистра: «анна» находит «Анна Ковалёва»;
- * - номер чека — точное совпадение с номером на операции;
+ * - номер чека — точное совпадение с номером на операции или с номером, который
+ *   касса показала кассиру («№0023», «23» — у POSitive это номер заказа, круг 2, В2);
  * - последние цифры телефона — от четырёх цифр, пробелы и плюс не мешают;
  * - промокод — точное совпадение, регистр не важен: гость диктует как видит.
  *
@@ -23,6 +24,21 @@ import type { Prisma } from '../generated/prisma/client'
  */
 
 const PHONE_TAIL_MIN = 4
+
+/**
+ * Как кассир и гость называют номер чека: «№0023», «#23», «0023» — это один чек «23».
+ * Номер кассы лежит в предрасчёте (`TransactionPreview.receiptNumber`) строкой, как
+ * его прислала касса, поэтому ищем и набранное, и без ведущих нулей.
+ */
+export const receiptNumberVariants = (q: string): string[] => {
+  const bare = q.replace(/^[№#]\s*/, '').trim()
+
+  if (bare === '' || bare.length > 64) {
+    return []
+  }
+
+  return [...new Set([bare, /^\d+$/.test(bare) ? bare.replace(/^0+(?=\d)/, '') : bare])]
+}
 
 /** Алфавит кодов — латиница и цифры; дефис бывает в кодах, заведённых руками. */
 const CODE_PATTERN = /^[A-Za-z0-9-]{4,32}$/
@@ -45,6 +61,15 @@ export const guestSearchWhere = (
     // Только записи самого чека: процент с покупки друга лежит у пригласившего
     // с тем же номером чека, но искали не его.
     { ledgerEntries: { some: { refType: 'receipt', refId: q } } },
+    {
+      previews: {
+        some: {
+          tenantId,
+          committedReceiptId: { not: null },
+          receiptNumber: { in: receiptNumberVariants(q) },
+        },
+      },
+    },
   ]
 
   const digits = q.replace(PHONE_NOISE, '')

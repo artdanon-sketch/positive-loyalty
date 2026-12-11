@@ -4,6 +4,7 @@ import { AdminGuestReferral } from './referral.js'
 import { RfmSegment } from './rfm.js'
 import { Tag } from './tag.js'
 
+import { GuestHistoryKind } from './guest-history.js'
 import { LedgerSource, LedgerType } from './ledger.js'
 
 /**
@@ -33,10 +34,35 @@ export const AdminLedgerEntry = z
     /** Заполнено у компенсаций: какую операцию отменяет. */
     reversalOfId: z.uuid().nullable(),
     createdAt: z.iso.datetime(),
+    /*
+     * Ниже — только при `detail=1` (круг 2, В2 и В3). Необязательные — ради старых
+     * сборок приложения «Владелец»: они разбирают ответ строгой схемой и `detail`
+     * не просят, значит и полей не получат.
+     */
+    /** За что запись — тем же разбором, что история гостя (`history-kind.ts`). */
+    kind: GuestHistoryKind.catch('OTHER').optional(),
+    /** Название подарка за баллы. */
+    note: z.string().nullable().optional(),
+    /** Имя гостя; null — гость не назвался. */
+    guestName: z.string().nullable().optional(),
+    /** Номер чека на кассе (у POSitive — номер заказа), если касса его прислала. */
+    receiptNumber: z.string().nullable().optional(),
   })
   .strict()
 
 export type AdminLedgerEntry = z.infer<typeof AdminLedgerEntry>
+
+/** Запрос журнала: страница, необязательный фильтр по типу и подробности. */
+export const AdminLedgerQuery = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(20),
+    offset: z.coerce.number().int().min(0).default(0),
+    type: LedgerType.optional(),
+    detail: z.literal('1').optional(),
+  })
+  .strict()
+
+export type AdminLedgerQuery = z.infer<typeof AdminLedgerQuery>
 
 export const AdminLedgerList = z
   .object({

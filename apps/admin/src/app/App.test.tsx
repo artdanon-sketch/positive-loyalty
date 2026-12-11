@@ -383,6 +383,53 @@ describe('App', () => {
   })
 })
 
+describe('Операции (круг 2, В2 и В3)', () => {
+  const ENTRY = {
+    id: '13131313-1313-4131-8131-131313131313',
+    type: 'REVERSAL',
+    source: 'POS_SYNC',
+    amount: -6_000,
+    balanceAfter: 0,
+    basisAmount: 120_000,
+    membershipId: '14141414-1414-4141-8141-141414141414',
+    guestId: '15151515-1515-4151-8151-151515151515',
+    refId: '576d1e16-f60f-4529-a000-000000000023',
+    reversalOfId: '16161616-1616-4161-8161-161616161616',
+    createdAt: '2026-12-11T18:20:29.852Z',
+    kind: 'REFUND',
+    note: null,
+    guestName: 'Анна',
+    receiptNumber: '23',
+  }
+
+  it('СТРОКА: ГОСТЬ ССЫЛКОЙ, «ВОЗВРАТ ПО ЧЕКУ», НОМЕР ЧЕКА КАССЫ; ФИЛЬТР УХОДИТ В ЗАПРОС', async () => {
+    const fetchMock = stubApi({ '/v1/admin/ledger': () => json({ items: [ENTRY], total: 1 }) })
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.operations') }))
+
+    expect(await screen.findByRole('link', { name: 'Анна' })).toHaveAttribute(
+      'href',
+      `/guests?guest=${ENTRY.guestId}`,
+    )
+    expect(screen.getByText(t('ops.kind.REFUND'))).toBeInTheDocument()
+    expect(screen.getByText('№ 23')).toBeInTheDocument()
+    expect(screen.queryByText(ENTRY.refId)).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(t('ops.filter.label')), {
+      target: { value: 'REVERSAL' },
+    })
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          requestOf(input as RequestInfo | URL).includes('type=REVERSAL'),
+        ),
+      ).toBe(true)
+    })
+  })
+})
+
 describe('Обзор', () => {
   it('показывает три ответа владельцу: гостей, обязательство и дельту', async () => {
     stubApi()

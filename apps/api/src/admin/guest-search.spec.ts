@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { guestSearchWhere } from './guest-search'
+import { guestSearchWhere, receiptNumberVariants } from './guest-search'
 
 const TENANT = '00000000-0000-4000-8000-00000000000a'
 
@@ -32,6 +32,21 @@ describe('Поиск гостя по одной строке', () => {
   it('цифры проверяются и как номер чека: гость может показать чек', () => {
     expect(clauses('1042')).toContainEqual({
       ledgerEntries: { some: { refType: 'receipt', refId: '1042' } },
+    })
+  })
+
+  it('номер чека кассы — как его называют: «№0023», «0023» и «23» — один чек (круг 2, В2)', () => {
+    expect(receiptNumberVariants('№0023')).toEqual(['0023', '23'])
+    expect(receiptNumberVariants('#23')).toEqual(['23'])
+    expect(receiptNumberVariants('0')).toEqual(['0'])
+    expect(clauses('0023')).toContainEqual({
+      previews: {
+        some: {
+          tenantId: TENANT,
+          committedReceiptId: { not: null },
+          receiptNumber: { in: ['0023', '23'] },
+        },
+      },
     })
   })
 
