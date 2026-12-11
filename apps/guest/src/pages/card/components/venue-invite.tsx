@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { useReferral } from '../hooks'
 
 /**
@@ -19,14 +18,19 @@ import { useReferral } from '../hooks'
 /** Подписи процента по кругам: друг, его друзья, третий круг. */
 const LEVEL_KEYS = ['invite.level.1', 'invite.level.2', 'invite.level.3'] as const
 
-/** Проценты — как деньги: локаль одна, чтобы «0,5 %» не прыгало от языка. */
-const PERCENT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
-
 const inviteLink = (tenantId: string, code: string): string =>
   `${window.location.origin}/?venue=${encodeURIComponent(tenantId)}&ref=${encodeURIComponent(code)}`
 
-export function VenueInvite({ membership }: { membership: WalletMembership }): ReactElement | null {
+export function VenueInvite({
+  membership,
+  showVenue = false,
+}: {
+  membership: WalletMembership
+  /** Заведений несколько — на кнопке видно, куда зовём. */
+  showVenue?: boolean
+}): ReactElement | null {
   const t = useT()
+  const format = useFormat()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const referral = useReferral(membership.tenantId, open)
@@ -45,6 +49,7 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
         }}
       >
         {t('invite.open')}
+        {showVenue ? <span className="venue__inviteVenue"> · {membership.brandName}</span> : null}
       </button>
     )
   }
@@ -109,14 +114,14 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
         <>
           {ready.reward > 0 ? (
             <p className="venue__inviteHint">
-              {t('invite.reward').replace('{amount}', formatBaht(ready.reward))}
+              {t('invite.reward').replace('{amount}', format.baht(ready.reward))}
             </p>
           ) : null}
           {/* Процент с покупок друзей — по кругам; нулевой круг не упоминаем. */}
           {ready.levels.map((pct, index) =>
             pct > 0 ? (
               <p className="venue__inviteHint" key={LEVEL_KEYS[index] ?? index}>
-                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', PERCENT.format(pct))}
+                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', format.percent(pct))}
               </p>
             ) : null,
           )}
@@ -157,6 +162,10 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
                   .replace('{rewarded}', String(ready.rewarded))
                   .replace('{limit}', String(ready.limit))
               : t('invite.statsInvited').replace('{invited}', String(ready.invited))}
+          </p>
+          {/* Итог — суммой журнала: разовые награды плюс проценты, минус отменённое (круг 3, В1). */}
+          <p className="venue__inviteHint venue__inviteEarned">
+            {t('invite.earned').replace('{amount}', format.baht(ready.earned))}
           </p>
         </>
       )}

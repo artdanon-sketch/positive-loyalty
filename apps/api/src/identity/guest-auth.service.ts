@@ -137,7 +137,7 @@ export class GuestAuthService {
     }
   }
 
-  async verifyOtp(requestId: string, code: string): Promise<GuestAuthResult> {
+  async verifyOtp(requestId: string, code: string, locale?: string): Promise<GuestAuthResult> {
     const request = await this.prisma.otpRequest.findFirst({ where: { id: requestId } })
 
     if (request === null) {
@@ -197,7 +197,13 @@ export class GuestAuthService {
 
     const guest = await this.prisma.forGuest(guestId, async (tx) =>
       existingId === null
-        ? tx.guest.create({ data: { id: guestId, phoneE164: request.phoneE164 } })
+        ? tx.guest.create({
+            data: {
+              id: guestId,
+              phoneE164: request.phoneE164,
+              ...(locale === undefined ? {} : { locale }),
+            },
+          })
         : tx.guest.update({ where: { id: guestId }, data: { lastSeenAt: new Date() } }),
     )
 

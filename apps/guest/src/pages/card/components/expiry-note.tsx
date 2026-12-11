@@ -1,8 +1,7 @@
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 
 /**
  * «Баллы сгорят такого-то числа» на карточке заведения. docs/02, раздел 2.1.
@@ -16,6 +15,7 @@ import { useT } from '../../../shared/i18n/i18n-context'
  */
 export function ExpiryNote({ membership }: { membership: WalletMembership }): ReactElement | null {
   const t = useT()
+  const format = useFormat()
 
   if (membership.expiring === null) {
     return null
@@ -24,8 +24,8 @@ export function ExpiryNote({ membership }: { membership: WalletMembership }): Re
   return (
     <span className="venue__expiry">
       {t('card.venues.expiring')
-        .replace('{points}', formatBaht(membership.expiring.points))
-        .replace('{date}', new Date(membership.expiring.at).toLocaleDateString())}
+        .replace('{points}', format.baht(membership.expiring.points))
+        .replace('{date}', format.date(membership.expiring.at))}
     </span>
   )
 }

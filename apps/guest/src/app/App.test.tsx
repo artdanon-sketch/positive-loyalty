@@ -642,13 +642,15 @@ describe('Пригласить друга', () => {
           levels: [0, 0, 0],
           invited: 3,
           rewarded: 2,
+          earned: 22_500,
         }),
     })
     render(<App />)
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    // Блок приглашения — под подарками, а не в списке заведений внизу (круг 3, В1).
+    const venues = within(await screen.findByRole('region', { name: t('invite.open') }))
 
     // Кнопка ровно одна: у заведения, где гость в группе сравнения, её нет.
     fireEvent.click(venues.getByRole('button', { name: t('invite.open') }))
@@ -664,6 +666,10 @@ describe('Пригласить друга', () => {
           .replace('{limit}', '10'),
       ),
     ).toBeInTheDocument()
+    // Итог — суммой журнала: награды и проценты, а не «наград 2 из 10» (круг 3, В1).
+    expect(venues.getByText(t('invite.earned').replace('{amount}', '225,00 ฿'))).toBeInTheDocument()
+    const asked = fetchCalls().find(([input]) => pathOf(input).includes('/referral?'))
+    expect(asked && pathOf(asked[0])).toBe(`/v1/guest/venues/${KATA_ID}/referral?detail=1`)
   })
 })
 
@@ -681,13 +687,14 @@ describe('Пригласить друга: процент с покупок', ()
           levels: [5, 3, 0.5],
           invited: 4,
           rewarded: 0,
+          earned: 0,
         }),
     })
     render(<App />)
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    const venues = within(await screen.findByRole('region', { name: t('invite.open') }))
     fireEvent.click(venues.getByRole('button', { name: t('invite.open') }))
 
     expect(await venues.findByText(t('invite.level.1').replace('{pct}', '5'))).toBeInTheDocument()
@@ -1220,5 +1227,144 @@ describe('Карта на телефоне', () => {
     await screen.findByRole('region', { name: t('card.venues.title') })
 
     expect(screen.queryByRole('region', { name: t('install.title') })).not.toBeInTheDocument()
+  })
+})
+
+describe('Язык карты (круг 3, Б1)', () => {
+  const th = (key: keyof typeof dictionaries.th): string => dictionaries.th[key]
+  const en = (key: keyof typeof dictionaries.en): string => dictionaries.en[key]
+
+  const phoneLanguages = (languages: string[]): void => {
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(languages)
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('ТАЙСКИЙ ТЕЛЕФОН — ВХОД ПО-ТАЙСКИ; ЧУЖОЙ ЯЗЫК — АНГЛИЙСКИЙ', async () => {
+    phoneLanguages(['th-TH'])
+    stubApi()
+    const { unmount } = render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+    unmount()
+
+    phoneLanguages(['de-DE'])
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: en('signin.title') })).toBeVisible()
+  })
+
+  it('ПЕРЕКЛЮЧАТЕЛЬ НА ВХОДЕ МЕНЯЕТ ЭКРАН СРАЗУ, ВЫБОР ПЕРЕЖИВАЕТ ПЕРЕЗАГРУЗКУ И УХОДИТ НОВОМУ ГОСТЮ', async () => {
+    stubApi()
+    const { unmount } = render(<App />)
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'ไทย' }))
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+    expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
+    unmount()
+
+    // Телефон русский, но выбор гостя важнее.
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText(th('signin.phone')), {
+      target: { value: '+66812345678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: th('signin.getCode') }))
+    fireEvent.change(await screen.findByLabelText(th('signin.code')), {
+      target: { value: OTP_RESPONSE.devCode },
+    })
+    fireEvent.click(screen.getByRole('button', { name: th('signin.submit') }))
+
+    await screen.findByText(th('card.points.label'))
+    const verify = fetchCalls().find(([input]) => pathOf(input).endsWith('/otp/verify'))
+    expect(JSON.parse(verify?.[1]?.body as string)).toMatchObject({ locale: 'th' })
+  })
+
+  it('В ШАПКЕ КАРТЫ: ЯЗЫК МЕНЯЕТ ЭКРАН И ФОРМАТ ЧИСЕЛ И СОХРАНЯЕТСЯ В ПРОФИЛЬ', async () => {
+    stubApi({
+      '/v1/guest/me': (init) =>
+        json(
+          init?.method === 'PUT'
+            ? { ...ME_RESPONSE, ...(JSON.parse(init.body as string) as object) }
+            : ME_RESPONSE,
+        ),
+    })
+    render(<App />)
+    await signIn()
+    await screen.findByText(t('card.points.label'))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'EN' }))
+
+    expect(await screen.findByText(en('card.points.label'))).toBeVisible()
+    // Деньги — в формате языка: «฿301.75», а не «301,75 ฿».
+    expect(screen.getAllByText('฿301.75').length).toBeGreaterThan(0)
+    await waitFor(() => {
+      const put = fetchCalls().find(
+        ([input, init]) => pathOf(input) === '/v1/guest/me' && init?.method === 'PUT',
+      )
+      expect(JSON.parse(put?.[1]?.body as string)).toEqual({ displayName: null, locale: 'en' })
+    })
+  })
+
+  it('«О СЕБЕ» → ไทย → СОХРАНИТЬ: ЭКРАН СТАНОВИТСЯ ТАЙСКИМ', async () => {
+    stubApi({
+      '/v1/guest/me': (init) =>
+        json(
+          init?.method === 'PUT'
+            ? { ...ME_RESPONSE, ...(JSON.parse(init.body as string) as object) }
+            : ME_RESPONSE,
+        ),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('profile.show') }))
+    fireEvent.change(await screen.findByRole('combobox', { name: t('profile.language') }), {
+      target: { value: 'th' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('profile.save') }))
+
+    expect(await screen.findByText(th('card.points.label'))).toBeVisible()
+    expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
+  })
+})
+
+describe('Ссылка друга до входа (круг 3, В1)', () => {
+  it('ДРУГ ВИДИТ, КУДА И КТО ЗОВЁТ И ЧТО ПОЛУЧИТ САМ — И ТО ЖЕ ПОСЛЕ ВХОДА', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&ref=${INVITE_CODE}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/invite-preview`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          inviterName: 'Somchai K.',
+          welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+        }),
+      [`/v1/guest/venues/${KATA_ID}/referral/accept`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', joined: true }),
+    })
+    render(<App />)
+
+    const welcome = t('invite.welcome.purchase').replace('{amount}', '50,00 ฿')
+    expect(
+      await screen.findByText(
+        t('invite.preview.from')
+          .replace('{name}', 'Somchai K.')
+          .replace('{venue}', 'Kata Beach Kitchen'),
+      ),
+    ).toBeVisible()
+    expect(screen.getByText(welcome)).toBeVisible()
+    const asked = fetchCalls().find(([input]) => pathOf(input).includes('/invite-preview'))
+    expect(asked && pathOf(asked[0])).toBe(
+      `/v1/guest/venues/${KATA_ID}/invite-preview?ref=${INVITE_CODE}`,
+    )
+
+    await signIn()
+
+    const claim = await screen.findByRole('status', { name: t('invite.claim.label') })
+    await waitFor(() => {
+      expect(within(claim).getByText(welcome)).toBeVisible()
+    })
   })
 })

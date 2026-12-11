@@ -42,7 +42,11 @@ export class GuestAuthController {
         error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
       })
     }
-    return this.guestAuthService.verifyOtp(parsed.data.requestId, parsed.data.code)
+    return this.guestAuthService.verifyOtp(
+      parsed.data.requestId,
+      parsed.data.code,
+      parsed.data.locale,
+    )
   }
 
   @Post('refresh')

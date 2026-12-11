@@ -16,7 +16,8 @@ import type {
   GuestCardCodeResult,
   GuestQrToken,
   CreateReviewInput,
-  GuestReferral,
+  GuestReferralDetail,
+  InvitePreview,
   GuestReview,
   GuestReviews,
   GuestWallet,
@@ -41,6 +42,7 @@ import {
   fetchCardCode,
   fetchQrToken,
   fetchReferral,
+  fetchInvitePreview,
   fetchReviews,
   fetchWallet,
   joinVenue,
@@ -155,7 +157,7 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
 export function useReferral(
   tenantId: string,
   enabled: boolean,
-): UseQueryResult<GuestReferral, Error> {
+): UseQueryResult<GuestReferralDetail, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
@@ -185,6 +187,25 @@ export function useClaimInvite(): UseMutationResult<
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
     },
+  })
+}
+
+/**
+ * Что обещает ссылка: заведение, кто зовёт, приветственный подарок (круг 3, В1).
+ * Нужна и на входе (до токена), и в ответе «вы вступили» — запрос один и публичный.
+ */
+export function useInvitePreview(
+  invite: PendingInvite | null,
+): UseQueryResult<InvitePreview, Error> {
+  return useQuery({
+    queryKey: ['guest', 'invite-preview', invite?.tenantId, invite?.code, invite?.kind],
+    queryFn: () =>
+      invite === null
+        ? Promise.reject(new Error('нет приглашения'))
+        : fetchInvitePreview(invite.tenantId, invite.kind === 'referral' ? invite.code : null),
+    enabled: invite !== null,
+    retry: false,
+    staleTime: 5 * 60_000,
   })
 }
 

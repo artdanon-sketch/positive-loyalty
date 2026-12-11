@@ -10,7 +10,8 @@ import {
   GuestNewsSeen,
   GuestCardCodeResult,
   GuestQrToken,
-  GuestReferral,
+  GuestReferralDetail,
+  InvitePreview,
   GuestReview,
   GuestReviews,
   GuestWallet,
@@ -25,7 +26,7 @@ import type {
 } from '@positive/contracts'
 import type { ZodType } from 'zod'
 
-import { ApiError } from '../../shared/api/api-client'
+import { ApiError, apiRequest } from '../../shared/api/api-client'
 
 /**
  * Источник данных карты.
@@ -56,9 +57,24 @@ export function fetchCardCode(authGet: AuthGet): Promise<GuestCardCodeResult> {
   return authGet('/guest/card-code', GuestCardCodeResult)
 }
 
-/** Код приглашения в заведении и счётчики друзей (docs/02, раздел 2.5). */
-export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferral> {
-  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/referral`, GuestReferral)
+/** Код приглашения, счётчики друзей и «заработано на друзьях» (docs/02, раздел 2.5). */
+export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferralDetail> {
+  return authGet(
+    `/guest/venues/${encodeURIComponent(tenantId)}/referral?detail=1`,
+    GuestReferralDetail,
+  )
+}
+
+/**
+ * Куда зовёт ссылка, кто зовёт и что получит новый гость — до входа, без токена
+ * (круг 3, В1). `code` — код приглашения; null — ссылка источника (табличка).
+ */
+export function fetchInvitePreview(tenantId: string, code: string | null): Promise<InvitePreview> {
+  const query = code === null ? '' : `?ref=${encodeURIComponent(code)}`
+  return apiRequest(
+    `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
+    InvitePreview,
+  )
 }
 
 /** Стать гостем заведения по приглашению друга. */

@@ -10,6 +10,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
 
 import { ApiError, apiRequest } from '../api/api-client'
+import { useLocale } from '../i18n/i18n-context'
 import { SessionContext } from './session-context'
 import type { GuestSession, SessionContextValue, SessionStatus } from './session-context'
 
@@ -78,6 +79,8 @@ const isRejected = (error: unknown): boolean =>
 export function SessionProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<SessionStatus>('restoring')
   const [session, setSession] = useState<GuestSession | null>(null)
+  // Язык экрана входа уходит в подтверждение кода: новый гость получит его в профиль.
+  const locale = useLocale()
 
   // Зеркало состояния для authGet: его зовут из queryFn, и замыкание на
   // устаревший токен даёт «работает, пока не мигнёт». Пишется только в
@@ -180,11 +183,11 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     async (requestId: string, code: string): Promise<void> => {
       const tokens = await apiRequest('/auth/otp/verify', GuestAuthResult, {
         method: 'POST',
-        body: { requestId, code },
+        body: { requestId, code, locale },
       })
       applyTokens(tokens)
     },
-    [applyTokens],
+    [applyTokens, locale],
   )
 
   const signInWithGoogle = useCallback(

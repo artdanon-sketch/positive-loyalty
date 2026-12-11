@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 
+import { formatBaht, formatDate, formatPercent } from '../format/baht'
 import { dictionaries, type Locale, type TranslationKey } from './dictionaries'
 
 export interface I18nValue {
@@ -33,4 +34,24 @@ export function useSetLocale(): (locale: Locale) => void {
 export function useT(): (key: TranslationKey) => string {
   const locale = useLocale()
   return useCallback((key: TranslationKey) => dictionaries[locale][key], [locale])
+}
+
+export interface Formatters {
+  /** Сатанги → «120,00 ฿» / «฿120.00». */
+  readonly baht: (minor: number) => string
+  readonly percent: (value: number) => string
+  readonly date: (iso: string) => string
+}
+
+/** Числа и даты в формате текущего языка. */
+export function useFormat(): Formatters {
+  const locale = useLocale()
+  return useMemo(
+    () => ({
+      baht: (minor) => formatBaht(minor, locale),
+      percent: (value) => formatPercent(value, locale),
+      date: (iso) => formatDate(iso, locale),
+    }),
+    [locale],
+  )
 }

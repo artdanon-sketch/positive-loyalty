@@ -4,7 +4,13 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common'
-import type { AcceptReferralResult, GuestReferral, ReferralConfig } from '@positive/contracts'
+import type {
+  AcceptReferralResult,
+  GuestReferral,
+  GuestReferralDetail,
+  InvitePreview,
+  ReferralConfig,
+} from '@positive/contracts'
 import { NO_REFERRAL_LEVELS, ProgramConfig, REFERRAL_CODE_LENGTH } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -36,6 +42,21 @@ const INVITE_NOT_FOUND = {
 /** Попыток выдать уникальный код. На алфавите из 31 знака совпадение — редкость. */
 const CODE_ATTEMPTS = 5
 
+/**
+ * Имя для чужих глаз: «Somchai Kittisak» → «Somchai K.». Первое слово целиком —
+ * чтобы друг узнал, кто зовёт; остальное — буквой. Пустое — null.
+ */
+export const shortGuestName = (displayName: string | null): string | null => {
+  const [first, ...rest] = (displayName ?? '').trim().split(/\s+/).filter(Boolean)
+
+  if (first === undefined) {
+    return null
+  }
+
+  const initials = rest.map((word) => `${[...word][0] ?? ''}.`).join(' ')
+  return initials === '' ? first : `${first} ${initials}`
+}
+
 const referralOf = (settings: unknown): ReferralConfig | null => {
   const program = ProgramConfig.safeParse(settings ?? {})
   return program.success ? program.data.referral : null
@@ -44,6 +65,90 @@ const referralOf = (settings: unknown): ReferralConfig | null => {
 @Injectable()
 export class GuestReferralService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Что видит друг по ссылке до входа. Без кода — ссылка источника: только
+   * заведение и приветственный подарок. С кодом, который не действует, — 404:
+   * обещать по мёртвой ссылке нечего.
+   */
+  async preview(tenantId: string, code: string | null): Promise<InvitePreview> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const tenant = await tx.tenant.findFirst({
+        where: { id: tenantId },
+        select: { brandName: true, settings: true },
+      })
+
+      if (tenant === null) {
+        throw new NotFoundException(INVITE_NOT_FOUND)
+      }
+
+      let inviterName: string | null = null
+
+      if (code !== null) {
+        const referral = referralOf(tenant.settings)
+        const inviter = await tx.membership.findFirst({
+          where: { tenantId, referralCode: code },
+          select: { guest: { select: { displayName: true } } },
+        })
+
+        if (inviter === null || referral === null || !referral.enabled) {
+          throw new NotFoundException(INVITE_NOT_FOUND)
+        }
+
+        inviterName = shortGuestName(inviter.guest.displayName)
+      }
+
+      const program = ProgramConfig.safeParse(tenant.settings ?? {})
+      const bonus = program.success ? program.data.welcomeBonus : null
+
+      return {
+        tenantId,
+        brandName: tenant.brandName,
+        inviterName,
+        welcome:
+          bonus !== null && bonus.enabled && bonus.amount > 0
+            ? { amount: bonus.amount, trigger: bonus.trigger }
+            : null,
+      }
+    })
+  }
+
+  /** Код и счётчики — с итогом «заработано на друзьях» (`?detail=1`). */
+  async referralDetail(tenantId: string): Promise<GuestReferralDetail> {
+    const base = await this.referral(tenantId)
+    return { ...base, earned: await this.earned(tenantId) }
+  }
+
+  /**
+   * Сумма журнала за друзей: разовые награды и проценты (GRANT с `refType =
+   * referral`) плюс их отмены (REVERSAL таких записей, сумма со знаком минус).
+   */
+  private async earned(tenantId: string): Promise<number> {
+    const guestId = currentGuestId()
+
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const own = await tx.membership.findFirst({
+        where: { tenantId, guestId },
+        select: { id: true },
+      })
+
+      if (own === null) {
+        return 0
+      }
+
+      const referral = { type: 'GRANT' as const, refType: 'referral' }
+      const sum = await tx.ledgerEntry.aggregate({
+        _sum: { amount: true },
+        where: {
+          tenantId,
+          membershipId: own.id,
+          OR: [referral, { type: 'REVERSAL', reversalOf: { is: referral } }],
+        },
+      })
+
+      return sum._sum.amount ?? 0
+    })
+  }
 
   async referral(tenantId: string): Promise<GuestReferral> {
     const guestId = currentGuestId()

@@ -3,9 +3,10 @@ import type { ReactElement } from 'react'
 
 import { ApiError } from '../../../shared/api/api-client'
 import type { TranslationKey } from '../../../shared/i18n/dictionaries'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { welcomeText } from '../../../shared/invite/invite-texts'
 import { clearInvite, readInvite } from '../../../shared/invite/pending-invite'
-import { useClaimInvite } from '../hooks'
+import { useClaimInvite, useInvitePreview } from '../hooks'
 
 /**
  * Ссылка в заведение, открытая до входа: приглашение друга или табличка на столе.
@@ -31,6 +32,9 @@ export function InviteClaim(): ReactElement | null {
   // и спрятал бы настоящий результат первого.
   const started = useRef(false)
   const { mutate, data, error, isPending, isIdle } = useClaimInvite()
+  const format = useFormat()
+  // Что получит сам друг — тем же ответом, что на экране входа (круг 3, В1).
+  const preview = useInvitePreview(invite?.kind === 'referral' ? invite : null)
 
   useEffect(() => {
     if (invite === null || started.current) {
@@ -58,6 +62,10 @@ export function InviteClaim(): ReactElement | null {
       : data === undefined
         ? null
         : t(data.joined ? joinedKey : 'invite.claim.already').replace('{venue}', data.brandName)
+  const welcome =
+    data?.joined === true && invite.kind === 'referral' && preview.isSuccess
+      ? welcomeText(preview.data, t, format.baht)
+      : null
 
   return (
     <section
@@ -65,7 +73,10 @@ export function InviteClaim(): ReactElement | null {
       role={failed ? 'alert' : 'status'}
       aria-label={t('invite.claim.label')}
     >
-      <p className="invite-claim__text">{text}</p>
+      <div className="invite-claim__body">
+        <p className="invite-claim__text">{text}</p>
+        {welcome === null ? null : <p className="invite-claim__text">{welcome}</p>}
+      </div>
       {isPending ? null : (
         <button
           className="invite-claim__dismiss"

@@ -109,6 +109,28 @@ describe('Вход по коду', () => {
     expect(plain.guest.id).toBe(local.guest.id)
   })
 
+  it('ЯЗЫК ЭКРАНА ВХОДА СТАНОВИТСЯ ЯЗЫКОМ НОВОГО ГОСТЯ, СТАРОМУ НЕ МЕНЯЕТСЯ (круг 3, Б1)', async () => {
+    const phone = freshPhone()
+    const verify = async (locale: string): Promise<{ guest: { locale: string } }> => {
+      const otp = await requestCode(phone)
+      const response = await request(server())
+        .post('/v1/auth/otp/verify')
+        .send({ requestId: otp.requestId, code: otp.devCode, locale })
+        .expect(200)
+      return response.body as { guest: { locale: string } }
+    }
+
+    expect((await verify('th')).guest.locale).toBe('th')
+    // Второй вход с английского телефона: выбор гостя не затирается.
+    expect((await verify('en')).guest.locale).toBe('th')
+
+    const otp = await requestCode(freshPhone())
+    await request(server())
+      .post('/v1/auth/otp/verify')
+      .send({ requestId: otp.requestId, code: otp.devCode, locale: 'de' })
+      .expect(400)
+  })
+
   it('неверный код: пять попыток и запрос блокируется', async () => {
     const otp = await requestCode(freshPhone())
 

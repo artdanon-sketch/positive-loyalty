@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { useGuestCatalog } from '../hooks'
 
 /**
@@ -20,6 +19,7 @@ import { useGuestCatalog } from '../hooks'
  */
 export function RewardsList(): ReactElement | null {
   const t = useT()
+  const format = useFormat()
   const catalog = useGuestCatalog()
 
   if (catalog.isPending || catalog.isError || catalog.data.items.length === 0) {
@@ -49,7 +49,7 @@ export function RewardsList(): ReactElement | null {
             {/* Цена — в батах, как баланс гостя: «600 ★» рядом с балансом «39,50 ฿»
                 выглядело как «не хватает», хотя кофе стоил 6 ฿. */}
             <span className="rewards__price">
-              {formatBaht(item.pointsPrice)}
+              {format.baht(item.pointsPrice)}
               {item.affordable ? null : (
                 <span className="rewards__venue"> {t('rewards.notEnough')}</span>
               )}

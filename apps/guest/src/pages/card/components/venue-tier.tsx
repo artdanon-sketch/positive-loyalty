@@ -1,8 +1,7 @@
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 
 /**
  * Статус гостя в заведении и сколько осталось до следующего.
@@ -15,6 +14,7 @@ import { useT } from '../../../shared/i18n/i18n-context'
  */
 export function VenueTier({ membership }: { membership: WalletMembership }): ReactElement | null {
   const t = useT()
+  const format = useFormat()
   const { tier, nextTier } = membership
 
   if (tier === null && nextTier === null) {
@@ -27,7 +27,7 @@ export function VenueTier({ membership }: { membership: WalletMembership }): Rea
       : [
           nextTier.spentLeft === null
             ? null
-            : t('card.tier.spentLeft').replace('{amount}', formatBaht(nextTier.spentLeft)),
+            : t('card.tier.spentLeft').replace('{amount}', format.baht(nextTier.spentLeft)),
           nextTier.visitsLeft === null
             ? null
             : t('card.tier.visitsLeft').replace('{n}', String(nextTier.visitsLeft)),

@@ -2,7 +2,7 @@ import type { GuestHistoryEntry, GuestHistoryKind, LedgerType } from '@positive/
 
 import { formatBaht } from '../../shared/format/baht'
 
-import type { TranslationKey } from '../../shared/i18n/dictionaries'
+import type { Locale, TranslationKey } from '../../shared/i18n/dictionaries'
 
 /**
  * Как показать одну строку истории. docs/02, раздел 2.11.
@@ -66,13 +66,13 @@ export const historyLabel = (
  * Голое «+3950» под балансом «39,50 ฿» читалось как другая валюта.
  * Ноль тоже бывает — у отмены без баллов.
  */
-export const signedPoints = (points: number): string => {
+export const signedPoints = (points: number, locale: Locale = 'ru'): string => {
   if (points > 0) {
-    return `+${formatBaht(points)}`
+    return `+${formatBaht(points, locale)}`
   }
 
   // Минус берём типографский: дефис в этом месте читается как перенос.
-  return points < 0 ? `−${formatBaht(Math.abs(points))}` : formatBaht(0)
+  return points < 0 ? `−${formatBaht(Math.abs(points), locale)}` : formatBaht(0, locale)
 }
 
 /** Знак операции для оформления строки. */

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { GuestLocale, GuestMe } from '@positive/contracts'
 
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useSetLocale, useT } from '../../../shared/i18n/i18n-context'
+import { isLocale } from '../../../shared/i18n/dictionaries'
 import { useMe, useSaveProfile } from '../hooks'
 
 /**
@@ -23,6 +24,7 @@ const LOCALES: readonly GuestLocale[] = ['ru', 'en', 'th']
 function ProfileForm({ me }: { me: GuestMe }): ReactElement {
   const t = useT()
   const save = useSaveProfile()
+  const setUiLocale = useSetLocale()
   const [name, setName] = useState(me.displayName ?? '')
   const [locale, setLocale] = useState<GuestLocale>(
     me.locale === 'ru' || me.locale === 'en' ? me.locale : 'th',
@@ -38,7 +40,17 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
       return
     }
 
-    save.mutate({ displayName: trimmed === '' ? null : trimmed, locale })
+    save.mutate(
+      { displayName: trimmed === '' ? null : trimmed, locale },
+      {
+        // Выбор в «О себе» — тот же выбор языка, что в шапке: экран меняется сразу.
+        onSuccess: (saved) => {
+          if (isLocale(saved.locale)) {
+            setUiLocale(saved.locale)
+          }
+        },
+      },
+    )
   }
 
   return (

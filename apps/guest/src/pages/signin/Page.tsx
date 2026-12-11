@@ -6,9 +6,11 @@ import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 import { ApiError } from '../../shared/api/api-client'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n/i18n-context'
+import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { useSession } from '../../shared/session/session-context'
 import { LookControls } from '../../shared/theme/theme-toggle'
 
+import { InviteBanner } from './invite-banner'
 import { SocialSection } from './SocialSection'
 
 /**
@@ -116,6 +118,7 @@ export function Page(): ReactElement {
   return (
     <div className="signin">
       <div className="signin__top">
+        <LanguageSwitch />
         <LookControls />
       </div>
 
@@ -143,6 +146,8 @@ export function Page(): ReactElement {
           ))}
         </span>
       </div>
+
+      <InviteBanner />
 
       <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
         <h1 className="signin__title">{t('signin.title')}</h1>

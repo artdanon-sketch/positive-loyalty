@@ -1,8 +1,7 @@
 import type { GuestWallet } from '@positive/contracts'
 import type { ReactElement } from 'react'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 
 interface PointsSummaryProps {
   wallet: GuestWallet
@@ -18,6 +17,7 @@ interface PointsSummaryProps {
  */
 export function PointsSummary({ wallet }: PointsSummaryProps): ReactElement {
   const t = useT()
+  const format = useFormat()
   const { memberships } = wallet
 
   return (
@@ -29,7 +29,7 @@ export function PointsSummary({ wallet }: PointsSummaryProps): ReactElement {
             {memberships.map((membership) => (
               <li className="card__pointsVenue" key={membership.tenantId}>
                 <span className="card__pointsVenueName">{membership.brandName}</span>
-                <b className="card__pointsVenueValue">{formatBaht(membership.points)}</b>
+                <b className="card__pointsVenueValue">{format.baht(membership.points)}</b>
               </li>
             ))}
           </ul>
@@ -37,7 +37,7 @@ export function PointsSummary({ wallet }: PointsSummaryProps): ReactElement {
         </>
       ) : (
         <>
-          <b className="card__pointsValue">{formatBaht(wallet.totalPoints)}</b>
+          <b className="card__pointsValue">{format.baht(wallet.totalPoints)}</b>
           <span className="card__pointsHint">
             {memberships.length > 0
               ? `${t('card.points.venues')} ${memberships.length}`

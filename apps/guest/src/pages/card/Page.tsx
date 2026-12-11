@@ -5,6 +5,7 @@ import { useT } from '../../shared/i18n/i18n-context'
 import { useSession } from '../../shared/session/session-context'
 import { LookControls } from '../../shared/theme/theme-toggle'
 import { BirthdayPrompt } from './components/birthday-prompt'
+import { CardLanguage } from './components/card-language'
 import { CardCode } from './components/card-code'
 import { CardEmpty } from './components/card-empty'
 import { CardError } from './components/card-error'
@@ -44,6 +45,8 @@ export function Page(): ReactElement {
   const session = useSession()
   const wallet = useWallet()
   const qr = useQrToken()
+  // Кнопка «Пригласить» — только там, где приглашение что-то принесёт (решает сервер).
+  const invitable = wallet.data?.memberships.filter((m) => m.inviteReward !== null) ?? []
 
   return (
     <main className="card">
@@ -53,6 +56,7 @@ export function Page(): ReactElement {
           <span className="card__brandName">{t('card.brand')}</span>
         </div>
         <div className="card__headSide">
+          <CardLanguage />
           <LookControls />
           <button className="card__signout" type="button" onClick={session.signOut}>
             {t('card.signOut')}
@@ -94,6 +98,20 @@ export function Page(): ReactElement {
               Это то, ради чего гость открыл приложение у стойки: баллы он
               смотрит дома, а подарок предъявляет здесь и сейчас. */}
           {wallet.data.vouchers.length > 0 ? <VoucherList vouchers={wallet.data.vouchers} /> : null}
+
+          {/* «Пригласить друга» — сразу под подарками, а не в самом низу карты
+              (круг 3, В1): тестер нашёл кнопку на 1 630-м пикселе из 1 800. */}
+          {invitable.length > 0 ? (
+            <section className="card__invite" aria-label={t('invite.open')}>
+              {invitable.map((membership) => (
+                <VenueInvite
+                  key={membership.tenantId}
+                  membership={membership}
+                  showVenue={invitable.length > 1}
+                />
+              ))}
+            </section>
+          ) : null}
 
           {/* День рождения — после подарков: вопрос задаётся один раз и не должен
               отодвигать код для кассы. Без заведений спрашивать не о чем. */}
@@ -143,7 +161,6 @@ export function Page(): ReactElement {
                         <span className="venue__badge">{t('card.venues.control')}</span>
                       ) : null}
                     </div>
-                    <VenueInvite membership={membership} />
                     <VenueBotInviteButton tenantId={membership.tenantId} />
                   </li>
                 ))}
