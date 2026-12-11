@@ -165,15 +165,26 @@ const loadOfferCandidates = async (
  * Целочисленно (BigInt: сатанги × баллы не влезают в 2^53), к ближайшему,
  * не больше начисленного.
  */
-/** Происхождение записи, сделанной кассиром или сервером кассы. */
 /** Нарушение UNIQUE — Prisma или драйвер, как ловит его `StaffService`. */
 const isUniqueViolation = (error: unknown): boolean => {
   const record = error as { code?: string; cause?: { code?: string } } | null
   return record?.code === 'P2002' || record?.code === '23505' || record?.cause?.code === '23505'
 }
 
-const staffOrigin = (actorId: string | null) => ({
-  source: 'STAFF_MANUAL' as const,
+/**
+ * Происхождение записи, сделанной кассиром или сервером кассы.
+ *
+ * Сервер кассы POSitive (`POS_LINK`) присылает пробитый чек — это `POS_SYNC`, а не
+ * ручной ввод. Пока все чеки POSitive писались как `STAFF_MANUAL`, обзор владельца
+ * советовал «вводится руками: 100 %» и посылал искать мошенничество, которого нет
+ * (круг 1, В4). `STAFF_MANUAL` остаётся у кассы самой лояльности (`/pos`): там
+ * сумму действительно вбивают руками.
+ */
+const cashOrigin = (actorId: string | null) => ({
+  source:
+    TenantContext.getOrThrow().role === 'POS_LINK'
+      ? ('POS_SYNC' as const)
+      : ('STAFF_MANUAL' as const),
   actorType: 'STAFF' as const,
   ...(actorId === null ? {} : { actorId }),
 })
@@ -736,9 +747,7 @@ export class PosService {
 
     const scope = { tenantId }
     const origin = {
-      source: 'STAFF_MANUAL' as const,
-      actorType: 'STAFF' as const,
-      ...(actorId === null ? {} : { actorId }),
+      ...cashOrigin(actorId),
       ...(preview.locationId === null ? {} : { locationId: preview.locationId }),
     }
 
@@ -933,7 +942,7 @@ export class PosService {
     }
 
     const scope = { tenantId }
-    const origin = staffOrigin(actorId)
+    const origin = cashOrigin(actorId)
 
     await this.voidCheckGrants(tenantId, anchor.refId)
 
@@ -1061,7 +1070,7 @@ export class PosService {
           idempotencyKey: step.key,
           refId: receiptId,
           ...(step.basisAmount === undefined ? {} : { basisAmount: step.basisAmount }),
-          ...staffOrigin(actorId),
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
@@ -1317,9 +1326,7 @@ export class PosService {
           idempotencyKey: rewardKey(tenantId, input.redemptionId),
           refType: 'catalog_item',
           refId: input.itemId,
-          source: 'STAFF_MANUAL',
-          actorType: 'STAFF',
-          actorId: actorId ?? undefined,
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
@@ -1437,7 +1444,7 @@ export class PosService {
           entryId: entry.id,
           idempotencyKey: `pos:void:${key}`,
           reason: 'RECEIPT_VOIDED',
-          ...staffOrigin(actorId),
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
