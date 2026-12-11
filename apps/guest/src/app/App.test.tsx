@@ -243,6 +243,48 @@ describe('Гостевое приложение', () => {
     expect((await screen.findAllByText('487,50 ฿')).length).toBeGreaterThan(0)
   })
 
+  it('баллы пришли — «За баллы» перечитывается вместе с ними (круг 2, В1)', async () => {
+    const [kata] = WALLET_RESPONSE.memberships
+    let total = 2_500
+    const coffee = (affordable: boolean) =>
+      json({
+        items: [
+          {
+            id: '9b6f1c1e-2a54-4c8e-9a51-0d2f6c1b7a10',
+            tenantId: kata?.tenantId,
+            venue: 'Kata Beach Kitchen',
+            name: 'Кофе',
+            description: '',
+            pointsPrice: 12_000,
+            imageUrl: null,
+            affordable,
+          },
+        ],
+      })
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({ ...WALLET_RESPONSE, totalPoints: total, memberships: [{ ...kata, points: total }] }),
+      '/v1/guest/catalog': () => coffee(total >= 12_000),
+    })
+    render(<App />)
+
+    await signIn()
+    expect(await screen.findByText(t('rewards.notEnough'), { exact: false })).toBeInTheDocument()
+
+    // Чек оплачен — баллов стало хватать, гость вернулся на карту.
+    total = 16_750
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 60_000)
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect((await screen.findAllByText('167,50 ฿')).length).toBeGreaterThan(0)
+    await waitFor(() => {
+      expect(screen.queryByText(t('rewards.notEnough'), { exact: false })).not.toBeInTheDocument()
+    })
+  })
+
   it('под QR — шесть цифр для кассы без сканера (круг 1, Б2)', async () => {
     stubApi({
       '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),

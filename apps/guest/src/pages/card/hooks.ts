@@ -58,6 +58,7 @@ export const NEWS_QUERY_KEY = ['guest', 'news'] as const
 export const MESSAGES_QUERY_KEY = ['guest', 'messages'] as const
 export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
+export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
 
 /**
  * Как часто открытая карта перечитывает баллы. Гость у стойки ждёт баллы за
@@ -75,8 +76,9 @@ const CARD_CODE_REFRESH_MS = 60_000
  *
  * СВЕЖЕСТЬ (круг 1, В2). Раньше кошелёк читался один раз: после покупки карта
  * показывала старый баланс, пока гость не перезайдёт. Теперь — опрос, пока карта
- * на экране, и сразу при возврате на вкладку. Изменился баланс — перечитывается
- * и история: иначе цифра и строки под ней расходятся.
+ * на экране, и сразу при возврате на вкладку. Изменился баланс — перечитываются
+ * история и «За баллы» (круг 2, В1): иначе цифра и строки под ней расходятся, а
+ * награда висит «пока не хватает» при уже хватающем балансе.
  */
 export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const { authGet, session } = useSession()
@@ -98,6 +100,7 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
   useEffect(() => {
     if (seen.current !== undefined && total !== undefined && seen.current !== total) {
       void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
     }
     seen.current = total
   }, [total, queryClient])
@@ -324,7 +327,7 @@ export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
-    queryKey: ['guest', 'catalog'],
+    queryKey: CATALOG_QUERY_KEY,
     queryFn: () => fetchGuestCatalog(authGet),
     enabled: session !== null,
   })
