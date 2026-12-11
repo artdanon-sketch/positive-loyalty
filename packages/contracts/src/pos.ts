@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { GuestCardCode } from './guest.js'
+import { GuestCardCode, normalizeGuestPhone } from './guest.js'
 import { ReversalReason } from './ledger.js'
 import { PosCashier } from './pos-cashier.js'
 import { AppliedOffer, IssuedGrant, SkippedOffer } from './offer-rules.js'
@@ -91,8 +91,10 @@ export const cardCodeFromPhone = (phone: string): string | null =>
 export const PosGuestQuery = z
   .object({
     token: z.string().min(8).max(512).optional(),
+    // Тот же разбор номера, что у входа гостя: «+66 0812…» — это +66812….
     phone: z
       .string()
+      .transform(normalizeGuestPhone)
       .refine(
         (value) => /^\+[1-9]\d{7,14}$/.test(value) || cardCodeFromPhone(value) !== null,
         'Телефон в формате E.164, например +66812345678, или код карты',

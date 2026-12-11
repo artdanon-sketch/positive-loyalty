@@ -48,7 +48,7 @@ describe('GuestCardCodeService', () => {
     expect(codes.resolve(OTHER, code, 1_000).kind).toBe('found')
   })
 
-  it('общий потолок: перебор с многих заведений упирается в 200 промахов на весь API', () => {
+  it('общий потолок: перебор с многих заведений упирается в 200 промахов на весь API, честную кассу не запирает', () => {
     const codes = new GuestCardCodeService()
     const code = codes.issue(GUEST, 300, 0)
     const wrong = code === '100000' ? '100001' : '100000'
@@ -56,8 +56,9 @@ describe('GuestCardCodeService', () => {
     for (let miss = 0; miss < 200; miss += 1) {
       codes.resolve(`tenant-${String(miss % 10)}`, wrong, 1_000)
     }
-    expect(codes.resolve('fresh-tenant', code, 1_000).kind).toBe('limited')
-    // Через десять минут окно отпускает.
-    expect(codes.resolve('fresh-tenant', code, 1_000 + 10 * 60_000 + 1).kind).toBe('missing')
+    // Перебирающие заведения упёрлись в общий потолок…
+    expect(codes.resolve('tenant-1', code, 1_000).kind).toBe('limited')
+    // …а касса, у которой первый же ввод верный, чужим перебором не заперта.
+    expect(codes.resolve('fresh-tenant', code, 1_000).kind).toBe('found')
   })
 })

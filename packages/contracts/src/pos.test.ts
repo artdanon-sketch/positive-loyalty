@@ -51,3 +51,12 @@ describe('Поиск гостя на кассе: код карты', () => {
     expect(PosGuestQuery.safeParse({ code: '482173', phone: '+66910000901' }).success).toBe(false)
   })
 })
+
+describe('Поиск гостя на кассе: телефон с нулём после +66', () => {
+  it('нормализуется так же, как при входе гостя', () => {
+    const parsed = PosGuestQuery.parse({ phone: '+660910000951' })
+    expect(parsed.phone).toBe('+66910000951')
+    // Код карты разбором номера не задевается.
+    expect(PosGuestQuery.parse({ phone: '+482173' }).phone).toBe('+482173')
+  })
+})

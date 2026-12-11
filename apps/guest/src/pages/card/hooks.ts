@@ -126,8 +126,8 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
 }
 
 /**
- * Шесть цифр под QR. Отдельный запрос, а не поле токена (см. `GuestCardCodeResult`);
- * перечитывается так же, как QR, и сервер всё это время отдаёт тот же код.
+ * Шесть цифр под QR — только после кнопки «Показать код». Отдельный запрос, а не поле
+ * токена (см. `GuestCardCodeResult`).
  */
 export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResult, Error> {
   const { authGet, session } = useSession()

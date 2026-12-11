@@ -139,14 +139,22 @@ export function saveProfile(authPut: AuthPut, input: UpdateGuestProfileInput): P
  * Тянуть всю историю разом значит заставить телефон у стойки ждать ради строк,
  * до которых гость обычно не доходит.
  */
+/** API ответил, что `detail` не знает, — дальше не спрашиваем до перезагрузки. */
+let historyDetailUnsupported = false
+
 export async function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
   const path = `/guest/history?offset=${String(offset)}`
+  if (historyDetailUnsupported) {
+    return authGet(path, GuestHistory)
+  }
   try {
     return await authGet(`${path}&detail=1`, GuestHistory)
   } catch (error) {
     // API старше фронта (выложили не по порядку или откатили) не знает `detail`
-    // и отвечает 400 — тогда история по-старому, с подписями по типу записи.
-    if (error instanceof ApiError && error.status === 400) {
+    // и отбивает строгой схемой — тогда история по-старому, с подписями по типу.
+    // Убрать, когда API без `detail` не останется нигде.
+    if (error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_FAILED') {
+      historyDetailUnsupported = true
       return authGet(path, GuestHistory)
     }
     throw error

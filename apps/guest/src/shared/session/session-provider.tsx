@@ -100,11 +100,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     return next
   }, [])
 
-  const dropSession = useCallback(() => {
-    writeStoredRefresh(null)
+  /** Забыть сессию в памяти; refresh в хранилище остаётся. */
+  const clearSession = useCallback(() => {
     sessionRef.current = null
     setSession(null)
   }, [])
+
+  const dropSession = useCallback(() => {
+    writeStoredRefresh(null)
+    clearSession()
+  }, [clearSession])
 
   const refreshSession = useCallback((): Promise<GuestSession | null> => {
     const running = refreshInFlight.current
@@ -133,13 +138,12 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
           return applyTokens(tokens)
         })
       } catch (error) {
+        // Сеть: токен сохраняем, экран покажет вход, но следующее открытие
+        // карты (или «обновить») войдёт без кода.
         if (isRejected(error)) {
           dropSession()
         } else {
-          // Сеть: токен сохраняем, экран покажет вход, но следующее открытие
-          // карты (или «обновить») войдёт без кода.
-          sessionRef.current = null
-          setSession(null)
+          clearSession()
         }
         return null
       } finally {
@@ -149,7 +153,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
     refreshInFlight.current = attempt
     return attempt
-  }, [applyTokens, dropSession])
+  }, [applyTokens, clearSession, dropSession])
 
   useEffect(() => {
     void refreshSession().finally(() => {

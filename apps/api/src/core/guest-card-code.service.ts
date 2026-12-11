@@ -26,8 +26,10 @@ import { Injectable } from '@nestjs/common'
  *     ни повторно, ни в соседнем заведении;
  *   • код живёт не дольше `MAX_LIFETIME_MS` с выдачи, сколько карту ни держи открытой;
  *   • промахи ограничены и на заведение, и на весь API — перебор с нескольких
- *     заведений упирается в общий потолок. Удачные находки пишутся в AuditLog
- *     (это делает `PosService`).
+ *     заведений упирается в общий потолок. Общий потолок отказывает только
+ *     заведениям, которые сами уже промахивались: чужой перебор не запирает
+ *     кассу, у которой первый же ввод верный. Удачные находки пишутся в
+ *     AuditLog (это делает `PosService`).
  */
 
 /** Сколько неудачных вводов кода заведению прощается за окно. */
@@ -37,9 +39,6 @@ const GLOBAL_MISS_LIMIT = 200
 const MISS_WINDOW_MS = 10 * 60_000
 /** Сколько живёт один код с момента выдачи, даже если карта открыта дольше. */
 export const CARD_CODE_MAX_LIFETIME_MS = 10 * 60_000
-
-/** Ключ общего счётчика промахов — не совпадает ни с одним tenantId (uuid). */
-const GLOBAL = '*'
 
 interface LiveCode {
   readonly guestId: string
@@ -56,7 +55,10 @@ export type CardCodeLookup =
 export class GuestCardCodeService {
   private readonly byCode = new Map<string, LiveCode>()
   private readonly byGuest = new Map<string, string>()
+  /** Промахи по заведениям. */
   private readonly misses = new Map<string, number[]>()
+  /** Промахи на весь API. */
+  private globalMisses: number[] = []
 
   /**
    * Код гостя на `ttlSeconds` вперёд. Пока карта открыта, код ТОТ ЖЕ — продлевается
@@ -66,11 +68,13 @@ export class GuestCardCodeService {
   issue(guestId: string, ttlSeconds: number, now = Date.now()): string {
     this.sweep(now)
 
+    const expiry = (issuedAt: number): number =>
+      Math.min(now + ttlSeconds * 1_000, issuedAt + CARD_CODE_MAX_LIFETIME_MS)
     const current = this.byGuest.get(guestId)
     const live = current === undefined ? undefined : this.byCode.get(current)
 
     if (live !== undefined && current !== undefined) {
-      live.expiresAt = Math.min(now + ttlSeconds * 1_000, live.issuedAt + CARD_CODE_MAX_LIFETIME_MS)
+      live.expiresAt = expiry(live.issuedAt)
       return current
     }
 
@@ -81,11 +85,7 @@ export class GuestCardCodeService {
       code = String(randomInt(100_000, 1_000_000))
     } while (this.byCode.has(code))
 
-    this.byCode.set(code, {
-      guestId,
-      issuedAt: now,
-      expiresAt: Math.min(now + ttlSeconds * 1_000, now + CARD_CODE_MAX_LIFETIME_MS),
-    })
+    this.byCode.set(code, { guestId, issuedAt: now, expiresAt: expiry(now) })
     this.byGuest.set(guestId, code)
     return code
   }
@@ -95,9 +95,11 @@ export class GuestCardCodeService {
    * Промахи считаются на заведение и на весь API.
    */
   resolve(tenantId: string, code: string, now = Date.now()): CardCodeLookup {
-    const tenantMisses = this.recentMisses(tenantId, now)
-    const globalMisses = this.recentMisses(GLOBAL, now)
-    if (tenantMisses.length >= TENANT_MISS_LIMIT || globalMisses.length >= GLOBAL_MISS_LIMIT) {
+    const cutoff = now - MISS_WINDOW_MS
+    const tenantMisses = (this.misses.get(tenantId) ?? []).filter((at) => at > cutoff)
+    this.globalMisses = this.globalMisses.filter((at) => at > cutoff)
+    const globalBlocks = tenantMisses.length > 0 && this.globalMisses.length >= GLOBAL_MISS_LIMIT
+    if (tenantMisses.length >= TENANT_MISS_LIMIT || globalBlocks) {
       return { kind: 'limited' }
     }
 
@@ -108,13 +110,10 @@ export class GuestCardCodeService {
       return { kind: 'found', guestId: live.guestId }
     }
 
-    this.misses.set(tenantId, [...tenantMisses, now])
-    this.misses.set(GLOBAL, [...globalMisses, now])
+    tenantMisses.push(now)
+    this.misses.set(tenantId, tenantMisses)
+    this.globalMisses.push(now)
     return { kind: 'missing' }
-  }
-
-  private recentMisses(key: string, now: number): number[] {
-    return (this.misses.get(key) ?? []).filter((at) => at > now - MISS_WINDOW_MS)
   }
 
   private sweep(now: number): void {
@@ -124,8 +123,9 @@ export class GuestCardCodeService {
         this.byGuest.delete(live.guestId)
       }
     }
+    // Отметки идут по времени: устарела последняя — устарели все.
     for (const [key, times] of this.misses) {
-      if (times.every((at) => at <= now - MISS_WINDOW_MS)) this.misses.delete(key)
+      if ((times.at(-1) ?? 0) <= now - MISS_WINDOW_MS) this.misses.delete(key)
     }
   }
 }
