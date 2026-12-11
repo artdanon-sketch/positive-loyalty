@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { GuestLocale } from './guest-profile.js'
+
 /**
  * Гостевой контур: вход по коду и кошелёк.
  * docs/02, разделы 1.1–1.2 и 2.1.
@@ -52,9 +54,42 @@ export type TelegramMiniAppInput = z.infer<typeof TelegramMiniAppInput>
 export const OtpChannel = z.enum(['DEV', 'SMS', 'TELEGRAM', 'LINE'])
 export type OtpChannel = z.infer<typeof OtpChannel>
 
+/**
+ * Телефон гостя к виду E.164 до проверки. Поле входа начинается с «+66», и местный
+ * номер набирают с нулём: «+66 0812345678» заводил гостя `+660812345678`, которого
+ * касса по номеру не находит никогда (круг 1). Ноль после кода страны в E.164 не
+ * бывает. Правило здесь, а не в одном клиенте, — его соблюдают все приложения,
+ * включая старые сборки.
+ */
+export const normalizeGuestPhone = (raw: string): string => {
+  const compact = raw.replace(/[\s()-]/g, '')
+
+  if (compact.startsWith('+660')) {
+    return `+66${compact.slice(4)}`
+  }
+
+  // Круг 2, В6: «0910000922» без «+66» — тайский номер, как его пишут на визитке.
+  // Только тайские формы (ревью круга 2, Ж3): мобильные 06/08/09 и десять цифр,
+  // городские 02–07 и девять. «0412 345 678» австралийца остаётся как есть и не
+  // проходит проверку — человек допишет код своей страны. «06 12 34 56 78»
+  // француза от тайского мобильного 06 не отличить; поэтому карта перед вводом кода
+  // показывает, на какой номер он ушёл (`signin.sentTo`).
+  if (/^0[689]\d{8}$|^0[2-7]\d{7}$/.test(compact)) {
+    return `+66${compact.slice(1)}`
+  }
+
+  return compact
+}
+
+/** Телефон после нормализации — E.164. Тем же правилом проверяют клиенты до отправки. */
+export const GUEST_PHONE_E164 = /^\+[1-9]\d{7,14}$/
+
 export const OtpRequestInput = z
   .object({
-    phone: z.string().regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678'),
+    phone: z
+      .string()
+      .transform(normalizeGuestPhone)
+      .pipe(z.string().regex(GUEST_PHONE_E164, 'Телефон в формате E.164, например +66812345678')),
     channel: OtpChannel.default('DEV'),
   })
   .strict()
@@ -85,6 +120,12 @@ export const OtpVerifyInput = z
   .object({
     requestId: z.uuid(),
     code: z.string().regex(/^\d{6}$/, 'Код — шесть цифр'),
+    /**
+     * Язык, на котором гость видел экран входа (круг 3, Б1). Ставится НОВОМУ
+     * гостю — иначе таец получал бы сообщения заведений по-русски, языком базы
+     * по умолчанию. Существующему гостю не меняется: свой язык он выбрал сам.
+     */
+    locale: GuestLocale.optional(),
   })
   .strict()
 
@@ -235,6 +276,14 @@ export const GuestMe = GuestProfile.extend({
 
 export type GuestMe = z.infer<typeof GuestMe>
 
+/**
+ * Код карты гостя: шесть цифр под QR — для кассы без 2D-сканера.
+ * Без ведущего нуля: касса POSitive читает «0…» как тайский номер (+66…).
+ */
+export const GuestCardCode = z.string().regex(/^[1-9]\d{5}$/, 'Код карты — шесть цифр')
+
+export type GuestCardCode = z.infer<typeof GuestCardCode>
+
 /** Токен для показа на кассе. */
 export const GuestQrToken = z
   .object({
@@ -244,6 +293,22 @@ export const GuestQrToken = z
   .strict()
 
 export type GuestQrToken = z.infer<typeof GuestQrToken>
+
+/**
+ * Шесть цифр под QR: кассир вводит их руками, если сканера нет. Живёт как токен.
+ *
+ * ОТДЕЛЬНЫЙ ОТВЕТ, А НЕ ПОЛЕ В GuestQrToken. Ответы гостевого API клиент разбирает
+ * строгой схемой, а приложение для Android везёт веб-часть внутри себя: новое поле
+ * в старом ответе уронило бы QR у всех, кто не обновил приложение.
+ */
+export const GuestCardCodeResult = z
+  .object({
+    code: GuestCardCode,
+    expiresIn: z.number().int().positive(),
+  })
+  .strict()
+
+export type GuestCardCodeResult = z.infer<typeof GuestCardCodeResult>
 
 /**
  * Вход через Telegram. docs/02, раздел 1 — третий способ рядом с кодом и Google.

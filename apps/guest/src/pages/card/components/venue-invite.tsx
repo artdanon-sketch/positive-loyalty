@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
-import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { useReferral } from '../hooks'
 
 /**
@@ -19,34 +18,27 @@ import { useReferral } from '../hooks'
 /** Подписи процента по кругам: друг, его друзья, третий круг. */
 const LEVEL_KEYS = ['invite.level.1', 'invite.level.2', 'invite.level.3'] as const
 
-/** Проценты — как деньги: локаль одна, чтобы «0,5 %» не прыгало от языка. */
-const PERCENT = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
-
 const inviteLink = (tenantId: string, code: string): string =>
   `${window.location.origin}/?venue=${encodeURIComponent(tenantId)}&ref=${encodeURIComponent(code)}`
 
-export function VenueInvite({ membership }: { membership: WalletMembership }): ReactElement | null {
+/**
+ * Раскрытое приглашение: ссылка, код, условия и счётчики. Открывается плиткой
+ * «Заработано на друзьях» под картой заведения (вид A+C); закрывается «Скрыть».
+ */
+export function VenueInvite({
+  membership,
+  onClose,
+}: {
+  membership: WalletMembership
+  onClose: () => void
+}): ReactElement | null {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const format = useFormat()
   const [copied, setCopied] = useState(false)
-  const referral = useReferral(membership.tenantId, open)
+  const referral = useReferral(membership.tenantId, true)
 
   if (membership.inviteReward === null) {
     return null
-  }
-
-  if (!open) {
-    return (
-      <button
-        className="venue__inviteOpen"
-        type="button"
-        onClick={() => {
-          setOpen(true)
-        }}
-      >
-        {t('invite.open')}
-      </button>
-    )
   }
 
   const ready =
@@ -85,7 +77,7 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
   const inputId = `invite-link-${membership.tenantId}`
 
   return (
-    <div className="venue__invite">
+    <div className="venue__invite" id={`invite-${membership.tenantId}`}>
       {referral.isPending ? (
         <p className="venue__inviteHint" role="status">
           {t('invite.loading')}
@@ -109,14 +101,14 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
         <>
           {ready.reward > 0 ? (
             <p className="venue__inviteHint">
-              {t('invite.reward').replace('{amount}', formatBaht(ready.reward))}
+              {t('invite.reward').replace('{amount}', format.points(ready.reward))}
             </p>
           ) : null}
           {/* Процент с покупок друзей — по кругам; нулевой круг не упоминаем. */}
           {ready.levels.map((pct, index) =>
             pct > 0 ? (
               <p className="venue__inviteHint" key={LEVEL_KEYS[index] ?? index}>
-                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', PERCENT.format(pct))}
+                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', format.percent(pct))}
               </p>
             ) : null,
           )}
@@ -158,15 +150,15 @@ export function VenueInvite({ membership }: { membership: WalletMembership }): R
                   .replace('{limit}', String(ready.limit))
               : t('invite.statsInvited').replace('{invited}', String(ready.invited))}
           </p>
+          {/* Итог — суммой журнала: разовые награды плюс проценты, минус отменённое (круг 3, В1). */}
+          {ready.earned === undefined ? null : (
+            <p className="venue__inviteHint venue__inviteEarned">
+              {t('invite.earned').replace('{amount}', format.points(ready.earned))}
+            </p>
+          )}
         </>
       )}
-      <button
-        className="venue__inviteLink"
-        type="button"
-        onClick={() => {
-          setOpen(false)
-        }}
-      >
+      <button className="venue__inviteLink" type="button" onClick={onClose}>
         {t('invite.close')}
       </button>
     </div>

@@ -1,11 +1,19 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import type { GuestMe, GuestQrToken, GuestWallet, WalletVoucher } from '@positive/contracts'
-import { offerHowTo, offerTitle, ProgramConfig } from '@positive/contracts'
+import type {
+  GuestCardCodeResult,
+  GuestMe,
+  GuestQrToken,
+  GuestWallet,
+  WalletVoucher,
+} from '@positive/contracts'
+import { offerHowTo, offerTitle, ProgramConfig, voucherSteps } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { maskPhone } from '../common/pii/mask-phone'
 import { signGuestQrToken } from '../common/tenant/access-token'
 import { BirthdayService } from '../core/birthday.service'
+import { GuestCardCodeService } from '../core/guest-card-code.service'
+import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
@@ -36,6 +44,7 @@ export class GuestService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly birthdays: BirthdayService,
+    private readonly cardCodes: GuestCardCodeService,
   ) {}
 
   async me(): Promise<GuestMe> {
@@ -280,6 +289,7 @@ export class GuestService {
           offerId: true,
           tenantId: true,
           code: true,
+          nonce: true,
           expiresAt: true,
           offer: { select: { i18n: true } },
           tenant: { select: { brandName: true } },
@@ -289,6 +299,13 @@ export class GuestService {
 
       return { rows: grants, locale: guest?.locale ?? 'ru' }
     })
+
+    // Касса POSitive промокоды лояльности не гасит — гостю говорим, кому показать
+    // код (voucherSteps). Кроме кодов, которые касса выдала сама: их она гасит.
+    const posLinked = await posLinkedTenants(
+      this.prisma,
+      rows.map((row) => row.tenantId),
+    )
 
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
@@ -301,7 +318,11 @@ export class GuestService {
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       expiresInDays: daysUntil(row.expiresAt, now),
-      howTo: [...offerHowTo(row.offer.i18n, locale)],
+      howTo: voucherSteps(
+        offerHowTo(row.offer.i18n, locale),
+        locale,
+        tillRedeemsCode(posLinked, row.tenantId, row.nonce),
+      ),
     }))
   }
 
@@ -312,6 +333,14 @@ export class GuestService {
 
     return {
       token: signGuestQrToken({ guestId }, getEnv().accessTokenSecret, QR_TTL_SECONDS),
+      expiresIn: QR_TTL_SECONDS,
+    }
+  }
+
+  /** Код карты на срок QR; пока карта открыта и спрашивает, код тот же. */
+  cardCode(): GuestCardCodeResult {
+    return {
+      code: this.cardCodes.issue(currentGuestId(), QR_TTL_SECONDS),
       expiresIn: QR_TTL_SECONDS,
     }
   }

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../../src/app.module'
 import { signGuestToken } from '../../src/common/tenant/access-token'
 import { LedgerService } from '../../src/core/ledger.service'
+import { welcomeKey } from '../../src/core/membership-rules.service'
 import { PrismaService } from '../../src/core/prisma.service'
 
 import {
@@ -229,5 +230,84 @@ describe('История гостя', () => {
     ).body as HistoryBody
 
     expect(body.items.map((item) => item.points)).toEqual([22, 11])
+  })
+})
+
+describe('Подписи по смыслу (круг 1, В6)', () => {
+  it('detail=1: приветственные, подарок за баллы с названием, правка — разные kind', async () => {
+    const own = await createMembershipFixture(prisma)
+    const ownToken = signGuestToken({ guestId: own.guestId }, SECRET)
+    const item = await prisma.catalogItem.create({
+      data: { tenantId: own.tenantId, name: 'Кофе', pointsPrice: 300 },
+    })
+    const system = { source: 'SYSTEM' as const, actorType: 'SYSTEM' as const }
+
+    await ledger.grant(
+      {
+        membershipId: own.membershipId,
+        amount: 500,
+        idempotencyKey: welcomeKey(own.membershipId),
+        ...system,
+      },
+      own.scope,
+    )
+    await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 300,
+        idempotencyKey: idempotencyKey('history-gift'),
+        refType: 'catalog_item',
+        refId: item.id,
+        source: 'STAFF_MANUAL',
+        actorType: 'STAFF',
+      },
+      own.scope,
+    )
+
+    // Сорвавшаяся оплата баллами: списание и его отмена — «баллы вернулись», не возврат.
+    const paid = await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 100,
+        idempotencyKey: idempotencyKey('history-pay'),
+        refType: 'receipt',
+        refId: 'r-failed',
+        source: 'POS_SYNC',
+        actorType: 'STAFF',
+      },
+      own.scope,
+    )
+    await ledger.reverse(
+      {
+        entryId: paid.entry.id,
+        idempotencyKey: idempotencyKey('history-pay-void'),
+        reason: 'RECEIPT_VOIDED',
+        source: 'POS_SYNC',
+        actorType: 'STAFF',
+      },
+      own.scope,
+    )
+
+    const response = await request(server())
+      .get('/v1/guest/history?detail=1')
+      .set('Authorization', `Bearer ${ownToken}`)
+      .expect(200)
+    const items = (response.body as { items: Array<{ kind: string; note: string | null }> }).items
+
+    expect(items.map(({ kind, note }) => ({ kind, note }))).toEqual([
+      { kind: 'POINTS_RETURNED', note: null },
+      { kind: 'POINTS_PAYMENT', note: null },
+      { kind: 'GIFT_FOR_POINTS', note: 'Кофе' },
+      { kind: 'WELCOME', note: null },
+    ])
+
+    // Без detail — ответ прежнего вида: старые сборки приложения разбирают его строго.
+    const plain = await request(server())
+      .get('/v1/guest/history')
+      .set('Authorization', `Bearer ${ownToken}`)
+      .expect(200)
+    const first = (plain.body as { items: Array<Record<string, unknown>> }).items[0]
+    expect(first).not.toHaveProperty('kind')
+    expect(first).not.toHaveProperty('note')
   })
 })

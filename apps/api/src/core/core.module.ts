@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common'
 
 import { AuditService } from './audit.service'
 import { BirthdayService } from './birthday.service'
+import { GuestCardCodeService } from './guest-card-code.service'
 import { LedgerEventsService } from './ledger-events.service'
 import { StaffRewardsService } from './staff-rewards.service'
 import { StaffRewardsSweeper } from './staff-rewards.sweeper'
@@ -51,6 +52,7 @@ import { ReferralSharesService } from './referral-shares.service'
     MembershipRulesService,
     ReferralSharesService,
     BirthdayService,
+    GuestCardCodeService,
   ],
   exports: [
     PrismaService,
@@ -63,6 +65,7 @@ import { ReferralSharesService } from './referral-shares.service'
     MembershipRulesService,
     ReferralSharesService,
     BirthdayService,
+    GuestCardCodeService,
   ],
 })
 export class CoreModule {}

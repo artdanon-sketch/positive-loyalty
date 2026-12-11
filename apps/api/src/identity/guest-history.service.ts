@@ -1,10 +1,17 @@
 import { Injectable } from '@nestjs/common'
-import type { GuestHistory, GuestHistoryQuery, LedgerType } from '@positive/contracts'
+import type {
+  GuestHistory,
+  GuestHistoryKind,
+  GuestHistoryQuery,
+  LedgerRefType,
+  LedgerType,
+} from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 
 import { currentGuestId } from './current-guest'
+import { kindOf } from './history-kind'
 
 /**
  * История операций гостя. docs/02, раздел 2.11.
@@ -29,7 +36,27 @@ interface HistoryRow {
   basisAmount: number | null
   at: Date
   venue: string
+  refType: LedgerRefType | null
+  idempotencyKey: string
+  reversedType: LedgerType | null
+  reversedRefType: LedgerRefType | null
+  reversedKey: string | null
+  /** Название подарка за баллы. Снятый с витрины политика не покажет — тогда null. */
+  itemName: string | null
 }
+
+/** Строка истории → смысл записи: отменённая запись пришла тем же запросом. */
+const kindOfRow = (row: HistoryRow): GuestHistoryKind =>
+  kindOf(
+    row,
+    row.reversedType === null
+      ? null
+      : {
+          type: row.reversedType,
+          refType: row.reversedRefType,
+          idempotencyKey: row.reversedKey ?? '',
+        },
+  )
 
 @Injectable()
 export class GuestHistoryService {
@@ -56,9 +83,17 @@ export class GuestHistoryService {
           l."balanceAfter",
           l."basisAmount",
           coalesce(l."occurredAt", l."createdAt") AS at,
-          t."brandName"                         AS venue
+          t."brandName"                         AS venue,
+          l."refType",
+          l."idempotencyKey",
+          c.name                                AS "itemName",
+          o.type::text                          AS "reversedType",
+          o."refType"                           AS "reversedRefType",
+          o."idempotencyKey"                    AS "reversedKey"
         FROM "LedgerEntry" l
         JOIN "Tenant" t ON t.id = l."tenantId"
+        LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
+        LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
         WHERE l."guestId" = ${guestId} ${byTenant}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
         OFFSET ${query.offset}
@@ -78,6 +113,7 @@ export class GuestHistoryService {
         points: row.amount,
         basisAmount: row.basisAmount,
         balanceAfter: row.balanceAfter,
+        ...(query.detail === undefined ? {} : { kind: kindOfRow(row), note: row.itemName }),
       })),
       hasMore: rows.length > query.limit,
     }

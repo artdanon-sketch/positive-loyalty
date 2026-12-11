@@ -124,6 +124,16 @@
   --cyan: #e07bff;
   --grad: linear-gradient(135deg, #7c3aed, #c026d3);
   --on-grad: #ffffff;
+
+  /* Поверхности вида A+C (12.12.2026): тёмная — сливовая. */
+  --bg: #1c1530;
+  --surf: #2a2145;
+  --surf-2: #322852;
+  --surf-3: #3a2f5c;
+  --line: #3a2f5c;
+  --line-2: #4a3d70;
+  --tx-2: #c4bbdf;
+  --tx-3: #9389b6;
 }
 
 [data-theme='light'][data-skin='violet'] {
@@ -136,11 +146,111 @@
   --cyan: #ffbf5c;
   --grad: linear-gradient(135deg, #ff6a3d, #ffb238);
   --on-grad: #2a1100;
+
+  /* Поверхности вида A+C (12.12.2026): тёмная — кофейная. */
+  --bg: #1d1512;
+  --surf: #2b201b;
+  --surf-2: #352821;
+  --surf-3: #40302a;
+  --line: #40302a;
+  --line-2: #523e35;
+  --tx-2: #d2c2b7;
+  --tx-3: #9a877b;
 }
 
 [data-theme='light'][data-skin='orange'] {
   --mint: #c2410c;
   --cyan: #b45309;
+}
+
+/* ============================================================
+   Карта гостя, вид «гибрид A+C» (12.12.2026). Владелец: «Да, делаем так».
+
+   Только под data-skin, то есть только в apps/guest: бэк-офис атрибута не
+   ставит, и эти токены туда не попадают. Светлая тема — двумя атрибутами:
+   иначе скин (один атрибут, объявлен позже) перебил бы [data-theme='light'].
+   ============================================================ */
+
+[data-skin] {
+  /* Карта заведения: яркая в обеих темах, текст на ней белый. */
+  --venue-ink: #ffffff;
+  /* Плашки статуса и «группы сравнения» — затемнением: белый на светлой
+     подложке опускался до 3:1. */
+  --venue-veil: rgba(0, 0, 0, 0.2);
+  --venue-track: rgba(255, 255, 255, 0.3);
+  --venue-glow: rgba(255, 255, 255, 0.09);
+  --venue-shade: rgba(0, 0, 0, 0.16);
+  --coin: radial-gradient(circle at 35% 35%, #ffe9a8, #f5b83d 60%, #c98612);
+  --coin-ink: #7a4a00;
+  /* Светлый ободок — чтобы золото не сливалось с оранжевыми тонами. */
+  --coin-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6), 0 6px 16px rgba(0, 0, 0, 0.25);
+
+  /* Шесть тёплых градиентов. Своего цвета у заведения в данных нет —
+     тон выбирается по tenantId (apps/guest/src/pages/card/venue-tone.ts),
+     одно заведение всегда одного цвета. Третья — буква на белом логотипе.
+     Первая стопа каждого тона — не светлее 4,5:1 к белому тексту (ревью A+C:
+     мелкий текст карты стоит как раз в светлом верхнем углу). */
+  --venue-1: linear-gradient(150deg, #c8420c 0%, #c2255c 55%, #862e9c 100%);
+  --venue-1-glow: rgba(194, 37, 92, 0.35);
+  --venue-1-mark: #c2255c;
+  --venue-2: linear-gradient(150deg, #0d7f63 0%, #0b6b5a 55%, #0b4f63 100%);
+  --venue-2-glow: rgba(11, 107, 90, 0.35);
+  --venue-2-mark: #0b6b5a;
+  --venue-3: linear-gradient(150deg, #b45309 0%, #9a3412 55%, #7c2d12 100%);
+  --venue-3-glow: rgba(154, 52, 18, 0.35);
+  --venue-3-mark: #9a3412;
+  --venue-4: linear-gradient(150deg, #9333ea 0%, #7e22ce 55%, #4c1d95 100%);
+  --venue-4-glow: rgba(126, 34, 206, 0.35);
+  --venue-4-mark: #7e22ce;
+  --venue-5: linear-gradient(150deg, #e11d48 0%, #be123c 55%, #881337 100%);
+  --venue-5-glow: rgba(190, 18, 60, 0.35);
+  --venue-5-mark: #be123c;
+  --venue-6: linear-gradient(150deg, #2563eb 0%, #1d4ed8 55%, #3730a3 100%);
+  --venue-6-glow: rgba(29, 78, 216, 0.35);
+  --venue-6-mark: #1d4ed8;
+
+  /* Пустая карта нового гостя — ещё без заведения. */
+  --venue-0: linear-gradient(150deg, #7c6f9b 0%, #4b3f6b 60%, #2c2346 100%);
+  --venue-0-glow: rgba(44, 35, 70, 0.35);
+  --venue-0-mark: #4b3f6b;
+
+  /* «Заработано на друзьях»: зелёная плитка. */
+  --friends-bg: linear-gradient(135deg, #2f6b5a, #1f4f44);
+  --friends-line: transparent;
+  --friends-num: #7ee0b4;
+
+  /* Подложки наград без фото в ленте «За баллы». */
+  --gift-1: linear-gradient(135deg, #f6d365, #fda085);
+  --gift-2: linear-gradient(135deg, #a1c4fd, #c2e9fb);
+  --gift-3: linear-gradient(135deg, #d4fc79, #96e6a1);
+
+  /* Аватар-буква в шапке. */
+  --avatar: linear-gradient(135deg, #ffb347, #ff5e62);
+  --avatar-ink: #ffffff;
+
+  /* Цена баллами в ленте и «ещё N» — тёплый акцент; в светлой темнее ради 4,5:1. */
+  --price-ink: #ff8a6b;
+
+  /* Затемнение под листом «код для кассы». */
+  --sheet-veil: rgba(14, 10, 26, 0.55);
+}
+
+/* Светлая гостя: поверхности кремовые, акценты темнее ради 4,5:1. */
+[data-theme='light'][data-skin] {
+  --bg: #fbf7f2;
+  --surf: #ffffff;
+  --surf-2: #f6efe7;
+  --surf-3: #f1e8dd;
+  --line: #efe6db;
+  --line-2: #e2d4c3;
+  --tx: #1b1b1f;
+  --tx-2: #5b5560;
+  --tx-3: #6c6672;
+
+  --price-ink: #c2410c;
+  --friends-bg: #e9f8f1;
+  --friends-line: #c9eedc;
+  --friends-num: #148a5c;
 }
 
 /* ============================================================

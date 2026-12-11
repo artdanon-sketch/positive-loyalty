@@ -137,7 +137,7 @@ export class GuestAuthService {
     }
   }
 
-  async verifyOtp(requestId: string, code: string): Promise<GuestAuthResult> {
+  async verifyOtp(requestId: string, code: string, locale?: string): Promise<GuestAuthResult> {
     const request = await this.prisma.otpRequest.findFirst({ where: { id: requestId } })
 
     if (request === null) {
@@ -197,7 +197,13 @@ export class GuestAuthService {
 
     const guest = await this.prisma.forGuest(guestId, async (tx) =>
       existingId === null
-        ? tx.guest.create({ data: { id: guestId, phoneE164: request.phoneE164 } })
+        ? tx.guest.create({
+            data: {
+              id: guestId,
+              phoneE164: request.phoneE164,
+              ...(locale === undefined ? {} : { locale }),
+            },
+          })
         : tx.guest.update({ where: { id: guestId }, data: { lastSeenAt: new Date() } }),
     )
 
@@ -392,7 +398,17 @@ export class GuestAuthService {
       throw this.rejected('срок сессии истёк', { sessionId: session.id })
     }
 
-    const guest = await this.prisma.guest.findFirst({ where: { id: session.guestId } })
+    // Гостя читаем В ЕГО КОНТУРЕ. Простой `prisma.guest.findFirst` под ролью
+    // приложения (positive_app, как в бою) не видел строку никогда: политика
+    // `guest_self` сверяет её с app.guest_id, а `tenant_isolation_select` — с
+    // app.tenant_id, и не было объявлено ни то, ни другое. Итог — каждая
+    // перезагрузка карты выкидывала гостя на вход, а три перевхода упирались в
+    // лимит кодов (круг 1, Б1). Тесты ходят владельцем, которого RLS не касается,
+    // поэтому баг жил незамеченным; страж — guest-refresh-app-role.
+    // Идентификатор берём из сессии, найденной по хэшу refresh, а не из клеймов.
+    const guest = await this.prisma.forGuest(session.guestId, (tx) =>
+      tx.guest.findFirst({ where: { id: session.guestId } }),
+    )
     if (guest === null) {
       throw this.rejected('гость сессии не найден', { sessionId: session.id })
     }

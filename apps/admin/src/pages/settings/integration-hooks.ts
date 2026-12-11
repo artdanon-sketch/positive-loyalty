@@ -8,10 +8,9 @@ import type {
 } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
+import { INTEGRATION_KEY } from '../../shared/integration/hooks'
 
 /** Интеграция с кассой. docs/02, раздел 5.16. */
-
-const INTEGRATION_KEY = ['admin', 'integration'] as const
 
 export function useIntegration(): UseQueryResult<IntegrationStatus, Error> {
   const { authFetch } = useAuth()

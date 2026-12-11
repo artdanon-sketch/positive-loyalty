@@ -5,12 +5,14 @@ import type {
   IntegrationConnected,
   IntegrationSecret,
   IntegrationStatus,
+  IntegrationSummary,
   RotateSecretInput,
 } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
+import { isPosLinked } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 
 /**
@@ -38,6 +40,14 @@ export class IntegrationService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Один флаг без ключа и счётчиков: его читает и менеджер. */
+  async summary(): Promise<IntegrationSummary> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const connected = await this.prisma.forTenant(tenantId, async (tx) => isPosLinked(tx, tenantId))
+
+    return { connected }
+  }
 
   async status(): Promise<IntegrationStatus> {
     const { tenantId } = TenantContext.getOrThrow()

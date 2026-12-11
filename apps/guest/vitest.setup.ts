@@ -12,3 +12,11 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
 })
+
+// Язык телефона в тестах — русский (круг 3, Б1): без выбора карта берёт язык
+// телефона, а у jsdom он «en-US». Тесты сверяют тексты по русскому словарю;
+// выбор языка проверяют отдельные тесты, подменяя этот геттер у себя.
+Object.defineProperty(window.navigator, 'languages', {
+  configurable: true,
+  get: () => ['ru-RU'],
+})

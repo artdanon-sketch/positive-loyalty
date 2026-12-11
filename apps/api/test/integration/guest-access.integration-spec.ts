@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
+import { Client } from 'pg'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -97,6 +99,36 @@ describe('Вход по коду', () => {
 
     expect(second.isNew).toBe(false)
     expect(second.guest.id).toBe(first.guest.id)
+  })
+
+  it('«+66 0…» и «+66…» — один и тот же гость (ревью круга 1, О3)', async () => {
+    const digits = String(Date.now()).slice(-7)
+    const local = await loginGuest(`+66 093${digits}`)
+    const plain = await loginGuest(`+6693${digits}`)
+
+    expect(plain.guest.id).toBe(local.guest.id)
+  })
+
+  it('ЯЗЫК ЭКРАНА ВХОДА СТАНОВИТСЯ ЯЗЫКОМ НОВОГО ГОСТЯ, СТАРОМУ НЕ МЕНЯЕТСЯ (круг 3, Б1)', async () => {
+    const phone = freshPhone()
+    const verify = async (locale: string): Promise<{ guest: { locale: string } }> => {
+      const otp = await requestCode(phone)
+      const response = await request(server())
+        .post('/v1/auth/otp/verify')
+        .send({ requestId: otp.requestId, code: otp.devCode, locale })
+        .expect(200)
+      return response.body as { guest: { locale: string } }
+    }
+
+    expect((await verify('th')).guest.locale).toBe('th')
+    // Второй вход с английского телефона: выбор гостя не затирается.
+    expect((await verify('en')).guest.locale).toBe('th')
+
+    const otp = await requestCode(freshPhone())
+    await request(server())
+      .post('/v1/auth/otp/verify')
+      .send({ requestId: otp.requestId, code: otp.devCode, locale: 'de' })
+      .expect(400)
   })
 
   it('неверный код: пять попыток и запрос блокируется', async () => {
@@ -310,6 +342,84 @@ describe('Гостевое API', () => {
     expect(shown?.expiresInDays).toBe(5)
   })
 
+  it('КАССА POSITIVE ПОДКЛЮЧЕНА — КОД ПОКАЗЫВАЮТ АДМИНИСТРАТОРУ, А НЕ НА КАССЕ', async () => {
+    // Круг 2, Б1: касса POSitive промокоды лояльности не гасит, кассир ответит
+    // «Такого купона нет». Шаги лежат в акции с её создания, а касса может
+    // подключиться позже, — поэтому меняются при чтении кошелька.
+    const linked = await createMembershipFixture(prisma)
+
+    await prisma.posLink.create({
+      data: {
+        tenantId: linked.tenantId,
+        posMerchantId: `pos-${randomUUID().slice(0, 8)}`,
+        webhookSecret: `test-secret-${randomUUID()}`,
+      },
+    })
+
+    const code = `P-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    // Зеркало промокода, выданного самой кассой POSitive (ветка feat/pos-promo-grants):
+    // его касса гасит сама — шаги не трогаем, даже если они наши (ревью круга 2, О2).
+    const mirror = `M-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+
+    await prisma.forTenant(linked.tenantId, async (tx) => {
+      const offer = await tx.offer.create({
+        data: {
+          tenantId: linked.tenantId,
+          type: 'GOODWILL',
+          status: 'LIVE',
+          audience: {},
+          schedule: {},
+          limits: {},
+          reward: {},
+          i18n: { title: { ru: 'Десерт' }, howTo: { ru: ['Покажите код на кассе', 'Десерт'] } },
+        },
+        select: { id: true },
+      })
+
+      await tx.offerGrant.create({
+        data: {
+          offerId: offer.id,
+          tenantId: linked.tenantId,
+          guestId: linked.guestId,
+          code,
+          nonce: `nonce-${code}`,
+          state: 'ISSUED',
+          expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+      })
+
+      await tx.offerGrant.create({
+        data: {
+          offerId: offer.id,
+          tenantId: linked.tenantId,
+          guestId: linked.guestId,
+          code: mirror,
+          nonce: `posgrant:${linked.tenantId}:${mirror}`,
+          state: 'ISSUED',
+          expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+      })
+    })
+
+    const auth = await loginGuest(linked.guestPhone)
+    const wallet = await request(server())
+      .get('/v1/guest/wallet')
+      .set('Authorization', `Bearer ${auth.accessToken}`)
+      .expect(200)
+
+    const { vouchers } = wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }
+    const shown = vouchers.find((voucher) => voucher.code === code)
+
+    expect(shown?.howTo).toEqual([
+      'Покажите код администратору заведения — касса этот код не гасит',
+      'Десерт',
+    ])
+    expect(vouchers.find((voucher) => voucher.code === mirror)?.howTo).toEqual([
+      'Покажите код на кассе',
+      'Десерт',
+    ])
+  })
+
   it('staff-токен в гостевое API не проходит, гостевой — в бэк-офис', async () => {
     const fixture = await createMembershipFixture(prisma)
     const staffToken = signAccessToken(
@@ -382,6 +492,178 @@ describe('QR на кассе', () => {
       .get(`/v1/pos/guest?token=${encodeURIComponent(guestAuth.accessToken)}`)
       .set('Authorization', `Bearer ${cashier}`)
       .expect(404)
+  })
+})
+
+describe('Код карты на кассе (круг 1, Б2)', () => {
+  it('новый гость не находится по телефону, но находится по шести цифрам с карты', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    const phone = freshPhone()
+    const guestAuth = await loginGuest(phone)
+
+    // По телефону — нет: касса видит только своих. Отказ подсказывает про код.
+    const byPhone = await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(404)
+    expect(JSON.stringify(byPhone.body)).toMatch(/Показать код на кассе/)
+
+    const card = await request(server())
+      .get('/v1/guest/card-code')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    const code = (card.body as { code: string }).code
+    expect(code).toMatch(/^[1-9]\d{5}$/)
+
+    // Пока карта открыта, код не меняется: кассир успевает его дослушать.
+    const again = await request(server())
+      .get('/v1/guest/card-code')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    expect((again.body as { code: string }).code).toBe(code)
+
+    // QR-ответ кода не несёт: старые приложения разбирают его строгой схемой.
+    const qr = await request(server())
+      .get('/v1/guest/qr-token')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    expect(Object.keys(qr.body as object).sort()).toEqual(['expiresIn', 'token'])
+
+    // Касса POSitive шлёт набранные цифры как phone=+NNNNNN — так и проверяем.
+    const found = await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(`+${code}`)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    const body = found.body as { guestId: string; membershipId: string; isNew: boolean }
+    expect(body.guestId).toBe(guestAuth.guest.id)
+    expect(body.isNew).toBe(true)
+
+    // Круг 2, В7: кассир нажал «Найти» второй раз — тот же гость, то же участие.
+    const repeat = await request(server())
+      .get(`/v1/pos/guest?code=${code}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    expect(repeat.body).toMatchObject({ guestId: body.guestId, membershipId: body.membershipId })
+
+    // Удачная находка — в журнале аудита: по нему виден перебор кодов. Повтор —
+    // не новая находка.
+    const audit = await prisma.auditLog.findMany({
+      where: { tenantId: venue.tenantId, action: 'GUEST_FOUND_BY_CARD_CODE' },
+      select: { entityId: true },
+    })
+    expect(audit).toEqual([{ entityId: body.membershipId }])
+    expect(
+      await prisma.membership.count({ where: { guestId: body.guestId, tenantId: venue.tenantId } }),
+    ).toBe(1)
+
+    // Код одноразовый: в соседнем заведении он уже не находит никого.
+    const neighbour = await createMembershipFixture(prisma)
+    const neighbourCashier = signAccessToken(
+      { tenantId: neighbour.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    await request(server())
+      .get(`/v1/pos/guest?code=${code}`)
+      .set('Authorization', `Bearer ${neighbourCashier}`)
+      .expect(404)
+
+    // После оформления находится и по телефону.
+    await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+  })
+
+  it('два «Найти» одним кодом одновременно — оба тот же гость, не 500 (ревью круга 2, О1)', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    const guestAuth = await loginGuest(freshPhone())
+    const card = await request(server())
+      .get('/v1/guest/card-code')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    const code = (card.body as { code: string }).code
+    const find = () =>
+      request(server()).get(`/v1/pos/guest?code=${code}`).set('Authorization', `Bearer ${cashier}`)
+
+    // Гонку делаем точной: «первый запрос» — открытая транзакция, которая уже вставила
+    // участие, но не закоммитила. Запрос кассы его не видит и упирается во вставку.
+    const first = new Client({ connectionString: process.env['DATABASE_URL_TEST'] })
+    await first.connect()
+    // CI гоняет тесты в своей схеме (DATABASE_SCHEMA), прямой клиент её сам не знает.
+    const schema = process.env['DATABASE_SCHEMA']?.trim() || 'public'
+    await first.query(`SET search_path TO "${schema}"`)
+    await first.query('BEGIN')
+    await first.query(`INSERT INTO "Membership" ("id","guestId","tenantId") VALUES ($1, $2, $3)`, [
+      randomUUID(),
+      guestAuth.guest.id,
+      venue.tenantId,
+    ])
+
+    const second = find().then((response) => response)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await first.query('COMMIT')
+    await first.end()
+
+    const response = await second
+    expect(response.status).toBe(200)
+
+    // И обычный повтор следом — тот же участник, одна строка участия.
+    const again = await find().expect(200)
+    expect((again.body as { membershipId: string }).membershipId).toBe(
+      (response.body as { membershipId: string }).membershipId,
+    )
+    expect(
+      await prisma.membership.count({
+        where: { guestId: guestAuth.guest.id, tenantId: venue.tenantId },
+      }),
+    ).toBe(1)
+  })
+
+  it('чужой или выдуманный код — 404, перебор — отказ на заведение', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+
+    let refusal = ''
+    for (let attempt = 0; attempt < 31; attempt += 1) {
+      const response = await request(server())
+        .get('/v1/pos/guest?code=100000')
+        .set('Authorization', `Bearer ${cashier}`)
+      refusal = JSON.stringify(response.body)
+      if (attempt < 30) {
+        expect(response.status).toBe(404)
+      }
+    }
+    expect(refusal).toMatch(/RATE_LIMITED/)
+  })
+
+  it('опечатка кассира — слова про код карты, а не имена полей (круг 2, В5)', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+
+    // Так касса POSitive присылает пять цифр, семь цифр и код подарка в поле гостя.
+    for (const phone of ['+54663', '+1234567', '+']) {
+      const response = await request(server())
+        .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+        .set('Authorization', `Bearer ${cashier}`)
+        .expect(400)
+      const error = (response.body as { error: { code: string; message: string } }).error
+      expect(error.code).toBe('VALIDATION_FAILED')
+      expect(error.message).toContain('«Показать код на кассе»')
+    }
   })
 })
 

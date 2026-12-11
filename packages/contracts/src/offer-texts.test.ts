@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { engineOfferTexts } from './offer-texts.js'
+import { engineOfferTexts, SHOW_CODE_TO_MANAGER, voucherSteps } from './offer-texts.js'
 
 describe('Тексты акции из конструктора', () => {
   it('«ВЕРНЁМ 200 ฿»: ЧТО ПОКАЗАТЬ, ЧТО ДАЁТ, СКОЛЬКО ЖИВЁТ — БЕЗ ПОРОГА, ЗА КОТОРЫЙ ВЫДАН', () => {
@@ -82,5 +82,33 @@ describe('Тексты акции из конструктора', () => {
         reward: { kind: 'EARN_PERCENT', percent: 5 },
       }).howTo?.['ru'],
     ).toHaveLength(1)
+  })
+})
+
+describe('voucherSteps — где показать код', () => {
+  const steps = ['Покажите код на кассе', 'Скидка 200 ฿', 'Действует 1 день с выдачи']
+
+  it('касса гасит коды — шаги как есть', () => {
+    expect(voucherSteps(steps, 'ru', true)).toEqual(steps)
+  })
+
+  it('касса POSitive кодов не гасит — «администратору» вместо «на кассе»', () => {
+    expect(voucherSteps(steps, 'ru', false)).toEqual([
+      SHOW_CODE_TO_MANAGER.ru,
+      'Скидка 200 ฿',
+      'Действует 1 день с выдачи',
+    ])
+  })
+
+  it('чужие шаги «на кассе» не трогает и ничего не дописывает (ревью круга 2, О2)', () => {
+    // Так шаги пишет касса POSitive у своих промокодов — и гасит их сама.
+    const posSteps = ['Назовите код на кассе', 'Скидка 10%']
+    expect(voucherSteps(posSteps, 'ru', false)).toEqual(posSteps)
+  })
+
+  it('язык гостя не русский — английская строка', () => {
+    expect(voucherSteps(['Show the code at the till'], 'th', false)).toEqual([
+      SHOW_CODE_TO_MANAGER.en,
+    ])
   })
 })

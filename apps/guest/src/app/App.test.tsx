@@ -155,12 +155,25 @@ const signIn = async (): Promise<void> => {
   fireEvent.click(screen.getByRole('button', { name: t('signin.submit') }))
 }
 
+/** Карта открылась: кнопка «Показать код на кассе» есть при любом кошельке. */
+const findCard = (): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: new RegExp(t('code.open')) })
+
+/** Открыть лист «код для кассы» и дождаться QR. */
+const openCode = async (): Promise<ReturnType<typeof within>> => {
+  fireEvent.click(await findCard())
+  const sheet = within(await screen.findByRole('dialog', { name: t('code.title') }))
+  await sheet.findByRole('img', { name: t('card.qr.alt') })
+  return sheet
+}
+
 beforeEach(() => {
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -195,19 +208,329 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
-    // Баллы показаны в батах, хотя приходят целыми в сатангах.
-    expect(await screen.findByText('425,00 ฿')).toBeInTheDocument()
-    expect(screen.getByText('301,75 ฿')).toBeInTheDocument()
+    // Вид A+C: на экране одно заведение. Баллы — баллами, в минорных единицах
+    // с сервера: 30 175 → «301,75». Общей суммы 425 нет нигде (круг 1, В3):
+    // баллы тратятся только там, где начислены, и касса Kata видит 301,75.
+    const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
+    expect(kata.getByText('301,75')).toBeInTheDocument()
+    expect(kata.getByText('балла')).toBeInTheDocument()
+    expect(kata.getByText(/^= 301,75\s฿ скидки в Kata Beach Kitchen$/)).toBeInTheDocument()
+    expect(screen.queryByText(/^425/)).not.toBeInTheDocument()
 
-    // Заведение ищем В СПИСКЕ «где у вас баллы»: с появлением подарков то же
-    // имя встречается на экране дважды, и проверка без границы прошла бы
-    // по карточке подарка, ничего не сказав про список заведений.
-    const venues = within(screen.getByRole('region', { name: t('card.venues.title') }))
+    // Переключатель: чип с балансом у каждого заведения, выбрано первое.
+    const chips = within(screen.getByRole('navigation', { name: t('card.venues.switch') }))
+    const sabai = chips.getByRole('button', { name: /Sabai Thai Massage/ })
+    expect(chips.getByRole('button', { name: /Kata Beach Kitchen/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(sabai).getByText('123,25')).toBeInTheDocument()
 
-    expect(venues.getByText('Kata Beach Kitchen')).toBeInTheDocument()
-    // Контрольная группа помечена — гость видит, почему баллов не прибавляется.
-    expect(venues.getByText(t('card.venues.control'))).toBeInTheDocument()
-    expect(await screen.findByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
+    // Второе заведение — своя карта; группа сравнения помечена, выбор переживает перезагрузку.
+    fireEvent.click(sabai)
+    const second = within(await screen.findByRole('region', { name: 'Sabai Thai Massage' }))
+    expect(second.getByText(t('card.venues.control'))).toBeInTheDocument()
+    expect(window.localStorage.getItem('positive.guest.venue')).toBe(
+      '44444444-4444-4444-8444-444444444444',
+    )
+
+    // QR — в листе по кнопке, а не на главном экране.
+    expect(screen.queryByRole('img', { name: t('card.qr.alt') })).not.toBeInTheDocument()
+    await openCode()
+  })
+
+  it('возврат на вкладку перечитывает баллы — после покупки цифра свежая (круг 1, В2)', async () => {
+    // Одно заведение — одна крупная цифра.
+    const [kata] = WALLET_RESPONSE.memberships
+    let total = 42_500
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_RESPONSE,
+          totalPoints: total,
+          memberships: [{ ...kata, points: total }],
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+    expect((await screen.findAllByText('425')).length).toBeGreaterThan(0)
+
+    // Касса провела чек, гость вернулся на вкладку с картой через минуту.
+    total = 48_750
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 60_000)
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect((await screen.findAllByText('487,5')).length).toBeGreaterThan(0)
+  })
+
+  it('баллы пришли — «За баллы» перечитывается вместе с ними (круг 2, В1)', async () => {
+    const [kata] = WALLET_RESPONSE.memberships
+    let total = 2_500
+    const coffee = (affordable: boolean) =>
+      json({
+        items: [
+          {
+            id: '9b6f1c1e-2a54-4c8e-9a51-0d2f6c1b7a10',
+            tenantId: kata?.tenantId,
+            venue: 'Kata Beach Kitchen',
+            name: 'Кофе',
+            description: '',
+            pointsPrice: 12_000,
+            imageUrl: null,
+            affordable,
+          },
+        ],
+      })
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({ ...WALLET_RESPONSE, totalPoints: total, memberships: [{ ...kata, points: total }] }),
+      '/v1/guest/catalog': () => coffee(total >= 12_000),
+    })
+    render(<App />)
+
+    await signIn()
+    // Не хватает — ближайший подарок говорит, сколько ещё: 120 − 25 = 95 баллов.
+    // (Ленты «За баллы» из одной награды нет — она и так «ближайший подарок».)
+    const rewards = within(await screen.findByRole('region', { name: t('gift.near') }))
+    expect(await rewards.findByText('ещё 95 баллов')).toBeInTheDocument()
+
+    // Чек оплачен — баллов стало хватать, гость вернулся на карту.
+    total = 16_750
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 60_000)
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect((await screen.findAllByText('167,5')).length).toBeGreaterThan(0)
+    await waitFor(() => {
+      expect(rewards.queryByText(/^ещё /)).not.toBeInTheDocument()
+    })
+    expect(rewards.getByText('120 баллов')).toBeInTheDocument()
+  })
+
+  it('НОВЫЙ ГОСТЬ: ПУСТАЯ КАРТА С КНОПКОЙ КОДА; ИМЯ ЕСТЬ — ПРИВЕТСТВИЕ ПО ИМЕНИ (вид A+C)', async () => {
+    stubApi({
+      '/v1/guest/wallet': () => json({ totalPoints: 0, memberships: [], vouchers: [] }),
+      '/v1/guest/me': () => json({ ...ME_RESPONSE, displayName: 'Анна' }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(await screen.findByRole('region', { name: t('hero.emptyTitle') })).toHaveTextContent(
+      t('card.empty.title'),
+    )
+    expect(await findCard()).toBeInTheDocument()
+    // Переключателя и плиток нет: выбирать и показывать нечего.
+    expect(screen.queryByRole('navigation', { name: t('card.venues.switch') })).toBeNull()
+    expect(screen.queryByRole('button', { name: new RegExp(t('invite.open')) })).toBeNull()
+    expect(await screen.findByText('Анна')).toBeInTheDocument()
+    expect(screen.getByText(t('card.hello'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('card.profileOpen') })).toHaveAttribute(
+      'href',
+      '#profile',
+    )
+  })
+
+  it('API СТАРШЕ КАРТЫ: ВХОД БЕЗ locale, ПРИГЛАШЕНИЕ БЕЗ earned — КАРТА НЕ ЛОМАЕТСЯ (ревью A+C)', async () => {
+    stubApi({
+      // Старый API: строгая схема не знает `locale`.
+      '/v1/auth/otp/verify': (init) =>
+        'locale' in (JSON.parse(init?.body as string) as object)
+          ? json({ error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' } }, 400)
+          : json(AUTH_RESPONSE),
+      // Старый API игнорирует `detail` — ответ без `earned`.
+      [`/v1/guest/venues/${KATA_ID}/referral`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          enabled: true,
+          code: INVITE_CODE,
+          reward: 5_000,
+          limit: 10,
+          levels: [0, 0, 0],
+          invited: 0,
+          rewarded: 0,
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+    await findCard()
+    const verifies = fetchCalls().filter(([input]) => pathOf(input).endsWith('/otp/verify'))
+    expect(verifies).toHaveLength(2)
+
+    const tile = screen.getByRole('button', { name: new RegExp(t('invite.open')) })
+    fireEvent.click(tile)
+    const panel = within(document.getElementById(`invite-${KATA_ID}`) as HTMLElement)
+    expect(await panel.findByLabelText(t('invite.link'))).toBeInTheDocument()
+    // Суммы нет — нет и уверенного «0 баллов».
+    expect(within(tile).queryByText('0 баллов')).toBeNull()
+    expect(within(tile).getByText(t('invite.open'))).toBeVisible()
+    expect(panel.queryByText(/^Заработано на друзьях/)).toBeNull()
+  })
+
+  it('лист «код для кассы»: QR и шесть цифр — только по кнопке; закрывается «Готово» и Escape (вид A+C)', async () => {
+    stubApi({
+      '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    // Код не выдаётся каждому, кто открыл карту: только по кнопке (ревью круга 1, О1).
+    const button = await findCard()
+    await waitFor(() => {
+      expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/qr-token'))).toBe(
+        true,
+      )
+    })
+    expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/card-code'))).toBe(
+      false,
+    )
+
+    const sheet = await openCode()
+    // И в листе цифры — только отдельным нажатием: QR показывают чаще, чем диктуют.
+    expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/card-code'))).toBe(
+      false,
+    )
+    fireEvent.click(sheet.getByRole('button', { name: t('code.showDigits') }))
+    // По три цифры: так кассир не сбивается, набирая код на слух.
+    expect(await sheet.findByLabelText(t('card.qr.code'))).toHaveTextContent('482 173')
+    expect(sheet.getByText(t('code.timer').replace('{min}', '5'))).toBeInTheDocument()
+    // Страница под листом не прокручивается, Tab ходит по кругу внутри листа.
+    expect(document.body.style.overflow).toBe('hidden')
+    const done = sheet.getByRole('button', { name: t('code.done') })
+    done.focus()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(within(screen.getByRole('dialog')).getAllByRole('button')[0]).toHaveFocus()
+
+    fireEvent.click(sheet.getByRole('button', { name: t('code.done') }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(button).toHaveFocus()
+    expect(document.body.style.overflow).toBe('')
+
+    fireEvent.click(button)
+    await screen.findByRole('dialog', { name: t('code.title') })
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('местный номер с нулём после +66 уходит без нуля', async () => {
+    stubApi()
+    render(<App />)
+
+    fireEvent.change(await screen.findByLabelText(t('signin.phone')), {
+      target: { value: '+66 0910000951' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    await screen.findByText(OTP_RESPONSE.devCode)
+
+    const calls = (
+      fetch as unknown as { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }
+    ).mock.calls
+    const request = calls.find(([input]) => pathOf(input).startsWith('/v1/auth/otp/request'))
+    expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({ phone: '+66910000951' })
+  })
+
+  it('номер без +66, с нулём — тайский; не номер — понятный отказ без запроса (круг 2, В6)', async () => {
+    stubApi()
+    render(<App />)
+    const otpCalls = () =>
+      (
+        fetch as unknown as { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }
+      ).mock.calls.filter(([input]) => pathOf(input).startsWith('/v1/auth/otp/request'))
+
+    fireEvent.change(await screen.findByLabelText(t('signin.phone')), {
+      target: { value: '12345' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('signin.error.phone'))
+    expect(otpCalls()).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(t('signin.phone')), {
+      target: { value: '0910000922' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    await screen.findByText(OTP_RESPONSE.devCode)
+    expect(JSON.parse(otpCalls()[0]?.[1]?.body as string)).toMatchObject({
+      phone: '+66910000922',
+    })
+    // Человек видит, куда ушёл код (ревью круга 2, Ж3).
+    expect(screen.getByText('+66910000922')).toBeInTheDocument()
+  })
+
+  it('перезагрузка с живым refresh открывает карту без входа (круг 1, Б1)', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })
+    render(<App />)
+
+    await findCard()
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBe(AUTH_RESPONSE.refreshToken)
+  })
+
+  it('сеть упала на refresh — токен остаётся, следующее открытие войдёт без кода (ревью, Ж2)', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    stubApi()
+    const base = fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        pathOf(input).startsWith('/v1/auth/otp/refresh')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : base(input, init),
+      ),
+    )
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBe('stored-refresh')
+  })
+
+  it('сервер отверг refresh — токен стирается', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'revoked-refresh')
+    stubApi({
+      '/v1/auth/otp/refresh': () =>
+        json({ error: { code: 'UNAUTHORIZED', message: 'Не удалось войти' } }, 401),
+    })
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
+  })
+
+  it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
+    stubApi({
+      '/v1/guest/history?offset=0&detail=1': () =>
+        json({ error: { code: 'VALIDATION_FAILED', message: 'detail' } }, 400),
+      '/v1/guest/history': () =>
+        json({
+          items: [
+            {
+              id: '00000000-0000-4000-8000-0000000000aa',
+              at: '2026-12-11T10:00:00.000Z',
+              tenantId: WALLET_RESPONSE.memberships[0]?.tenantId,
+              venue: 'Kata Beach Kitchen',
+              type: 'EARN',
+              points: 6_250,
+              basisAmount: 125_000,
+              balanceAfter: 6_250,
+            },
+          ],
+          hasMore: false,
+        }),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('history.show') }))
+
+    expect(await screen.findByText(t('history.kind.earn'))).toBeInTheDocument()
   })
 
   it('код подсказывается на экране, пока нет SMS-провайдера', async () => {
@@ -260,11 +583,15 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
-    expect(await screen.findByText('Ролл Филадельфия в подарок')).toBeInTheDocument()
+    // Под картой Kata — плитка-напоминание со ссылкой на раздел подарков (вид A+C).
+    const tile = await screen.findByRole('link', { name: /Ролл Филадельфия в подарок/ })
+    expect(tile).toHaveAttribute('href', '#card-vouchers-title')
+    expect(within(tile).getByText('KATA-200-9K2P')).toBeInTheDocument()
 
-    // Смотрим ИМЕННО в раздел подарков: то же заведение есть и в списке
-    // «где у вас баллы», и проверка без границы прошла бы по чужой строке.
+    // Смотрим ИМЕННО в раздел подарков: то же заведение есть и на карте,
+    // и проверка без границы прошла бы по чужой строке.
     const gifts = within(screen.getByRole('region', { name: t('card.vouchers.title') }))
+    expect(gifts.getByText('Ролл Филадельфия в подарок')).toBeInTheDocument()
 
     // Код — главное на экране: его показывают кассиру.
     expect(gifts.getByText('KATA-200-9K2P')).toBeInTheDocument()
@@ -294,7 +621,7 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
-    expect(await screen.findByText('Kata Beach Kitchen')).toBeInTheDocument()
+    expect((await screen.findAllByText('Kata Beach Kitchen')).length).toBeGreaterThan(0)
     expect(screen.queryByRole('region', { name: t('card.vouchers.title') })).not.toBeInTheDocument()
   })
 
@@ -328,13 +655,13 @@ describe('Статус в кошельке', () => {
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    const venues = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
     const ways = [
-      t('card.tier.spentLeft').replace('{amount}', '2 500,00 ฿'),
+      t('card.tier.spentLeft').replace('{amount}', '2 500 ฿'),
       t('card.tier.visitsLeft').replace('{n}', '3'),
     ].join(` ${t('card.tier.or')} `)
 
-    expect(venues.getByText('Свой')).toBeInTheDocument()
+    expect(venues.getByText('★ Свой')).toBeInTheDocument()
     // Поиск по тексту сводит неразрывные пробелы суммы к обычным — и ожидание тоже.
     expect(
       venues.getByText(
@@ -345,7 +672,7 @@ describe('Статус в кошельке', () => {
 })
 
 describe('Баллы сгорят', () => {
-  it('СУММА В БАТАХ, КАК БАЛАНС, И ПОДПИСЬ «БАЛЛАМИ СГОРЯТ»', async () => {
+  it('БАЛЛАМИ, КАК БАЛАНС НА КАРТЕ: «60 БАЛЛОВ СГОРЯТ …»', async () => {
     stubApi({
       '/v1/guest/wallet': () =>
         json({
@@ -361,10 +688,10 @@ describe('Баллы сгорят', () => {
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    const venues = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
     // Фраза буквально, а не из словаря: «60,00 ฿ баллов сгорят» уже возвращалось
     // при слиянии веток, и тест через t() его бы не заметил.
-    expect(venues.getByText(/^60,00\s฿ баллами сгорят /)).toBeInTheDocument()
+    expect(venues.getByText(/^60 баллов сгорят /)).toBeInTheDocument()
   })
 })
 
@@ -431,18 +758,28 @@ describe('Пригласить друга', () => {
           levels: [0, 0, 0],
           invited: 3,
           rewarded: 2,
+          earned: 22_500,
         }),
     })
     render(<App />)
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
+    // Плитка под картой до нажатия — «Пригласить друга» и что за это дают; код
+    // приглашения не запрашивается при просмотре карты (ревью вида A+C).
+    const tile = await screen.findByRole('button', { name: new RegExp(t('invite.open')) })
+    expect(within(tile).getByText(t('friends.call').replace('{points}', '50 баллов'))).toBeVisible()
+    expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral'))).toBe(false)
 
-    // Кнопка ровно одна: у заведения, где гость в группе сравнения, её нет.
-    fireEvent.click(venues.getByRole('button', { name: t('invite.open') }))
+    fireEvent.click(tile)
+    expect(tile).toHaveAttribute('aria-expanded', 'true')
+    // После — «Заработано на друзьях» суммой журнала и сколько друзей.
+    expect(await within(tile).findByText('225 баллов')).toBeInTheDocument()
+    expect(within(tile).getByText(t('friends.count').replace('{n}', '3'))).toBeInTheDocument()
+    const venues = within(document.getElementById(`invite-${KATA_ID}`) as HTMLElement)
 
     const link = await venues.findByLabelText(t('invite.link'))
+    expect(venues.getByText(t('invite.reward').replace('{amount}', '50 баллов'))).toBeVisible()
     expect(link).toHaveValue(`${window.location.origin}/?venue=${KATA_ID}&ref=${INVITE_CODE}`)
     expect(venues.getByText(t('invite.code').replace('{code}', INVITE_CODE))).toBeInTheDocument()
     expect(
@@ -453,6 +790,12 @@ describe('Пригласить друга', () => {
           .replace('{limit}', '10'),
       ),
     ).toBeInTheDocument()
+    // Итог — суммой журнала: награды и проценты, а не «наград 2 из 10» (круг 3, В1).
+    expect(
+      venues.getByText(t('invite.earned').replace('{amount}', '225 баллов')),
+    ).toBeInTheDocument()
+    const asked = fetchCalls().find(([input]) => pathOf(input).includes('/referral?'))
+    expect(asked && pathOf(asked[0])).toBe(`/v1/guest/venues/${KATA_ID}/referral?detail=1`)
   })
 })
 
@@ -470,14 +813,15 @@ describe('Пригласить друга: процент с покупок', ()
           levels: [5, 3, 0.5],
           invited: 4,
           rewarded: 0,
+          earned: 0,
         }),
     })
     render(<App />)
 
     await signIn()
 
-    const venues = within(await screen.findByRole('region', { name: t('card.venues.title') }))
-    fireEvent.click(venues.getByRole('button', { name: t('invite.open') }))
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(t('invite.open')) }))
+    const venues = within(document.getElementById(`invite-${KATA_ID}`) as HTMLElement)
 
     expect(await venues.findByText(t('invite.level.1').replace('{pct}', '5'))).toBeInTheDocument()
     expect(venues.getByText(t('invite.level.2').replace('{pct}', '3'))).toBeInTheDocument()
@@ -507,8 +851,8 @@ describe('Ссылка источника', () => {
 
     const join = fetchCalls().find(([input]) => pathOf(input).endsWith('/join'))
     expect(JSON.parse(join?.[1]?.body as string)).toEqual({ channel: 'TBR2K7QX' })
-    // Табличка — не приглашение друга: запроса приглашения нет.
-    expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral'))).toBe(false)
+    // Табличка — не приглашение друга: принятия приглашения нет.
+    expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral/accept'))).toBe(false)
     expect(window.location.search).toBe('')
   })
 
@@ -590,7 +934,7 @@ describe('День рождения', () => {
     render(<App />)
 
     await signIn()
-    await screen.findByRole('region', { name: t('card.venues.title') })
+    await findCard()
     await waitFor(() => {
       expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/guest/me'))).toBe(true)
     })
@@ -761,7 +1105,7 @@ describe('Промо-сертификаты', () => {
     render(<App />)
 
     await signIn()
-    await screen.findByRole('region', { name: t('card.venues.title') })
+    await findCard()
     await waitFor(() => {
       expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/guest/promo'))).toBe(true)
     })
@@ -837,7 +1181,7 @@ describe('Новости заведений', () => {
     render(<App />)
 
     await signIn()
-    await screen.findByRole('region', { name: t('card.venues.title') })
+    await findCard()
     await waitFor(() => {
       expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/guest/news'))).toBe(true)
     })
@@ -941,9 +1285,7 @@ describe('Карта внутри Telegram', () => {
       stubApi({ '/v1/auth/social/telegram/mini-app': () => json(AUTH_RESPONSE) })
       render(<App />)
 
-      expect(
-        await screen.findByRole('region', { name: t('card.venues.title') }),
-      ).toBeInTheDocument()
+      expect(await findCard()).toBeInTheDocument()
 
       const call = fetchCalls().find(([input]) => pathOf(input).endsWith('/telegram/mini-app'))
       expect(call).toBeDefined()
@@ -991,7 +1333,7 @@ describe('Карта на телефоне', () => {
     render(<App />)
 
     await signIn()
-    await screen.findByRole('region', { name: t('card.venues.title') })
+    await findCard()
 
     const { prompt } = offerInstall()
 
@@ -1006,8 +1348,150 @@ describe('Карта на телефоне', () => {
     render(<App />)
 
     await signIn()
-    await screen.findByRole('region', { name: t('card.venues.title') })
+    await findCard()
 
     expect(screen.queryByRole('region', { name: t('install.title') })).not.toBeInTheDocument()
+  })
+})
+
+describe('Язык карты (круг 3, Б1)', () => {
+  const th = (key: keyof typeof dictionaries.th): string => dictionaries.th[key]
+  const en = (key: keyof typeof dictionaries.en): string => dictionaries.en[key]
+
+  const phoneLanguages = (languages: string[]): void => {
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(languages)
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('ТАЙСКИЙ ТЕЛЕФОН — ВХОД ПО-ТАЙСКИ; ЧУЖОЙ ЯЗЫК — АНГЛИЙСКИЙ', async () => {
+    phoneLanguages(['th-TH'])
+    stubApi()
+    const { unmount } = render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+    unmount()
+
+    phoneLanguages(['de-DE'])
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: en('signin.title') })).toBeVisible()
+  })
+
+  it('ПЕРЕКЛЮЧАТЕЛЬ НА ВХОДЕ МЕНЯЕТ ЭКРАН СРАЗУ, ВЫБОР ПЕРЕЖИВАЕТ ПЕРЕЗАГРУЗКУ И УХОДИТ НОВОМУ ГОСТЮ', async () => {
+    stubApi()
+    const { unmount } = render(<App />)
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'ไทย' }))
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+    expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
+    unmount()
+
+    // Телефон русский, но выбор гостя важнее.
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText(th('signin.phone')), {
+      target: { value: '+66812345678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: th('signin.getCode') }))
+    fireEvent.change(await screen.findByLabelText(th('signin.code')), {
+      target: { value: OTP_RESPONSE.devCode },
+    })
+    fireEvent.click(screen.getByRole('button', { name: th('signin.submit') }))
+
+    await screen.findByText(th('code.open'))
+    const verify = fetchCalls().find(([input]) => pathOf(input).endsWith('/otp/verify'))
+    expect(JSON.parse(verify?.[1]?.body as string)).toMatchObject({ locale: 'th' })
+  })
+
+  it('В ШАПКЕ КАРТЫ: ЯЗЫК МЕНЯЕТ ЭКРАН И ФОРМАТ ЧИСЕЛ И СОХРАНЯЕТСЯ В ПРОФИЛЬ', async () => {
+    stubApi({
+      '/v1/guest/me': (init) =>
+        json(
+          init?.method === 'PUT'
+            ? { ...ME_RESPONSE, ...(JSON.parse(init.body as string) as object) }
+            : ME_RESPONSE,
+        ),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'EN' }))
+
+    expect(await screen.findByText(en('code.open'))).toBeVisible()
+    // Числа — в формате языка: «301.75 points = ฿301.75», а не «301,75 ฿».
+    const kata = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
+    expect(kata.getByText('301.75')).toBeVisible()
+    expect(kata.getByText('= ฿301.75 off at Kata Beach Kitchen')).toBeVisible()
+    await waitFor(() => {
+      const put = fetchCalls().find(
+        ([input, init]) => pathOf(input) === '/v1/guest/me' && init?.method === 'PUT',
+      )
+      expect(JSON.parse(put?.[1]?.body as string)).toEqual({ displayName: null, locale: 'en' })
+    })
+  })
+
+  it('«О СЕБЕ» → ไทย → СОХРАНИТЬ: ЭКРАН СТАНОВИТСЯ ТАЙСКИМ', async () => {
+    stubApi({
+      '/v1/guest/me': (init) =>
+        json(
+          init?.method === 'PUT'
+            ? { ...ME_RESPONSE, ...(JSON.parse(init.body as string) as object) }
+            : ME_RESPONSE,
+        ),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('profile.show') }))
+    fireEvent.change(await screen.findByRole('combobox', { name: t('profile.language') }), {
+      target: { value: 'th' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('profile.save') }))
+
+    expect(await screen.findByText(th('code.open'))).toBeVisible()
+    expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
+  })
+})
+
+describe('Ссылка друга до входа (круг 3, В1)', () => {
+  it('ДРУГ ВИДИТ, КУДА И КТО ЗОВЁТ И ЧТО ПОЛУЧИТ САМ — И ТО ЖЕ ПОСЛЕ ВХОДА', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&ref=${INVITE_CODE}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/invite-preview`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          inviterName: 'Somchai K.',
+          welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+        }),
+      [`/v1/guest/venues/${KATA_ID}/referral/accept`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', joined: true }),
+    })
+    render(<App />)
+
+    // Баллами, как на карте, а не «50,00 ฿» (ревью вида A+C).
+    const welcome = t('invite.welcome.purchase').replace('{amount}', '50 баллов')
+    expect(
+      await screen.findByText(
+        t('invite.preview.from')
+          .replace('{name}', 'Somchai K.')
+          .replace('{venue}', 'Kata Beach Kitchen'),
+      ),
+    ).toBeVisible()
+    expect(screen.getByText(welcome)).toBeVisible()
+    const asked = fetchCalls().find(([input]) => pathOf(input).includes('/invite-preview'))
+    expect(asked && pathOf(asked[0])).toBe(
+      `/v1/guest/venues/${KATA_ID}/invite-preview?ref=${INVITE_CODE}`,
+    )
+
+    await signIn()
+
+    const claim = await screen.findByRole('status', { name: t('invite.claim.label') })
+    await waitFor(() => {
+      expect(within(claim).getByText(welcome)).toBeVisible()
+    })
   })
 })

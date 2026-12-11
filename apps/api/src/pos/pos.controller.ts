@@ -20,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import {
+  cardCodeFromPhone,
   CommitInput,
   PosGuestQuery,
   PosTagInput,
@@ -52,6 +53,7 @@ import type {
 
 import { Roles } from '../common/tenant/roles.decorator'
 
+import { LOOKUP_INPUT_INVALID } from './guest-lookup-messages'
 import { PosAppService } from './pos-app.service'
 import { PosService } from './pos.service'
 
@@ -94,8 +96,19 @@ export class PosController {
   @ApiOperation({
     summary: 'Найти гостя на кассе',
     description:
-      'Находит гостя, у которого уже есть участие в этом заведении. Гость, впервые ' +
-      'пришедший сюда, оформляется через собственную регистрацию в гостевом приложении.',
+      'По телефону — только гостя, у которого уже есть участие в этом заведении. ' +
+      'Гость, впервые пришедший сюда, показывает карту: QR (token) или шесть цифр под ним ' +
+      '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу. ' +
+      'Код одноразовый: удачная находка его гасит и пишется в AuditLog.',
+  })
+  @ApiOkResponse({ description: 'Гость, его баллы и статус в этом заведении' })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_FAILED — не ровно один из token/phone/code; MANUAL_ENTRY_DISABLED; ' +
+      'RATE_LIMITED — слишком много неверных кодов карты (на заведение или на весь API)',
+  })
+  @ApiNotFoundResponse({
+    description: 'Гость не найден, QR не читается, код карты неверен, погашен или истёк',
   })
   async findGuest(@Query() query: Record<string, unknown>): Promise<PosGuest> {
     const parsed = PosGuestQuery.safeParse(query)
@@ -104,17 +117,30 @@ export class PosController {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_FAILED',
-          message: 'Укажите либо token, либо phone',
+          // Не тот ввод в поле гостя — кассиру нужны слова, а не имена полей.
+          message: parsed.error.issues.some((issue) =>
+            ['phone', 'code'].includes(String(issue.path[0])),
+          )
+            ? LOOKUP_INPUT_INVALID
+            : 'Укажите одно из: token, phone или code',
           details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
         },
       })
     }
 
-    if (parsed.data.token !== undefined) {
-      return this.posService.findGuestByQrToken(parsed.data.token)
+    const { token, phone, code } = parsed.data
+
+    if (token !== undefined) {
+      return this.posService.findGuestByQrToken(token)
     }
 
-    return this.posService.findGuestByPhone(parsed.data.phone as string)
+    // Касса POSitive шлёт код карты как «телефон» (+482173) — см. cardCodeFromPhone.
+    const cardCode = code ?? (phone === undefined ? null : cardCodeFromPhone(phone))
+    if (cardCode !== null) {
+      return this.posService.findGuestByCardCode(cardCode)
+    }
+
+    return this.posService.findGuestByPhone(phone as string)
   }
 
   @Post('guest/:membershipId/tags')

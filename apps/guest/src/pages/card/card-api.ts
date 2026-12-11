@@ -8,8 +8,11 @@ import {
   GuestHistory,
   GuestNews,
   GuestNewsSeen,
+  GuestCardCodeResult,
   GuestQrToken,
   GuestReferral,
+  GuestReferralDetail,
+  InvitePreview,
   GuestReview,
   GuestReviews,
   GuestWallet,
@@ -22,7 +25,9 @@ import type {
   GuestNewsSeenInput,
   UpdateGuestProfileInput,
 } from '@positive/contracts'
-import type { ZodType } from 'zod'
+import type { z, ZodType } from 'zod'
+
+import { apiRequest, isStaleApiRejection } from '../../shared/api/api-client'
 
 /**
  * Источник данных карты.
@@ -48,9 +53,41 @@ export function fetchQrToken(authGet: AuthGet): Promise<GuestQrToken> {
   return authGet('/guest/qr-token', GuestQrToken)
 }
 
-/** Код приглашения в заведении и счётчики друзей (docs/02, раздел 2.5). */
-export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferral> {
-  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/referral`, GuestReferral)
+/** Шесть цифр под QR — для кассы без сканера. */
+export function fetchCardCode(authGet: AuthGet): Promise<GuestCardCodeResult> {
+  return authGet('/guest/card-code', GuestCardCodeResult)
+}
+
+/**
+ * Ответ `referral?detail=1`, как его читает карта: `earned` необязателен. API старше
+ * карты `detail` не знает и отдаёт прежний ответ без `earned` — плитка тогда молчит
+ * о сумме, а не падает и не показывает уверенный ноль.
+ * Убрать (взять `GuestReferralDetail`), когда API без `earned` не останется нигде.
+ */
+export const GuestReferralView = GuestReferral.extend({
+  earned: GuestReferralDetail.shape.earned.optional(),
+})
+
+export type GuestReferralView = z.infer<typeof GuestReferralView>
+
+/** Код приглашения, счётчики друзей и «заработано на друзьях» (docs/02, раздел 2.5). */
+export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferralView> {
+  return authGet(
+    `/guest/venues/${encodeURIComponent(tenantId)}/referral?detail=1`,
+    GuestReferralView,
+  )
+}
+
+/**
+ * Куда зовёт ссылка, кто зовёт и что получит новый гость — до входа, без токена
+ * (круг 3, В1). `code` — код приглашения; null — ссылка источника (табличка).
+ */
+export function fetchInvitePreview(tenantId: string, code: string | null): Promise<InvitePreview> {
+  const query = code === null ? '' : `?ref=${encodeURIComponent(code)}`
+  return apiRequest(
+    `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
+    InvitePreview,
+  )
 }
 
 /** Стать гостем заведения по приглашению друга. */
@@ -131,8 +168,26 @@ export function saveProfile(authPut: AuthPut, input: UpdateGuestProfileInput): P
  * Тянуть всю историю разом значит заставить телефон у стойки ждать ради строк,
  * до которых гость обычно не доходит.
  */
-export function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
-  return authGet(`/guest/history?offset=${String(offset)}`, GuestHistory)
+/** API ответил, что `detail` не знает, — дальше не спрашиваем до перезагрузки. */
+let historyDetailUnsupported = false
+
+export async function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
+  const path = `/guest/history?offset=${String(offset)}`
+  if (historyDetailUnsupported) {
+    return authGet(path, GuestHistory)
+  }
+  try {
+    return await authGet(`${path}&detail=1`, GuestHistory)
+  } catch (error) {
+    // API старше фронта (выложили не по порядку или откатили) не знает `detail`
+    // и отбивает строгой схемой — тогда история по-старому, с подписями по типу.
+    // Убрать, когда API без `detail` не останется нигде.
+    if (isStaleApiRejection(error)) {
+      historyDetailUnsupported = true
+      return authGet(path, GuestHistory)
+    }
+    throw error
+  }
 }
 
 /** Свои жалобы и предложения с ответами заведений (docs/02, раздел 2.10). */

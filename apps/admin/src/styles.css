@@ -670,6 +670,15 @@ body {
 
 /* ── Постраничная навигация ────────────────────────────────────────────── */
 
+/* «Операции»: фильтр по типу над таблицей и название подарка рядом с меткой. */
+.ops__filter {
+  max-width: 280px;
+}
+
+.ops__note {
+  color: var(--tx-2);
+}
+
 .pager {
   display: flex;
   align-items: center;
@@ -1234,6 +1243,19 @@ body {
   font-size: var(--fs-secondary-lg);
 }
 
+/* «Касса POSitive этот код не погасит» — в «Подарить» и в конструкторе акций.
+   Амбер, как у заметок кассы: это не ошибка формы, а предупреждение о том, что
+   будет у стойки. */
+.pos-redeem-notice {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--tint);
+  border-left: 3px solid var(--amber);
+  border-radius: var(--r-sm);
+  color: var(--tx);
+  font-size: var(--fs-secondary-lg);
+}
+
 .pos__error {
   margin: 0;
   color: var(--bad);
@@ -1789,8 +1811,8 @@ body {
   border-radius: 4px;
 }
 
-/* Поиск в шапке. На узком экране прячется: там меню и так тесно,
-   а поиск есть на экране гостей. */
+/* Поиск в шапке. На узком экране — на всю ширину рядом с кнопкой меню (круг 2, В10):
+   раньше он прятался, и с телефона до гостя было пять шагов. */
 .global-search {
   position: relative;
   display: flex;
@@ -1824,8 +1846,20 @@ body {
   pointer-events: none;
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 900px) {
   .global-search {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .global-search__input {
+    /* 16px: меньше — iPhone приближает страницу при фокусе. */
+    padding-right: 14px;
+    font-size: 16px;
+  }
+
+  .global-search__kbd {
     display: none;
   }
 }
@@ -3267,6 +3301,28 @@ body {
 }
 
 /* ── Гости: фильтры и выгрузка ─────────────────────────────────────────────── */
+
+/* Гости на телефоне (круг 2, В10): фильтры за кнопкой, в таблице — гость, телефон и
+   баллы, строка открывает карточку. */
+.guests-filters__toggle {
+  display: none;
+}
+
+.data-table__row--link {
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .guests-filters__toggle {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+
+  .guests-filters--closed,
+  .data-table__wide {
+    display: none;
+  }
+}
 
 .guest-filters {
   display: flex;

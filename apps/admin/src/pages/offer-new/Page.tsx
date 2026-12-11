@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
+import { PosRedeemNotice } from '../../shared/integration/pos-redeem-notice'
 import { Forecast } from './components/forecast'
 import { GuestPreview } from './components/guest-preview'
 import { OfferReview } from './components/offer-review'
@@ -124,6 +125,8 @@ export function OfferNewPage(): ReactElement {
       ) : (
         <div className="constructor">
           <div className="constructor__main">
+            {/* Промокод гостю выдаёт код; кэшбэк касса начисляет сама. */}
+            {draft.type === 'PROMO_ON_CHECK' ? <PosRedeemNotice /> : null}
             {current === 'rules' ? (
               <>
                 <RulesForm draft={draft} onChange={setDraft} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { PreviewInput } from './pos.js'
+import { cardCodeFromPhone, PosGuestQuery, PreviewInput } from './pos.js'
 
 /**
  * Вход предрасчёта. Главное — что флаг «скидку не дали» необязателен: касса,
@@ -29,5 +29,38 @@ describe('Предрасчёт: вход', () => {
       PreviewInput.safeParse({ membershipId: MEMBERSHIP, amount: 100_000, discount: 5_000 })
         .success,
     ).toBe(false)
+  })
+})
+
+describe('Поиск гостя на кассе: код карты', () => {
+  it('касса POSitive шлёт код как phone=+NNNNNN — он проходит и читается как код', () => {
+    expect(PosGuestQuery.safeParse({ phone: '+482173' }).success).toBe(true)
+    expect(cardCodeFromPhone('+482173')).toBe('482173')
+  })
+
+  it('настоящий телефон кодом не считается', () => {
+    expect(cardCodeFromPhone('+66910000901')).toBeNull()
+  })
+
+  it('семь цифр — ни телефон, ни код', () => {
+    expect(PosGuestQuery.safeParse({ phone: '+4821733' }).success).toBe(false)
+  })
+
+  it('code с ведущим нулём не принимается, два параметра сразу — тоже', () => {
+    expect(PosGuestQuery.safeParse({ code: '082173' }).success).toBe(false)
+    expect(PosGuestQuery.safeParse({ code: '482173', phone: '+66910000901' }).success).toBe(false)
+  })
+})
+
+describe('Поиск гостя на кассе: телефон с нулём после +66', () => {
+  it('нормализуется так же, как при входе гостя', () => {
+    const parsed = PosGuestQuery.parse({ phone: '+660910000951' })
+    expect(parsed.phone).toBe('+66910000951')
+    // Код карты разбором номера не задевается.
+    expect(PosGuestQuery.parse({ phone: '+482173' }).phone).toBe('+482173')
+  })
+
+  it('местный номер без +66 — тоже (круг 2, В6)', () => {
+    expect(PosGuestQuery.parse({ phone: '0910000922' }).phone).toBe('+66910000922')
   })
 })

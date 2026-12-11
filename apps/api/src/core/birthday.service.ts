@@ -8,6 +8,8 @@ import { LedgerService } from './ledger.service'
 import { OfferGrantService } from './offer-grant.service'
 import { PrismaService } from './prisma.service'
 
+/** Начало ключа подарка ко дню рождения — по нему история гостя узнаёт запись. */
+export const BIRTHDAY_KEY_PREFIX = 'birthday:'
 /**
  * Подарок ко дню рождения. docs/02, раздел 2.7 · docs/11, У9.
  *
@@ -145,7 +147,7 @@ export class BirthdayService {
       return null
     }
 
-    const idempotencyKey = `birthday:${target.membershipId}:${String(year)}`
+    const idempotencyKey = `${BIRTHDAY_KEY_PREFIX}${target.membershipId}:${String(year)}`
 
     try {
       if (config.reward.kind === 'POINTS') {

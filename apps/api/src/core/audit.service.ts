@@ -103,6 +103,8 @@ export type AuditAction =
   | 'INTEGRATION_SECRET_ROTATED'
   | 'CATALOG_ITEM_CHANGED'
   | 'VENUE_BOT_CHANGED'
+  /** Касса нашла гостя по шести цифрам с карты — перебор кодов должен быть виден. */
+  | 'GUEST_FOUND_BY_CARD_CODE'
 
 export interface AuditEntry {
   readonly action: AuditAction

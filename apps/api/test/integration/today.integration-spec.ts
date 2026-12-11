@@ -126,6 +126,19 @@ beforeAll(async () => {
     { tenantId: first.tenantId },
   )
 
+  // Подарок за баллы — тоже «списано» (круг 2, В9).
+  await ledger.redeem(
+    {
+      membershipId: first.membershipId,
+      amount: 1_200,
+      idempotencyKey: idempotencyKey('today-gift'),
+      refType: 'catalog_item',
+      refId: randomUUID(),
+      ...POS_ORIGIN,
+    },
+    { tenantId: first.tenantId },
+  )
+
   await receipt(neighbour, 77_000, 3_850)
 
   const sign = (role: string): string =>
@@ -153,7 +166,7 @@ describe('Сегодня', () => {
       avgCheck: 50_000,
       buyers: 2,
       pointsEarned: 5_000,
-      pointsRedeemed: 1_000,
+      pointsRedeemed: 2_200,
       voided: 1,
       // Оба участия заведены сегодня — тем же днём, что и полигон.
       newGuests: 2,

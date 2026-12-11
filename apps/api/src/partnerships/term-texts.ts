@@ -1,3 +1,4 @@
+import { SHOW_CODE_AT_TILL } from '@positive/contracts'
 import type { OfferI18n, PartnershipReward } from '@positive/contracts'
 
 /**
@@ -77,7 +78,7 @@ const steps = (reward: PartnershipReward, fromVenue: string | null, lang: Lang):
   const limit = condition(reward, lang)
 
   return [
-    lang === 'ru' ? 'Покажите код на кассе' : 'Show the code at the till',
+    SHOW_CODE_AT_TILL[lang],
     ...(limit === null ? [] : [limit]),
     ...(fromVenue === null
       ? []
