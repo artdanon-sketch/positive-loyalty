@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import type {
   AcceptReferralResult,
   CreateGuestMessageInput,
@@ -56,17 +57,43 @@ export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
 
 /**
+ * Как часто открытая карта перечитывает баллы. Гость у стойки ждёт баллы за
+ * только что оплаченный чек — полминуты он подождёт, а дольше начнёт обновлять
+ * страницу. Скрытая вкладка не опрашивает (так TanStack Query делает по умолчанию).
+ */
+export const WALLET_REFRESH_MS = 20_000
+
+/**
  * Кошелёк. Состояние экрана — производная от состояния запроса:
  * `isPending` → загрузка, `isError` → ошибка, иначе данные.
+ *
+ * СВЕЖЕСТЬ (круг 1, В2). Раньше кошелёк читался один раз: после покупки карта
+ * показывала старый баланс, пока гость не перезайдёт. Теперь — опрос, пока карта
+ * на экране, и сразу при возврате на вкладку. Изменился баланс — перечитывается
+ * и история: иначе цифра и строки под ней расходятся.
  */
 export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const { authGet, session } = useSession()
+  const queryClient = useQueryClient()
 
-  return useQuery({
+  const wallet = useQuery({
     queryKey: WALLET_QUERY_KEY,
     queryFn: () => fetchWallet(authGet),
     enabled: session !== null,
+    refetchInterval: WALLET_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
   })
+
+  const total = wallet.data?.totalPoints
+  const seen = useRef(total)
+  useEffect(() => {
+    if (seen.current !== undefined && total !== undefined && seen.current !== total) {
+      void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
+    }
+    seen.current = total
+  }, [total, queryClient])
+
+  return wallet
 }
 
 /**

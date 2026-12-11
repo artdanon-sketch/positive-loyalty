@@ -210,6 +210,25 @@ describe('Гостевое приложение', () => {
     expect(await screen.findByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
   })
 
+  it('возврат на вкладку перечитывает баллы — после покупки цифра свежая (круг 1, В2)', async () => {
+    let total = WALLET_RESPONSE.totalPoints
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_RESPONSE, totalPoints: total }),
+    })
+    render(<App />)
+
+    await signIn()
+    expect(await screen.findByText('425,00 ฿')).toBeInTheDocument()
+
+    // Касса провела чек, гость вернулся на вкладку с картой.
+    total = 48_750
+    act(() => {
+      window.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    expect(await screen.findByText('487,50 ฿')).toBeInTheDocument()
+  })
+
   it('под QR — шесть цифр для кассы без сканера (круг 1, Б2)', async () => {
     stubApi({
       '/v1/guest/qr-token': () => json({ ...QR_RESPONSE, code: '482173' }),
