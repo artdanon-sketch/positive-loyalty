@@ -492,7 +492,7 @@ describe('Круг 3, В1: что видит друг по ссылке и ск�
     await ledger.reverse(
       {
         entryId: grant.id,
-        idempotencyKey: idempotencyKey(),
+        idempotencyKey: idempotencyKey('referral-reverse'),
         reason: 'RECEIPT_VOIDED',
         source: 'SYSTEM',
         actorType: 'SYSTEM',
