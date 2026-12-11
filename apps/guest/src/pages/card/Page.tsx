@@ -26,7 +26,7 @@ import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { VenueTier } from './components/venue-tier'
 import { VoucherList } from './components/voucher-list'
 import { formatCardCode } from './card-code'
-import { useQrToken, useWallet } from './hooks'
+import { useCardCode, useQrToken, useWallet } from './hooks'
 
 /**
  * Карта гостя. docs/02, раздел 2.1 · прототип «гостевое приложение».
@@ -43,6 +43,7 @@ export function Page(): ReactElement {
   const session = useSession()
   const wallet = useWallet()
   const qr = useQrToken()
+  const cardCode = useCardCode()
 
   return (
     <main className="card">
@@ -91,12 +92,11 @@ export function Page(): ReactElement {
             ) : (
               <>
                 <QrCode value={qr.data.token} label={t('card.qr.alt')} />
-                {qr.data.code === undefined ? null : (
+                {/* Код не загрузился — QR всё равно работает; ошибку не показываем. */}
+                {cardCode.data === undefined ? null : (
                   <p className="card__qrCode">
                     <span className="card__qrCodeLabel">{t('card.qr.code')}</span>
-                    <b className="card__qrCodeValue" data-testid="card-code">
-                      {formatCardCode(qr.data.code)}
-                    </b>
+                    <b className="card__qrCodeValue">{formatCardCode(cardCode.data.code)}</b>
                   </p>
                 )}
                 <p className="card__qrHint">{t('card.qr.hint')}</p>

@@ -8,6 +8,7 @@ import {
   GuestHistory,
   GuestNews,
   GuestNewsSeen,
+  GuestCardCodeResult,
   GuestQrToken,
   GuestReferral,
   GuestReview,
@@ -46,6 +47,11 @@ export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */
 export function fetchQrToken(authGet: AuthGet): Promise<GuestQrToken> {
   return authGet('/guest/qr-token', GuestQrToken)
+}
+
+/** Шесть цифр под QR — для кассы без сканера. */
+export function fetchCardCode(authGet: AuthGet): Promise<GuestCardCodeResult> {
+  return authGet('/guest/card-code', GuestCardCodeResult)
 }
 
 /** Код приглашения в заведении и счётчики друзей (docs/02, раздел 2.5). */

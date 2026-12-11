@@ -402,19 +402,26 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       .expect(404)
     expect(JSON.stringify(byPhone.body)).toMatch(/шесть цифр/)
 
-    const qr = await request(server())
-      .get('/v1/guest/qr-token')
+    const card = await request(server())
+      .get('/v1/guest/card-code')
       .set('Authorization', `Bearer ${guestAuth.accessToken}`)
       .expect(200)
-    const code = (qr.body as { code: string }).code
+    const code = (card.body as { code: string }).code
     expect(code).toMatch(/^[1-9]\d{5}$/)
 
     // Пока карта открыта, код не меняется: кассир успевает его дослушать.
     const again = await request(server())
-      .get('/v1/guest/qr-token')
+      .get('/v1/guest/card-code')
       .set('Authorization', `Bearer ${guestAuth.accessToken}`)
       .expect(200)
     expect((again.body as { code: string }).code).toBe(code)
+
+    // QR-ответ кода не несёт: старые приложения разбирают его строгой схемой.
+    const qr = await request(server())
+      .get('/v1/guest/qr-token')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    expect(Object.keys(qr.body as object).sort()).toEqual(['expiresIn', 'token'])
 
     // Касса POSitive шлёт набранные цифры как phone=+NNNNNN — так и проверяем.
     const found = await request(server())

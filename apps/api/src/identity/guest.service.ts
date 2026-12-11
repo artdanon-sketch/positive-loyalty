@@ -1,5 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import type { GuestMe, GuestQrToken, GuestWallet, WalletVoucher } from '@positive/contracts'
+import type {
+  GuestCardCodeResult,
+  GuestMe,
+  GuestQrToken,
+  GuestWallet,
+  WalletVoucher,
+} from '@positive/contracts'
 import { offerHowTo, offerTitle, ProgramConfig } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
@@ -315,7 +321,14 @@ export class GuestService {
     return {
       token: signGuestQrToken({ guestId }, getEnv().accessTokenSecret, QR_TTL_SECONDS),
       expiresIn: QR_TTL_SECONDS,
-      code: this.cardCodes.issue(guestId, QR_TTL_SECONDS),
+    }
+  }
+
+  /** Код карты на срок QR; пока карта открыта и спрашивает, код тот же. */
+  cardCode(): GuestCardCodeResult {
+    return {
+      code: this.cardCodes.issue(currentGuestId(), QR_TTL_SECONDS),
+      expiresIn: QR_TTL_SECONDS,
     }
   }
 }

@@ -13,6 +13,7 @@ import type {
   GuestNewsSeen,
   GuestNewsSeenInput,
   UpdateGuestProfileInput,
+  GuestCardCodeResult,
   GuestQrToken,
   CreateReviewInput,
   GuestReferral,
@@ -37,6 +38,7 @@ import {
   fetchHistory,
   fetchNews,
   fetchPromos,
+  fetchCardCode,
   fetchQrToken,
   fetchReferral,
   fetchReviews,
@@ -49,6 +51,7 @@ import {
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
+export const CARD_CODE_QUERY_KEY = ['guest', 'card-code'] as const
 export const ME_QUERY_KEY = ['guest', 'me'] as const
 export const REVIEWS_QUERY_KEY = ['guest', 'reviews'] as const
 export const NEWS_QUERY_KEY = ['guest', 'news'] as const
@@ -112,6 +115,25 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
       return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
     },
     // Экран карты открыт у кассы — свежесть кода важнее экономии запросов.
+    staleTime: 0,
+  })
+}
+
+/**
+ * Шесть цифр под QR. Отдельный запрос, а не поле токена (см. `GuestCardCodeResult`);
+ * перечитывается так же, как QR, и сервер всё это время отдаёт тот же код.
+ */
+export function useCardCode(): UseQueryResult<GuestCardCodeResult, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: CARD_CODE_QUERY_KEY,
+    queryFn: () => fetchCardCode(authGet),
+    enabled: session !== null,
+    refetchInterval: (query) => {
+      const ttl = query.state.data?.expiresIn
+      return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
+    },
     staleTime: 0,
   })
 }

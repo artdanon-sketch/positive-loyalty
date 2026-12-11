@@ -248,12 +248,26 @@ export const GuestQrToken = z
   .object({
     token: z.string().min(1),
     expiresIn: z.number().int().positive(),
-    /** Шесть цифр под QR: кассир вводит их руками, если сканера нет. Живёт как токен. */
-    code: GuestCardCode.optional(),
   })
   .strict()
 
 export type GuestQrToken = z.infer<typeof GuestQrToken>
+
+/**
+ * Шесть цифр под QR: кассир вводит их руками, если сканера нет. Живёт как токен.
+ *
+ * ОТДЕЛЬНЫЙ ОТВЕТ, А НЕ ПОЛЕ В GuestQrToken. Ответы гостевого API клиент разбирает
+ * строгой схемой, а приложение для Android везёт веб-часть внутри себя: новое поле
+ * в старом ответе уронило бы QR у всех, кто не обновил приложение.
+ */
+export const GuestCardCodeResult = z
+  .object({
+    code: GuestCardCode,
+    expiresIn: z.number().int().positive(),
+  })
+  .strict()
+
+export type GuestCardCodeResult = z.infer<typeof GuestCardCodeResult>
 
 /**
  * Вход через Telegram. docs/02, раздел 1 — третий способ рядом с кодом и Google.

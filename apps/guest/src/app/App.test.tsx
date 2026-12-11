@@ -231,7 +231,7 @@ describe('Гостевое приложение', () => {
 
   it('под QR — шесть цифр для кассы без сканера (круг 1, Б2)', async () => {
     stubApi({
-      '/v1/guest/qr-token': () => json({ ...QR_RESPONSE, code: '482173' }),
+      '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),
     })
     render(<App />)
 
