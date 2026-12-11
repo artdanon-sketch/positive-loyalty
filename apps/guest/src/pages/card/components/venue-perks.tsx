@@ -17,11 +17,11 @@ import { VenueInvite } from './venue-invite'
  * Поэтому здесь ближайший подарок «За баллы»: полоска честная, потому что и
  * цена, и баланс известны.
  *
- * «ЗАРАБОТАНО НА ДРУЗЬЯХ» — СУММОЙ ЖУРНАЛА (`?detail=1`, круг 3, В1) и только там,
- * где приглашение что-то принесёт (`inviteReward`, решает сервер). Нажатие
- * раскрывает приглашение со ссылкой. Запрос идёт при показе карты: сервер
- * заводит гостю код приглашения при первом обращении — у заведений, где
- * приглашения включены, это теперь происходит при первом взгляде на карту.
+ * ПЛИТКА ДРУЗЕЙ — только там, где приглашение что-то принесёт (`inviteReward`,
+ * решает сервер). До первого нажатия — «Пригласить друга» и что за это дают:
+ * запрос `referral` заводит гостю код, и делать это при каждом взгляде на карту
+ * незачем (ревью вида A+C). После — «Заработано на друзьях» суммой журнала
+ * (`?detail=1`, круг 3, В1); API без `earned` — без суммы, а не «0».
  *
  * ПОДАРОК-ПРОМОКОД — плиткой со ссылкой на «Ваши подарки» ниже: там код крупно
  * и шаги «как воспользоваться». Здесь только напоминание, что он есть.
@@ -117,13 +117,15 @@ function FriendsTile({
 }): ReactElement {
   const t = useT()
   const format = useFormat()
-  const referral = useReferral(membership.tenantId, true)
-  const earned = referral.data?.earned ?? 0
+  // Наблюдает тот же запрос, что раскрытое приглашение, но сам его не начинает.
+  const referral = useReferral(membership.tenantId, false)
+  const earned = referral.data?.earned
+  const invited = referral.data?.invited ?? 0
   const reward = membership.inviteReward ?? 0
 
   const note =
-    referral.data !== undefined && referral.data.invited > 0
-      ? t('friends.count').replace('{n}', String(referral.data.invited))
+    invited > 0
+      ? t('friends.count').replace('{n}', String(invited))
       : reward > 0
         ? t('friends.call').replace('{points}', format.points(reward))
         : t('friends.callShare')
@@ -136,10 +138,14 @@ function FriendsTile({
       aria-controls={`invite-${membership.tenantId}`}
       onClick={onToggle}
     >
-      <span className="perk__title">{t('friends.title')}</span>
-      <b className="perk__big" data-numeric="">
-        {format.points(earned)}
-      </b>
+      <span className="perk__title">
+        {earned === undefined ? t('invite.open') : t('friends.title')}
+      </span>
+      {earned === undefined ? null : (
+        <b className="perk__big" data-numeric="">
+          {format.points(earned)}
+        </b>
+      )}
       <span className="perk__note">{note}</span>
     </button>
   )

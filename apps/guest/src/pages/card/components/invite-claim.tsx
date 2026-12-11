@@ -64,7 +64,7 @@ export function InviteClaim(): ReactElement | null {
         : t(data.joined ? joinedKey : 'invite.claim.already').replace('{venue}', data.brandName)
   const welcome =
     data?.joined === true && invite.kind === 'referral' && preview.isSuccess
-      ? welcomeText(preview.data, t, format.baht)
+      ? welcomeText(preview.data, t, format.points)
       : null
 
   return (

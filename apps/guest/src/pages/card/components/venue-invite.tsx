@@ -101,7 +101,7 @@ export function VenueInvite({
         <>
           {ready.reward > 0 ? (
             <p className="venue__inviteHint">
-              {t('invite.reward').replace('{amount}', format.baht(ready.reward))}
+              {t('invite.reward').replace('{amount}', format.points(ready.reward))}
             </p>
           ) : null}
           {/* Процент с покупок друзей — по кругам; нулевой круг не упоминаем. */}
@@ -151,9 +151,11 @@ export function VenueInvite({
               : t('invite.statsInvited').replace('{invited}', String(ready.invited))}
           </p>
           {/* Итог — суммой журнала: разовые награды плюс проценты, минус отменённое (круг 3, В1). */}
-          <p className="venue__inviteHint venue__inviteEarned">
-            {t('invite.earned').replace('{amount}', format.points(ready.earned))}
-          </p>
+          {ready.earned === undefined ? null : (
+            <p className="venue__inviteHint venue__inviteEarned">
+              {t('invite.earned').replace('{amount}', format.points(ready.earned))}
+            </p>
+          )}
         </>
       )}
       <button className="venue__inviteLink" type="button" onClick={onClose}>

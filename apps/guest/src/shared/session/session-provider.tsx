@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
 
-import { ApiError, apiRequest } from '../api/api-client'
+import { ApiError, apiRequest, isStaleApiRejection } from '../api/api-client'
 import { useLocale } from '../i18n/i18n-context'
 import { SessionContext } from './session-context'
 import type { GuestSession, SessionContextValue, SessionStatus } from './session-context'
@@ -181,10 +181,21 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
   const verifyCode = useCallback(
     async (requestId: string, code: string): Promise<void> => {
-      const tokens = await apiRequest('/auth/otp/verify', GuestAuthResult, {
-        method: 'POST',
-        body: { requestId, code, locale },
-      })
+      const verify = (body: Record<string, string>) =>
+        apiRequest('/auth/otp/verify', GuestAuthResult, { method: 'POST', body })
+      let tokens
+      try {
+        tokens = await verify({ requestId, code, locale })
+      } catch (error) {
+        // API старше карты (выложили не по порядку или откатили) не знает `locale`
+        // и отбивает строгой схемой — вход не должен закрыться для всех: повтор
+        // без языка. Убрать, когда API без `locale` не останется нигде.
+        if (isStaleApiRejection(error)) {
+          tokens = await verify({ requestId, code })
+        } else {
+          throw error
+        }
+      }
       applyTokens(tokens)
     },
     [applyTokens, locale],

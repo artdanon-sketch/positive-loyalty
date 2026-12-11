@@ -12,14 +12,17 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
 
 /**
  * «Показать код на кассе» — кнопка под картой и лист снизу (вид A+C, 12.12.2026):
- * крупный QR для сканера и шесть цифр для кассы без сканера.
+ * крупный QR для сканера, а для кассы без сканера — шесть цифр.
  *
  * QR-ТОКЕН ГРУЗИТСЯ ВМЕСТЕ С КАРТОЙ, ещё до нажатия: лист должен
  * открыться с готовым кодом, гость стоит у стойки.
  *
- * ШЕСТЬ ЦИФР — ТОЛЬКО ПОКА ЛИСТ ОТКРЫТ (ревью круга 1, О1). Код короткий, и чем
- * меньше живых кодов, тем бесполезнее перебор; открытие листа — то самое
- * нажатие «показать код», после которого цифры раньше и запрашивались.
+ * ШЕСТЬ ЦИФР — ОТДЕЛЬНЫМ НАЖАТИЕМ В ЛИСТЕ («Нет сканера? Показать цифры»), как
+ * решили в ревью круга 1 (О1): код короткий, и чем меньше живых кодов, тем
+ * бесполезнее перебор. QR показывают куда чаще, чем диктуют цифры.
+ *
+ * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
+ * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
  */
 export function CodeSheet(): ReactElement {
   const t = useT()
@@ -65,20 +68,30 @@ function Sheet({
   onClose: () => void
 }): ReactElement {
   const t = useT()
-  const code = useCardCode(true)
+  const [digits, setDigits] = useState(false)
+  const code = useCardCode(digits)
   const done = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
 
-  // Фокус — на «Готово»: читалка экрана сразу внутри листа, Escape закрывает.
+  // Фокус — на «Готово»: читалка экрана сразу внутри листа. Escape закрывает,
+  // Tab по кругу внутри листа, страница под затемнением не прокручивается.
   useEffect(() => {
     done.current?.focus()
+    const scroll = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         onClose()
+        return
+      }
+      if (event.key === 'Tab' && panel.current !== null) {
+        trapTab(event, panel.current)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = scroll
     }
   }, [onClose])
 
@@ -92,7 +105,13 @@ function Sheet({
         }
       }}
     >
-      <div className="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="code-title">
+      <div
+        ref={panel}
+        className="sheet__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="code-title"
+      >
         <span className="sheet__grab" aria-hidden="true" />
         <h2 className="sheet__title" id="code-title">
           {t('code.title')}
@@ -109,9 +128,20 @@ function Sheet({
           )}
         </div>
 
-        <p className="sheet__hint">{t('code.noScanner')}</p>
-        {/* Цифры не пришли — QR всё равно работает; ошибку не показываем. */}
-        {code.data === undefined ? (
+        {!digits ? (
+          <button
+            className="sheet__reveal"
+            type="button"
+            onClick={() => {
+              setDigits(true)
+            }}
+          >
+            {t('code.showDigits')}
+          </button>
+        ) : code.isError ? (
+          // Цифры не пришли — QR всё равно работает; говорим тихо, без тревоги.
+          <p className="sheet__hint">{t('card.qr.error')}</p>
+        ) : code.data === undefined ? (
           <p className="sheet__hint">{t('card.qr.loading')}</p>
         ) : (
           <>
@@ -133,6 +163,24 @@ function Sheet({
       </div>
     </div>
   )
+}
+
+/** Tab с последнего элемента листа — на первый, Shift+Tab с первого — на последний. */
+function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
+  const focusable = [...panel.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]')]
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  if (first === undefined || last === undefined) {
+    return
+  }
+  const active = document.activeElement
+  if (event.shiftKey ? active === first || !panel.contains(active) : active === last) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
+  } else if (!panel.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  }
 }
 
 /** Значок QR на кнопке: рисунок, не код — сканер его не прочтёт. */

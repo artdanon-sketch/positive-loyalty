@@ -10,6 +10,7 @@ import {
   GuestNewsSeen,
   GuestCardCodeResult,
   GuestQrToken,
+  GuestReferral,
   GuestReferralDetail,
   InvitePreview,
   GuestReview,
@@ -24,9 +25,9 @@ import type {
   GuestNewsSeenInput,
   UpdateGuestProfileInput,
 } from '@positive/contracts'
-import type { ZodType } from 'zod'
+import type { z, ZodType } from 'zod'
 
-import { ApiError, apiRequest } from '../../shared/api/api-client'
+import { apiRequest, isStaleApiRejection } from '../../shared/api/api-client'
 
 /**
  * Источник данных карты.
@@ -57,11 +58,23 @@ export function fetchCardCode(authGet: AuthGet): Promise<GuestCardCodeResult> {
   return authGet('/guest/card-code', GuestCardCodeResult)
 }
 
+/**
+ * Ответ `referral?detail=1`, как его читает карта: `earned` необязателен. API старше
+ * карты `detail` не знает и отдаёт прежний ответ без `earned` — плитка тогда молчит
+ * о сумме, а не падает и не показывает уверенный ноль.
+ * Убрать (взять `GuestReferralDetail`), когда API без `earned` не останется нигде.
+ */
+export const GuestReferralView = GuestReferral.extend({
+  earned: GuestReferralDetail.shape.earned.optional(),
+})
+
+export type GuestReferralView = z.infer<typeof GuestReferralView>
+
 /** Код приглашения, счётчики друзей и «заработано на друзьях» (docs/02, раздел 2.5). */
-export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferralDetail> {
+export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<GuestReferralView> {
   return authGet(
     `/guest/venues/${encodeURIComponent(tenantId)}/referral?detail=1`,
-    GuestReferralDetail,
+    GuestReferralView,
   )
 }
 
@@ -169,7 +182,7 @@ export async function fetchHistory(authGet: AuthGet, offset: number): Promise<Gu
     // API старше фронта (выложили не по порядку или откатили) не знает `detail`
     // и отбивает строгой схемой — тогда история по-старому, с подписями по типу.
     // Убрать, когда API без `detail` не останется нигде.
-    if (error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_FAILED') {
+    if (isStaleApiRejection(error)) {
       historyDetailUnsupported = true
       return authGet(path, GuestHistory)
     }

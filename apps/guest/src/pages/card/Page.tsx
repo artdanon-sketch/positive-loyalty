@@ -24,7 +24,7 @@ import { VenueNews } from './components/venue-news'
 import { VenuePerks } from './components/venue-perks'
 import { VenueSwitch } from './components/venue-switch'
 import { VoucherList } from './components/voucher-list'
-import { useSelectedVenue, useWallet } from './hooks'
+import { forgetSelectedVenue, useSelectedVenue, useWallet } from './hooks'
 
 /**
  * Карта гостя. docs/02, раздел 2.1 · вид «гибрид A+C» (владелец, 12.12.2026:
@@ -107,8 +107,20 @@ export function Page(): ReactElement {
       )}
 
       <footer className="card__foot">
-        <SkinPicker />
-        <button className="card__signout" type="button" onClick={session.signOut}>
+        {/* Скин меняет фон и акценты приложения, а не цвет карты заведения —
+            так и подписан (ревью вида A+C). Выбор хранится как прежде. */}
+        <div className="card__look">
+          <span aria-hidden="true">{t('app.skin.title')}</span>
+          <SkinPicker />
+        </div>
+        <button
+          className="card__signout"
+          type="button"
+          onClick={() => {
+            forgetSelectedVenue()
+            session.signOut()
+          }}
+        >
           {t('card.signOut')}
         </button>
       </footer>

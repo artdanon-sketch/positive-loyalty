@@ -17,7 +17,7 @@ import type { Locale } from '../i18n/dictionaries'
 const INTL: Readonly<Record<Locale, string>> = { ru: 'ru-RU', en: 'en-GB', th: 'th-TH' }
 
 const money = new Map<Locale, Intl.NumberFormat>()
-const moneyShort = new Map<Locale, Intl.NumberFormat>()
+const moneyWhole = new Map<Locale, Intl.NumberFormat>()
 const points = new Map<Locale, Intl.NumberFormat>()
 const percent = new Map<Locale, Intl.NumberFormat>()
 const plurals = new Map<Locale, Intl.PluralRules>()
@@ -45,13 +45,16 @@ export const formatBaht = (minor: number, locale: Locale = 'ru'): string => {
   return locale === 'ru' ? `${value} ฿` : `฿${value}`
 }
 
-/** То же без нулевых копеек: «604 ฿», но «301,75 ฿». Для крупных цифр карты. */
+/**
+ * То же без нулевых копеек: «604 ฿», но «301,75 ฿». Для крупных цифр карты.
+ * Целые — своим кэшем, дробные — как `formatBaht`: один форматтер на язык
+ * превращал бы все следующие целые суммы в «203,00 ฿» (ревью вида A+C).
+ */
 export const formatBahtShort = (minor: number, locale: Locale = 'ru'): string => {
-  const value = cached(moneyShort, locale, {
-    minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(minor / 100)
-
+  if (minor % 100 !== 0) {
+    return formatBaht(minor, locale)
+  }
+  const value = cached(moneyWhole, locale, { maximumFractionDigits: 0 }).format(minor / 100)
   return locale === 'ru' ? `${value} ฿` : `฿${value}`
 }
 

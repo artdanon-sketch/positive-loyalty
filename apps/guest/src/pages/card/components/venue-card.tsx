@@ -77,7 +77,7 @@ export function VenueCard({ membership }: { membership: WalletMembership }): Rea
       <p className="venue-card__meta">
         <span>
           {membership.visitsTotal > 0
-            ? `${t('card.venues.visits')} ${String(membership.visitsTotal)}`
+            ? t('card.venues.visitsN').replace('{n}', String(membership.visitsTotal))
             : t('card.venues.firstVisit')}
         </span>
         <ExpiryNote membership={membership} />

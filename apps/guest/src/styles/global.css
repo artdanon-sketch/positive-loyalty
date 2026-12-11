@@ -1340,26 +1340,6 @@ output {
   color: var(--danger, #c0392b);
 }
 
-/* «Получать сообщения от заведения»: тихая ссылка под карточкой места —
-   предложение, а не призыв. */
-.venue__botLink {
-  grid-column: 1 / -1;
-  justify-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--brand-telegram, var(--cyan));
-  font: inherit;
-  font-size: 13px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.venue__botLink:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
 /* ── Карта гостя, вид «гибрид A+C» (12.12.2026) ──────────────────────────────
    Владелец: «Да, делаем так». Первый экран — одно заведение: чипы, карта в его
    цвете, кнопка кода, ближайший подарок, друзья, лента «За баллы». Цвета —
@@ -2009,4 +1989,55 @@ output {
 
 :lang(th) .code-button__title {
   font-size: 15px;
+}
+
+/* Строка-переход (бот заведения, история, «О себе»): одна форма для нижней
+   части карты — как плитки над ней, а не ссылка и не плашка в рамке. */
+.row-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+  color: var(--tx);
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.row-button::after {
+  content: '›';
+  color: var(--tx-3);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.row-button:disabled {
+  opacity: 0.6;
+}
+
+/* Кнопка «Показать цифры» в листе кода — тихая, как подпись. */
+.sheet__reveal {
+  min-height: var(--hit-target);
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--qr-ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* Подпись к выбору фона в подвале: квадраты без слов непонятны. */
+.card__look {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--tx-2);
 }

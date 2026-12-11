@@ -174,34 +174,39 @@
 [data-skin] {
   /* Карта заведения: яркая в обеих темах, текст на ней белый. */
   --venue-ink: #ffffff;
-  --venue-veil: rgba(255, 255, 255, 0.22);
+  /* Плашки статуса и «группы сравнения» — затемнением: белый на светлой
+     подложке опускался до 3:1. */
+  --venue-veil: rgba(0, 0, 0, 0.2);
   --venue-track: rgba(255, 255, 255, 0.3);
   --venue-glow: rgba(255, 255, 255, 0.09);
   --venue-shade: rgba(0, 0, 0, 0.16);
   --coin: radial-gradient(circle at 35% 35%, #ffe9a8, #f5b83d 60%, #c98612);
   --coin-ink: #7a4a00;
-  --coin-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  /* Светлый ободок — чтобы золото не сливалось с оранжевыми тонами. */
+  --coin-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6), 0 6px 16px rgba(0, 0, 0, 0.25);
 
   /* Шесть тёплых градиентов. Своего цвета у заведения в данных нет —
      тон выбирается по tenantId (apps/guest/src/pages/card/venue-tone.ts),
-     одно заведение всегда одного цвета. Третья — буква на белом логотипе. */
-  --venue-1: linear-gradient(150deg, #ff8a3d 0%, #ff4f6d 55%, #b4318f 100%);
-  --venue-1-glow: rgba(180, 49, 143, 0.35);
-  --venue-1-mark: #c2416a;
-  --venue-2: linear-gradient(150deg, #14a37f 0%, #0f7c67 55%, #0b4f63 100%);
-  --venue-2-glow: rgba(15, 124, 103, 0.35);
-  --venue-2-mark: #0f7c67;
-  --venue-3: linear-gradient(150deg, #f59e0b 0%, #ea580c 55%, #9a3412 100%);
-  --venue-3-glow: rgba(234, 88, 12, 0.35);
-  --venue-3-mark: #c2410c;
-  --venue-4: linear-gradient(150deg, #c084fc 0%, #9333ea 55%, #4c1d95 100%);
-  --venue-4-glow: rgba(147, 51, 234, 0.35);
+     одно заведение всегда одного цвета. Третья — буква на белом логотипе.
+     Первая стопа каждого тона — не светлее 4,5:1 к белому тексту (ревью A+C:
+     мелкий текст карты стоит как раз в светлом верхнем углу). */
+  --venue-1: linear-gradient(150deg, #c8420c 0%, #c2255c 55%, #862e9c 100%);
+  --venue-1-glow: rgba(194, 37, 92, 0.35);
+  --venue-1-mark: #c2255c;
+  --venue-2: linear-gradient(150deg, #0d7f63 0%, #0b6b5a 55%, #0b4f63 100%);
+  --venue-2-glow: rgba(11, 107, 90, 0.35);
+  --venue-2-mark: #0b6b5a;
+  --venue-3: linear-gradient(150deg, #b45309 0%, #9a3412 55%, #7c2d12 100%);
+  --venue-3-glow: rgba(154, 52, 18, 0.35);
+  --venue-3-mark: #9a3412;
+  --venue-4: linear-gradient(150deg, #9333ea 0%, #7e22ce 55%, #4c1d95 100%);
+  --venue-4-glow: rgba(126, 34, 206, 0.35);
   --venue-4-mark: #7e22ce;
-  --venue-5: linear-gradient(150deg, #fb7185 0%, #e11d48 55%, #881337 100%);
-  --venue-5-glow: rgba(225, 29, 72, 0.35);
+  --venue-5: linear-gradient(150deg, #e11d48 0%, #be123c 55%, #881337 100%);
+  --venue-5-glow: rgba(190, 18, 60, 0.35);
   --venue-5-mark: #be123c;
-  --venue-6: linear-gradient(150deg, #38bdf8 0%, #2563eb 55%, #3730a3 100%);
-  --venue-6-glow: rgba(37, 99, 235, 0.35);
+  --venue-6: linear-gradient(150deg, #2563eb 0%, #1d4ed8 55%, #3730a3 100%);
+  --venue-6-glow: rgba(29, 78, 216, 0.35);
   --venue-6-mark: #1d4ed8;
 
   /* Пустая карта нового гостя — ещё без заведения. */
@@ -240,7 +245,7 @@
   --line-2: #e2d4c3;
   --tx: #1b1b1f;
   --tx-2: #5b5560;
-  --tx-3: #7d7683;
+  --tx-3: #6c6672;
 
   --price-ink: #c2410c;
   --friends-bg: #e9f8f1;

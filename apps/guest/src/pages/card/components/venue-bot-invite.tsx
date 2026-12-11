@@ -52,7 +52,7 @@ export function VenueBotInviteButton({ tenantId }: { tenantId: string }): ReactE
   }
 
   return (
-    <button className="venue__botLink" disabled={state === 'loading'} type="button" onClick={open}>
+    <button className="row-button" disabled={state === 'loading'} type="button" onClick={open}>
       {t(state === 'loading' ? 'venueBot.opening' : 'venueBot.connect')}
     </button>
   )

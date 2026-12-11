@@ -16,7 +16,6 @@ import type {
   GuestCardCodeResult,
   GuestQrToken,
   CreateReviewInput,
-  GuestReferralDetail,
   InvitePreview,
   GuestReview,
   GuestReviews,
@@ -43,6 +42,7 @@ import {
   fetchCardCode,
   fetchQrToken,
   fetchReferral,
+  type GuestReferralView,
   fetchInvitePreview,
   fetchReviews,
   fetchWallet,
@@ -152,15 +152,15 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
 }
 
 /**
- * Код приглашения и «заработано на друзьях». С вида A+C (12.12.2026) — при показе
- * карты заведения, где приглашения включены (плитка под картой); сервер заводит
- * код при первом запросе. Свежесть в пределах минут не важна — переключение
- * между заведениями не повторяет запрос.
+ * Код приглашения и «заработано на друзьях» — по нажатию «Пригласить друга», а не
+ * при открытии карты: сервер заводит код при первом запросе, и заводить его каждому
+ * гостю незачем (ревью вида A+C вернуло это правило). Свежесть в пределах минут
+ * не важна — переключение между заведениями не повторяет запрос.
  */
 export function useReferral(
   tenantId: string,
   enabled: boolean,
-): UseQueryResult<GuestReferralDetail, Error> {
+): UseQueryResult<GuestReferralView, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
@@ -395,6 +395,15 @@ export function useClaimPromo(): UseMutationResult<ClaimedPromoCertificate, Erro
 }
 
 const VENUE_STORAGE_KEY = 'positive.guest.venue'
+
+/** «Выйти»: следующий гость на этом телефоне не должен открыть карту на чужом выборе. */
+export function forgetSelectedVenue(): void {
+  try {
+    window.localStorage.removeItem(VENUE_STORAGE_KEY)
+  } catch {
+    // Нечего забывать.
+  }
+}
 
 const readStoredVenue = (): string | null => {
   try {

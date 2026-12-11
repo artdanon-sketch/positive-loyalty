@@ -24,6 +24,11 @@ describe('Формат чисел по языку (круг 3, Б1)', () => {
     expect(formatPoints(30_175, 'en')).toBe('301.75')
     expect(formatBahtShort(60_400, 'en')).toBe('฿604')
     expect(formatBahtShort(30_175, 'ru').replace(/\s/g, ' ')).toBe('301,75 ฿')
+    // Дробная сумма, затем целая на том же языке: целая не наследует «,00».
+    expect(formatBahtShort(13_265, 'ru').replace(/\s/g, ' ')).toBe('132,65 ฿')
+    expect(formatBahtShort(20_300, 'ru').replace(/\s/g, ' ')).toBe('203 ฿')
+    expect(formatBahtShort(20_300, 'en')).toBe('฿203')
+    expect(formatBahtShort(13_265, 'en')).toBe('฿132.65')
     expect(pointsPlural(100, 'ru')).toBe('one')
     expect(pointsPlural(300, 'ru')).toBe('few')
     expect(pointsPlural(60_400, 'ru')).toBe('few')

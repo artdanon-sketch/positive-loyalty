@@ -29,9 +29,9 @@ export function HistoryList(): ReactElement {
 
   if (!open) {
     return (
-      <section className="history">
+      <section>
         <button
-          className="history__toggle"
+          className="row-button"
           type="button"
           onClick={() => {
             setOpen(true)

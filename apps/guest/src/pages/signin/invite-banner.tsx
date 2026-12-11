@@ -26,7 +26,7 @@ export function InviteBanner(): ReactElement | null {
   return (
     <section className="signin__invite" aria-label={t('invite.claim.label')}>
       <b className="signin__inviteTitle">{inviteTitle(preview.data, t)}</b>
-      <span className="signin__inviteText">{welcomeText(preview.data, t, format.baht)}</span>
+      <span className="signin__inviteText">{welcomeText(preview.data, t, format.points)}</span>
     </section>
   )
 }

@@ -20,10 +20,10 @@ export const inviteTitle = (preview: InvitePreview, t: T): string =>
 export const welcomeText = (
   preview: InvitePreview,
   t: T,
-  baht: (minor: number) => string,
+  points: (minor: number) => string,
 ): string =>
   preview.welcome === null
     ? t('invite.welcome.none')
     : t(
         preview.welcome.trigger === 'ON_JOIN' ? 'invite.welcome.visit' : 'invite.welcome.purchase',
-      ).replace('{amount}', baht(preview.welcome.amount))
+      ).replace('{amount}', points(preview.welcome.amount))

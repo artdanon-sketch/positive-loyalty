@@ -136,9 +136,9 @@ export function ProfileCard(): ReactElement {
 
   if (!open) {
     return (
-      <section className="history" id="profile">
+      <section id="profile">
         <button
-          className="history__toggle"
+          className="row-button"
           type="button"
           onClick={() => {
             setOpen(true)
