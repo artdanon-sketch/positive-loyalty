@@ -53,6 +53,7 @@ import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
 import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
+import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
 import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
 
@@ -364,7 +365,7 @@ export class PosService {
       throw new NotFoundException({
         error: {
           code: 'NOT_FOUND',
-          message: 'Гость не найден. Новый гость? Попросите шесть цифр под QR на его карте',
+          message: PHONE_NOT_FOUND,
         },
       })
     }
@@ -441,12 +442,17 @@ export class PosService {
       throw new NotFoundException({
         error: {
           code: 'NOT_FOUND',
-          message: 'Код не найден — попросите гостя открыть карту и продиктовать код ещё раз',
+          message: CARD_CODE_NOT_FOUND,
         },
       })
     }
 
     const found = await this.enrollShownGuest(tenantId, lookup.guestId)
+
+    // Повторное «Найти» тем же кодом — не новая находка: в журнал не пишется.
+    if (lookup.repeat) {
+      return found
+    }
 
     // Код — 20 бит; удачные находки в журнале — единственный способ увидеть перебор.
     await this.audit.write({

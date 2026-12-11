@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
-import { normalizeGuestPhone } from '@positive/contracts'
+import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/api-client'
 import { ServerSetting } from '../../shared/config/server-setting'
@@ -45,12 +45,20 @@ export function Page(): ReactElement {
 
   const onRequest = (event: FormEvent): void => {
     event.preventDefault()
+    // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
+    const normalized = normalizeGuestPhone(phone)
+
+    // Не похоже на телефон — говорим, как набрать, а не «Некорректный запрос» сервера.
+    if (!GUEST_PHONE_E164.test(normalized)) {
+      setError(t('signin.error.phone'))
+      return
+    }
+
     setPending(true)
     setError(null)
 
     void session
-      // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
-      .requestCode(normalizeGuestPhone(phone))
+      .requestCode(normalized)
       .then((result) => {
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)

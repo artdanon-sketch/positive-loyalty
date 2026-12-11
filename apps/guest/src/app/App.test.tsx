@@ -326,6 +326,31 @@ describe('Гостевое приложение', () => {
     expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({ phone: '+66910000951' })
   })
 
+  it('номер без +66, с нулём — тайский; не номер — понятный отказ без запроса (круг 2, В6)', async () => {
+    stubApi()
+    render(<App />)
+    const otpCalls = () =>
+      (
+        fetch as unknown as { mock: { calls: Array<[RequestInfo | URL, RequestInit?]> } }
+      ).mock.calls.filter(([input]) => pathOf(input).startsWith('/v1/auth/otp/request'))
+
+    fireEvent.change(await screen.findByLabelText(t('signin.phone')), {
+      target: { value: '12345' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('signin.error.phone'))
+    expect(otpCalls()).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(t('signin.phone')), {
+      target: { value: '0910000922' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('signin.getCode') }))
+    await screen.findByText(OTP_RESPONSE.devCode)
+    expect(JSON.parse(otpCalls()[0]?.[1]?.body as string)).toMatchObject({
+      phone: '+66910000922',
+    })
+  })
+
   it('перезагрузка с живым refresh открывает карту без входа (круг 1, Б1)', async () => {
     window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
     stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })

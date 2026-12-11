@@ -32,6 +32,15 @@ describe('Телефон гостя при входе (ревью круга 1, 
     expect(OtpRequestInput.parse({ phone: '+66910000951' }).phone).toBe('+66910000951')
   })
 
+  it('местный номер без +66 — тайский (круг 2, В6)', () => {
+    expect(OtpRequestInput.parse({ phone: '0910000922' }).phone).toBe('+66910000922')
+    expect(OtpRequestInput.parse({ phone: '091 000 0922' }).phone).toBe('+66910000922')
+    // Городской — девять цифр с нулём.
+    expect(normalizeGuestPhone('076123456')).toBe('+6676123456')
+    // Короткое или длинное с нулём — не телефон, проверка его отвергнет.
+    expect(normalizeGuestPhone('05466')).toBe('05466')
+  })
+
   it('чужие коды стран не трогаются', () => {
     expect(normalizeGuestPhone('+7 (912) 000-11-22')).toBe('+79120001122')
   })

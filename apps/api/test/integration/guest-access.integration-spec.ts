@@ -469,7 +469,7 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
       .set('Authorization', `Bearer ${cashier}`)
       .expect(404)
-    expect(JSON.stringify(byPhone.body)).toMatch(/шесть цифр/)
+    expect(JSON.stringify(byPhone.body)).toMatch(/Показать код для кассира/)
 
     const card = await request(server())
       .get('/v1/guest/card-code')
@@ -501,23 +501,30 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
     expect(body.guestId).toBe(guestAuth.guest.id)
     expect(body.isNew).toBe(true)
 
-    // Удачная находка — в журнале аудита: по нему виден перебор кодов.
+    // Круг 2, В7: кассир нажал «Найти» второй раз — тот же гость, то же участие.
+    const repeat = await request(server())
+      .get(`/v1/pos/guest?code=${code}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    expect(repeat.body).toMatchObject({ guestId: body.guestId, membershipId: body.membershipId })
+
+    // Удачная находка — в журнале аудита: по нему виден перебор кодов. Повтор —
+    // не новая находка.
     const audit = await prisma.auditLog.findMany({
       where: { tenantId: venue.tenantId, action: 'GUEST_FOUND_BY_CARD_CODE' },
       select: { entityId: true },
     })
     expect(audit).toEqual([{ entityId: body.membershipId }])
+    expect(
+      await prisma.membership.count({ where: { guestId: body.guestId, tenantId: venue.tenantId } }),
+    ).toBe(1)
 
-    // Код одноразовый: повторно и в соседнем заведении он уже не находит никого.
+    // Код одноразовый: в соседнем заведении он уже не находит никого.
     const neighbour = await createMembershipFixture(prisma)
     const neighbourCashier = signAccessToken(
       { tenantId: neighbour.tenantId, actorId: null, role: 'CASHIER' },
       SECRET,
     )
-    await request(server())
-      .get(`/v1/pos/guest?code=${code}`)
-      .set('Authorization', `Bearer ${cashier}`)
-      .expect(404)
     await request(server())
       .get(`/v1/pos/guest?code=${code}`)
       .set('Authorization', `Bearer ${neighbourCashier}`)
@@ -548,6 +555,25 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       }
     }
     expect(refusal).toMatch(/RATE_LIMITED/)
+  })
+
+  it('опечатка кассира — слова про код карты, а не имена полей (круг 2, В5)', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+
+    // Так касса POSitive присылает пять цифр, семь цифр и код подарка в поле гостя.
+    for (const phone of ['+54663', '+1234567', '+']) {
+      const response = await request(server())
+        .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+        .set('Authorization', `Bearer ${cashier}`)
+        .expect(400)
+      const error = (response.body as { error: { code: string; message: string } }).error
+      expect(error.code).toBe('VALIDATION_FAILED')
+      expect(error.message).toContain('«Показать код для кассира»')
+    }
   })
 })
 

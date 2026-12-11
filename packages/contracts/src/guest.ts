@@ -61,8 +61,22 @@ export type OtpChannel = z.infer<typeof OtpChannel>
  */
 export const normalizeGuestPhone = (raw: string): string => {
   const compact = raw.replace(/[\s()-]/g, '')
-  return compact.startsWith('+660') ? `+66${compact.slice(4)}` : compact
+
+  if (compact.startsWith('+660')) {
+    return `+66${compact.slice(4)}`
+  }
+
+  // Круг 2, В6: «0910000922» без «+66» — тайский номер, как его пишут на визитке.
+  // Мобильные — 10 цифр с нулём, городские — 9.
+  if (/^0\d{8,9}$/.test(compact)) {
+    return `+66${compact.slice(1)}`
+  }
+
+  return compact
 }
+
+/** Телефон после нормализации — E.164. Тем же правилом проверяют клиенты до отправки. */
+export const GUEST_PHONE_E164 = /^\+[1-9]\d{7,14}$/
 
 export const OtpRequestInput = z
   .object({
@@ -70,7 +84,7 @@ export const OtpRequestInput = z
       .string()
       .transform(normalizeGuestPhone)
       .pipe(
-        z.string().regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678'),
+        z.string().regex(GUEST_PHONE_E164, 'Телефон в формате E.164, например +66812345678'),
       ),
     channel: OtpChannel.default('DEV'),
   })

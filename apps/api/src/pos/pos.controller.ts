@@ -53,6 +53,7 @@ import type {
 
 import { Roles } from '../common/tenant/roles.decorator'
 
+import { LOOKUP_INPUT_INVALID } from './guest-lookup-messages'
 import { PosAppService } from './pos-app.service'
 import { PosService } from './pos.service'
 
@@ -116,7 +117,12 @@ export class PosController {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_FAILED',
-          message: 'Укажите одно из: token, phone или code',
+          // Не тот ввод в поле гостя — кассиру нужны слова, а не имена полей.
+          message: parsed.error.issues.some((issue) =>
+            ['phone', 'code'].includes(String(issue.path[0])),
+          )
+            ? LOOKUP_INPUT_INVALID
+            : 'Укажите одно из: token, phone или code',
           details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
         },
       })
