@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import type { GuestHistory, GuestHistoryQuery, LedgerType } from '@positive/contracts'
+import type {
+  GuestHistory,
+  GuestHistoryQuery,
+  LedgerRefType,
+  LedgerType,
+} from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
@@ -30,7 +35,7 @@ interface HistoryRow {
   basisAmount: number | null
   at: Date
   venue: string
-  refType: string | null
+  refType: LedgerRefType | null
   idempotencyKey: string
   /** Название подарка за баллы. Снятый с витрины политика не покажет — тогда null. */
   itemName: string | null

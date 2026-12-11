@@ -161,6 +161,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -231,8 +232,10 @@ describe('Гостевое приложение', () => {
     await signIn()
     expect((await screen.findAllByText('425,00 ฿')).length).toBeGreaterThan(0)
 
-    // Касса провела чек, гость вернулся на вкладку с картой.
+    // Касса провела чек, гость вернулся на вкладку с картой через минуту.
     total = 48_750
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 60_000)
     act(() => {
       window.dispatchEvent(new Event('visibilitychange'))
     })

@@ -66,7 +66,8 @@ const TRIGGER: Readonly<Record<WelcomeMoment, ProgramConfig['welcomeBonus']['tri
 }
 
 /** Ключ приветственных баллов: один на участие навсегда. */
-export const welcomeKey = (membershipId: string): string => `welcome:${membershipId}`
+export const WELCOME_KEY_PREFIX = 'welcome:'
+export const welcomeKey = (membershipId: string): string => `${WELCOME_KEY_PREFIX}${membershipId}`
 
 @Injectable()
 export class MembershipRulesService {

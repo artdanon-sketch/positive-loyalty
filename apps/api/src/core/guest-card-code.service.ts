@@ -54,7 +54,7 @@ export class GuestCardCodeService {
     const current = this.byGuest.get(guestId)
     const live = current === undefined ? undefined : this.byCode.get(current)
 
-    if (current !== undefined && live !== undefined) {
+    if (live !== undefined && current !== undefined) {
       live.expiresAt = expiresAt
       return current
     }

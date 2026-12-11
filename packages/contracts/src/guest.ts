@@ -235,7 +235,6 @@ export const GuestMe = GuestProfile.extend({
 
 export type GuestMe = z.infer<typeof GuestMe>
 
-/** Токен для показа на кассе. */
 /**
  * Код карты гостя: шесть цифр под QR — для кассы без 2D-сканера.
  * Без ведущего нуля: касса POSitive читает «0…» как тайский номер (+66…).
@@ -244,6 +243,7 @@ export const GuestCardCode = z.string().regex(/^[1-9]\d{5}$/, 'Код карты
 
 export type GuestCardCode = z.infer<typeof GuestCardCode>
 
+/** Токен для показа на кассе. */
 export const GuestQrToken = z
   .object({
     token: z.string().min(1),

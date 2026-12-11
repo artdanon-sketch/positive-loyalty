@@ -64,7 +64,18 @@ export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
  * только что оплаченный чек — полминуты он подождёт, а дольше начнёт обновлять
  * страницу. Скрытая вкладка не опрашивает (так TanStack Query делает по умолчанию).
  */
-export const WALLET_REFRESH_MS = 20_000
+export const WALLET_REFRESH_MS = 30_000
+
+/**
+ * Перечитать короткоживущий код (QR, шесть цифр) за полминуты до истечения.
+ * Одна функция на оба: код под QR не должен обновляться не в такт с QR.
+ */
+const refetchBeforeExpiry = (query: {
+  state: { data?: { expiresIn: number } }
+}): number | false => {
+  const ttl = query.state.data?.expiresIn
+  return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
+}
 
 /**
  * Кошелёк. Состояние экрана — производная от состояния запроса:
@@ -84,7 +95,10 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
     queryFn: () => fetchWallet(authGet),
     enabled: session !== null,
     refetchInterval: WALLET_REFRESH_MS,
-    refetchOnWindowFocus: 'always',
+    // Кошелёк дорогой (день рождения, сгорание, подарки) — сразу после опроса
+    // возврат на вкладку его не повторяет.
+    refetchOnWindowFocus: true,
+    staleTime: 10_000,
   })
 
   const total = wallet.data?.totalPoints
@@ -110,10 +124,7 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
     queryKey: QR_QUERY_KEY,
     queryFn: () => fetchQrToken(authGet),
     enabled: session !== null,
-    refetchInterval: (query) => {
-      const ttl = query.state.data?.expiresIn
-      return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
-    },
+    refetchInterval: refetchBeforeExpiry,
     // Экран карты открыт у кассы — свежесть кода важнее экономии запросов.
     staleTime: 0,
   })
@@ -130,10 +141,7 @@ export function useCardCode(): UseQueryResult<GuestCardCodeResult, Error> {
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: () => fetchCardCode(authGet),
     enabled: session !== null,
-    refetchInterval: (query) => {
-      const ttl = query.state.data?.expiresIn
-      return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
-    },
+    refetchInterval: refetchBeforeExpiry,
     staleTime: 0,
   })
 }

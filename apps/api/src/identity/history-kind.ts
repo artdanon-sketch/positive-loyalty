@@ -1,7 +1,7 @@
-import type { GuestHistoryKind, LedgerType } from '@positive/contracts'
+import type { GuestHistoryKind, LedgerRefType, LedgerType } from '@positive/contracts'
 
 import { BIRTHDAY_KEY_PREFIX } from '../core/birthday.service'
-import { welcomeKey } from '../core/membership-rules.service'
+import { WELCOME_KEY_PREFIX } from '../core/membership-rules.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 
 /**
@@ -14,11 +14,9 @@ import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
  */
 export interface HistoryKindInput {
   readonly type: LedgerType
-  readonly refType: string | null
+  readonly refType: LedgerRefType | null
   readonly idempotencyKey: string
 }
-
-const WELCOME_PREFIX = welcomeKey('')
 
 export const historyKind = ({
   type,
@@ -40,7 +38,7 @@ export const historyKind = ({
       if (refType === 'catalog_item') return 'GIFT_CANCELLED'
       return refType === 'referral' ? 'REFERRAL_SHARE_VOID' : 'OTHER'
     case 'GRANT':
-      if (idempotencyKey.startsWith(WELCOME_PREFIX)) return 'WELCOME'
+      if (idempotencyKey.startsWith(WELCOME_KEY_PREFIX)) return 'WELCOME'
       if (idempotencyKey.startsWith(REFERRAL_REWARD_KEY_PREFIX)) return 'REFERRAL_FRIEND'
       if (refType === 'referral') return 'REFERRAL_SHARE'
       if (idempotencyKey.startsWith(BIRTHDAY_KEY_PREFIX)) return 'BIRTHDAY'

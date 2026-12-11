@@ -86,15 +86,15 @@ export type PosConfig = z.infer<typeof PosConfig>
  * от восьми), поэтому такой «телефон» однозначно читается как код карты.
  */
 export const cardCodeFromPhone = (phone: string): string | null =>
-  /^\+([1-9]\d{5})$/.exec(phone)?.[1] ?? null
+  phone.startsWith('+') && GuestCardCode.safeParse(phone.slice(1)).success ? phone.slice(1) : null
 
 export const PosGuestQuery = z
   .object({
     token: z.string().min(8).max(512).optional(),
     phone: z
       .string()
-      .regex(
-        /^\+[1-9](?:\d{5}|\d{7,14})$/,
+      .refine(
+        (value) => /^\+[1-9]\d{7,14}$/.test(value) || cardCodeFromPhone(value) !== null,
         'Телефон в формате E.164, например +66812345678, или код карты',
       )
       .optional(),

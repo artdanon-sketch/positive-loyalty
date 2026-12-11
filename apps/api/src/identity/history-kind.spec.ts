@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
+import type { LedgerRefType } from '@positive/contracts'
+
 import { historyKind } from './history-kind'
 
 /** Круг 1, В6: гостю нужно «за что», а не тип записи журнала. */
 describe('historyKind', () => {
   const kind = (
     type: Parameters<typeof historyKind>[0]['type'],
-    refType: string | null,
+    refType: LedgerRefType | null,
     key = 'x',
   ) => historyKind({ type, refType, idempotencyKey: key })
 
