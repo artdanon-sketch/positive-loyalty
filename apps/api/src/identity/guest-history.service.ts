@@ -10,7 +10,7 @@ import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 
 import { currentGuestId } from './current-guest'
-import { historyKind } from './history-kind'
+import { historyKind, type HistoryKindInput } from './history-kind'
 
 /**
  * История операций гостя. docs/02, раздел 2.11.
@@ -37,9 +37,27 @@ interface HistoryRow {
   venue: string
   refType: LedgerRefType | null
   idempotencyKey: string
+  reversedType: LedgerType | null
+  reversedRefType: LedgerRefType | null
+  reversedKey: string | null
   /** Название подарка за баллы. Снятый с витрины политика не покажет — тогда null. */
   itemName: string | null
 }
+
+/** Строка истории → вход `historyKind`: отменённая запись, если это отмена. */
+const withReversed = (row: HistoryRow): HistoryKindInput => ({
+  type: row.type,
+  refType: row.refType,
+  idempotencyKey: row.idempotencyKey,
+  reversed:
+    row.reversedType === null
+      ? null
+      : {
+          type: row.reversedType,
+          refType: row.reversedRefType,
+          idempotencyKey: row.reversedKey ?? '',
+        },
+})
 
 @Injectable()
 export class GuestHistoryService {
@@ -69,9 +87,13 @@ export class GuestHistoryService {
           t."brandName"                         AS venue,
           l."refType",
           l."idempotencyKey",
-          c.name                                AS "itemName"
+          c.name                                AS "itemName",
+          o.type::text                          AS "reversedType",
+          o."refType"                           AS "reversedRefType",
+          o."idempotencyKey"                    AS "reversedKey"
         FROM "LedgerEntry" l
         JOIN "Tenant" t ON t.id = l."tenantId"
+        LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
         LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
         WHERE l."guestId" = ${guestId} ${byTenant}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
@@ -92,7 +114,9 @@ export class GuestHistoryService {
         points: row.amount,
         basisAmount: row.basisAmount,
         balanceAfter: row.balanceAfter,
-        ...(query.detail === undefined ? {} : { kind: historyKind(row), note: row.itemName }),
+        ...(query.detail === undefined
+          ? {}
+          : { kind: historyKind(withReversed(row)), note: row.itemName }),
       })),
       hasMore: rows.length > query.limit,
     }

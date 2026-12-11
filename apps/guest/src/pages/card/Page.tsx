@@ -5,6 +5,7 @@ import { useT } from '../../shared/i18n/i18n-context'
 import { useSession } from '../../shared/session/session-context'
 import { LookControls } from '../../shared/theme/theme-toggle'
 import { BirthdayPrompt } from './components/birthday-prompt'
+import { CardCode } from './components/card-code'
 import { CardEmpty } from './components/card-empty'
 import { CardError } from './components/card-error'
 import { CardLoading } from './components/card-loading'
@@ -26,8 +27,7 @@ import { ExpiryNote } from './components/expiry-note'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { VenueTier } from './components/venue-tier'
 import { VoucherList } from './components/voucher-list'
-import { formatCardCode } from './card-code'
-import { useCardCode, useQrToken, useWallet } from './hooks'
+import { useQrToken, useWallet } from './hooks'
 
 /**
  * Карта гостя. docs/02, раздел 2.1 · прототип «гостевое приложение».
@@ -44,7 +44,6 @@ export function Page(): ReactElement {
   const session = useSession()
   const wallet = useWallet()
   const qr = useQrToken()
-  const cardCode = useCardCode()
 
   return (
     <main className="card">
@@ -85,13 +84,7 @@ export function Page(): ReactElement {
             ) : (
               <>
                 <QrCode value={qr.data.token} label={t('card.qr.alt')} />
-                {/* Код не загрузился — QR всё равно работает; ошибку не показываем. */}
-                {cardCode.data === undefined ? null : (
-                  <p className="card__qrCode">
-                    <span className="card__qrCodeLabel">{t('card.qr.code')}</span>
-                    <b className="card__qrCodeValue">{formatCardCode(cardCode.data.code)}</b>
-                  </p>
-                )}
+                <CardCode />
                 <p className="card__qrHint">{t('card.qr.hint')}</p>
               </>
             )}

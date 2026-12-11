@@ -13,6 +13,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
 import { GuestBirthdayInput, UpdateGuestProfileInput } from '@positive/contracts'
 import type { GuestCardCodeResult, GuestMe, GuestQrToken, GuestWallet } from '@positive/contracts'
@@ -116,8 +117,11 @@ export class GuestController {
     summary: 'Код карты — шесть цифр под QR',
     description:
       'Для кассы без 2D-сканера: кассир набирает код, и касса находит гостя так же, ' +
-      'как по QR (GET /v1/pos/guest?code=…). Живёт как QR, пока карта открыта — не меняется.',
+      'как по QR (GET /v1/pos/guest?code=…). Пока карта открыта — тот же код, но не дольше ' +
+      'десяти минут с выдачи; первая удачная находка на кассе его гасит.',
   })
+  @ApiOkResponse({ description: 'Шесть цифр и сколько секунд они живут' })
+  @ApiUnauthorizedResponse({ description: 'Нет гостевого токена' })
   cardCode(): GuestCardCodeResult {
     return this.guestService.cardCode()
   }

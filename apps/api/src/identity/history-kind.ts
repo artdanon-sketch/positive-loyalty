@@ -16,12 +16,28 @@ export interface HistoryKindInput {
   readonly type: LedgerType
   readonly refType: LedgerRefType | null
   readonly idempotencyKey: string
+  /** Для REVERSAL — отменённая запись: смысл отмены зависит от того, что отменили. */
+  readonly reversed?: Omit<HistoryKindInput, 'reversed'> | null
+}
+
+/**
+ * Отмена — по смыслу отменённого (ревью круга 1, Ж3). Отмена начисления — это
+ * возврат чека, а отмена оплаты баллами — «баллы вернулись»: при сорвавшейся
+ * оплате на кассе возврата не было, и «Возврат по чеку» был бы неправдой.
+ */
+const REVERSAL_OF: Partial<Record<GuestHistoryKind, GuestHistoryKind>> = {
+  PURCHASE: 'REFUND',
+  POINTS_PAYMENT: 'POINTS_RETURNED',
+  GIFT_FOR_POINTS: 'GIFT_CANCELLED',
+  REFERRAL_SHARE: 'REFERRAL_SHARE_VOID',
+  REFERRAL_FRIEND: 'REFERRAL_FRIEND_VOID',
 }
 
 export const historyKind = ({
   type,
   refType,
   idempotencyKey,
+  reversed,
 }: HistoryKindInput): GuestHistoryKind => {
   switch (type) {
     case 'EARN':
@@ -34,9 +50,7 @@ export const historyKind = ({
       // С чеком — частичный возврат (`refundTransaction`), без — правка в бэк-офисе.
       return refType === 'receipt' ? 'REFUND' : 'MANUAL'
     case 'REVERSAL':
-      if (refType === 'receipt') return 'REFUND'
-      if (refType === 'catalog_item') return 'GIFT_CANCELLED'
-      return refType === 'referral' ? 'REFERRAL_SHARE_VOID' : 'OTHER'
+      return (reversed ? REVERSAL_OF[historyKind(reversed)] : undefined) ?? 'OTHER'
     case 'GRANT':
       if (idempotencyKey.startsWith(WELCOME_KEY_PREFIX)) return 'WELCOME'
       if (idempotencyKey.startsWith(REFERRAL_REWARD_KEY_PREFIX)) return 'REFERRAL_FRIEND'

@@ -44,6 +44,7 @@ import { AlreadyReversedError, InsufficientBalanceError } from '../core/ledger.e
 import { BirthdayService } from '../core/birthday.service'
 import { LedgerService } from '../core/ledger.service'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
+import { AuditService } from '../core/audit.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
@@ -232,6 +233,7 @@ export class PosService {
     private readonly birthdays: BirthdayService,
     private readonly shares: ReferralSharesService,
     private readonly cardCodes: GuestCardCodeService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -422,7 +424,7 @@ export class PosService {
    * 2D-сканера это единственный способ оформить нового гостя (круг 1, Б2).
    */
   async findGuestByCardCode(code: string): Promise<PosGuest> {
-    const { tenantId } = TenantContext.getOrThrow()
+    const { tenantId, actorId, role, requestId } = TenantContext.getOrThrow()
 
     const lookup = this.cardCodes.resolve(tenantId, code)
 
@@ -444,7 +446,21 @@ export class PosService {
       })
     }
 
-    return this.enrollShownGuest(tenantId, lookup.guestId)
+    const found = await this.enrollShownGuest(tenantId, lookup.guestId)
+
+    // Код — 20 бит; удачные находки в журнале — единственный способ увидеть перебор.
+    await this.audit.write({
+      action: 'GUEST_FOUND_BY_CARD_CODE',
+      actorType: role === 'CASHIER' || role === 'MANAGER' || role === 'OWNER' ? role : 'SYSTEM',
+      actorId,
+      tenantId,
+      entityType: 'Membership',
+      entityId: found.membershipId,
+      newValue: { guestId: found.guestId, isNew: found.isNew, via: role },
+      requestId,
+    })
+
+    return found
   }
 
   /** Гость показал карту (QR или код): найти, при первом визите — оформить участие. */

@@ -97,7 +97,17 @@ export class PosController {
     description:
       'По телефону — только гостя, у которого уже есть участие в этом заведении. ' +
       'Гость, впервые пришедший сюда, показывает карту: QR (token) или шесть цифр под ним ' +
-      '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу.',
+      '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу. ' +
+      'Код одноразовый: удачная находка его гасит и пишется в AuditLog.',
+  })
+  @ApiOkResponse({ description: 'Гость, его баллы и статус в этом заведении' })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_FAILED — не ровно один из token/phone/code; MANUAL_ENTRY_DISABLED; ' +
+      'RATE_LIMITED — слишком много неверных кодов карты (на заведение или на весь API)',
+  })
+  @ApiNotFoundResponse({
+    description: 'Гость не найден, QR не читается, код карты неверен, погашен или истёк',
   })
   async findGuest(@Query() query: Record<string, unknown>): Promise<PosGuest> {
     const parsed = PosGuestQuery.safeParse(query)

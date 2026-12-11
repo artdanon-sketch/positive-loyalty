@@ -49,6 +49,32 @@ const writeStoredRefresh = (token: string | null): void => {
   }
 }
 
+/**
+ * Ротация refresh — под замком на все вкладки (ревью круга 1, Ж2). Две вкладки
+ * с общим localStorage, обновлённые почти одновременно, иначе предъявят один и
+ * тот же refresh: вторая придёт с уже ротированным, сервер сочтёт это кражей и
+ * погасит цепочку — выкинет обе. Под замком вторая читает токен, который первая
+ * уже записала. Без `navigator.locks` (старые браузеры, тесты) — без замка.
+ */
+const withRefreshLock = async <T,>(work: () => Promise<T>): Promise<T> => {
+  if (typeof navigator === 'undefined' || !('locks' in navigator)) {
+    return work()
+  }
+  let result: T | undefined
+  await navigator.locks.request('positive.guest.refresh', async () => {
+    result = await work()
+  })
+  return result as T
+}
+
+/**
+ * Сессию стираем, только когда сервер её отверг. Сетевая ошибка — мобильный
+ * интернет на острове, «Wi-Fi есть, интернета нет» — не повод выкидывать гостя на
+ * вход: refresh остаётся, следующая попытка его использует.
+ */
+const isRejected = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403)
+
 export function SessionProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<SessionStatus>('restoring')
   const [session, setSession] = useState<GuestSession | null>(null)
@@ -86,8 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       return running
     }
 
-    const stored = readStoredRefresh()
-    if (stored === null) {
+    if (readStoredRefresh() === null) {
       // Ронять состояние синхронно нельзя: путь вызывается из эффекта
       // монтирования, а синхронный setState в эффекте каскадит рендеры.
       return Promise.resolve(null)
@@ -95,13 +120,27 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
     const attempt = (async (): Promise<GuestSession | null> => {
       try {
-        const tokens = await apiRequest('/auth/otp/refresh', GuestAuthResult, {
-          method: 'POST',
-          body: { refreshToken: stored },
+        return await withRefreshLock(async () => {
+          // Читаем под замком: соседняя вкладка могла уже ротировать токен.
+          const stored = readStoredRefresh()
+          if (stored === null) {
+            return null
+          }
+          const tokens = await apiRequest('/auth/otp/refresh', GuestAuthResult, {
+            method: 'POST',
+            body: { refreshToken: stored },
+          })
+          return applyTokens(tokens)
         })
-        return applyTokens(tokens)
-      } catch {
-        dropSession()
+      } catch (error) {
+        if (isRejected(error)) {
+          dropSession()
+        } else {
+          // Сеть: токен сохраняем, экран покажет вход, но следующее открытие
+          // карты (или «обновить») войдёт без кода.
+          sessionRef.current = null
+          setSession(null)
+        }
         return null
       } finally {
         refreshInFlight.current = null
@@ -215,16 +254,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
           throw error
         }
 
+        // refreshSession сам решает, стирать ли сессию: только если сервер её отверг.
         const renewed = await refreshSession()
         if (renewed === null) {
-          dropSession()
           throw error
         }
 
         return apiRequest(path, schema, { ...options, token: renewed.accessToken })
       }
     },
-    [dropSession, refreshSession],
+    [refreshSession],
   )
 
   const authGet = useCallback(

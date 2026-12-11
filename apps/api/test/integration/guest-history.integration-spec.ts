@@ -264,6 +264,30 @@ describe('Подписи по смыслу (круг 1, В6)', () => {
       own.scope,
     )
 
+    // Сорвавшаяся оплата баллами: списание и его отмена — «баллы вернулись», не возврат.
+    const paid = await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 100,
+        idempotencyKey: idempotencyKey('history-pay'),
+        refType: 'receipt',
+        refId: 'r-failed',
+        source: 'POS_SYNC',
+        actorType: 'STAFF',
+      },
+      own.scope,
+    )
+    await ledger.reverse(
+      {
+        entryId: paid.entry.id,
+        idempotencyKey: idempotencyKey('history-pay-void'),
+        reason: 'RECEIPT_VOIDED',
+        source: 'POS_SYNC',
+        actorType: 'STAFF',
+      },
+      own.scope,
+    )
+
     const response = await request(server())
       .get('/v1/guest/history?detail=1')
       .set('Authorization', `Bearer ${ownToken}`)
@@ -271,6 +295,8 @@ describe('Подписи по смыслу (круг 1, В6)', () => {
     const items = (response.body as { items: Array<{ kind: string; note: string | null }> }).items
 
     expect(items.map(({ kind, note }) => ({ kind, note }))).toEqual([
+      { kind: 'POINTS_RETURNED', note: null },
+      { kind: 'POINTS_PAYMENT', note: null },
       { kind: 'GIFT_FOR_POINTS', note: 'Кофе' },
       { kind: 'WELCOME', note: null },
     ])

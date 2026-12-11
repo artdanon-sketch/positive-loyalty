@@ -33,6 +33,8 @@ export const GuestHistoryKind = z.enum([
   'REFERRAL_FRIEND',
   'REFERRAL_SHARE',
   'REFERRAL_SHARE_VOID',
+  'REFERRAL_FRIEND_VOID',
+  'POINTS_RETURNED',
   'BIRTHDAY',
   'BROADCAST_GIFT',
   'GIFT',
@@ -65,7 +67,9 @@ export const GuestHistoryEntry = z
      * Только при `detail=1`. Необязательные — ради старых сборок приложения: они
      * разбирают ответ строгой схемой и не просят `detail`, значит полей не получат.
      */
-    kind: GuestHistoryKind.optional(),
+    // `.catch`: вид, которого эта сборка не знает (сервер новее), — общая подпись,
+    // а не ошибка разбора всей страницы истории (ревью круга 1, Ж4).
+    kind: GuestHistoryKind.catch('OTHER').optional(),
     /** Уточнение к подписи: название подарка за баллы. null — уточнять нечем. */
     note: z.string().nullable().optional(),
   })

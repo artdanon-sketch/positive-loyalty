@@ -506,6 +506,19 @@ output {
   color: var(--bad);
 }
 
+/* Кнопка «Показать код для кассира» под QR. */
+.card__qrReveal {
+  margin: 12px 0 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surf-2);
+  color: var(--tx);
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
 /* Шесть цифр под QR: кассир без сканера набирает их руками. */
 .card__qrCode {
   margin: 12px 0 0;

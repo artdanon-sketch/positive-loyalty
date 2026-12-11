@@ -66,16 +66,8 @@ export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
  */
 export const WALLET_REFRESH_MS = 30_000
 
-/**
- * Перечитать короткоживущий код (QR, шесть цифр) за полминуты до истечения.
- * Одна функция на оба: код под QR не должен обновляться не в такт с QR.
- */
-const refetchBeforeExpiry = (query: {
-  state: { data?: { expiresIn: number } }
-}): number | false => {
-  const ttl = query.state.data?.expiresIn
-  return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
-}
+/** Как часто перечитывается показанный код карты. */
+const CARD_CODE_REFRESH_MS = 60_000
 
 /**
  * Кошелёк. Состояние экрана — производная от состояния запроса:
@@ -124,7 +116,10 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
     queryKey: QR_QUERY_KEY,
     queryFn: () => fetchQrToken(authGet),
     enabled: session !== null,
-    refetchInterval: refetchBeforeExpiry,
+    refetchInterval: (query) => {
+      const ttl = query.state.data?.expiresIn
+      return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
+    },
     // Экран карты открыт у кассы — свежесть кода важнее экономии запросов.
     staleTime: 0,
   })
@@ -134,14 +129,17 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
  * Шесть цифр под QR. Отдельный запрос, а не поле токена (см. `GuestCardCodeResult`);
  * перечитывается так же, как QR, и сервер всё это время отдаёт тот же код.
  */
-export function useCardCode(): UseQueryResult<GuestCardCodeResult, Error> {
+export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResult, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: () => fetchCardCode(authGet),
-    enabled: session !== null,
-    refetchInterval: refetchBeforeExpiry,
+    enabled: enabled && session !== null,
+    // Раз в минуту, а не за полминуты до конца: код одноразовый и может погаснуть
+    // раньше срока (кассир уже нашёл гостя, API перезапустили) — мёртвые цифры
+    // на экране не дольше минуты.
+    refetchInterval: CARD_CODE_REFRESH_MS,
     staleTime: 0,
   })
 }

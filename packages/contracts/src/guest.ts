@@ -52,9 +52,26 @@ export type TelegramMiniAppInput = z.infer<typeof TelegramMiniAppInput>
 export const OtpChannel = z.enum(['DEV', 'SMS', 'TELEGRAM', 'LINE'])
 export type OtpChannel = z.infer<typeof OtpChannel>
 
+/**
+ * Телефон гостя к виду E.164 до проверки. Поле входа начинается с «+66», и местный
+ * номер набирают с нулём: «+66 0812345678» заводил гостя `+660812345678`, которого
+ * касса по номеру не находит никогда (круг 1). Ноль после кода страны в E.164 не
+ * бывает. Правило здесь, а не в одном клиенте, — его соблюдают все приложения,
+ * включая старые сборки.
+ */
+export const normalizeGuestPhone = (raw: string): string => {
+  const compact = raw.replace(/[\s()-]/g, '')
+  return compact.startsWith('+660') ? `+66${compact.slice(4)}` : compact
+}
+
 export const OtpRequestInput = z
   .object({
-    phone: z.string().regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678'),
+    phone: z
+      .string()
+      .transform(normalizeGuestPhone)
+      .pipe(
+        z.string().regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678'),
+      ),
     channel: OtpChannel.default('DEV'),
   })
   .strict()

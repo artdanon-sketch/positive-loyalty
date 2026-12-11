@@ -40,6 +40,8 @@ export const HISTORY_KIND_LABEL: Readonly<Record<GuestHistoryKind, TranslationKe
   REFERRAL_FRIEND: 'history.kind.referralFriend',
   REFERRAL_SHARE: 'history.kind.referralShare',
   REFERRAL_SHARE_VOID: 'history.kind.referralShareVoid',
+  REFERRAL_FRIEND_VOID: 'history.kind.referralFriendVoid',
+  POINTS_RETURNED: 'history.kind.pointsReturned',
   BIRTHDAY: 'history.kind.birthday',
   BROADCAST_GIFT: 'history.kind.broadcastGift',
   GIFT: 'history.kind.grant',

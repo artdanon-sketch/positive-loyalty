@@ -25,6 +25,8 @@ import type {
 } from '@positive/contracts'
 import type { ZodType } from 'zod'
 
+import { ApiError } from '../../shared/api/api-client'
+
 /**
  * Источник данных карты.
  *
@@ -137,8 +139,18 @@ export function saveProfile(authPut: AuthPut, input: UpdateGuestProfileInput): P
  * Тянуть всю историю разом значит заставить телефон у стойки ждать ради строк,
  * до которых гость обычно не доходит.
  */
-export function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
-  return authGet(`/guest/history?offset=${String(offset)}&detail=1`, GuestHistory)
+export async function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
+  const path = `/guest/history?offset=${String(offset)}`
+  try {
+    return await authGet(`${path}&detail=1`, GuestHistory)
+  } catch (error) {
+    // API старше фронта (выложили не по порядку или откатили) не знает `detail`
+    // и отвечает 400 — тогда история по-старому, с подписями по типу записи.
+    if (error instanceof ApiError && error.status === 400) {
+      return authGet(path, GuestHistory)
+    }
+    throw error
+  }
 }
 
 /** Свои жалобы и предложения с ответами заведений (docs/02, раздел 2.10). */

@@ -20,11 +20,35 @@ describe('historyKind', () => {
     expect(kind('GRANT', 'promo', 'gift:b1:g1')).toBe('BROADCAST_GIFT')
   })
 
-  it('возврат чека — «возврат», полный и частичный; отмена подарка — отдельно', () => {
-    expect(kind('REVERSAL', 'receipt')).toBe('REFUND')
+  it('отмена — по смыслу отменённого: возврат чека, «баллы вернулись», отмена подарка', () => {
+    const reversal = (reversed: {
+      type: 'EARN' | 'REDEEM' | 'GRANT'
+      refType: LedgerRefType | null
+      key?: string
+    }) =>
+      historyKind({
+        type: 'REVERSAL',
+        refType: reversed.refType,
+        idempotencyKey: 'pos:void:x',
+        reversed: {
+          type: reversed.type,
+          refType: reversed.refType,
+          idempotencyKey: reversed.key ?? 'x',
+        },
+      })
+
+    expect(reversal({ type: 'EARN', refType: 'receipt' })).toBe('REFUND')
+    // Сорвавшаяся оплата на кассе — не возврат: баллы просто вернулись (ревью, Ж3).
+    expect(reversal({ type: 'REDEEM', refType: 'receipt' })).toBe('POINTS_RETURNED')
+    expect(reversal({ type: 'REDEEM', refType: 'catalog_item' })).toBe('GIFT_CANCELLED')
+    expect(reversal({ type: 'GRANT', refType: 'referral', key: 'referral-share:m:r:1' })).toBe(
+      'REFERRAL_SHARE_VOID',
+    )
+    expect(reversal({ type: 'GRANT', refType: 'referral', key: 'referral:m' })).toBe(
+      'REFERRAL_FRIEND_VOID',
+    )
+    expect(historyKind({ type: 'REVERSAL', refType: null, idempotencyKey: 'x' })).toBe('OTHER')
     expect(kind('ADJUST', 'receipt')).toBe('REFUND')
-    expect(kind('REVERSAL', 'catalog_item')).toBe('GIFT_CANCELLED')
-    expect(kind('REVERSAL', 'referral')).toBe('REFERRAL_SHARE_VOID')
   })
 
   it('подарок за баллы не путается с оплатой чека, правка вручную — без чека', () => {

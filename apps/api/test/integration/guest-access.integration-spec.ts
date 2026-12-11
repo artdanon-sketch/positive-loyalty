@@ -99,6 +99,14 @@ describe('Вход по коду', () => {
     expect(second.guest.id).toBe(first.guest.id)
   })
 
+  it('«+66 0…» и «+66…» — один и тот же гость (ревью круга 1, О3)', async () => {
+    const digits = String(Date.now()).slice(-7)
+    const local = await loginGuest(`+66 093${digits}`)
+    const plain = await loginGuest(`+6693${digits}`)
+
+    expect(plain.guest.id).toBe(local.guest.id)
+  })
+
   it('неверный код: пять попыток и запрос блокируется', async () => {
     const otp = await requestCode(freshPhone())
 
@@ -432,12 +440,27 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
     expect(body.guestId).toBe(guestAuth.guest.id)
     expect(body.isNew).toBe(true)
 
-    // Явный параметр code — тот же гость и то же участие, без второго.
-    const byCode = await request(server())
+    // Удачная находка — в журнале аудита: по нему виден перебор кодов.
+    const audit = await prisma.auditLog.findMany({
+      where: { tenantId: venue.tenantId, action: 'GUEST_FOUND_BY_CARD_CODE' },
+      select: { entityId: true },
+    })
+    expect(audit).toEqual([{ entityId: body.membershipId }])
+
+    // Код одноразовый: повторно и в соседнем заведении он уже не находит никого.
+    const neighbour = await createMembershipFixture(prisma)
+    const neighbourCashier = signAccessToken(
+      { tenantId: neighbour.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    await request(server())
       .get(`/v1/pos/guest?code=${code}`)
       .set('Authorization', `Bearer ${cashier}`)
-      .expect(200)
-    expect((byCode.body as { membershipId: string }).membershipId).toBe(body.membershipId)
+      .expect(404)
+    await request(server())
+      .get(`/v1/pos/guest?code=${code}`)
+      .set('Authorization', `Bearer ${neighbourCashier}`)
+      .expect(404)
 
     // После оформления находится и по телефону.
     await request(server())
@@ -454,12 +477,12 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
     )
 
     let refusal = ''
-    for (let attempt = 0; attempt < 11; attempt += 1) {
+    for (let attempt = 0; attempt < 31; attempt += 1) {
       const response = await request(server())
         .get('/v1/pos/guest?code=100000')
         .set('Authorization', `Bearer ${cashier}`)
       refusal = JSON.stringify(response.body)
-      if (attempt < 10) {
+      if (attempt < 30) {
         expect(response.status).toBe(404)
       }
     }

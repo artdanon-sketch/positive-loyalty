@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
+import { normalizeGuestPhone } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/api-client'
 import { ServerSetting } from '../../shared/config/server-setting'
@@ -22,15 +23,6 @@ import { SocialSection } from './SocialSection'
  * исчезнет сама: поля в ответе не будет.
  */
 
-/**
- * Поле начинается с «+66», и тайский номер по привычке набирают с нулём:
- * «+66 091…» уходил как +66091… — другой человек для кассы, которая ищет +6691…
- * (круг 1, попутно). Ноль после кода страны в E.164 не бывает — убираем его.
- */
-const normalizePhone = (raw: string): string => {
-  const compact = raw.replace(/[\s()-]/g, '')
-  return compact.startsWith('+660') ? `+66${compact.slice(4)}` : compact
-}
 export function Page(): ReactElement {
   const t = useT()
   const session = useSession()
@@ -57,7 +49,8 @@ export function Page(): ReactElement {
     setError(null)
 
     void session
-      .requestCode(normalizePhone(phone))
+      // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
+      .requestCode(normalizeGuestPhone(phone))
       .then((result) => {
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)

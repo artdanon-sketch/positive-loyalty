@@ -251,6 +251,17 @@ describe('Гостевое приложение', () => {
 
     await signIn()
 
+    // Код не выдаётся каждому, кто открыл карту: только по кнопке (ревью круга 1, О1).
+    await screen.findByRole('img', { name: t('card.qr.alt') })
+    expect(screen.queryByText('482 173')).not.toBeInTheDocument()
+    const requested = () =>
+      (fetch as unknown as { mock: { calls: Array<[RequestInfo | URL]> } }).mock.calls.some(
+        ([input]) => pathOf(input).startsWith('/v1/guest/card-code'),
+      )
+    expect(requested()).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: t('card.qr.showCode') }))
+
     // По три цифры: так кассир не сбивается, набирая код на слух.
     expect(await screen.findByText('482 173')).toBeInTheDocument()
     expect(screen.getByText(t('card.qr.code'))).toBeInTheDocument()
@@ -271,6 +282,74 @@ describe('Гостевое приложение', () => {
     ).mock.calls
     const request = calls.find(([input]) => pathOf(input).startsWith('/v1/auth/otp/request'))
     expect(JSON.parse(request?.[1]?.body as string)).toMatchObject({ phone: '+66910000951' })
+  })
+
+  it('перезагрузка с живым refresh открывает карту без входа (круг 1, Б1)', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })
+    render(<App />)
+
+    await screen.findByRole('img', { name: t('card.qr.alt') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBe(AUTH_RESPONSE.refreshToken)
+  })
+
+  it('сеть упала на refresh — токен остаётся, следующее открытие войдёт без кода (ревью, Ж2)', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    stubApi()
+    const base = fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        pathOf(input).startsWith('/v1/auth/otp/refresh')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : base(input, init),
+      ),
+    )
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBe('stored-refresh')
+  })
+
+  it('сервер отверг refresh — токен стирается', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'revoked-refresh')
+    stubApi({
+      '/v1/auth/otp/refresh': () =>
+        json({ error: { code: 'UNAUTHORIZED', message: 'Не удалось войти' } }, 401),
+    })
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
+  })
+
+  it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
+    stubApi({
+      '/v1/guest/history?offset=0&detail=1': () =>
+        json({ error: { code: 'VALIDATION_FAILED', message: 'detail' } }, 400),
+      '/v1/guest/history': () =>
+        json({
+          items: [
+            {
+              id: '00000000-0000-4000-8000-0000000000aa',
+              at: '2026-12-11T10:00:00.000Z',
+              tenantId: WALLET_RESPONSE.memberships[0]?.tenantId,
+              venue: 'Kata Beach Kitchen',
+              type: 'EARN',
+              points: 6_250,
+              basisAmount: 125_000,
+              balanceAfter: 6_250,
+            },
+          ],
+          hasMore: false,
+        }),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('history.show') }))
+
+    expect(await screen.findByText(t('history.kind.earn'))).toBeInTheDocument()
   })
 
   it('код подсказывается на экране, пока нет SMS-провайдера', async () => {
