@@ -25,6 +25,12 @@ describe('Поиск гостя по одной строке', () => {
     })
   })
 
+  it('тайский номер без +66 ищется по номеру в базе (ревью круга 2, Ж8)', () => {
+    expect(clauses('091 000 0921')).toContainEqual({
+      guest: { phoneE164: { endsWith: '66910000921' } },
+    })
+  })
+
   it('три цифры по телефону не ищут — это совпадение у каждого тысячного', () => {
     expect(JSON.stringify(clauses('482'))).not.toContain('phoneE164')
   })
@@ -39,6 +45,9 @@ describe('Поиск гостя по одной строке', () => {
     expect(receiptNumberVariants('№0023')).toEqual(['0023', '23'])
     expect(receiptNumberVariants('#23')).toEqual(['23'])
     expect(receiptNumberVariants('0')).toEqual(['0'])
+    // Латинское слово — имя или промокод, не номер чека (ревью круга 2, Ж7).
+    expect(receiptNumberVariants('Anna')).toEqual([])
+    expect(receiptNumberVariants('№A-10')).toEqual(['A-10'])
     expect(clauses('0023')).toContainEqual({
       previews: {
         some: {

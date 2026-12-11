@@ -13,7 +13,7 @@ import { maskPhone } from '../common/pii/mask-phone'
 import { signGuestQrToken } from '../common/tenant/access-token'
 import { BirthdayService } from '../core/birthday.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
-import { isPosLinked } from '../core/pos-link'
+import { POS_GRANT_NONCE_PREFIX, posLinkedTenants } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
@@ -289,6 +289,7 @@ export class GuestService {
           offerId: true,
           tenantId: true,
           code: true,
+          nonce: true,
           expiresAt: true,
           offer: { select: { i18n: true } },
           tenant: { select: { brandName: true } },
@@ -299,7 +300,12 @@ export class GuestService {
       return { rows: grants, locale: guest?.locale ?? 'ru' }
     })
 
-    const posLinked = await this.posLinkedTenants(rows.map((row) => row.tenantId))
+    // Касса POSitive промокоды лояльности не гасит — гостю говорим, кому показать
+    // код (voucherSteps). Кроме кодов, которые касса выдала сама: их она гасит.
+    const posLinked = await posLinkedTenants(
+      this.prisma,
+      rows.map((row) => row.tenantId),
+    )
 
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
@@ -312,26 +318,12 @@ export class GuestService {
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       expiresInDays: daysUntil(row.expiresAt, now),
-      howTo: voucherSteps(offerHowTo(row.offer.i18n, locale), locale, !posLinked.has(row.tenantId)),
-    }))
-  }
-
-  /**
-   * Заведения, где чеки ведёт касса POSitive: она промокоды лояльности не гасит,
-   * и гостю надо сказать, кому показать код (voucherSteps).
-   *
-   * Связка с кассой лежит под политикой заведения, а не гостя, поэтому читается
-   * в контуре каждого заведения отдельно — и только тех, чей код у гостя на руках.
-   */
-  private async posLinkedTenants(tenantIds: readonly string[]): Promise<Set<string>> {
-    const unique = [...new Set(tenantIds)]
-    const linked = await Promise.all(
-      unique.map(async (tenantId) =>
-        this.prisma.forTenant(tenantId, async (tx) => isPosLinked(tx, tenantId)),
+      howTo: voucherSteps(
+        offerHowTo(row.offer.i18n, locale),
+        locale,
+        !posLinked.has(row.tenantId) || row.nonce.startsWith(POS_GRANT_NONCE_PREFIX),
       ),
-    )
-
-    return new Set(unique.filter((_, index) => linked[index]))
+    }))
   }
 
   // Не async: подпись токена синхронная, а пустой async обещает ожидание,

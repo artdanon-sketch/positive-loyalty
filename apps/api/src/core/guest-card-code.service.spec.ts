@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { CARD_CODE_MAX_LIFETIME_MS, GuestCardCodeService } from './guest-card-code.service'
+import {
+  CARD_CODE_MAX_LIFETIME_MS,
+  GuestCardCodeService,
+  REPEAT_WINDOW_MS,
+} from './guest-card-code.service'
 
 const GUEST = '00000000-0000-4000-8000-000000000001'
 const TENANT = '10000000-0000-4000-8000-000000000001'
@@ -43,8 +47,10 @@ describe('GuestCardCodeService', () => {
       repeat: true,
     })
     expect(codes.resolve(OTHER, code, 2_000).kind).toBe('missing')
-    // Срок погашенного не продлевается: на 301-й секунде и своему — нет.
-    expect(codes.resolve(TENANT, code, 301_000).kind).toBe('missing')
+    // Повтор — только две минуты с первой находки, хотя код живёт до 300-й секунды
+    // (ревью круга 2, Ж2).
+    expect(codes.resolve(TENANT, code, 1_000 + REPEAT_WINDOW_MS).kind).toBe('found')
+    expect(codes.resolve(TENANT, code, 2_000 + REPEAT_WINDOW_MS).kind).toBe('missing')
   })
 
   it('после находки карта получает новый код, а старый не уносит его с собой', () => {

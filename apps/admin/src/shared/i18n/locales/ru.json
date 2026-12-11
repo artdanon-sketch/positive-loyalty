@@ -90,7 +90,7 @@
   "ops.kind.GIFT": "Подарок баллами",
   "ops.kind.MANUAL": "Правка вручную",
   "ops.kind.EXPIRE": "Баллы сгорели",
-  "ops.kind.OTHER": "Операция отменена",
+  "ops.kind.OTHER": "Операция",
   "guests.title": "Гости",
   "guests.subtitle": "Участники программы: недавние визиты первыми",
   "guests.empty.title": "Гостей пока нет",

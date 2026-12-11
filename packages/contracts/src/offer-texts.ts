@@ -70,11 +70,6 @@ export const SHOW_CODE_AT_TILL: Readonly<Record<Lang, string>> = {
   en: 'Show the code at the till',
 }
 
-/**
- * Касса POSitive промокоды лояльности не гасит (круг 2 проверки, находка Б1): код
- * гасят в бэк-офисе лояльности, «Касса → Погасить промокод». Гостю, который
- * покажет код кассиру POSitive, ответят «Такого купона нет».
- */
 /** Шаги кода, у которого других шагов нет: «Подарить», сертификат из шаблона. */
 export const SHOW_CODE_HOW_TO: Readonly<Record<Lang, readonly string[]>> = {
   ru: [SHOW_CODE_AT_TILL.ru],
@@ -83,6 +78,11 @@ export const SHOW_CODE_HOW_TO: Readonly<Record<Lang, readonly string[]>> = {
 
 const AT_TILL: ReadonlySet<string> = new Set(Object.values(SHOW_CODE_AT_TILL))
 
+/**
+ * Касса POSitive промокоды лояльности не гасит (круг 2 проверки, находка Б1): код
+ * гасят в бэк-офисе лояльности, «Касса → Погасить промокод». Гостю, который
+ * покажет код кассиру POSitive, ответят «Такого купона нет».
+ */
 export const SHOW_CODE_TO_MANAGER: Readonly<Record<Lang, string>> = {
   ru: 'Покажите код администратору заведения — касса этот код не гасит',
   en: 'Show the code to the venue manager — the till does not redeem it',
@@ -91,7 +91,12 @@ export const SHOW_CODE_TO_MANAGER: Readonly<Record<Lang, string>> = {
 /**
  * Шаги кода в кошельке гостя. Шаги лежат в акции с момента её создания, а касса
  * может подключиться позже, поэтому «где показать» решается при чтении, а не
- * при записи. Касса POSitive подключена — «на кассе» меняется на «администратору».
+ * при записи. Касса код не гасит — НАШ шаг «на кассе» меняется на «администратору».
+ *
+ * ТОЛЬКО ЗАМЕНА, БЕЗ ДОПИСЫВАНИЯ (ревью круга 2, О2). Шагов «на кассе» своими
+ * словами — у промокодов, выданных самой кассой POSitive («Назовите код на кассе»),
+ * — функция не трогает: эти коды касса гасит сама, и «касса не гасит» над ними
+ * было бы неправдой. Нашего шага в списке нет — список как есть.
  */
 export const voucherSteps = (
   steps: readonly string[],
@@ -102,10 +107,9 @@ export const voucherSteps = (
     return [...steps]
   }
 
-  return [
-    SHOW_CODE_TO_MANAGER[locale === 'ru' ? 'ru' : 'en'],
-    ...steps.filter((step) => !AT_TILL.has(step)),
-  ]
+  const manager = SHOW_CODE_TO_MANAGER[locale === 'ru' ? 'ru' : 'en']
+
+  return steps.map((step) => (AT_TILL.has(step) ? manager : step))
 }
 
 const steps = (reward: OfferReward, limits: OfferLimits, lang: Lang): string[] => {

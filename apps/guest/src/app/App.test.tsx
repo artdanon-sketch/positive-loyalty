@@ -349,6 +349,8 @@ describe('Гостевое приложение', () => {
     expect(JSON.parse(otpCalls()[0]?.[1]?.body as string)).toMatchObject({
       phone: '+66910000922',
     })
+    // Человек видит, куда ушёл код (ревью круга 2, Ж3).
+    expect(screen.getByText('+66910000922')).toBeInTheDocument()
   })
 
   it('перезагрузка с живым refresh открывает карту без входа (круг 1, Б1)', async () => {

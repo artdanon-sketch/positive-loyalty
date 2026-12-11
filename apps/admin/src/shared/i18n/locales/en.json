@@ -90,7 +90,7 @@
   "ops.kind.GIFT": "Points gift",
   "ops.kind.MANUAL": "Manual change",
   "ops.kind.EXPIRE": "Points expired",
-  "ops.kind.OTHER": "Operation cancelled",
+  "ops.kind.OTHER": "Operation",
   "guests.title": "Guests",
   "guests.subtitle": "Program members, recent visits first",
   "guests.empty.title": "No guests yet",

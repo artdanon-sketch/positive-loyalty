@@ -416,7 +416,7 @@ export class PosService {
       })
     }
 
-    return this.enrollShownGuest(tenantId, guestId)
+    return (await this.enrollShownGuest(tenantId, guestId)).guest
   }
 
   /**
@@ -447,10 +447,12 @@ export class PosService {
       })
     }
 
-    const found = await this.enrollShownGuest(tenantId, lookup.guestId)
+    const { guest: found, created } = await this.enrollShownGuest(tenantId, lookup.guestId)
 
-    // Повторное «Найти» тем же кодом — не новая находка: в журнал не пишется.
-    if (lookup.repeat) {
+    // Повторное «Найти» тем же кодом — не новая находка: в журнал не пишется. Кроме
+    // случая, когда участие оформил именно повтор (первая попытка упала): иначе
+    // находка пропала бы из журнала, а он — единственный способ увидеть перебор.
+    if (lookup.repeat && !created) {
       return found
     }
 
@@ -470,17 +472,30 @@ export class PosService {
   }
 
   /** Гость показал карту (QR или код): найти, при первом визите — оформить участие. */
-  private async enrollShownGuest(tenantId: string, guestId: string): Promise<PosGuest> {
+  private async enrollShownGuest(
+    tenantId: string,
+    guestId: string,
+  ): Promise<{ guest: PosGuest; created: boolean }> {
     const config = await this.loadConfig(tenantId)
 
     const found = await this.prisma.forTenant(tenantId, async (tx) => {
       const guest = await tx.guest.findFirst({ where: { id: guestId } })
 
+      // Два «Найти» одним кодом одновременно (ревью круга 2, О1): оба не видят участия.
+      // Обычный create второго упал бы на уникальности (guestId, tenantId) и отдал
+      // кассе 500, а упавшая вставка ещё и отравила бы транзакцию. ON CONFLICT DO
+      // NOTHING ждёт первую транзакцию и молча ничего не делает — второй читает её участие.
+      const existing = await tx.membership.findFirst({ where: { guestId, tenantId } })
+      const created =
+        existing === null &&
+        (
+          await tx.membership.createMany({
+            data: [{ guestId, tenantId, source: 'ORGANIC' }],
+            skipDuplicates: true,
+          })
+        ).count === 1
       const membership =
-        (await tx.membership.findFirst({ where: { guestId, tenantId } })) ??
-        (await tx.membership.create({
-          data: { guestId, tenantId, source: 'ORGANIC' },
-        }))
+        existing ?? (await tx.membership.findFirstOrThrow({ where: { guestId, tenantId } }))
 
       // Гость может быть ещё не виден тенантному контуру (участие создано
       // этой же транзакцией — политика Guest смотрит на участия). Читаем
@@ -496,10 +511,10 @@ export class PosService {
       const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
       const tags = await this.tagsFor(tx, tenantId, membership.id, config)
 
-      return { guest: visibleGuest, membership, tier, tags }
+      return { guest: visibleGuest, membership, tier, tags, created }
     })
 
-    const { guest, membership, tier, tags } = found
+    const { guest, membership, tier, tags, created } = found
 
     // Приветственные баллы «при вступлении» — после транзакции: журнал пишет своей
     // транзакцией и участия, созданного в чужой незавершённой, не увидел бы.
@@ -510,20 +525,23 @@ export class PosService {
     const celebrated = await this.birthdays.grantDueAt(tenantId, guestId)
 
     return {
-      guestId: guest.id,
-      membershipId: membership.id,
-      displayName: guest.displayName,
-      isNew: membership.visitsTotal === 0,
-      mode: guest.mode,
-      points: celebrated ?? welcomed ?? membership.pointsBalance,
-      visitsTotal: membership.visitsTotal,
-      avgCheck:
-        membership.visitsTotal > 0
-          ? Math.round(membership.spentTotal / membership.visitsTotal)
-          : null,
-      isControlGroup: membership.isControlGroup,
-      tier: tierBadge(tier),
-      tags,
+      created,
+      guest: {
+        guestId: guest.id,
+        membershipId: membership.id,
+        displayName: guest.displayName,
+        isNew: membership.visitsTotal === 0,
+        mode: guest.mode,
+        points: celebrated ?? welcomed ?? membership.pointsBalance,
+        visitsTotal: membership.visitsTotal,
+        avgCheck:
+          membership.visitsTotal > 0
+            ? Math.round(membership.spentTotal / membership.visitsTotal)
+            : null,
+        isControlGroup: membership.isControlGroup,
+        tier: tierBadge(tier),
+        tags,
+      },
     }
   }
 

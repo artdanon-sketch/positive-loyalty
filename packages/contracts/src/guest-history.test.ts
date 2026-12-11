@@ -37,8 +37,12 @@ describe('Телефон гостя при входе (ревью круга 1, 
     expect(OtpRequestInput.parse({ phone: '091 000 0922' }).phone).toBe('+66910000922')
     // Городской — девять цифр с нулём.
     expect(normalizeGuestPhone('076123456')).toBe('+6676123456')
-    // Короткое или длинное с нулём — не телефон, проверка его отвергнет.
+    // Короткое с нулём — не телефон, проверка его отвергнет.
     expect(normalizeGuestPhone('05466')).toBe('05466')
+    // Иностранные местные номера не трогаются (ревью круга 2, Ж3).
+    expect(normalizeGuestPhone('0412 345 678')).toBe('0412345678')
+    expect(normalizeGuestPhone('0212345678')).toBe('0212345678')
+    expect(OtpRequestInput.safeParse({ phone: '0412 345 678' }).success).toBe(false)
   })
 
   it('чужие коды стран не трогаются', () => {

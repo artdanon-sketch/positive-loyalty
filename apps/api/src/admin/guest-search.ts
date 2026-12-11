@@ -1,3 +1,4 @@
+import { normalizeGuestPhone } from '@positive/contracts'
 import type { AdminGuestFilters } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
@@ -33,9 +34,11 @@ const PHONE_TAIL_MIN = 4
 export const receiptNumberVariants = (q: string): string[] => {
   const bare = q.replace(/^[№#]\s*/, '').trim()
 
-  // Номера касс — цифры и латиница («23», «576d1e16», «A-10493»): имя гостя сюда не
-  // идёт, и лишний проход по предрасчётам заведения не нужен.
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(bare)) {
+  // Номер чека — то, что начинается с цифры или с «№»/«#» («23», «576d1e16», «№A-10»).
+  // Имя «Anna» и промокоды сюда не идут: лишний проход по предрасчётам заведения на
+  // каждое нажатие не нужен (ревью круга 2, Ж7).
+  const marked = /^[№#]/.test(q.trim())
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(bare) || !(marked || /^\d/.test(bare))) {
     return []
   }
 
@@ -79,7 +82,8 @@ export const guestSearchWhere = (
     })
   }
 
-  const digits = q.replace(PHONE_NOISE, '')
+  // «0910000921» — тайский номер без +66: в базе он `+66910000921` (ревью круга 2, Ж8).
+  const digits = normalizeGuestPhone(q).replace(PHONE_NOISE, '')
 
   if (/^\d+$/.test(digits) && digits.length >= PHONE_TAIL_MIN) {
     anyOf.push({ guest: { phoneE164: { endsWith: digits } } })

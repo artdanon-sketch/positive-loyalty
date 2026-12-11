@@ -23,9 +23,10 @@ import { Injectable } from '@nestjs/common'
  *   • код выдаётся только по кнопке «Показать код» — живых кодов единицы, а не все,
  *     кто открыл карту посмотреть баллы;
  *   • код одноразовый: первая удачная находка его гасит, подсмотренный не годится
- *     в соседнем заведении. Своему заведению погашенный код до конца жизни отвечает
- *     тем же гостем (круг 2, В7): кассир нажал «Найти» второй раз — гость не
- *     пропадает с экрана, а повтор не пишется в журнал как новая находка;
+ *     в соседнем заведении. Своему заведению погашенный код ещё `REPEAT_WINDOW_MS`
+ *     отвечает тем же гостем (круг 2, В7): кассир нажал «Найти» второй раз — гость
+ *     не пропадает с экрана. Окно короткое (ревью круга 2, Ж2): подслушанные цифры
+ *     не должны открывать участие ушедшего гостя ещё минуты;
  *   • код живёт не дольше `MAX_LIFETIME_MS` с выдачи, сколько карту ни держи открытой;
  *   • промахи ограничены и на заведение, и на весь API — перебор с нескольких
  *     заведений упирается в общий потолок. Общий потолок отказывает только
@@ -41,13 +42,15 @@ const GLOBAL_MISS_LIMIT = 200
 const MISS_WINDOW_MS = 10 * 60_000
 /** Сколько живёт один код с момента выдачи, даже если карта открыта дольше. */
 export const CARD_CODE_MAX_LIFETIME_MS = 10 * 60_000
+/** Сколько после первой находки погашенный код ещё отвечает тому же заведению. */
+export const REPEAT_WINDOW_MS = 2 * 60_000
 
 interface LiveCode {
   readonly guestId: string
   readonly issuedAt: number
   expiresAt: number
-  /** Заведение, которое погасило код. Пусто — код ещё никто не находил. */
-  usedBy?: string
+  /** Кто и когда погасил код. Пусто — код ещё никто не находил. */
+  used?: { readonly tenantId: string; readonly at: number }
 }
 
 export type CardCodeLookup =
@@ -112,13 +115,13 @@ export class GuestCardCodeService {
 
     const live = this.byCode.get(code)
     if (live !== undefined && live.expiresAt > now) {
-      if (live.usedBy === undefined) {
-        live.usedBy = tenantId
+      if (live.used === undefined) {
+        live.used = { tenantId, at: now }
         // Срок погашенного больше не продлевается: карта за ним не придёт.
         this.byGuest.delete(live.guestId)
         return { kind: 'found', guestId: live.guestId, repeat: false }
       }
-      if (live.usedBy === tenantId) {
+      if (live.used.tenantId === tenantId && now - live.used.at <= REPEAT_WINDOW_MS) {
         return { kind: 'found', guestId: live.guestId, repeat: true }
       }
     }

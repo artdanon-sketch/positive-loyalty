@@ -37,6 +37,7 @@
   "signin.title": "Баллы с каждой покупки",
   "signin.hint.phone": "Введите номер телефона — пришлём код, и карта откроется.",
   "signin.hint.code": "Введите код из шести цифр.",
+  "signin.sentTo": "Отправили на",
   "signin.phone": "Телефон",
   "signin.code": "Код",
   "signin.getCode": "Получить код",

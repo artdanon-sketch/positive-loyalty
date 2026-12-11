@@ -3,6 +3,7 @@ import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
+import { Client } from 'pg'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -334,6 +335,9 @@ describe('Гостевое API', () => {
     })
 
     const code = `P-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    // Зеркало промокода, выданного самой кассой POSitive (ветка feat/pos-promo-grants):
+    // его касса гасит сама — шаги не трогаем, даже если они наши (ревью круга 2, О2).
+    const mirror = `M-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
 
     await prisma.forTenant(linked.tenantId, async (tx) => {
       const offer = await tx.offer.create({
@@ -361,6 +365,18 @@ describe('Гостевое API', () => {
           expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
         },
       })
+
+      await tx.offerGrant.create({
+        data: {
+          offerId: offer.id,
+          tenantId: linked.tenantId,
+          guestId: linked.guestId,
+          code: mirror,
+          nonce: `posgrant:${linked.tenantId}:${mirror}`,
+          state: 'ISSUED',
+          expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+      })
     })
 
     const auth = await loginGuest(linked.guestPhone)
@@ -369,12 +385,15 @@ describe('Гостевое API', () => {
       .set('Authorization', `Bearer ${auth.accessToken}`)
       .expect(200)
 
-    const shown = (
-      wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }
-    ).vouchers.find((voucher) => voucher.code === code)
+    const { vouchers } = wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }
+    const shown = vouchers.find((voucher) => voucher.code === code)
 
     expect(shown?.howTo).toEqual([
       'Покажите код администратору заведения — касса этот код не гасит',
+      'Десерт',
+    ])
+    expect(vouchers.find((voucher) => voucher.code === mirror)?.howTo).toEqual([
+      'Покажите код на кассе',
       'Десерт',
     ])
   })
@@ -535,6 +554,51 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
       .set('Authorization', `Bearer ${cashier}`)
       .expect(200)
+  })
+
+  it('два «Найти» одним кодом одновременно — оба тот же гость, не 500 (ревью круга 2, О1)', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    const guestAuth = await loginGuest(freshPhone())
+    const card = await request(server())
+      .get('/v1/guest/card-code')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    const code = (card.body as { code: string }).code
+    const find = () =>
+      request(server()).get(`/v1/pos/guest?code=${code}`).set('Authorization', `Bearer ${cashier}`)
+
+    // Гонку делаем точной: «первый запрос» — открытая транзакция, которая уже вставила
+    // участие, но не закоммитила. Запрос кассы его не видит и упирается во вставку.
+    const first = new Client({ connectionString: process.env['DATABASE_URL_TEST'] })
+    await first.connect()
+    await first.query('BEGIN')
+    await first.query(
+      `INSERT INTO "Membership" ("id","guestId","tenantId") VALUES ($1, $2, $3)`,
+      [randomUUID(), guestAuth.guest.id, venue.tenantId],
+    )
+
+    const second = find().then((response) => response)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    await first.query('COMMIT')
+    await first.end()
+
+    const response = await second
+    expect(response.status).toBe(200)
+
+    // И обычный повтор следом — тот же участник, одна строка участия.
+    const again = await find().expect(200)
+    expect((again.body as { membershipId: string }).membershipId).toBe(
+      (response.body as { membershipId: string }).membershipId,
+    )
+    expect(
+      await prisma.membership.count({
+        where: { guestId: guestAuth.guest.id, tenantId: venue.tenantId },
+      }),
+    ).toBe(1)
   })
 
   it('чужой или выдуманный код — 404, перебор — отказ на заведение', async () => {

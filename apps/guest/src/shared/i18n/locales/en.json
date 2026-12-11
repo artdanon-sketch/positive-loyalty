@@ -37,6 +37,7 @@
   "signin.title": "Points on every purchase",
   "signin.hint.phone": "Enter your phone number — we will send a code and open your card.",
   "signin.hint.code": "Enter the six-digit code.",
+  "signin.sentTo": "Sent to",
   "signin.phone": "Phone",
   "signin.code": "Code",
   "signin.getCode": "Get the code",

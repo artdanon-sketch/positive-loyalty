@@ -60,6 +60,9 @@ export function Page(): ReactElement {
     void session
       .requestCode(normalized)
       .then((result) => {
+        // На экране кода — номер, на который код ушёл: «06…» француза и тайский
+        // мобильный не отличить, пусть человек увидит «+66» (ревью круга 2, Ж3).
+        setPhone(normalized)
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)
       })
@@ -167,7 +170,9 @@ export function Page(): ReactElement {
           </>
         ) : (
           <>
-            <p className="signin__hint">{t('signin.hint.code')}</p>
+            <p className="signin__hint">
+              {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
+            </p>
 
             <label className="signin__field">
               <span className="signin__label">{t('signin.code')}</span>

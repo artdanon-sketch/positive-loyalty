@@ -100,10 +100,15 @@ describe('voucherSteps — где показать код', () => {
     ])
   })
 
-  it('шаг «на кассе» не нашёлся — «администратору» встаёт первым, остальное цело', () => {
-    expect(voucherSteps(['Подарок от партнёра'], 'en', false)).toEqual([
+  it('чужие шаги «на кассе» не трогает и ничего не дописывает (ревью круга 2, О2)', () => {
+    // Так шаги пишет касса POSitive у своих промокодов — и гасит их сама.
+    const posSteps = ['Назовите код на кассе', 'Скидка 10%']
+    expect(voucherSteps(posSteps, 'ru', false)).toEqual(posSteps)
+  })
+
+  it('язык гостя не русский — английская строка', () => {
+    expect(voucherSteps(['Show the code at the till'], 'th', false)).toEqual([
       SHOW_CODE_TO_MANAGER.en,
-      'Подарок от партнёра',
     ])
   })
 })

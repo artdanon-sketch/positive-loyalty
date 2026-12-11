@@ -62,6 +62,7 @@ const RECEIPT_KINDS: ReadonlySet<GuestHistoryKind> = new Set([
   'PURCHASE',
   'POINTS_PAYMENT',
   'REFUND',
+  'POINTS_RETURNED',
 ])
 
 /**
@@ -165,7 +166,9 @@ export function OperationsPage(): ReactElement {
                     <td>{formatDateTime(entry.createdAt)}</td>
                     <td>
                       <Link to={`/guests?guest=${entry.guestId}`}>
-                        {entry.guestName ?? t('guests.noName')}
+                        {entry.guestName === undefined
+                          ? '—'
+                          : (entry.guestName ?? t('guests.noName'))}
                       </Link>
                     </td>
                     <td>

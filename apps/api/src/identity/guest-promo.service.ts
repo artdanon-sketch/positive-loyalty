@@ -1,8 +1,9 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { CertificateOfferReward, offerHowTo, offerTitle } from '@positive/contracts'
+import { CertificateOfferReward, offerHowTo, offerTitle, voucherSteps } from '@positive/contracts'
 import type { ClaimedPromoCertificate, PromoCertificate } from '@positive/contracts'
 
 import { OfferGrantService, OfferSoldOutError } from '../core/offer-grant.service'
+import { posLinkedTenants } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 import { promoLeft, promoOpen, termsOf } from '../core/promo-terms'
 
@@ -90,6 +91,12 @@ export class GuestPromoService {
       open.filter(({ terms }) => terms.limit !== null).map(({ offer }) => offer),
     )
 
+    // Тот же шаг «где показать», что в кошельке после «Забрать» (ревью круга 2, Ж6).
+    const posLinked = await posLinkedTenants(
+      this.prisma,
+      open.map(({ offer }) => offer.tenantId),
+    )
+
     // Шаблон с неразборчивой наградой пропускаем, а не роняем весь список.
     return open.flatMap(({ offer, terms }): PromoCertificate[] => {
       const reward = CertificateOfferReward.safeParse(offer.reward)
@@ -114,7 +121,7 @@ export class GuestPromoService {
           title: offerTitle(offer.i18n, locale) ?? '',
           value: reward.data.value,
           validityDays: reward.data.validityDays,
-          howTo: [...offerHowTo(offer.i18n, locale)],
+          howTo: voucherSteps(offerHowTo(offer.i18n, locale), locale, !posLinked.has(offer.tenantId)),
           claimed,
           endsAt: terms.endsAt,
           left,
