@@ -13,7 +13,7 @@ import { maskPhone } from '../common/pii/mask-phone'
 import { signGuestQrToken } from '../common/tenant/access-token'
 import { BirthdayService } from '../core/birthday.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
-import { POS_GRANT_NONCE_PREFIX, posLinkedTenants } from '../core/pos-link'
+import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
@@ -321,7 +321,7 @@ export class GuestService {
       howTo: voucherSteps(
         offerHowTo(row.offer.i18n, locale),
         locale,
-        !posLinked.has(row.tenantId) || row.nonce.startsWith(POS_GRANT_NONCE_PREFIX),
+        tillRedeemsCode(posLinked, row.tenantId, row.nonce),
       ),
     }))
   }

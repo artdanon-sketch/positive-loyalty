@@ -207,14 +207,8 @@ export function GuestsPage(): ReactElement {
                     }}
                   >
                     <td>
-                      <button
-                        className="link-button"
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          openCard(row.guestId)
-                        }}
-                      >
+                      {/* Без своего onClick: нажатие и Enter с клавиатуры всплывают до строки. */}
+                      <button className="link-button" type="button">
                         {row.displayName ?? t('guests.noName')}
                       </button>
                     </td>

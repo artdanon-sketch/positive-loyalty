@@ -23,6 +23,17 @@ export const isPosLinked = async (
 export const POS_GRANT_NONCE_PREFIX = 'posgrant:'
 
 /**
+ * Погасит ли код касса заведения: да, если кассы POSitive нет (гасит своя касса
+ * лояльности) или код выдала сама касса POSitive. `nonce` — null у кода, которого
+ * ещё нет (промо-сертификат до «Забрать»). Единственное место этого правила.
+ */
+export const tillRedeemsCode = (
+  posLinked: ReadonlySet<string>,
+  tenantId: string,
+  nonce: string | null,
+): boolean => !posLinked.has(tenantId) || (nonce?.startsWith(POS_GRANT_NONCE_PREFIX) ?? false)
+
+/**
  * Какие из заведений ведут чеки кассой POSitive. Связка лежит под политикой
  * заведения, поэтому читается в его контуре — по очереди, а не пачкой
  * транзакций: кошелёк опрашивается раз в 30 секунд, и параллельные транзакции
