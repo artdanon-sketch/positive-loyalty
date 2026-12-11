@@ -138,7 +138,7 @@ export function saveProfile(authPut: AuthPut, input: UpdateGuestProfileInput): P
  * до которых гость обычно не доходит.
  */
 export function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
-  return authGet(`/guest/history?offset=${String(offset)}`, GuestHistory)
+  return authGet(`/guest/history?offset=${String(offset)}&detail=1`, GuestHistory)
 }
 
 /** Свои жалобы и предложения с ответами заведений (docs/02, раздел 2.10). */

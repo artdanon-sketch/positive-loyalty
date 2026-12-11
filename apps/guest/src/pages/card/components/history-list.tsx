@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 
 import { formatBaht } from '../../../shared/format/baht'
 import { useT } from '../../../shared/i18n/i18n-context'
-import { HISTORY_LABEL, historyTone, signedPoints } from '../history-labels'
+import { historyLabel, historyTone, signedPoints } from '../history-labels'
 import { useHistory } from '../hooks'
 
 /**
@@ -64,7 +64,7 @@ export function HistoryList(): ReactElement {
             {history.data.items.map((entry) => (
               <li className="history__item" key={entry.id}>
                 <div className="history__main">
-                  <span className="history__kind">{t(HISTORY_LABEL[entry.type])}</span>
+                  <span className="history__kind">{historyLabel(entry, t)}</span>
                   <span className="history__venue">{entry.venue}</span>
                 </div>
                 <div className="history__side">

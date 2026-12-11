@@ -5,6 +5,7 @@ import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 
 import { currentGuestId } from './current-guest'
+import { historyKind } from './history-kind'
 
 /**
  * История операций гостя. docs/02, раздел 2.11.
@@ -29,6 +30,10 @@ interface HistoryRow {
   basisAmount: number | null
   at: Date
   venue: string
+  refType: string | null
+  idempotencyKey: string
+  /** Название подарка за баллы. Снятый с витрины политика не покажет — тогда null. */
+  itemName: string | null
 }
 
 @Injectable()
@@ -56,9 +61,13 @@ export class GuestHistoryService {
           l."balanceAfter",
           l."basisAmount",
           coalesce(l."occurredAt", l."createdAt") AS at,
-          t."brandName"                         AS venue
+          t."brandName"                         AS venue,
+          l."refType",
+          l."idempotencyKey",
+          c.name                                AS "itemName"
         FROM "LedgerEntry" l
         JOIN "Tenant" t ON t.id = l."tenantId"
+        LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
         WHERE l."guestId" = ${guestId} ${byTenant}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
         OFFSET ${query.offset}
@@ -78,6 +87,7 @@ export class GuestHistoryService {
         points: row.amount,
         basisAmount: row.basisAmount,
         balanceAfter: row.balanceAfter,
+        ...(query.detail === undefined ? {} : { kind: historyKind(row), note: row.itemName }),
       })),
       hasMore: rows.length > query.limit,
     }

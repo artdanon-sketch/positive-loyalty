@@ -1,4 +1,4 @@
-import type { GuestHistoryEntry, LedgerType } from '@positive/contracts'
+import type { GuestHistoryEntry, GuestHistoryKind, LedgerType } from '@positive/contracts'
 
 import { formatBaht } from '../../shared/format/baht'
 
@@ -23,6 +23,40 @@ export const HISTORY_LABEL: Readonly<Record<LedgerType, TranslationKey>> = {
   ADJUST: 'history.kind.adjust',
   REVERSAL: 'history.kind.reversal',
   GRANT: 'history.kind.grant',
+}
+
+/**
+ * Подпись по смыслу (круг 1, В6): приветственные и награда за друга — не один
+ * «Подарок», возврат — «Возврат по чеку», а не «Чек отменён». Приходит с сервера
+ * (`detail=1`); нет — значит старый сервер, остаётся подпись по типу.
+ */
+export const HISTORY_KIND_LABEL: Readonly<Record<GuestHistoryKind, TranslationKey>> = {
+  PURCHASE: 'history.kind.earn',
+  POINTS_PAYMENT: 'history.kind.redeem',
+  REFUND: 'history.kind.refund',
+  GIFT_FOR_POINTS: 'history.kind.giftForPoints',
+  GIFT_CANCELLED: 'history.kind.giftCancelled',
+  WELCOME: 'history.kind.welcome',
+  REFERRAL_FRIEND: 'history.kind.referralFriend',
+  REFERRAL_SHARE: 'history.kind.referralShare',
+  REFERRAL_SHARE_VOID: 'history.kind.referralShareVoid',
+  BIRTHDAY: 'history.kind.birthday',
+  BROADCAST_GIFT: 'history.kind.broadcastGift',
+  GIFT: 'history.kind.grant',
+  MANUAL: 'history.kind.adjust',
+  EXPIRE: 'history.kind.expire',
+  OTHER: 'history.kind.cancelled',
+}
+
+/** Строка подписи: по смыслу, с названием подарка, если оно есть. */
+export const historyLabel = (
+  entry: GuestHistoryEntry,
+  t: (key: TranslationKey) => string,
+): string => {
+  const label = t(
+    entry.kind === undefined ? HISTORY_LABEL[entry.type] : HISTORY_KIND_LABEL[entry.kind],
+  )
+  return entry.note === undefined || entry.note === null ? label : `${label}: ${entry.note}`
 }
 
 /**
