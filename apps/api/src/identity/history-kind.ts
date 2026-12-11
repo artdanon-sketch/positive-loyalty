@@ -33,6 +33,12 @@ const REVERSAL_OF: Partial<Record<GuestHistoryKind, GuestHistoryKind>> = {
   REFERRAL_FRIEND: 'REFERRAL_FRIEND_VOID',
 }
 
+/** Запись журнала → вход `historyKind`; `reversed` — отменённая запись, если это отмена. */
+type KindFields = Omit<HistoryKindInput, 'reversed'>
+
+export const kindOf = (row: KindFields, reversed: KindFields | null): GuestHistoryKind =>
+  historyKind({ ...row, reversed })
+
 export const historyKind = ({
   type,
   refType,

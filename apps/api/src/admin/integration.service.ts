@@ -12,6 +12,7 @@ import type {
 import { getEnv } from '../common/config/env'
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
+import { isPosLinked } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 
 /**
@@ -43,11 +44,9 @@ export class IntegrationService {
   /** Один флаг без ключа и счётчиков: его читает и менеджер. */
   async summary(): Promise<IntegrationSummary> {
     const { tenantId } = TenantContext.getOrThrow()
-    const link = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.posLink.findFirst({ where: { tenantId, isActive: true }, select: { id: true } }),
-    )
+    const connected = await this.prisma.forTenant(tenantId, async (tx) => isPosLinked(tx, tenantId))
 
-    return { connected: link !== null }
+    return { connected }
   }
 
   async status(): Promise<IntegrationStatus> {

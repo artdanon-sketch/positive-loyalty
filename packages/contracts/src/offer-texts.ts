@@ -75,6 +75,14 @@ export const SHOW_CODE_AT_TILL: Readonly<Record<Lang, string>> = {
  * гасят в бэк-офисе лояльности, «Касса → Погасить промокод». Гостю, который
  * покажет код кассиру POSitive, ответят «Такого купона нет».
  */
+/** Шаги кода, у которого других шагов нет: «Подарить», сертификат из шаблона. */
+export const SHOW_CODE_HOW_TO: Readonly<Record<Lang, readonly string[]>> = {
+  ru: [SHOW_CODE_AT_TILL.ru],
+  en: [SHOW_CODE_AT_TILL.en],
+}
+
+const AT_TILL: ReadonlySet<string> = new Set(Object.values(SHOW_CODE_AT_TILL))
+
 export const SHOW_CODE_TO_MANAGER: Readonly<Record<Lang, string>> = {
   ru: 'Покажите код администратору заведения — касса этот код не гасит',
   en: 'Show the code to the venue manager — the till does not redeem it',
@@ -94,10 +102,10 @@ export const voucherSteps = (
     return [...steps]
   }
 
-  const atTill = new Set<string>(Object.values(SHOW_CODE_AT_TILL))
-  const line = locale === 'ru' ? SHOW_CODE_TO_MANAGER.ru : SHOW_CODE_TO_MANAGER.en
-
-  return [line, ...steps.filter((step) => !atTill.has(step))]
+  return [
+    SHOW_CODE_TO_MANAGER[locale === 'ru' ? 'ru' : 'en'],
+    ...steps.filter((step) => !AT_TILL.has(step)),
+  ]
 }
 
 const steps = (reward: OfferReward, limits: OfferLimits, lang: Lang): string[] => {

@@ -63,5 +63,6 @@ describe('Поиск гостя по одной строке', () => {
       guest: { displayName: { contains: 'анна', mode: 'insensitive' } },
     })
     expect(JSON.stringify(found)).not.toContain('offerGrants')
+    expect(JSON.stringify(found)).not.toContain('previews')
   })
 })

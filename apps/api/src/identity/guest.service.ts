@@ -13,6 +13,7 @@ import { maskPhone } from '../common/pii/mask-phone'
 import { signGuestQrToken } from '../common/tenant/access-token'
 import { BirthdayService } from '../core/birthday.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
+import { isPosLinked } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
@@ -326,13 +327,11 @@ export class GuestService {
     const unique = [...new Set(tenantIds)]
     const linked = await Promise.all(
       unique.map(async (tenantId) =>
-        this.prisma.forTenant(tenantId, async (tx) =>
-          tx.posLink.findFirst({ where: { tenantId, isActive: true }, select: { tenantId: true } }),
-        ),
+        this.prisma.forTenant(tenantId, async (tx) => isPosLinked(tx, tenantId)),
       ),
     )
 
-    return new Set(linked.flatMap((link) => (link === null ? [] : [link.tenantId])))
+    return new Set(unique.filter((_, index) => linked[index]))
   }
 
   // Не async: подпись токена синхронная, а пустой async обещает ожидание,

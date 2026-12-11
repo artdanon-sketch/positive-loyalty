@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import type {
   GuestHistory,
+  GuestHistoryKind,
   GuestHistoryQuery,
   LedgerRefType,
   LedgerType,
@@ -10,7 +11,7 @@ import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 
 import { currentGuestId } from './current-guest'
-import { historyKind, type HistoryKindInput } from './history-kind'
+import { kindOf } from './history-kind'
 
 /**
  * История операций гостя. docs/02, раздел 2.11.
@@ -44,12 +45,10 @@ interface HistoryRow {
   itemName: string | null
 }
 
-/** Строка истории → вход `historyKind`: отменённая запись, если это отмена. */
-const withReversed = (row: HistoryRow): HistoryKindInput => ({
-  type: row.type,
-  refType: row.refType,
-  idempotencyKey: row.idempotencyKey,
-  reversed:
+/** Строка истории → смысл записи: отменённая запись пришла тем же запросом. */
+const kindOfRow = (row: HistoryRow): GuestHistoryKind =>
+  kindOf(
+    row,
     row.reversedType === null
       ? null
       : {
@@ -57,7 +56,7 @@ const withReversed = (row: HistoryRow): HistoryKindInput => ({
           refType: row.reversedRefType,
           idempotencyKey: row.reversedKey ?? '',
         },
-})
+  )
 
 @Injectable()
 export class GuestHistoryService {
@@ -114,9 +113,7 @@ export class GuestHistoryService {
         points: row.amount,
         basisAmount: row.basisAmount,
         balanceAfter: row.balanceAfter,
-        ...(query.detail === undefined
-          ? {}
-          : { kind: historyKind(withReversed(row)), note: row.itemName }),
+        ...(query.detail === undefined ? {} : { kind: kindOfRow(row), note: row.itemName }),
       })),
       hasMore: rows.length > query.limit,
     }

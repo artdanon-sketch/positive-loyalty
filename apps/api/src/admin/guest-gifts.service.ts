@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { CertificateOfferReward, offerTitle, SHOW_CODE_AT_TILL } from '@positive/contracts'
+import { CertificateOfferReward, offerTitle, SHOW_CODE_HOW_TO } from '@positive/contracts'
 import type { GiftReason, IssueGiftInput, IssueGiftResult } from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
@@ -168,7 +168,7 @@ export class GuestGiftsService {
           reward: { kind: 'FREE_ITEM', itemName: title, minCheck: 0 },
           i18n: {
             title: { ru: title, en: title },
-            howTo: { ru: [SHOW_CODE_AT_TILL.ru], en: [SHOW_CODE_AT_TILL.en] },
+            howTo: SHOW_CODE_HOW_TO,
           },
         },
         select: { id: true },

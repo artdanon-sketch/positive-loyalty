@@ -78,7 +78,8 @@ export class GuestCardCodeService {
     const current = this.byGuest.get(guestId)
     const live = current === undefined ? undefined : this.byCode.get(current)
 
-    if (live !== undefined && current !== undefined && live.usedBy === undefined) {
+    // Погашенный код снят из byGuest в resolve — здесь только живой.
+    if (live !== undefined && current !== undefined) {
       live.expiresAt = expiry(live.issuedAt)
       return current
     }

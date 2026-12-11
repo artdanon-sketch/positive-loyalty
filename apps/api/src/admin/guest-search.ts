@@ -33,7 +33,9 @@ const PHONE_TAIL_MIN = 4
 export const receiptNumberVariants = (q: string): string[] => {
   const bare = q.replace(/^[№#]\s*/, '').trim()
 
-  if (bare === '' || bare.length > 64) {
+  // Номера касс — цифры и латиница («23», «576d1e16», «A-10493»): имя гостя сюда не
+  // идёт, и лишний проход по предрасчётам заведения не нужен.
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(bare)) {
     return []
   }
 
@@ -61,16 +63,21 @@ export const guestSearchWhere = (
     // Только записи самого чека: процент с покупки друга лежит у пригласившего
     // с тем же номером чека, но искали не его.
     { ledgerEntries: { some: { refType: 'receipt', refId: q } } },
-    {
+  ]
+
+  const receiptNumbers = receiptNumberVariants(q)
+
+  if (receiptNumbers.length > 0) {
+    anyOf.push({
       previews: {
         some: {
           tenantId,
           committedReceiptId: { not: null },
-          receiptNumber: { in: receiptNumberVariants(q) },
+          receiptNumber: { in: receiptNumbers },
         },
       },
-    },
-  ]
+    })
+  }
 
   const digits = q.replace(PHONE_NOISE, '')
 

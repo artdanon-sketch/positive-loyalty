@@ -1,8 +1,8 @@
-import type { AdminLedgerEntry, LedgerType } from '@positive/contracts'
+import type { AdminLedgerEntry } from '@positive/contracts'
 import { LedgerRefType } from '@positive/contracts'
 
-import type { Prisma } from '../generated/prisma/client'
-import { historyKind } from '../identity/history-kind'
+import type { LedgerEntry, Prisma } from '../generated/prisma/client'
+import { kindOf } from '../identity/history-kind'
 
 /**
  * Подробности строк журнала «Операции» — по `detail=1`. Круг 2, В2 и В3.
@@ -20,18 +20,14 @@ import { historyKind } from '../identity/history-kind'
  * Четыре запроса на страницу (до 100 строк), каждый по индексу, а не по строке.
  */
 
-type LedgerRow = {
-  readonly id: string
-  readonly type: string
-  readonly refType: string | null
-  readonly refId: string | null
-  readonly idempotencyKey: string
-  readonly guestId: string
-  readonly reversalOfId: string | null
-}
+type LedgerRow = Pick<
+  LedgerEntry,
+  'id' | 'type' | 'refType' | 'refId' | 'idempotencyKey' | 'guestId' | 'reversalOfId'
+>
 
 type Detail = Required<Pick<AdminLedgerEntry, 'kind' | 'note' | 'guestName' | 'receiptNumber'>>
 
+/** Незнакомый `refType` в журнале — не повод уронить страницу: читаем как «без ссылки». */
 const refTypeOf = (raw: string | null): LedgerRefType | null => {
   const parsed = LedgerRefType.safeParse(raw)
   return parsed.success ? parsed.data : null
@@ -81,19 +77,16 @@ export const ledgerDetails = async (
   return new Map(
     rows.map((row) => {
       const original = row.reversalOfId === null ? undefined : reversedById.get(row.reversalOfId)
-      const kind = historyKind({
-        type: row.type as LedgerType,
-        refType: refTypeOf(row.refType),
-        idempotencyKey: row.idempotencyKey,
-        reversed:
-          original === undefined
-            ? null
-            : {
-                type: original.type,
-                refType: refTypeOf(original.refType),
-                idempotencyKey: original.idempotencyKey,
-              },
-      })
+      const kind = kindOf(
+        { type: row.type, refType: refTypeOf(row.refType), idempotencyKey: row.idempotencyKey },
+        original === undefined
+          ? null
+          : {
+              type: original.type,
+              refType: refTypeOf(original.refType),
+              idempotencyKey: original.idempotencyKey,
+            },
+      )
 
       return [
         row.id,

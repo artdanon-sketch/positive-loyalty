@@ -4,17 +4,15 @@ import type { IntegrationSummary } from '@positive/contracts'
 
 import { useAuth } from '../auth/auth-context'
 
-/**
- * Подключена ли касса POSitive. docs/02, раздел 5.16.
- *
- * Ключ кэша — под ключом экрана интеграции: «Подключить кассу» сбрасывает
- * ['admin', 'integration'], и флаг перечитывается вместе с ним.
- */
+/** Ключ экрана интеграции. «Подключить кассу» сбрасывает его — и флаг ниже вместе с ним. */
+export const INTEGRATION_KEY = ['admin', 'integration'] as const
+
+/** Подключена ли касса POSitive. docs/02, раздел 5.16. */
 export function useIntegrationSummary(): UseQueryResult<IntegrationSummary, Error> {
   const { authFetch } = useAuth()
 
   return useQuery({
-    queryKey: ['admin', 'integration', 'summary'],
+    queryKey: [...INTEGRATION_KEY, 'summary'],
     queryFn: () => authFetch<IntegrationSummary>('/admin/integration/summary'),
     staleTime: 5 * 60 * 1000,
   })

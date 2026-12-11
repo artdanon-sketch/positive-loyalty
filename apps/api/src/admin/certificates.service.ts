@@ -4,7 +4,7 @@ import {
   CertificateOfferReward,
   NO_PROMO_TERMS,
   offerTitle,
-  SHOW_CODE_AT_TILL,
+  SHOW_CODE_HOW_TO,
 } from '@positive/contracts'
 import type {
   CertificateTemplate,
@@ -35,8 +35,6 @@ import type { Prisma } from '../generated/prisma/client'
  */
 
 type Tx = Prisma.TransactionClient
-
-const HOW_TO = { ru: [SHOW_CODE_AT_TILL.ru], en: [SHOW_CODE_AT_TILL.en] }
 
 @Injectable()
 export class CertificatesService {
@@ -83,7 +81,7 @@ export class CertificatesService {
           limits: limitsWith({}, input.promo ?? NO_PROMO_TERMS) as Prisma.InputJsonValue,
           reward,
           selfClaim: input.selfClaim ?? false,
-          i18n: { title: { ru: input.title, en: input.title }, howTo: HOW_TO },
+          i18n: { title: { ru: input.title, en: input.title }, howTo: SHOW_CODE_HOW_TO },
         },
         select: { id: true },
       })
@@ -143,7 +141,7 @@ export class CertificatesService {
           ...(input.selfClaim === undefined ? {} : { selfClaim: input.selfClaim }),
           ...(input.title === undefined
             ? {}
-            : { i18n: { title: { ru: input.title, en: input.title }, howTo: HOW_TO } }),
+            : { i18n: { title: { ru: input.title, en: input.title }, howTo: SHOW_CODE_HOW_TO } }),
         },
       })
 
