@@ -48,6 +48,7 @@ export function GuestsPage(): ReactElement {
   // Страница помнит, к какому запросу относится: новый поиск или фильтр
   // начинается с первой страницы, а не с той, на которой листали прошлый.
   const pageKey = JSON.stringify([search, filterParams(filters)])
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [paging, setPaging] = useState({ key: pageKey, offset: 0 })
   const offset = paging.key === pageKey ? paging.offset : 0
   const query = useGuestsPage(offset, search, filters)
@@ -105,12 +106,30 @@ export function GuestsPage(): ReactElement {
 
       <SearchBox value={q} onChange={setQuery} />
 
-      <GuestFiltersBar
-        filters={filters}
-        tiers={tierOptions.data?.tiers ?? null}
-        tags={tagOptions.data ?? null}
-        onChange={setFilters}
-      />
+      {/* На телефоне фильтры свёрнуты (круг 2, В10): десять полей стояли между
+          поиском и гостями. На широком экране кнопки нет и фильтры видны всегда. */}
+      <button
+        className="button guests-filters__toggle"
+        type="button"
+        aria-expanded={filtersOpen}
+        aria-controls="guests-filters"
+        onClick={() => {
+          setFiltersOpen((open) => !open)
+        }}
+      >
+        {t('guests.filter.label')}
+      </button>
+      <div
+        id="guests-filters"
+        className={filtersOpen ? 'guests-filters' : 'guests-filters guests-filters--closed'}
+      >
+        <GuestFiltersBar
+          filters={filters}
+          tiers={tierOptions.data?.tiers ?? null}
+          tags={tagOptions.data ?? null}
+          onChange={setFilters}
+        />
+      </div>
 
       {query.isPending ? (
         <div className="state" role="status">
@@ -165,24 +184,34 @@ export function GuestsPage(): ReactElement {
                 <tr>
                   <th>{t('guests.col.guest')}</th>
                   <th>{t('guests.col.phone')}</th>
-                  <th>{t('guests.col.mode')}</th>
-                  <th>{t('guests.col.tier')}</th>
+                  <th className="data-table__wide">{t('guests.col.mode')}</th>
+                  <th className="data-table__wide">{t('guests.col.tier')}</th>
                   <th className="data-table__num">{t('guests.col.points')}</th>
-                  <th className="data-table__num">{t('guests.col.visits')}</th>
-                  <th className="data-table__num">{t('guests.col.spent')}</th>
-                  <th>{t('guests.col.lastVisit')}</th>
-                  <th>{t('guests.col.since')}</th>
-                  <th>{t('guests.col.source')}</th>
+                  <th className="data-table__num data-table__wide">{t('guests.col.visits')}</th>
+                  <th className="data-table__num data-table__wide">{t('guests.col.spent')}</th>
+                  <th className="data-table__wide">{t('guests.col.lastVisit')}</th>
+                  <th className="data-table__wide">{t('guests.col.since')}</th>
+                  <th className="data-table__wide">{t('guests.col.source')}</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((row) => (
-                  <tr key={row.membershipId}>
+                  // Строка открывает карточку целиком: на телефоне по имени попасть
+                  // трудно, а телефон гостя и есть то, что ищут (круг 2, В10).
+                  // Кнопка с именем остаётся — для клавиатуры и экранного диктора.
+                  <tr
+                    key={row.membershipId}
+                    className="data-table__row--link"
+                    onClick={() => {
+                      openCard(row.guestId)
+                    }}
+                  >
                     <td>
                       <button
                         className="link-button"
                         type="button"
-                        onClick={() => {
+                        onClick={(event) => {
+                          event.stopPropagation()
                           openCard(row.guestId)
                         }}
                       >
@@ -190,7 +219,7 @@ export function GuestsPage(): ReactElement {
                       </button>
                     </td>
                     <td className="data-table__mono">{row.phone}</td>
-                    <td>
+                    <td className="data-table__wide">
                       <span
                         className={`chip ${row.mode === 'TOURIST' ? 'chip--neutral' : 'chip--good'}`}
                       >
@@ -200,7 +229,7 @@ export function GuestsPage(): ReactElement {
                         <span className="chip chip--muted">{t('guests.controlGroup')}</span>
                       ) : null}
                     </td>
-                    <td>
+                    <td className="data-table__wide">
                       {row.tier === null ? (
                         '—'
                       ) : (
@@ -208,11 +237,13 @@ export function GuestsPage(): ReactElement {
                       )}
                     </td>
                     <td className="data-table__num">{formatBaht(row.pointsBalance)}</td>
-                    <td className="data-table__num">{row.visitsTotal}</td>
-                    <td className="data-table__num">{formatBaht(row.spentTotal)}</td>
-                    <td>{formatDateTime(row.lastVisitAt)}</td>
-                    <td>{formatDate(row.firstVisitAt)}</td>
-                    <td>{t(SOURCE_LABELS[row.source])}</td>
+                    <td className="data-table__num data-table__wide">{row.visitsTotal}</td>
+                    <td className="data-table__num data-table__wide">
+                      {formatBaht(row.spentTotal)}
+                    </td>
+                    <td className="data-table__wide">{formatDateTime(row.lastVisitAt)}</td>
+                    <td className="data-table__wide">{formatDate(row.firstVisitAt)}</td>
+                    <td className="data-table__wide">{t(SOURCE_LABELS[row.source])}</td>
                   </tr>
                 ))}
               </tbody>

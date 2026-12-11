@@ -576,10 +576,11 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
     const first = new Client({ connectionString: process.env['DATABASE_URL_TEST'] })
     await first.connect()
     await first.query('BEGIN')
-    await first.query(
-      `INSERT INTO "Membership" ("id","guestId","tenantId") VALUES ($1, $2, $3)`,
-      [randomUUID(), guestAuth.guest.id, venue.tenantId],
-    )
+    await first.query(`INSERT INTO "Membership" ("id","guestId","tenantId") VALUES ($1, $2, $3)`, [
+      randomUUID(),
+      guestAuth.guest.id,
+      venue.tenantId,
+    ])
 
     const second = find().then((response) => response)
     await new Promise((resolve) => setTimeout(resolve, 500))

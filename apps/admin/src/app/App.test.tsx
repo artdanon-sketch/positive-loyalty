@@ -3637,6 +3637,17 @@ describe('Подарок из карточки гостя', () => {
     expect(await within(card).findByText(/код …Q7XR/)).toBeInTheDocument()
   })
 
+  it('СТРОКА ГОСТЯ ОТКРЫВАЕТ КАРТОЧКУ ЦЕЛИКОМ — НА ТЕЛЕФОНЕ ПО ИМЕНИ НЕ ПОПАСТЬ (КРУГ 2, В10)', async () => {
+    stubApi(giftApi())
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
+    fireEvent.click(await screen.findByText('+66 •• •• 4821'))
+
+    expect(await screen.findByRole('dialog', { name: 'Анна Ковалёва' })).toBeInTheDocument()
+  })
+
   it('КАССА POSITIVE ПОДКЛЮЧЕНА — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
     stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: true }) })
     render(<App />)

@@ -69,8 +69,11 @@ export class TodayService {
               ) AS reversed
             FROM "LedgerEntry" l, bounds b
             WHERE l."tenantId" = ${tenantId}::text
-              AND l."refType" = 'receipt'
-              AND l.type IN ('EARN', 'REDEEM')
+              -- Подарок за баллы — тоже списание (круг 2, В9): раньше «списано» его не видело.
+              AND (
+                (l."refType" = 'receipt' AND l.type IN ('EARN', 'REDEEM'))
+                OR (l."refType" = 'catalog_item' AND l.type = 'REDEEM')
+              )
               AND (coalesce(l."occurredAt", l."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${zone}) >= b.day_start
               AND (coalesce(l."occurredAt", l."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${zone}) < b.day_end
           )

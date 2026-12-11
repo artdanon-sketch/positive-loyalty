@@ -121,7 +121,11 @@ export class GuestPromoService {
           title: offerTitle(offer.i18n, locale) ?? '',
           value: reward.data.value,
           validityDays: reward.data.validityDays,
-          howTo: voucherSteps(offerHowTo(offer.i18n, locale), locale, !posLinked.has(offer.tenantId)),
+          howTo: voucherSteps(
+            offerHowTo(offer.i18n, locale),
+            locale,
+            !posLinked.has(offer.tenantId),
+          ),
           claimed,
           endsAt: terms.endsAt,
           left,
