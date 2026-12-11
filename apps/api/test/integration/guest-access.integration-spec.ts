@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
@@ -316,6 +317,66 @@ describe('Гостевое API', () => {
     expect(shown?.howTo).toEqual(['Покажите код на кассе'])
     // Срок считает сервер: часы телефона можно перевести.
     expect(shown?.expiresInDays).toBe(5)
+  })
+
+  it('КАССА POSITIVE ПОДКЛЮЧЕНА — КОД ПОКАЗЫВАЮТ АДМИНИСТРАТОРУ, А НЕ НА КАССЕ', async () => {
+    // Круг 2, Б1: касса POSitive промокоды лояльности не гасит, кассир ответит
+    // «Такого купона нет». Шаги лежат в акции с её создания, а касса может
+    // подключиться позже, — поэтому меняются при чтении кошелька.
+    const linked = await createMembershipFixture(prisma)
+
+    await prisma.posLink.create({
+      data: {
+        tenantId: linked.tenantId,
+        posMerchantId: `pos-${randomUUID().slice(0, 8)}`,
+        webhookSecret: `test-secret-${randomUUID()}`,
+      },
+    })
+
+    const code = `P-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+
+    await prisma.forTenant(linked.tenantId, async (tx) => {
+      const offer = await tx.offer.create({
+        data: {
+          tenantId: linked.tenantId,
+          type: 'GOODWILL',
+          status: 'LIVE',
+          audience: {},
+          schedule: {},
+          limits: {},
+          reward: {},
+          i18n: { title: { ru: 'Десерт' }, howTo: { ru: ['Покажите код на кассе', 'Десерт'] } },
+        },
+        select: { id: true },
+      })
+
+      await tx.offerGrant.create({
+        data: {
+          offerId: offer.id,
+          tenantId: linked.tenantId,
+          guestId: linked.guestId,
+          code,
+          nonce: `nonce-${code}`,
+          state: 'ISSUED',
+          expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+      })
+    })
+
+    const auth = await loginGuest(linked.guestPhone)
+    const wallet = await request(server())
+      .get('/v1/guest/wallet')
+      .set('Authorization', `Bearer ${auth.accessToken}`)
+      .expect(200)
+
+    const shown = (wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }).vouchers.find(
+      (voucher) => voucher.code === code,
+    )
+
+    expect(shown?.howTo).toEqual([
+      'Покажите код администратору заведения — касса этот код не гасит',
+      'Десерт',
+    ])
   })
 
   it('staff-токен в гостевое API не проходит, гостевой — в бэк-офис', async () => {

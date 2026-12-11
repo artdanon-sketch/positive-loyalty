@@ -6,6 +6,7 @@ import { useCertificates } from '../../../shared/certificates/hooks'
 import { fill } from '../../../shared/format/fill'
 import { formatDate } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { PosRedeemNotice } from '../../../shared/integration/pos-redeem-notice'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useIssueGift } from '../hooks'
 
@@ -127,6 +128,8 @@ export function GiftForm({ guestId }: { guestId: string }): ReactElement {
       <h3 className="guest-card__section" id="gift-form-title">
         {t('gift.title')}
       </h3>
+
+      <PosRedeemNotice />
 
       {active.length === 0 ? null : (
         <div className="field">

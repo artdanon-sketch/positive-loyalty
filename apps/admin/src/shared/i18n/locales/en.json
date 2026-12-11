@@ -510,6 +510,8 @@
   "pos.redeem.hint.GRANT_NOT_FOUND": "Check the code against the guest's screen: codes have no O, I, L, 0 or 1.",
   "pos.redeem.hint.GRANT_ALREADY_USED": "The gift for this code was already handed over — don't give it twice.",
   "pos.redeem.hint.GRANT_EXPIRED": "It has expired. If the guest is upset — give a new one from the guest's card.",
+  "posRedeem.notice": "The POSitive till does not redeem loyalty promo codes and gifts: in the coupon field the cashier will see «no such coupon». Guest codes are redeemed here —",
+  "posRedeem.where": "Register → Redeem a promo code",
   "pos.redeem.hint.GRANT_OUT_OF_WINDOW": "The code works at another time — tell the guest when to come.",
   "overview.advice.expiring.one": "gift expires within {days} days — the guest seems to have forgotten it",
   "overview.advice.expiring.few": "gifts expire within {days} days — guests seem to have forgotten them",

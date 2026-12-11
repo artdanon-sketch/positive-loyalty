@@ -5,6 +5,7 @@ import type {
   IntegrationConnected,
   IntegrationSecret,
   IntegrationStatus,
+  IntegrationSummary,
   RotateSecretInput,
 } from '@positive/contracts'
 
@@ -38,6 +39,16 @@ export class IntegrationService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Один флаг без ключа и счётчиков: его читает и менеджер. */
+  async summary(): Promise<IntegrationSummary> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const link = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.posLink.findFirst({ where: { tenantId, isActive: true }, select: { id: true } }),
+    )
+
+    return { connected: link !== null }
+  }
 
   async status(): Promise<IntegrationStatus> {
     const { tenantId } = TenantContext.getOrThrow()

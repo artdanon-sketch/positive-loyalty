@@ -4,6 +4,7 @@ import {
   CertificateOfferReward,
   NO_PROMO_TERMS,
   offerTitle,
+  SHOW_CODE_AT_TILL,
 } from '@positive/contracts'
 import type {
   CertificateTemplate,
@@ -35,7 +36,7 @@ import type { Prisma } from '../generated/prisma/client'
 
 type Tx = Prisma.TransactionClient
 
-const HOW_TO = { ru: ['Покажите код на кассе'], en: ['Show the code at the till'] }
+const HOW_TO = { ru: [SHOW_CODE_AT_TILL.ru], en: [SHOW_CODE_AT_TILL.en] }
 
 @Injectable()
 export class CertificatesService {

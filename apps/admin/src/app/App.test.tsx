@@ -3590,6 +3590,31 @@ describe('Подарок из карточки гостя', () => {
     expect(await within(card).findByText(/код …Q7XR/)).toBeInTheDocument()
   })
 
+  it('КАССА POSITIVE ПОДКЛЮЧЕНА — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
+    stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: true }) })
+    render(<App />)
+
+    const card = await openCard()
+    fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
+
+    expect(await within(card).findByRole('note')).toHaveTextContent(t('posRedeem.notice'))
+    expect(within(card).getByRole('link', { name: t('posRedeem.where') })).toHaveAttribute(
+      'href',
+      '/pos',
+    )
+  })
+
+  it('БЕЗ КАССЫ POSITIVE ПРЕДУПРЕЖДЕНИЯ НЕТ', async () => {
+    stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: false }) })
+    render(<App />)
+
+    const card = await openCard()
+    fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
+
+    await within(card).findByLabelText(t('gift.what'))
+    expect(within(card).queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('«Другое» без комментария не отправить — причина подарка должна быть понятна', async () => {
     stubApi(giftApi())
     render(<App />)

@@ -40,6 +40,17 @@ export const IntegrationStatus = z
 
 export type IntegrationStatus = z.infer<typeof IntegrationStatus>
 
+/**
+ * Подключена ли касса — одним флагом, для менеджера тоже. docs/02, раздел 5.16.
+ *
+ * Зачем отдельно от состояния: «Подарить» в карточке гостя открывает менеджер, а
+ * состояние со счётчиками и хвостом ключа — только владельцу. Менеджеру нужно
+ * знать одно: погасит ли кассир выданный код. Касса POSitive промокоды и подарки
+ * лояльности пока не гасит — гасят в нашем бэк-офисе, «Касса → Погасить промокод».
+ */
+export const IntegrationSummary = z.object({ connected: z.boolean() }).strict()
+export type IntegrationSummary = z.infer<typeof IntegrationSummary>
+
 /** Полный ключ — по отдельной просьбе владельца. */
 export const IntegrationSecret = z.object({ secret: z.string() }).strict()
 export type IntegrationSecret = z.infer<typeof IntegrationSecret>

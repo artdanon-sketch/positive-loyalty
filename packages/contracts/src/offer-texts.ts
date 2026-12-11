@@ -60,10 +60,50 @@ const giftLine = (gift: GiftValue, lang: Lang): string => {
   }
 }
 
+/**
+ * Первый шаг любого кода: «покажите на кассе». Одна строка на всех, кто пишет
+ * шаги в акцию (конструктор, «Подарить», сертификаты, партнёрства), — по ней
+ * кошелёк узнаёт шаг и меняет его, если касса код не гасит.
+ */
+export const SHOW_CODE_AT_TILL: Readonly<Record<Lang, string>> = {
+  ru: 'Покажите код на кассе',
+  en: 'Show the code at the till',
+}
+
+/**
+ * Касса POSitive промокоды лояльности не гасит (круг 2 проверки, находка Б1): код
+ * гасят в бэк-офисе лояльности, «Касса → Погасить промокод». Гостю, который
+ * покажет код кассиру POSitive, ответят «Такого купона нет».
+ */
+export const SHOW_CODE_TO_MANAGER: Readonly<Record<Lang, string>> = {
+  ru: 'Покажите код администратору заведения — касса этот код не гасит',
+  en: 'Show the code to the venue manager — the till does not redeem it',
+}
+
+/**
+ * Шаги кода в кошельке гостя. Шаги лежат в акции с момента её создания, а касса
+ * может подключиться позже, поэтому «где показать» решается при чтении, а не
+ * при записи. Касса POSitive подключена — «на кассе» меняется на «администратору».
+ */
+export const voucherSteps = (
+  steps: readonly string[],
+  locale: string,
+  tillRedeems: boolean,
+): string[] => {
+  if (tillRedeems) {
+    return [...steps]
+  }
+
+  const atTill = new Set<string>(Object.values(SHOW_CODE_AT_TILL))
+  const line = locale === 'ru' ? SHOW_CODE_TO_MANAGER.ru : SHOW_CODE_TO_MANAGER.en
+
+  return [line, ...steps.filter((step) => !atTill.has(step))]
+}
+
 const steps = (reward: OfferReward, limits: OfferLimits, lang: Lang): string[] => {
   if (reward.kind === 'GIFT_CODE') {
     return [
-      lang === 'ru' ? 'Покажите код на кассе' : 'Show the code at the till',
+      SHOW_CODE_AT_TILL[lang],
       giftLine(reward.gift, lang),
       lang === 'ru'
         ? `Действует ${daysRu(reward.validityDays)} с выдачи`

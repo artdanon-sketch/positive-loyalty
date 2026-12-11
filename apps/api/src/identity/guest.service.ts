@@ -6,7 +6,7 @@ import type {
   GuestWallet,
   WalletVoucher,
 } from '@positive/contracts'
-import { offerHowTo, offerTitle, ProgramConfig } from '@positive/contracts'
+import { offerHowTo, offerTitle, ProgramConfig, voucherSteps } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { maskPhone } from '../common/pii/mask-phone'
@@ -298,6 +298,8 @@ export class GuestService {
       return { rows: grants, locale: guest?.locale ?? 'ru' }
     })
 
+    const posLinked = await this.posLinkedTenants(rows.map((row) => row.tenantId))
+
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
     return rows.map((row) => ({
@@ -309,8 +311,28 @@ export class GuestService {
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
       expiresInDays: daysUntil(row.expiresAt, now),
-      howTo: [...offerHowTo(row.offer.i18n, locale)],
+      howTo: voucherSteps(offerHowTo(row.offer.i18n, locale), locale, !posLinked.has(row.tenantId)),
     }))
+  }
+
+  /**
+   * Заведения, где чеки ведёт касса POSitive: она промокоды лояльности не гасит,
+   * и гостю надо сказать, кому показать код (voucherSteps).
+   *
+   * Связка с кассой лежит под политикой заведения, а не гостя, поэтому читается
+   * в контуре каждого заведения отдельно — и только тех, чей код у гостя на руках.
+   */
+  private async posLinkedTenants(tenantIds: readonly string[]): Promise<Set<string>> {
+    const unique = [...new Set(tenantIds)]
+    const linked = await Promise.all(
+      unique.map(async (tenantId) =>
+        this.prisma.forTenant(tenantId, async (tx) =>
+          tx.posLink.findFirst({ where: { tenantId, isActive: true }, select: { tenantId: true } }),
+        ),
+      ),
+    )
+
+    return new Set(linked.flatMap((link) => (link === null ? [] : [link.tenantId])))
   }
 
   // Не async: подпись токена синхронная, а пустой async обещает ожидание,
