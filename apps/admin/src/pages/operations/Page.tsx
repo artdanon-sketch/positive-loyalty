@@ -58,7 +58,11 @@ const FILTERS: ReadonlyArray<{ value: LedgerType; label: TranslationKey }> = [
 ]
 
 /** У этих записей `refId` — чек кассы; у остальных — товар витрины или участие друга. */
-const RECEIPT_KINDS: ReadonlySet<GuestHistoryKind> = new Set(['PURCHASE', 'POINTS_PAYMENT', 'REFUND'])
+const RECEIPT_KINDS: ReadonlySet<GuestHistoryKind> = new Set([
+  'PURCHASE',
+  'POINTS_PAYMENT',
+  'REFUND',
+])
 
 /**
  * Номер чека, который видел кассир. Касса не прислала номер — хвост идентификатора:
@@ -166,7 +170,11 @@ export function OperationsPage(): ReactElement {
                     </td>
                     <td>
                       <span className={`chip ${TYPE_TONES[entry.type]}`}>
-                        {t(entry.kind === undefined ? TYPE_LABELS[entry.type] : KIND_LABELS[entry.kind])}
+                        {t(
+                          entry.kind === undefined
+                            ? TYPE_LABELS[entry.type]
+                            : KIND_LABELS[entry.kind],
+                        )}
                       </span>
                       {entry.note ? <span className="ops__note"> {entry.note}</span> : null}
                     </td>

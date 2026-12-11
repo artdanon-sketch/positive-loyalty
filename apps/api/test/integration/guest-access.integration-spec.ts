@@ -369,9 +369,9 @@ describe('Гостевое API', () => {
       .set('Authorization', `Bearer ${auth.accessToken}`)
       .expect(200)
 
-    const shown = (wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }).vouchers.find(
-      (voucher) => voucher.code === code,
-    )
+    const shown = (
+      wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }
+    ).vouchers.find((voucher) => voucher.code === code)
 
     expect(shown?.howTo).toEqual([
       'Покажите код администратору заведения — касса этот код не гасит',

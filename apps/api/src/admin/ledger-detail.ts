@@ -89,7 +89,7 @@ export const ledgerDetails = async (
           original === undefined
             ? null
             : {
-                type: original.type as LedgerType,
+                type: original.type,
                 refType: refTypeOf(original.refType),
                 idempotencyKey: original.idempotencyKey,
               },
@@ -99,7 +99,8 @@ export const ledgerDetails = async (
         row.id,
         {
           kind,
-          note: row.refType === 'catalog_item' && row.refId ? (itemOf.get(row.refId) ?? null) : null,
+          note:
+            row.refType === 'catalog_item' && row.refId ? (itemOf.get(row.refId) ?? null) : null,
           guestName: nameOf.get(row.guestId) ?? null,
           // Отмена чека тоже несёт его номер: refId у неё — тот же чек.
           receiptNumber:

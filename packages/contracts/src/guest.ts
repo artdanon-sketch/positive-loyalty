@@ -83,9 +83,7 @@ export const OtpRequestInput = z
     phone: z
       .string()
       .transform(normalizeGuestPhone)
-      .pipe(
-        z.string().regex(GUEST_PHONE_E164, 'Телефон в формате E.164, например +66812345678'),
-      ),
+      .pipe(z.string().regex(GUEST_PHONE_E164, 'Телефон в формате E.164, например +66812345678')),
     channel: OtpChannel.default('DEV'),
   })
   .strict()
