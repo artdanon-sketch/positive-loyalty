@@ -385,6 +385,81 @@ describe('QR на кассе', () => {
   })
 })
 
+describe('Код карты на кассе (круг 1, Б2)', () => {
+  it('новый гость не находится по телефону, но находится по шести цифрам с карты', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+    const phone = freshPhone()
+    const guestAuth = await loginGuest(phone)
+
+    // По телефону — нет: касса видит только своих. Отказ подсказывает про код.
+    const byPhone = await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(404)
+    expect(JSON.stringify(byPhone.body)).toMatch(/шесть цифр/)
+
+    const qr = await request(server())
+      .get('/v1/guest/qr-token')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    const code = (qr.body as { code: string }).code
+    expect(code).toMatch(/^[1-9]\d{5}$/)
+
+    // Пока карта открыта, код не меняется: кассир успевает его дослушать.
+    const again = await request(server())
+      .get('/v1/guest/qr-token')
+      .set('Authorization', `Bearer ${guestAuth.accessToken}`)
+      .expect(200)
+    expect((again.body as { code: string }).code).toBe(code)
+
+    // Касса POSitive шлёт набранные цифры как phone=+NNNNNN — так и проверяем.
+    const found = await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(`+${code}`)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    const body = found.body as { guestId: string; membershipId: string; isNew: boolean }
+    expect(body.guestId).toBe(guestAuth.guest.id)
+    expect(body.isNew).toBe(true)
+
+    // Явный параметр code — тот же гость и то же участие, без второго.
+    const byCode = await request(server())
+      .get(`/v1/pos/guest?code=${code}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    expect((byCode.body as { membershipId: string }).membershipId).toBe(body.membershipId)
+
+    // После оформления находится и по телефону.
+    await request(server())
+      .get(`/v1/pos/guest?phone=${encodeURIComponent(phone)}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+  })
+
+  it('чужой или выдуманный код — 404, перебор — отказ на заведение', async () => {
+    const venue = await createMembershipFixture(prisma)
+    const cashier = signAccessToken(
+      { tenantId: venue.tenantId, actorId: null, role: 'CASHIER' },
+      SECRET,
+    )
+
+    let refusal = ''
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      const response = await request(server())
+        .get('/v1/pos/guest?code=100000')
+        .set('Authorization', `Bearer ${cashier}`)
+      refusal = JSON.stringify(response.body)
+      if (attempt < 10) {
+        expect(response.status).toBe(404)
+      }
+    }
+    expect(refusal).toMatch(/RATE_LIMITED/)
+  })
+})
+
 describe('Ротация гостевого refresh', () => {
   it('повтор отозванного гасит всю цепочку', async () => {
     const auth = await loginGuest(freshPhone())

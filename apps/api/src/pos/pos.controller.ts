@@ -20,6 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import {
+  cardCodeFromPhone,
   CommitInput,
   PosGuestQuery,
   PosTagInput,
@@ -94,8 +95,9 @@ export class PosController {
   @ApiOperation({
     summary: 'Найти гостя на кассе',
     description:
-      'Находит гостя, у которого уже есть участие в этом заведении. Гость, впервые ' +
-      'пришедший сюда, оформляется через собственную регистрацию в гостевом приложении.',
+      'По телефону — только гостя, у которого уже есть участие в этом заведении. ' +
+      'Гость, впервые пришедший сюда, показывает карту: QR (token) или шесть цифр под ним ' +
+      '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу.',
   })
   async findGuest(@Query() query: Record<string, unknown>): Promise<PosGuest> {
     const parsed = PosGuestQuery.safeParse(query)
@@ -104,17 +106,25 @@ export class PosController {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_FAILED',
-          message: 'Укажите либо token, либо phone',
+          message: 'Укажите одно из: token, phone или code',
           details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
         },
       })
     }
 
-    if (parsed.data.token !== undefined) {
-      return this.posService.findGuestByQrToken(parsed.data.token)
+    const { token, phone, code } = parsed.data
+
+    if (token !== undefined) {
+      return this.posService.findGuestByQrToken(token)
     }
 
-    return this.posService.findGuestByPhone(parsed.data.phone as string)
+    // Касса POSitive шлёт код карты как «телефон» (+482173) — см. cardCodeFromPhone.
+    const cardCode = code ?? (phone === undefined ? null : cardCodeFromPhone(phone))
+    if (cardCode !== null) {
+      return this.posService.findGuestByCardCode(cardCode)
+    }
+
+    return this.posService.findGuestByPhone(phone as string)
   }
 
   @Post('guest/:membershipId/tags')

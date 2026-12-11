@@ -44,6 +44,7 @@ import { AlreadyReversedError, InsufficientBalanceError } from '../core/ledger.e
 import { BirthdayService } from '../core/birthday.service'
 import { LedgerService } from '../core/ledger.service'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
+import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
@@ -219,6 +220,7 @@ export class PosService {
     private readonly rules: MembershipRulesService,
     private readonly birthdays: BirthdayService,
     private readonly shares: ReferralSharesService,
+    private readonly cardCodes: GuestCardCodeService,
   ) {}
 
   /**
@@ -305,8 +307,8 @@ export class PosService {
    *
    * Значит, оформление гостя, впервые пришедшего в это заведение, — отдельный
    * поток: гость регистрируется сам (OTP в гостевом приложении) и предъявляет
-   * свой код. Этот поток ждёт выбора SMS-провайдера и здесь не реализован.
-   * Ручной поиск по телефону работает для тех, кто уже участник.
+   * QR или шесть цифр под ним (`findGuestByCardCode`). Ручной поиск по телефону
+   * работает для тех, кто уже участник, — отказ подсказывает кассиру про код.
    */
   async findGuestByPhone(phone: string): Promise<PosGuest> {
     const { tenantId } = TenantContext.getOrThrow()
@@ -347,7 +349,10 @@ export class PosService {
       // 404 одинаково на «нет такого гостя» и «есть, но не ваш»: различие
       // превратило бы кассу в способ проверять чужую клиентскую базу.
       throw new NotFoundException({
-        error: { code: 'NOT_FOUND', message: 'Гость не найден' },
+        error: {
+          code: 'NOT_FOUND',
+          message: 'Гость не найден. Новый гость? Попросите шесть цифр под QR на его карте',
+        },
       })
     }
 
@@ -397,6 +402,42 @@ export class PosService {
       })
     }
 
+    return this.enrollShownGuest(tenantId, guestId)
+  }
+
+  /**
+   * Поиск гостя по шести цифрам под QR (`GuestCardCodeService`) — тот же смысл,
+   * что у QR: гость сам показал карту, значит согласен вступить. Для кассы без
+   * 2D-сканера это единственный способ оформить нового гостя (круг 1, Б2).
+   */
+  async findGuestByCardCode(code: string): Promise<PosGuest> {
+    const { tenantId } = TenantContext.getOrThrow()
+
+    const lookup = this.cardCodes.resolve(tenantId, code)
+
+    if (lookup.kind === 'limited') {
+      throw new BadRequestException({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Слишком много неверных кодов. Подождите десять минут или отсканируйте QR.',
+        },
+      })
+    }
+
+    if (lookup.kind === 'missing') {
+      throw new NotFoundException({
+        error: {
+          code: 'NOT_FOUND',
+          message: 'Код не найден — попросите гостя открыть карту и продиктовать код ещё раз',
+        },
+      })
+    }
+
+    return this.enrollShownGuest(tenantId, lookup.guestId)
+  }
+
+  /** Гость показал карту (QR или код): найти, при первом визите — оформить участие. */
+  private async enrollShownGuest(tenantId: string, guestId: string): Promise<PosGuest> {
     const config = await this.loadConfig(tenantId)
 
     const found = await this.prisma.forTenant(tenantId, async (tx) => {

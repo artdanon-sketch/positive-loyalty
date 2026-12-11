@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { GuestCardCode } from './guest.js'
 import { ReversalReason } from './ledger.js'
 import { PosCashier } from './pos-cashier.js'
 import { AppliedOffer, IssuedGrant, SkippedOffer } from './offer-rules.js'
@@ -79,18 +80,31 @@ export const PosConfig = z
 
 export type PosConfig = z.infer<typeof PosConfig>
 
+/**
+ * Касса POSitive отправляет всё, набранное без точки, как телефон: код «482 173»
+ * приходит сюда как `phone=+482173`. Телефонов из шести цифр не бывает (E.164 —
+ * от восьми), поэтому такой «телефон» однозначно читается как код карты.
+ */
+export const cardCodeFromPhone = (phone: string): string | null =>
+  /^\+([1-9]\d{5})$/.exec(phone)?.[1] ?? null
+
 export const PosGuestQuery = z
   .object({
     token: z.string().min(8).max(512).optional(),
     phone: z
       .string()
-      .regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678')
+      .regex(
+        /^\+[1-9](?:\d{5}|\d{7,14})$/,
+        'Телефон в формате E.164, например +66812345678, или код карты',
+      )
       .optional(),
+    code: GuestCardCode.optional(),
   })
   .strict()
   .refine(
-    (value) => (value.token === undefined) !== (value.phone === undefined),
-    'Нужен ровно один параметр: token или phone',
+    (value) =>
+      [value.token, value.phone, value.code].filter((part) => part !== undefined).length === 1,
+    'Нужен ровно один параметр: token, phone или code',
   )
 
 export type PosGuestQuery = z.infer<typeof PosGuestQuery>

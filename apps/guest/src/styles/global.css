@@ -473,6 +473,28 @@ output {
   color: var(--bad);
 }
 
+/* Шесть цифр под QR: кассир без сканера набирает их руками. */
+.card__qrCode {
+  margin: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.card__qrCodeLabel {
+  font-size: var(--fs-secondary);
+  color: var(--tx-2);
+}
+
+.card__qrCodeValue {
+  font-family: var(--font-mono);
+  font-size: var(--fs-number);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--tx);
+}
+
 .venue-list {
   list-style: none;
   margin: 0;

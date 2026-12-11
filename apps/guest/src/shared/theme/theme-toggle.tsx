@@ -18,7 +18,13 @@ export function ThemeToggle() {
   const label = theme === 'dark' ? t('app.theme.toLight') : t('app.theme.toDark')
 
   return (
-    <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={label} title={label}>
+    <button
+      type="button"
+      className="theme-toggle"
+      onClick={toggleTheme}
+      aria-label={label}
+      title={label}
+    >
       {theme === 'dark' ? (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />

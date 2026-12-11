@@ -25,6 +25,7 @@ import { ExpiryNote } from './components/expiry-note'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { VenueTier } from './components/venue-tier'
 import { VoucherList } from './components/voucher-list'
+import { formatCardCode } from './card-code'
 import { useQrToken, useWallet } from './hooks'
 
 /**
@@ -90,6 +91,14 @@ export function Page(): ReactElement {
             ) : (
               <>
                 <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+                {qr.data.code === undefined ? null : (
+                  <p className="card__qrCode">
+                    <span className="card__qrCodeLabel">{t('card.qr.code')}</span>
+                    <b className="card__qrCodeValue" data-testid="card-code">
+                      {formatCardCode(qr.data.code)}
+                    </b>
+                  </p>
+                )}
                 <p className="card__qrHint">{t('card.qr.hint')}</p>
               </>
             )}

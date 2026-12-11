@@ -210,6 +210,19 @@ describe('Гостевое приложение', () => {
     expect(await screen.findByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
   })
 
+  it('под QR — шесть цифр для кассы без сканера (круг 1, Б2)', async () => {
+    stubApi({
+      '/v1/guest/qr-token': () => json({ ...QR_RESPONSE, code: '482173' }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    // По три цифры: так кассир не сбивается, набирая код на слух.
+    expect(await screen.findByText('482 173')).toBeInTheDocument()
+    expect(screen.getByText(t('card.qr.code'))).toBeInTheDocument()
+  })
+
   it('код подсказывается на экране, пока нет SMS-провайдера', async () => {
     stubApi()
     render(<App />)

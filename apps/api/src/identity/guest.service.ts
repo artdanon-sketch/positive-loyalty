@@ -6,6 +6,7 @@ import { getEnv } from '../common/config/env'
 import { maskPhone } from '../common/pii/mask-phone'
 import { signGuestQrToken } from '../common/tenant/access-token'
 import { BirthdayService } from '../core/birthday.service'
+import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
@@ -36,6 +37,7 @@ export class GuestService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly birthdays: BirthdayService,
+    private readonly cardCodes: GuestCardCodeService,
   ) {}
 
   async me(): Promise<GuestMe> {
@@ -313,6 +315,7 @@ export class GuestService {
     return {
       token: signGuestQrToken({ guestId }, getEnv().accessTokenSecret, QR_TTL_SECONDS),
       expiresIn: QR_TTL_SECONDS,
+      code: this.cardCodes.issue(guestId, QR_TTL_SECONDS),
     }
   }
 }
