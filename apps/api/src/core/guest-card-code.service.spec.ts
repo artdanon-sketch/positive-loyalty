@@ -27,13 +27,35 @@ describe('GuestCardCodeService', () => {
     expect(codes.issue(GUEST, 300, CARD_CODE_MAX_LIFETIME_MS + 2)).not.toBe(code)
   })
 
-  it('код одноразовый: после находки не годится ни повторно, ни другому заведению', () => {
+  it('код одноразовый: после находки соседу не годится, а своему — тот же гость до конца срока', () => {
     const codes = new GuestCardCodeService()
     const code = codes.issue(GUEST, 300, 0)
 
-    expect(codes.resolve(TENANT, code, 1_000)).toEqual({ kind: 'found', guestId: GUEST })
-    expect(codes.resolve(TENANT, code, 2_000).kind).toBe('missing')
+    expect(codes.resolve(TENANT, code, 1_000)).toEqual({
+      kind: 'found',
+      guestId: GUEST,
+      repeat: false,
+    })
+    // Круг 2, В7: кассир нажал «Найти» ещё раз — гость тот же, это не новая находка.
+    expect(codes.resolve(TENANT, code, 2_000)).toEqual({
+      kind: 'found',
+      guestId: GUEST,
+      repeat: true,
+    })
     expect(codes.resolve(OTHER, code, 2_000).kind).toBe('missing')
+    // Срок погашенного не продлевается: на 301-й секунде и своему — нет.
+    expect(codes.resolve(TENANT, code, 301_000).kind).toBe('missing')
+  })
+
+  it('после находки карта получает новый код, а старый не уносит его с собой', () => {
+    const codes = new GuestCardCodeService()
+    const used = codes.issue(GUEST, 300, 0)
+    codes.resolve(TENANT, used, 1_000)
+
+    const fresh = codes.issue(GUEST, 300, 2_000)
+    expect(fresh).not.toBe(used)
+    // Старый истёк и вычищен — новый у гостя остался тем же.
+    expect(codes.issue(GUEST, 300, 300_500)).toBe(fresh)
   })
 
   it('тридцать промахов заведения — отказ ему, соседа это не запирает', () => {

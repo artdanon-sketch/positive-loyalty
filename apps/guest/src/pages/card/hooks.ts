@@ -68,7 +68,7 @@ export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
 export const WALLET_REFRESH_MS = 30_000
 
 /** Как часто перечитывается показанный код карты. */
-const CARD_CODE_REFRESH_MS = 60_000
+const CARD_CODE_REFRESH_MS = 20_000
 
 /**
  * Кошелёк. Состояние экрана — производная от состояния запроса:
@@ -139,9 +139,10 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: () => fetchCardCode(authGet),
     enabled: enabled && session !== null,
-    // Раз в минуту, а не за полминуты до конца: код одноразовый и может погаснуть
-    // раньше срока (кассир уже нашёл гостя, API перезапустили) — мёртвые цифры
-    // на экране не дольше минуты.
+    // Часто, а не за полминуты до конца: код гаснет, как только касса нашла гостя
+    // (её повторное «Найти» он ещё выдержит, чужая касса — уже нет), и после
+    // перезапуска API. Мёртвые цифры на экране — не дольше 20 секунд (круг 2, В7);
+    // запрос дешёвый — код лежит в памяти API.
     refetchInterval: CARD_CODE_REFRESH_MS,
     staleTime: 0,
   })

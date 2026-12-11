@@ -23,7 +23,9 @@ import { Injectable } from '@nestjs/common'
  *   • код выдаётся только по кнопке «Показать код» — живых кодов единицы, а не все,
  *     кто открыл карту посмотреть баллы;
  *   • код одноразовый: первая удачная находка его гасит, подсмотренный не годится
- *     ни повторно, ни в соседнем заведении;
+ *     в соседнем заведении. Своему заведению погашенный код до конца жизни отвечает
+ *     тем же гостем (круг 2, В7): кассир нажал «Найти» второй раз — гость не
+ *     пропадает с экрана, а повтор не пишется в журнал как новая находка;
  *   • код живёт не дольше `MAX_LIFETIME_MS` с выдачи, сколько карту ни держи открытой;
  *   • промахи ограничены и на заведение, и на весь API — перебор с нескольких
  *     заведений упирается в общий потолок. Общий потолок отказывает только
@@ -44,10 +46,13 @@ interface LiveCode {
   readonly guestId: string
   readonly issuedAt: number
   expiresAt: number
+  /** Заведение, которое погасило код. Пусто — код ещё никто не находил. */
+  usedBy?: string
 }
 
 export type CardCodeLookup =
-  | { readonly kind: 'found'; readonly guestId: string }
+  /** `repeat` — то же заведение повторно нашло того же гостя по погашенному коду. */
+  | { readonly kind: 'found'; readonly guestId: string; readonly repeat: boolean }
   | { readonly kind: 'missing' }
   | { readonly kind: 'limited' }
 
@@ -73,7 +78,7 @@ export class GuestCardCodeService {
     const current = this.byGuest.get(guestId)
     const live = current === undefined ? undefined : this.byCode.get(current)
 
-    if (live !== undefined && current !== undefined) {
+    if (live !== undefined && current !== undefined && live.usedBy === undefined) {
       live.expiresAt = expiry(live.issuedAt)
       return current
     }
@@ -91,8 +96,9 @@ export class GuestCardCodeService {
   }
 
   /**
-   * Чей это код — для кассы заведения `tenantId`. Удачная находка гасит код.
-   * Промахи считаются на заведение и на весь API.
+   * Чей это код — для кассы заведения `tenantId`. Первая удачная находка гасит код:
+   * карта при следующем запросе получит новый, а погашенный до конца своей жизни
+   * отвечает только этому заведению. Промахи считаются на заведение и на весь API.
    */
   resolve(tenantId: string, code: string, now = Date.now()): CardCodeLookup {
     const cutoff = now - MISS_WINDOW_MS
@@ -105,9 +111,15 @@ export class GuestCardCodeService {
 
     const live = this.byCode.get(code)
     if (live !== undefined && live.expiresAt > now) {
-      this.byCode.delete(code)
-      this.byGuest.delete(live.guestId)
-      return { kind: 'found', guestId: live.guestId }
+      if (live.usedBy === undefined) {
+        live.usedBy = tenantId
+        // Срок погашенного больше не продлевается: карта за ним не придёт.
+        this.byGuest.delete(live.guestId)
+        return { kind: 'found', guestId: live.guestId, repeat: false }
+      }
+      if (live.usedBy === tenantId) {
+        return { kind: 'found', guestId: live.guestId, repeat: true }
+      }
     }
 
     tenantMisses.push(now)
@@ -120,7 +132,8 @@ export class GuestCardCodeService {
     for (const [code, live] of this.byCode) {
       if (live.expiresAt <= now) {
         this.byCode.delete(code)
-        this.byGuest.delete(live.guestId)
+        // У гостя мог появиться новый код — старый ссылку на него не трогает.
+        if (this.byGuest.get(live.guestId) === code) this.byGuest.delete(live.guestId)
       }
     }
     // Отметки идут по времени: устарела последняя — устарели все.
