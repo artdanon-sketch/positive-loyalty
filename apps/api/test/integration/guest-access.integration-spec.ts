@@ -597,6 +597,9 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
     // участие, но не закоммитила. Запрос кассы его не видит и упирается во вставку.
     const first = new Client({ connectionString: process.env['DATABASE_URL_TEST'] })
     await first.connect()
+    // CI гоняет тесты в своей схеме (DATABASE_SCHEMA), прямой клиент её сам не знает.
+    const schema = process.env['DATABASE_SCHEMA']?.trim() || 'public'
+    await first.query(`SET search_path TO "${schema}"`)
     await first.query('BEGIN')
     await first.query(`INSERT INTO "Membership" ("id","guestId","tenantId") VALUES ($1, $2, $3)`, [
       randomUUID(),
