@@ -9,6 +9,17 @@ import { GUEST_URL } from '../shared/config/env'
 import { App } from './App'
 
 /**
+ * Номер установленной сборки: в jsdom это всегда веб (null). Тесты плашки
+ * обновления ставят номер сами — как будто открыто приложение «Владелец» на Android.
+ */
+const build = vi.hoisted(() => ({ installed: null as number | null }))
+
+vi.mock('../shared/update/app-update', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../shared/update/app-update')>()),
+  installedBuild: () => build.installed,
+}))
+
+/**
  * Поток бэк-офиса: без сессии — вход, после входа — оболочка с навигацией.
  *
  * Сервер подменяется на уровне fetch: компонентные тесты проверяют экран,
@@ -161,6 +172,7 @@ const requestOf = (input: RequestInfo | URL): string =>
   typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
 
 beforeEach(() => {
+  build.installed = null
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
 })
@@ -5211,5 +5223,55 @@ describe('Подарок в рассылке и автосценарии', () =>
         gift: { kind: 'CERTIFICATE', certificateId: CERTIFICATE.id },
       })
     })
+  })
+})
+
+describe('Плашка «Доступна новая версия» (приложение для Android)', () => {
+  const APK_URL =
+    'https://github.com/artdanon-sketch/positive-loyalty/releases/download/android-owner/positive-owner.apk'
+  const asked = (handler: ReturnType<typeof vi.fn>): boolean =>
+    handler.mock.calls.some(([input]) =>
+      requestOf(input as RequestInfo | URL).endsWith('/v1/app-releases/owner'),
+    )
+
+  it('сборка новее — плашка со ссылкой на APK; «Позже» прячет до следующей', async () => {
+    build.installed = 4
+    stubApi({
+      '/v1/app-releases/owner': () => json({ app: 'owner', build: 5, apkUrl: APK_URL }),
+    })
+    render(<App />)
+
+    const banner = await screen.findByText(t('update.ready'))
+    expect(screen.getByRole('link', { name: t('update.action') })).toHaveAttribute('href', APK_URL)
+
+    fireEvent.click(screen.getByRole('button', { name: t('update.later') }))
+
+    expect(banner).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('positive.owner.update.dismissed')).toBe('5')
+  })
+
+  it('сборку не публиковали — молчит', async () => {
+    build.installed = 4
+    const handler = stubApi({
+      '/v1/app-releases/owner': () =>
+        json({ error: { code: 'RELEASE_NOT_FOUND', message: 'нет' } }, 404),
+    })
+    render(<App />)
+
+    await waitFor(() => {
+      expect(asked(handler)).toBe(true)
+    })
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+  })
+
+  it('в вебе не спрашивает сервер и не показывается', async () => {
+    const handler = stubApi({
+      '/v1/app-releases/owner': () => json({ app: 'owner', build: 5, apkUrl: APK_URL }),
+    })
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('login.title') })
+    expect(asked(handler)).toBe(false)
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
   })
 })

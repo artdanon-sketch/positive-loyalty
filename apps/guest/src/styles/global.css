@@ -2041,3 +2041,41 @@ output {
   font-size: 12.5px;
   color: var(--tx-2);
 }
+
+/* «Доступна новая версия» — только в приложении для Android (shared/update/update-banner.tsx).
+   В потоке, а не липкая: показывается при запуске сверху и уезжает со страницей —
+   ни код для кассы, ни липкую шапку бэк-офиса не перекрывает. Близнец — apps/admin/src/styles.css. */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  padding-top: max(var(--sp-2), env(safe-area-inset-top));
+  background: var(--surf);
+  border-bottom: 1px solid var(--line);
+  color: var(--tx);
+  font-size: 14px;
+}
+
+.update-banner__text {
+  flex: 1;
+  font-weight: 600;
+}
+
+.update-banner__action {
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-sm-lg);
+  background: var(--grad);
+  color: var(--on-grad);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.update-banner__later {
+  padding: var(--sp-2);
+  border: 0;
+  background: none;
+  color: var(--tx-2);
+  font: inherit;
+  cursor: pointer;
+}

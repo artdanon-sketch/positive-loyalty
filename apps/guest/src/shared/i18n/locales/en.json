@@ -237,5 +237,8 @@
   "rewards.count": "{n} in total",
   "invite.open": "Invite a friend",
   "card.venues.visitsN": "Visits: {n}",
-  "code.showDigits": "No scanner? Show digits"
+  "code.showDigits": "No scanner? Show digits",
+  "update.ready": "A new version is available",
+  "update.action": "Update",
+  "update.later": "Later"
 }
