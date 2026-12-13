@@ -65,6 +65,9 @@ export async function signInWithNativeGoogle(serverClientId: string): Promise<st
       throw cause
     }
     const { code, message } = (cause ?? {}) as { code?: unknown; message?: unknown }
-    throw new NativeGoogleError(reasonOf(code), typeof message === 'string' ? message : 'Google sign-in failed')
+    throw new NativeGoogleError(
+      reasonOf(code),
+      typeof message === 'string' ? message : 'Google sign-in failed',
+    )
   }
 }

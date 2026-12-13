@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { isNativeGoogleAvailable, NativeGoogleError, signInWithNativeGoogle } from './google-sign-in'
+import {
+  isNativeGoogleAvailable,
+  NativeGoogleError,
+  signInWithNativeGoogle,
+} from './google-sign-in'
 
 type Win = { Capacitor?: unknown }
 
