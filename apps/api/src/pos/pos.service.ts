@@ -44,6 +44,8 @@ import { AlreadyReversedError, InsufficientBalanceError } from '../core/ledger.e
 import { BirthdayService } from '../core/birthday.service'
 import { LedgerService } from '../core/ledger.service'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
+import { AuditService } from '../core/audit.service'
+import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
@@ -51,6 +53,7 @@ import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
 import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
+import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
 import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
 
@@ -164,15 +167,26 @@ const loadOfferCandidates = async (
  * Целочисленно (BigInt: сатанги × баллы не влезают в 2^53), к ближайшему,
  * не больше начисленного.
  */
-/** Происхождение записи, сделанной кассиром или сервером кассы. */
 /** Нарушение UNIQUE — Prisma или драйвер, как ловит его `StaffService`. */
 const isUniqueViolation = (error: unknown): boolean => {
   const record = error as { code?: string; cause?: { code?: string } } | null
   return record?.code === 'P2002' || record?.code === '23505' || record?.cause?.code === '23505'
 }
 
-const staffOrigin = (actorId: string | null) => ({
-  source: 'STAFF_MANUAL' as const,
+/**
+ * Происхождение записи, сделанной кассиром или сервером кассы.
+ *
+ * Сервер кассы POSitive (`POS_LINK`) присылает пробитый чек — это `POS_SYNC`, а не
+ * ручной ввод. Пока все чеки POSitive писались как `STAFF_MANUAL`, обзор владельца
+ * советовал «вводится руками: 100 %» и посылал искать мошенничество, которого нет
+ * (круг 1, В4). `STAFF_MANUAL` остаётся у кассы самой лояльности (`/pos`): там
+ * сумму действительно вбивают руками.
+ */
+const cashOrigin = (actorId: string | null) => ({
+  source:
+    TenantContext.getOrThrow().role === 'POS_LINK'
+      ? ('POS_SYNC' as const)
+      : ('STAFF_MANUAL' as const),
   actorType: 'STAFF' as const,
   ...(actorId === null ? {} : { actorId }),
 })
@@ -219,6 +233,8 @@ export class PosService {
     private readonly rules: MembershipRulesService,
     private readonly birthdays: BirthdayService,
     private readonly shares: ReferralSharesService,
+    private readonly cardCodes: GuestCardCodeService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -305,8 +321,8 @@ export class PosService {
    *
    * Значит, оформление гостя, впервые пришедшего в это заведение, — отдельный
    * поток: гость регистрируется сам (OTP в гостевом приложении) и предъявляет
-   * свой код. Этот поток ждёт выбора SMS-провайдера и здесь не реализован.
-   * Ручной поиск по телефону работает для тех, кто уже участник.
+   * QR или шесть цифр под ним (`findGuestByCardCode`). Ручной поиск по телефону
+   * работает для тех, кто уже участник, — отказ подсказывает кассиру про код.
    */
   async findGuestByPhone(phone: string): Promise<PosGuest> {
     const { tenantId } = TenantContext.getOrThrow()
@@ -347,7 +363,10 @@ export class PosService {
       // 404 одинаково на «нет такого гостя» и «есть, но не ваш»: различие
       // превратило бы кассу в способ проверять чужую клиентскую базу.
       throw new NotFoundException({
-        error: { code: 'NOT_FOUND', message: 'Гость не найден' },
+        error: {
+          code: 'NOT_FOUND',
+          message: PHONE_NOT_FOUND,
+        },
       })
     }
 
@@ -397,16 +416,86 @@ export class PosService {
       })
     }
 
+    return (await this.enrollShownGuest(tenantId, guestId)).guest
+  }
+
+  /**
+   * Поиск гостя по шести цифрам под QR (`GuestCardCodeService`) — тот же смысл,
+   * что у QR: гость сам показал карту, значит согласен вступить. Для кассы без
+   * 2D-сканера это единственный способ оформить нового гостя (круг 1, Б2).
+   */
+  async findGuestByCardCode(code: string): Promise<PosGuest> {
+    const { tenantId, actorId, role, requestId } = TenantContext.getOrThrow()
+
+    const lookup = this.cardCodes.resolve(tenantId, code)
+
+    if (lookup.kind === 'limited') {
+      throw new BadRequestException({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Слишком много неверных кодов. Подождите десять минут или отсканируйте QR.',
+        },
+      })
+    }
+
+    if (lookup.kind === 'missing') {
+      throw new NotFoundException({
+        error: {
+          code: 'NOT_FOUND',
+          message: CARD_CODE_NOT_FOUND,
+        },
+      })
+    }
+
+    const { guest: found, created } = await this.enrollShownGuest(tenantId, lookup.guestId)
+
+    // Повторное «Найти» тем же кодом — не новая находка: в журнал не пишется. Кроме
+    // случая, когда участие оформил именно повтор (первая попытка упала): иначе
+    // находка пропала бы из журнала, а он — единственный способ увидеть перебор.
+    if (lookup.repeat && !created) {
+      return found
+    }
+
+    // Код — 20 бит; удачные находки в журнале — единственный способ увидеть перебор.
+    await this.audit.write({
+      action: 'GUEST_FOUND_BY_CARD_CODE',
+      actorType: role === 'CASHIER' || role === 'MANAGER' || role === 'OWNER' ? role : 'SYSTEM',
+      actorId,
+      tenantId,
+      entityType: 'Membership',
+      entityId: found.membershipId,
+      newValue: { guestId: found.guestId, isNew: found.isNew, via: role },
+      requestId,
+    })
+
+    return found
+  }
+
+  /** Гость показал карту (QR или код): найти, при первом визите — оформить участие. */
+  private async enrollShownGuest(
+    tenantId: string,
+    guestId: string,
+  ): Promise<{ guest: PosGuest; created: boolean }> {
     const config = await this.loadConfig(tenantId)
 
     const found = await this.prisma.forTenant(tenantId, async (tx) => {
       const guest = await tx.guest.findFirst({ where: { id: guestId } })
 
+      // Два «Найти» одним кодом одновременно (ревью круга 2, О1): оба не видят участия.
+      // Обычный create второго упал бы на уникальности (guestId, tenantId) и отдал
+      // кассе 500, а упавшая вставка ещё и отравила бы транзакцию. ON CONFLICT DO
+      // NOTHING ждёт первую транзакцию и молча ничего не делает — второй читает её участие.
+      const existing = await tx.membership.findFirst({ where: { guestId, tenantId } })
+      const created =
+        existing === null &&
+        (
+          await tx.membership.createMany({
+            data: [{ guestId, tenantId, source: 'ORGANIC' }],
+            skipDuplicates: true,
+          })
+        ).count === 1
       const membership =
-        (await tx.membership.findFirst({ where: { guestId, tenantId } })) ??
-        (await tx.membership.create({
-          data: { guestId, tenantId, source: 'ORGANIC' },
-        }))
+        existing ?? (await tx.membership.findFirstOrThrow({ where: { guestId, tenantId } }))
 
       // Гость может быть ещё не виден тенантному контуру (участие создано
       // этой же транзакцией — политика Guest смотрит на участия). Читаем
@@ -422,10 +511,10 @@ export class PosService {
       const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
       const tags = await this.tagsFor(tx, tenantId, membership.id, config)
 
-      return { guest: visibleGuest, membership, tier, tags }
+      return { guest: visibleGuest, membership, tier, tags, created }
     })
 
-    const { guest, membership, tier, tags } = found
+    const { guest, membership, tier, tags, created } = found
 
     // Приветственные баллы «при вступлении» — после транзакции: журнал пишет своей
     // транзакцией и участия, созданного в чужой незавершённой, не увидел бы.
@@ -436,20 +525,23 @@ export class PosService {
     const celebrated = await this.birthdays.grantDueAt(tenantId, guestId)
 
     return {
-      guestId: guest.id,
-      membershipId: membership.id,
-      displayName: guest.displayName,
-      isNew: membership.visitsTotal === 0,
-      mode: guest.mode,
-      points: celebrated ?? welcomed ?? membership.pointsBalance,
-      visitsTotal: membership.visitsTotal,
-      avgCheck:
-        membership.visitsTotal > 0
-          ? Math.round(membership.spentTotal / membership.visitsTotal)
-          : null,
-      isControlGroup: membership.isControlGroup,
-      tier: tierBadge(tier),
-      tags,
+      created,
+      guest: {
+        guestId: guest.id,
+        membershipId: membership.id,
+        displayName: guest.displayName,
+        isNew: membership.visitsTotal === 0,
+        mode: guest.mode,
+        points: celebrated ?? welcomed ?? membership.pointsBalance,
+        visitsTotal: membership.visitsTotal,
+        avgCheck:
+          membership.visitsTotal > 0
+            ? Math.round(membership.spentTotal / membership.visitsTotal)
+            : null,
+        isControlGroup: membership.isControlGroup,
+        tier: tierBadge(tier),
+        tags,
+      },
     }
   }
 
@@ -695,9 +787,7 @@ export class PosService {
 
     const scope = { tenantId }
     const origin = {
-      source: 'STAFF_MANUAL' as const,
-      actorType: 'STAFF' as const,
-      ...(actorId === null ? {} : { actorId }),
+      ...cashOrigin(actorId),
       ...(preview.locationId === null ? {} : { locationId: preview.locationId }),
     }
 
@@ -892,7 +982,7 @@ export class PosService {
     }
 
     const scope = { tenantId }
-    const origin = staffOrigin(actorId)
+    const origin = cashOrigin(actorId)
 
     await this.voidCheckGrants(tenantId, anchor.refId)
 
@@ -1020,7 +1110,7 @@ export class PosService {
           idempotencyKey: step.key,
           refId: receiptId,
           ...(step.basisAmount === undefined ? {} : { basisAmount: step.basisAmount }),
-          ...staffOrigin(actorId),
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
@@ -1276,9 +1366,7 @@ export class PosService {
           idempotencyKey: rewardKey(tenantId, input.redemptionId),
           refType: 'catalog_item',
           refId: input.itemId,
-          source: 'STAFF_MANUAL',
-          actorType: 'STAFF',
-          actorId: actorId ?? undefined,
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
@@ -1396,7 +1484,7 @@ export class PosService {
           entryId: entry.id,
           idempotencyKey: `pos:void:${key}`,
           reason: 'RECEIPT_VOIDED',
-          ...staffOrigin(actorId),
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )

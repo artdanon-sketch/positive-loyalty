@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
+import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/api-client'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n/i18n-context'
+import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { useSession } from '../../shared/session/session-context'
 import { LookControls } from '../../shared/theme/theme-toggle'
 
+import { InviteBanner } from './invite-banner'
 import { SocialSection } from './SocialSection'
 
 /**
@@ -21,6 +24,7 @@ import { SocialSection } from './SocialSection'
  * production) — показываем его подсказкой. Появится провайдер — подсказка
  * исчезнет сама: поля в ответе не будет.
  */
+
 export function Page(): ReactElement {
   const t = useT()
   const session = useSession()
@@ -43,12 +47,24 @@ export function Page(): ReactElement {
 
   const onRequest = (event: FormEvent): void => {
     event.preventDefault()
+    // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
+    const normalized = normalizeGuestPhone(phone)
+
+    // Не похоже на телефон — говорим, как набрать, а не «Некорректный запрос» сервера.
+    if (!GUEST_PHONE_E164.test(normalized)) {
+      setError(t('signin.error.phone'))
+      return
+    }
+
     setPending(true)
     setError(null)
 
     void session
-      .requestCode(phone.trim())
+      .requestCode(normalized)
       .then((result) => {
+        // На экране кода — номер, на который код ушёл: «06…» француза и тайский
+        // мобильный не отличить, пусть человек увидит «+66» (ревью круга 2, Ж3).
+        setPhone(normalized)
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)
       })
@@ -102,6 +118,7 @@ export function Page(): ReactElement {
   return (
     <div className="signin">
       <div className="signin__top">
+        <LanguageSwitch />
         <LookControls />
       </div>
 
@@ -130,6 +147,8 @@ export function Page(): ReactElement {
         </span>
       </div>
 
+      <InviteBanner />
+
       <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
         <h1 className="signin__title">{t('signin.title')}</h1>
 
@@ -156,7 +175,9 @@ export function Page(): ReactElement {
           </>
         ) : (
           <>
-            <p className="signin__hint">{t('signin.hint.code')}</p>
+            <p className="signin__hint">
+              {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
+            </p>
 
             <label className="signin__field">
               <span className="signin__label">{t('signin.code')}</span>

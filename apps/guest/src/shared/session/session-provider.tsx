@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
 
-import { ApiError, apiRequest } from '../api/api-client'
+import { ApiError, apiRequest, isStaleApiRejection } from '../api/api-client'
+import { useLocale } from '../i18n/i18n-context'
 import { SessionContext } from './session-context'
 import type { GuestSession, SessionContextValue, SessionStatus } from './session-context'
 
@@ -49,9 +50,37 @@ const writeStoredRefresh = (token: string | null): void => {
   }
 }
 
+/**
+ * Ротация refresh — под замком на все вкладки (ревью круга 1, Ж2). Две вкладки
+ * с общим localStorage, обновлённые почти одновременно, иначе предъявят один и
+ * тот же refresh: вторая придёт с уже ротированным, сервер сочтёт это кражей и
+ * погасит цепочку — выкинет обе. Под замком вторая читает токен, который первая
+ * уже записала. Без `navigator.locks` (старые браузеры, тесты) — без замка.
+ */
+const withRefreshLock = async <T,>(work: () => Promise<T>): Promise<T> => {
+  if (typeof navigator === 'undefined' || !('locks' in navigator)) {
+    return work()
+  }
+  let result: T | undefined
+  await navigator.locks.request('positive.guest.refresh', async () => {
+    result = await work()
+  })
+  return result as T
+}
+
+/**
+ * Сессию стираем, только когда сервер её отверг. Сетевая ошибка — мобильный
+ * интернет на острове, «Wi-Fi есть, интернета нет» — не повод выкидывать гостя на
+ * вход: refresh остаётся, следующая попытка его использует.
+ */
+const isRejected = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403)
+
 export function SessionProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<SessionStatus>('restoring')
   const [session, setSession] = useState<GuestSession | null>(null)
+  // Язык экрана входа уходит в подтверждение кода: новый гость получит его в профиль.
+  const locale = useLocale()
 
   // Зеркало состояния для authGet: его зовут из queryFn, и замыкание на
   // устаревший токен даёт «работает, пока не мигнёт». Пишется только в
@@ -74,11 +103,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     return next
   }, [])
 
-  const dropSession = useCallback(() => {
-    writeStoredRefresh(null)
+  /** Забыть сессию в памяти; refresh в хранилище остаётся. */
+  const clearSession = useCallback(() => {
     sessionRef.current = null
     setSession(null)
   }, [])
+
+  const dropSession = useCallback(() => {
+    writeStoredRefresh(null)
+    clearSession()
+  }, [clearSession])
 
   const refreshSession = useCallback((): Promise<GuestSession | null> => {
     const running = refreshInFlight.current
@@ -86,8 +120,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       return running
     }
 
-    const stored = readStoredRefresh()
-    if (stored === null) {
+    if (readStoredRefresh() === null) {
       // Ронять состояние синхронно нельзя: путь вызывается из эффекта
       // монтирования, а синхронный setState в эффекте каскадит рендеры.
       return Promise.resolve(null)
@@ -95,13 +128,26 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
     const attempt = (async (): Promise<GuestSession | null> => {
       try {
-        const tokens = await apiRequest('/auth/otp/refresh', GuestAuthResult, {
-          method: 'POST',
-          body: { refreshToken: stored },
+        return await withRefreshLock(async () => {
+          // Читаем под замком: соседняя вкладка могла уже ротировать токен.
+          const stored = readStoredRefresh()
+          if (stored === null) {
+            return null
+          }
+          const tokens = await apiRequest('/auth/otp/refresh', GuestAuthResult, {
+            method: 'POST',
+            body: { refreshToken: stored },
+          })
+          return applyTokens(tokens)
         })
-        return applyTokens(tokens)
-      } catch {
-        dropSession()
+      } catch (error) {
+        // Сеть: токен сохраняем, экран покажет вход, но следующее открытие
+        // карты (или «обновить») войдёт без кода.
+        if (isRejected(error)) {
+          dropSession()
+        } else {
+          clearSession()
+        }
         return null
       } finally {
         refreshInFlight.current = null
@@ -110,7 +156,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
     refreshInFlight.current = attempt
     return attempt
-  }, [applyTokens, dropSession])
+  }, [applyTokens, clearSession, dropSession])
 
   useEffect(() => {
     void refreshSession().finally(() => {
@@ -135,13 +181,24 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
   const verifyCode = useCallback(
     async (requestId: string, code: string): Promise<void> => {
-      const tokens = await apiRequest('/auth/otp/verify', GuestAuthResult, {
-        method: 'POST',
-        body: { requestId, code },
-      })
+      const verify = (body: Record<string, string>) =>
+        apiRequest('/auth/otp/verify', GuestAuthResult, { method: 'POST', body })
+      let tokens
+      try {
+        tokens = await verify({ requestId, code, locale })
+      } catch (error) {
+        // API старше карты (выложили не по порядку или откатили) не знает `locale`
+        // и отбивает строгой схемой — вход не должен закрыться для всех: повтор
+        // без языка. Убрать, когда API без `locale` не останется нигде.
+        if (isStaleApiRejection(error)) {
+          tokens = await verify({ requestId, code })
+        } else {
+          throw error
+        }
+      }
       applyTokens(tokens)
     },
-    [applyTokens],
+    [applyTokens, locale],
   )
 
   const signInWithGoogle = useCallback(
@@ -215,16 +272,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
           throw error
         }
 
+        // refreshSession сам решает, стирать ли сессию: только если сервер её отверг.
         const renewed = await refreshSession()
         if (renewed === null) {
-          dropSession()
           throw error
         }
 
         return apiRequest(path, schema, { ...options, token: renewed.accessToken })
       }
     },
-    [dropSession, refreshSession],
+    [refreshSession],
   )
 
   const authGet = useCallback(

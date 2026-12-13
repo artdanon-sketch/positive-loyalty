@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { Injectable, Logger } from '@nestjs/common'
 import type { GuestBalanceChanged } from '@positive/contracts'
 
+import { LIVE_POS_LINK } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 import { signWebhookBody } from './webhook-signature'
 
@@ -265,7 +266,7 @@ export class WebhookOutboxService {
   private async secretFor(tenantId: string): Promise<string | null> {
     const link = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.posLink.findFirst({
-        where: { tenantId, isActive: true, revokedAt: null },
+        where: { tenantId, ...LIVE_POS_LINK },
         select: { webhookSecret: true },
       }),
     )

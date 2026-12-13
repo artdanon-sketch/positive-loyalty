@@ -6,6 +6,7 @@ import type {
   AdminGuestsList,
   AdminLedgerEntry,
   AdminLedgerList,
+  AdminLedgerQuery,
   AdminMembership,
   AdminTimelineItem,
   AdminGuestsQuery,
@@ -22,6 +23,7 @@ import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { needsReferrals, resolveTier } from '../core/tiers'
 import { guestsCsv } from './guest-export'
 import { GuestAudienceService } from './guest-audience.service'
+import { ledgerDetails } from './ledger-detail'
 
 /**
  * Сколько последних операций и сколько последних подарков идёт в карточку.
@@ -101,21 +103,31 @@ export class AdminService {
     private readonly audience: GuestAudienceService,
   ) {}
 
-  async listLedger(limit: number, offset: number): Promise<AdminLedgerList> {
+  async listLedger(query: AdminLedgerQuery): Promise<AdminLedgerList> {
     const { tenantId } = TenantContext.getOrThrow()
+    const where = { tenantId, ...(query.type === undefined ? {} : { type: query.type }) }
 
     return this.prisma.forTenant(tenantId, async (tx) => {
       const [rows, total] = await Promise.all([
         tx.ledgerEntry.findMany({
-          where: { tenantId },
+          where,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          take: limit,
-          skip: offset,
+          take: query.limit,
+          skip: query.offset,
         }),
-        tx.ledgerEntry.count({ where: { tenantId } }),
+        tx.ledgerEntry.count({ where }),
       ])
 
-      return { items: rows.map(toLedgerEntry), total }
+      if (query.detail === undefined) {
+        return { items: rows.map(toLedgerEntry), total }
+      }
+
+      const details = await ledgerDetails(tx, tenantId, rows)
+
+      return {
+        items: rows.map((row) => ({ ...toLedgerEntry(row), ...details.get(row.id) })),
+        total,
+      }
     })
   }
 

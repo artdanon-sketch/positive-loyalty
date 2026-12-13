@@ -1,5 +1,13 @@
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useMemo } from 'react'
 
+import {
+  formatBaht,
+  formatBahtShort,
+  formatDate,
+  formatPercent,
+  formatPoints,
+  pointsPlural,
+} from '../format/baht'
 import { dictionaries, type Locale, type TranslationKey } from './dictionaries'
 
 export interface I18nValue {
@@ -33,4 +41,37 @@ export function useSetLocale(): (locale: Locale) => void {
 export function useT(): (key: TranslationKey) => string {
   const locale = useLocale()
   return useCallback((key: TranslationKey) => dictionaries[locale][key], [locale])
+}
+
+export interface Formatters {
+  /** Сатанги → «120,00 ฿» / «฿120.00». */
+  readonly baht: (minor: number) => string
+  /** «604 ฿» без нулевых копеек — крупные цифры карты. */
+  readonly bahtShort: (minor: number) => string
+  /** «604» — баллы числом. */
+  readonly pointsNumber: (minor: number) => string
+  /** Слово при числе: «балл», «балла», «баллов». */
+  readonly pointsUnit: (minor: number) => string
+  /** «604 балла». */
+  readonly points: (minor: number) => string
+  readonly percent: (value: number) => string
+  readonly date: (iso: string) => string
+}
+
+/** Числа и даты в формате текущего языка. */
+export function useFormat(): Formatters {
+  const locale = useLocale()
+  return useMemo(() => {
+    const unit = (minor: number): string =>
+      dictionaries[locale][`points.unit.${pointsPlural(minor, locale)}` as const]
+    return {
+      baht: (minor) => formatBaht(minor, locale),
+      bahtShort: (minor) => formatBahtShort(minor, locale),
+      pointsNumber: (minor) => formatPoints(minor, locale),
+      pointsUnit: unit,
+      points: (minor) => `${formatPoints(minor, locale)} ${unit(minor)}`,
+      percent: (value) => formatPercent(value, locale),
+      date: (iso) => formatDate(iso, locale),
+    }
+  }, [locale])
 }

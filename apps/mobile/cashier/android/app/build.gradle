@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// Номер сборки (14.12.2026): CI отдаёт номер запуска Actions в POSITIVE_BUILD — он же
+// VITE_APP_BUILD веб-части. Новый APK честно «новее» прежнего, и плашка
+// «Доступна новая версия» сравнивает тот же номер. Локально — 1.
+// См. .github/workflows/android.yml и apps/mobile/README.md.
+def positiveBuild = (System.getenv('POSITIVE_BUILD') ?: '1') as Integer
+
 android {
     namespace "app.positive.loyalty.cashier"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +13,8 @@ android {
         applicationId "app.positive.loyalty.cashier"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode positiveBuild
+        versionName "1.0.${positiveBuild}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

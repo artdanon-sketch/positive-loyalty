@@ -1,3 +1,4 @@
+import { normalizeGuestPhone } from '@positive/contracts'
 import type { AdminGuestFilters } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
@@ -9,7 +10,8 @@ import type { Prisma } from '../generated/prisma/client'
  * попадает в выдачу, если совпало хоть что-то:
  *
  * - имя — по вхождению, без учёта регистра: «анна» находит «Анна Ковалёва»;
- * - номер чека — точное совпадение с номером на операции;
+ * - номер чека — точное совпадение с номером на операции или с номером, который
+ *   касса показала кассиру («№0023», «23» — у POSitive это номер заказа, круг 2, В2);
  * - последние цифры телефона — от четырёх цифр, пробелы и плюс не мешают;
  * - промокод — точное совпадение, регистр не важен: гость диктует как видит.
  *
@@ -23,6 +25,25 @@ import type { Prisma } from '../generated/prisma/client'
  */
 
 const PHONE_TAIL_MIN = 4
+
+/**
+ * Как кассир и гость называют номер чека: «№0023», «#23», «0023» — это один чек «23».
+ * Номер кассы лежит в предрасчёте (`TransactionPreview.receiptNumber`) строкой, как
+ * его прислала касса, поэтому ищем и набранное, и без ведущих нулей.
+ */
+export const receiptNumberVariants = (q: string): string[] => {
+  const bare = q.replace(/^[№#]\s*/, '').trim()
+
+  // Номер чека — то, что начинается с цифры или с «№»/«#» («23», «576d1e16», «№A-10»).
+  // Имя «Anna» и промокоды сюда не идут: лишний проход по предрасчётам заведения на
+  // каждое нажатие не нужен (ревью круга 2, Ж7).
+  const marked = /^[№#]/.test(q.trim())
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(bare) || !(marked || /^\d/.test(bare))) {
+    return []
+  }
+
+  return [...new Set([bare, /^\d+$/.test(bare) ? bare.replace(/^0+(?=\d)/, '') : bare])]
+}
 
 /** Алфавит кодов — латиница и цифры; дефис бывает в кодах, заведённых руками. */
 const CODE_PATTERN = /^[A-Za-z0-9-]{4,32}$/
@@ -47,7 +68,22 @@ export const guestSearchWhere = (
     { ledgerEntries: { some: { refType: 'receipt', refId: q } } },
   ]
 
-  const digits = q.replace(PHONE_NOISE, '')
+  const receiptNumbers = receiptNumberVariants(q)
+
+  if (receiptNumbers.length > 0) {
+    anyOf.push({
+      previews: {
+        some: {
+          tenantId,
+          committedReceiptId: { not: null },
+          receiptNumber: { in: receiptNumbers },
+        },
+      },
+    })
+  }
+
+  // «0910000921» — тайский номер без +66: в базе он `+66910000921` (ревью круга 2, Ж8).
+  const digits = normalizeGuestPhone(q).replace(PHONE_NOISE, '')
 
   if (/^\d+$/.test(digits) && digits.length >= PHONE_TAIL_MIN) {
     anyOf.push({ guest: { phoneE164: { endsWith: digits } } })

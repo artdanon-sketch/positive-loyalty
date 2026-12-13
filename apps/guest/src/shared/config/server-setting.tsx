@@ -21,7 +21,9 @@ import { isNativeApp } from './platform'
  * спросил «зачем там адрес сервиса» — боевой адрес зашит в сборку, гостю поле
  * не нужно никогда, а случайно сохранённый чужой адрес ломает ему вход.
  */
-export function ServerSetting({ initiallyOpen = false }: { initiallyOpen?: boolean } = {}): ReactElement | null {
+export function ServerSetting({
+  initiallyOpen = false,
+}: { initiallyOpen?: boolean } = {}): ReactElement | null {
   const t = useT()
   const [isOpen, setIsOpen] = useState(initiallyOpen)
   const [value, setValue] = useState(getApiUrl)

@@ -39,6 +39,14 @@ const toApiError = (payload: unknown, status: number, path: string): ApiError =>
   return new ApiError(status, code, message)
 }
 
+/**
+ * API старше фронта (выложили не по порядку или откатили) не знает нового поля
+ * или параметра и отбивает строгой схемой. Тогда клиент повторяет по-старому.
+ * Один предикат на все такие места — чтобы убирать их потом по поиску имени.
+ */
+export const isStaleApiRejection = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_FAILED'
+
 export interface RequestOptions {
   readonly method?: 'GET' | 'POST' | 'PUT'
   readonly body?: unknown

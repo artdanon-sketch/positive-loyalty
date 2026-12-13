@@ -101,6 +101,49 @@ export const GuestReferral = z
 
 export type GuestReferral = z.infer<typeof GuestReferral>
 
+/**
+ * То же с итогом «заработано на друзьях» — `?detail=1` (круг 3, В1).
+ *
+ * Отдельной схемой, а не новым полем GuestReferral: ответ строгий, и сборка карты,
+ * уже лежащая в приложении на телефоне, упала бы на незнакомом поле.
+ */
+export const GuestReferralDetail = z
+  .object({
+    ...GuestReferral.shape,
+    /**
+     * Всё, что пришло за друзей, в минорных единицах: разовые награды и проценты
+     * с их покупок, за вычетом отменённого. Сумма журнала, а не счётчик наград:
+     * «наград: 1 из 10» молчал про проценты, и гость складывал историю сам.
+     */
+    earned: z.number().int(),
+  })
+  .strict()
+
+export type GuestReferralDetail = z.infer<typeof GuestReferralDetail>
+
+/**
+ * Что видит друг по ссылке ДО входа (круг 3, В1): куда зовут, кто и что он получит.
+ * Публичный ответ — поэтому имя пригласившего сокращено («Somchai K.»), телефона нет.
+ */
+export const InvitePreview = z
+  .object({
+    tenantId: z.uuid(),
+    brandName: z.string(),
+    /** Имя пригласившего сокращённо; null — не представился или ссылка источника. */
+    inviterName: z.string().nullable(),
+    /** Приветственный подарок новому гостю; null — заведение его не дарит. */
+    welcome: z
+      .object({
+        amount: z.number().int().positive(),
+        trigger: z.enum(['ON_JOIN', 'ON_FIRST_PURCHASE']),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+export type InvitePreview = z.infer<typeof InvitePreview>
+
 export const AcceptReferralInput = z
   .object({
     code: ReferralCode,

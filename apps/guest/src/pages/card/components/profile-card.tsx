@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { GuestLocale, GuestMe } from '@positive/contracts'
 
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useSetLocale, useT } from '../../../shared/i18n/i18n-context'
+import { isLocale } from '../../../shared/i18n/dictionaries'
 import { useMe, useSaveProfile } from '../hooks'
 
 /**
@@ -23,6 +24,7 @@ const LOCALES: readonly GuestLocale[] = ['ru', 'en', 'th']
 function ProfileForm({ me }: { me: GuestMe }): ReactElement {
   const t = useT()
   const save = useSaveProfile()
+  const setUiLocale = useSetLocale()
   const [name, setName] = useState(me.displayName ?? '')
   const [locale, setLocale] = useState<GuestLocale>(
     me.locale === 'ru' || me.locale === 'en' ? me.locale : 'th',
@@ -38,7 +40,17 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
       return
     }
 
-    save.mutate({ displayName: trimmed === '' ? null : trimmed, locale })
+    save.mutate(
+      { displayName: trimmed === '' ? null : trimmed, locale },
+      {
+        // Выбор в «О себе» — тот же выбор языка, что в шапке: экран меняется сразу.
+        onSuccess: (saved) => {
+          if (isLocale(saved.locale)) {
+            setUiLocale(saved.locale)
+          }
+        },
+      },
+    )
   }
 
   return (
@@ -102,16 +114,31 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
   )
 }
 
+/** Аватар в шапке ведёт сюда (`#profile`) — и раскрывает «О себе». */
+const PROFILE_HASH = '#profile'
+
 export function ProfileCard(): ReactElement {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => window.location.hash === PROFILE_HASH)
   const me = useMe()
+
+  useEffect(() => {
+    const onHash = (): void => {
+      if (window.location.hash === PROFILE_HASH) {
+        setOpen(true)
+      }
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+    }
+  }, [])
 
   if (!open) {
     return (
-      <section className="history">
+      <section id="profile">
         <button
-          className="history__toggle"
+          className="row-button"
           type="button"
           onClick={() => {
             setOpen(true)
@@ -124,7 +151,7 @@ export function ProfileCard(): ReactElement {
   }
 
   return (
-    <section className="history" aria-labelledby="profile-title">
+    <section className="history" id="profile" aria-labelledby="profile-title">
       <h2 className="card__sectionTitle" id="profile-title">
         {t('profile.title')}
       </h2>
