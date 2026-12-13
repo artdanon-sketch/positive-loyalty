@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
-import type { JoinVenueResult } from '@positive/contracts'
+import { HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common'
+import type { DirectoryVenue, JoinVenueResult } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
 import { isUniqueViolation } from '../core/random-code'
 import { currentGuestId } from './current-guest'
+import { GuestVenuesService } from './guest-venues.service'
 
 /**
  * Вступить в заведение по ссылке источника: табличка на столе, Instagram.
@@ -23,7 +24,24 @@ import { currentGuestId } from './current-guest'
  * в любое заведение по одному его идентификатору. Источник — `CATALOG`.
  * Приветственные баллы здесь не дарятся, как и по табличке: «при вступлении»
  * касса начисляет, когда находит гостя (`pos.service`, момент JOIN).
+ *
+ * ЛИМИТ ЧАСТОТЫ — как у кодов входа (guest-auth.service): счёт по базе, без Redis.
+ * Считаются участия, которые гость завёл за окно. Повторное «вступить» из списка
+ * в своё заведение отвечает сразу, до лимита; по ссылке — после него (участие
+ * видно только в контуре заведения). Десяти заведений за десять минут
+ * хватает живому человеку с запасом, а скрипт, обходящий всю сеть, упирается.
  */
+
+export const JOIN_LIMIT = 10
+export const JOIN_WINDOW_MIN = 10
+const JOIN_WINDOW_MS = JOIN_WINDOW_MIN * 60_000
+
+const RATE_LIMITED = {
+  error: {
+    code: 'RATE_LIMITED',
+    message: 'Слишком много вступлений подряд. Подождите десять минут.',
+  },
+}
 
 const VENUE_NOT_LISTED = {
   error: {
@@ -50,33 +68,62 @@ interface Origin {
 
 @Injectable()
 export class GuestJoinService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly venues: GuestVenuesService,
+  ) {}
 
   async join(tenantId: string, code: string | undefined): Promise<JoinVenueResult> {
     const guestId = currentGuestId()
 
+    let resolve: (tx: Tx) => Promise<Origin>
+
+    if (code === undefined) {
+      const venue = await this.listed(guestId, tenantId)
+
+      // Уже участник — ответ сразу: ни лимит, ни запись тут ни при чём.
+      if (venue.joined) {
+        return { tenantId, brandName: venue.brandName, joined: false }
+      }
+
+      const origin: Origin = { brandName: venue.brandName, source: 'CATALOG', channelId: null }
+      resolve = () => Promise.resolve(origin)
+    } else {
+      resolve = (tx) => this.fromChannel(tx, tenantId, code)
+    }
+
+    await this.checkRate(guestId)
+
     try {
-      return await this.attach(tenantId, guestId, code)
+      return await this.attach(tenantId, guestId, resolve)
     } catch (error) {
       if (!isUniqueViolation(error)) {
         throw error
       }
 
       // Вторая вкладка успела первой — теперь участие есть, и ответ «уже гость».
-      return this.attach(tenantId, guestId, code)
+      return this.attach(tenantId, guestId, resolve)
+    }
+  }
+
+  private async checkRate(guestId: string): Promise<void> {
+    const since = new Date(Date.now() - JOIN_WINDOW_MS)
+    const recent = await this.prisma.forGuest(guestId, async (tx) =>
+      tx.membership.count({ where: { guestId, createdAt: { gt: since } } }),
+    )
+
+    if (recent >= JOIN_LIMIT) {
+      throw new HttpException(RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS)
     }
   }
 
   private async attach(
     tenantId: string,
     guestId: string,
-    code: string | undefined,
+    resolve: (tx: Tx) => Promise<Origin>,
   ): Promise<JoinVenueResult> {
     return this.prisma.forTenant(tenantId, async (tx) => {
-      const origin =
-        code === undefined
-          ? await this.fromList(tx, tenantId)
-          : await this.fromChannel(tx, tenantId, code)
+      const { brandName, source, channelId } = await resolve(tx)
 
       const existing = await tx.membership.findFirst({
         where: { tenantId, guestId },
@@ -84,14 +131,14 @@ export class GuestJoinService {
       })
 
       if (existing !== null) {
-        return { tenantId, brandName: origin.brandName, joined: false }
+        return { tenantId, brandName, joined: false }
       }
 
       await tx.membership.create({
-        data: { guestId, tenantId, source: origin.source, channelId: origin.channelId },
+        data: { guestId, tenantId, source, channelId },
       })
 
-      return { tenantId, brandName: origin.brandName, joined: true }
+      return { tenantId, brandName, joined: true }
     })
   }
 
@@ -110,24 +157,16 @@ export class GuestJoinService {
   }
 
   /**
-   * Список заведений: показ включён и заведение открыто. Иначе — как будто его нет.
-   * Условие — то же, что у `guest_venue_directory()` (миграция 20261214120000):
-   * правится в обоих местах, иначе кнопка «Вступить» разойдётся со списком.
+   * Без кода — то же правило, что у списка (`GuestVenuesService.find`): функция базы
+   * и тот же разбор настроек. Скрытое из списка заведение без кода не принимает.
    */
-  private async fromList(tx: Tx, tenantId: string): Promise<Origin> {
-    const tenant = await tx.tenant.findFirst({
-      where: {
-        id: tenantId,
-        status: { in: ['TRIAL', 'ACTIVE'] },
-        settings: { path: ['directory', 'listed'], equals: true },
-      },
-      select: { brandName: true },
-    })
+  private async listed(guestId: string, tenantId: string): Promise<DirectoryVenue> {
+    const venue = await this.venues.find(guestId, tenantId)
 
-    if (tenant === null) {
+    if (venue === null) {
       throw new NotFoundException(VENUE_NOT_LISTED)
     }
 
-    return { brandName: tenant.brandName, source: 'CATALOG', channelId: null }
+    return venue
   }
 }

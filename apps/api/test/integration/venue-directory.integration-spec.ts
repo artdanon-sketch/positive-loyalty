@@ -3,14 +3,17 @@ import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
-import { GuestVenueDirectory } from '@positive/contracts'
+import { GuestVenueDirectory, parseProgramConfig } from '@positive/contracts'
 import type { DirectoryVenue } from '@positive/contracts'
+import { Client } from 'pg'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
 import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
+import { earnedTier } from '../../src/core/tiers'
+import { JOIN_LIMIT } from '../../src/identity/guest-join.service'
 
 import { createTenant } from './ledger-test-context'
 
@@ -29,6 +32,8 @@ let prisma: PrismaService
 let listedId: string
 let unlistedId: string
 let pausedId: string
+let neighbourId: string
+let brokenId: string
 let newcomerId: string
 let regularId: string
 
@@ -98,6 +103,8 @@ beforeAll(async () => {
             redeemRate: 50,
             conditions: [{ type: 'VISITS_TOTAL', gt: 5 }],
           },
+          // Скрытый статус без условий даётся только руками — новичку не ставка.
+          { id: 'vip', name: 'VIP', earnRate: 30, redeemRate: 100, hidden: true },
         ],
         profile: { address: 'Ката, Пхукет' },
       },
@@ -106,6 +113,25 @@ beforeAll(async () => {
   await prisma.tenant.update({
     where: { id: pausedId },
     data: { status: 'PAUSED', settings: { directory: { listed: true } } },
+  })
+
+  // Сосед — тоже в списке: его владелец и наш не должны задевать друг друга.
+  neighbourId = await createTenant(prisma)
+  await prisma.tenant.update({
+    where: { id: neighbourId },
+    data: { settings: { directory: { listed: true } } },
+  })
+
+  // Показ включён, но настройки не разбираются: в списке его нет — и вступить нельзя.
+  brokenId = await createTenant(prisma)
+  await prisma.tenant.update({
+    where: { id: brokenId },
+    data: {
+      settings: {
+        directory: { listed: true },
+        welcomeBonus: { enabled: true, amount: 'много', trigger: 'ON_JOIN' },
+      },
+    },
   })
 
   newcomerId = await createGuest()
@@ -183,6 +209,20 @@ describe('Показ в списке: настройка владельца', ()
       .expect(200)
     expect(mine.body).toEqual({ listed: true })
   })
+
+  it('ВЛАДЕЛЕЦ А ВЫКЛЮЧАЕТ ПОКАЗ — У СОСЕДА Б НИЧЕГО НЕ МЕНЯЕТСЯ', async () => {
+    await setListed(listedId, 'OWNER', false).expect(200)
+
+    expect(await venueIn(newcomerId, listedId)).toBeUndefined()
+    expect(await venueIn(newcomerId, neighbourId)).toBeDefined()
+    const neighbour = await request(server())
+      .get('/v1/admin/settings/program/directory')
+      .set('Authorization', staff(neighbourId, 'OWNER'))
+      .expect(200)
+    expect(neighbour.body).toEqual({ listed: true })
+
+    await setListed(listedId, 'OWNER', true).expect(200)
+  })
 })
 
 describe('Список для гостя', () => {
@@ -205,6 +245,13 @@ describe('Список для гостя', () => {
       welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
       joined: false,
     })
+  })
+
+  it('НЕРАЗБОРЧИВЫЕ НАСТРОЙКИ — НЕТ В СПИСКЕ И НЕ ВСТУПИТЬ: ОДНО ПРАВИЛО', async () => {
+    expect(await venueIn(newcomerId, brokenId)).toBeUndefined()
+
+    const response = await join(newcomerId, brokenId).expect(404)
+    expect(response.body).toMatchObject({ error: { code: 'VENUE_NOT_LISTED' } })
   })
 
   it('гость, уже бывший в заведении, видит «вы участник»', async () => {
@@ -283,5 +330,94 @@ describe('Вступление из списка', () => {
   it('старая сборка с кодом источника работает как прежде: чужой код — 404', async () => {
     const response = await join(newcomerId, unlistedId, { channel: 'TBR2K7QX' }).expect(404)
     expect(response.body).toMatchObject({ error: { code: 'CHANNEL_NOT_FOUND' } })
+  })
+})
+
+describe('Функция базы guest_venue_directory()', () => {
+  it('БЕЗ ГОСТЯ ПУСТА — В ТЕНАНТНОМ КОНТУРЕ СПИСКА НЕ ПОЛУЧИТЬ', async () => {
+    const rows = await prisma.forTenant(
+      listedId,
+      async (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM guest_venue_directory()`,
+    )
+    expect(rows).toEqual([])
+  })
+
+  it('ЛЕСТНИЦА НАРУЖУ НЕ УХОДИТ — ТОЛЬКО СТАВКА ВХОДНОГО СТАТУСА', async () => {
+    const rows = await prisma.forGuest(
+      newcomerId,
+      async (tx) =>
+        tx.$queryRaw<Array<Record<string, unknown>>>`
+        SELECT * FROM guest_venue_directory() WHERE id = ${listedId}`,
+    )
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
+      'address',
+      'baseEarnRate',
+      'brandName',
+      'entryRate',
+      'id',
+      'joined',
+      'mode',
+      'welcomeBonus',
+    ])
+    // Паритет с кассой: функция выбирает тот же статус, что earnedTier для новичка.
+    const tenant = await prisma.tenant.findUniqueOrThrow({
+      where: { id: listedId },
+      select: { settings: true },
+    })
+    const newcomer = {
+      tierId: null,
+      tierManual: false,
+      spentTotal: 0,
+      visitsTotal: 0,
+      referrals: 0,
+    }
+    const expected = earnedTier(parseProgramConfig(tenant.settings).tiers, newcomer)?.earnRate
+    expect(rows[0]?.['entryRate']).toBe(expected)
+    expect(expected).toBe(7)
+  })
+
+  it('роль без EXECUTE получает отказ', async () => {
+    const url = process.env['DATABASE_URL_TEST_PLATFORM_ROLE']
+    if (url === undefined || url.trim() === '') {
+      throw new Error('Не задан DATABASE_URL_TEST_PLATFORM_ROLE — проверка прав не выполнится.')
+    }
+    const local = url.includes('127.0.0.1') || url.includes('localhost')
+    const client = new Client({
+      connectionString: url,
+      ssl: local ? false : { rejectUnauthorized: false },
+    })
+    await client.connect()
+    try {
+      await expect(client.query('SELECT * FROM guest_venue_directory()')).rejects.toThrow(
+        /permission denied/,
+      )
+    } finally {
+      await client.end()
+    }
+  })
+})
+
+describe('Лимит вступлений', () => {
+  it(`${String(JOIN_LIMIT)} НОВЫХ УЧАСТИЙ ЗА ДЕСЯТЬ МИНУТ — СЛЕДУЮЩЕЕ ВСТУПЛЕНИЕ 429`, async () => {
+    const busy = await createGuest()
+    const tenants = await Promise.all(
+      Array.from({ length: JOIN_LIMIT }, () => createTenant(prisma)),
+    )
+    await prisma.membership.createMany({
+      data: tenants.map((tenantId) => ({ guestId: busy, tenantId, source: 'CATALOG' as const })),
+    })
+
+    const response = await join(busy, neighbourId).expect(429)
+    expect(response.body).toMatchObject({ error: { code: 'RATE_LIMITED' } })
+    expect(await prisma.membership.count({ where: { guestId: busy, tenantId: neighbourId } })).toBe(
+      0,
+    )
+
+    // Своё заведение из списка — «уже участник», а не отказ по лимиту.
+    await prisma.membership.create({
+      data: { guestId: busy, tenantId: listedId, source: 'ORGANIC' },
+    })
+    const own = await join(busy, listedId).expect(200)
+    expect(own.body).toMatchObject({ joined: false })
   })
 })

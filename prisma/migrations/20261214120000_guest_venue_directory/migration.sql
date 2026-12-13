@@ -18,8 +18,8 @@ DECLARE
 BEGIN
   -- ЧТО ВИДИТ ГОСТЬ. Только заведения, включившие показ, и только открытые
   -- (TRIAL, ACTIVE). Настроек программы целиком здесь нет: приветственные баллы,
-  -- лестница статусов (ради ставки входного статуса), базовая ставка, режим и адрес.
-  -- Ни выручки, ни числа гостей.
+  -- ставка входного статуса, базовая ставка, режим и адрес. Ни лестницы статусов,
+  -- ни выручки, ни числа гостей.
   --
   -- Гость берётся из app.guest_id, а не из аргумента: спросить «вступил ли чужой
   -- гость» нельзя. Без объявленного гостя — пусто: функцию нельзя позвать
@@ -32,7 +32,7 @@ BEGIN
       address text,
       mode text,
       "baseEarnRate" jsonb,
-      tiers jsonb,
+      "entryRate" jsonb,
       "welcomeBonus" jsonb,
       joined boolean
     )
@@ -47,7 +47,21 @@ BEGIN
         nullif(btrim(t.settings #>> '{profile,address}'), '') AS address,
         t.settings ->> 'mode' AS mode,
         t.settings -> 'baseEarnRate' AS "baseEarnRate",
-        t.settings -> 'tiers' AS tiers,
+        -- Ставка входного статуса: последний открытый статус без условий — тот,
+        -- что core/tiers.ts (earnedTier) даёт новичку. Лестница целиком наружу
+        -- не уходит: имена и пороги статусов — дело заведения. Нет такого
+        -- статуса — NULL, и API берёт базовую ставку.
+        (
+          SELECT l.tier -> 'earnRate'
+          FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(t.settings -> 'tiers') = 'array'
+              THEN t.settings -> 'tiers' ELSE '[]'::jsonb END
+          ) WITH ORDINALITY AS l(tier, n)
+          WHERE coalesce(l.tier -> 'hidden', 'false'::jsonb) <> 'true'::jsonb
+            AND coalesce(l.tier -> 'conditions', '[]'::jsonb) = '[]'::jsonb
+          ORDER BY l.n DESC
+          LIMIT 1
+        ) AS "entryRate",
         t.settings -> 'welcomeBonus' AS "welcomeBonus",
         EXISTS (
           SELECT 1

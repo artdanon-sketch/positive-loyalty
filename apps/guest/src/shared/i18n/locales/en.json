@@ -256,5 +256,6 @@
   "venues.joining": "Joining…",
   "venues.member": "You're a member",
   "venues.open": "Open card",
-  "card.empty.choose": "Choose a place"
+  "card.empty.choose": "Choose a place",
+  "venues.consent": "Once you join, the venue will see your phone number and name."
 }

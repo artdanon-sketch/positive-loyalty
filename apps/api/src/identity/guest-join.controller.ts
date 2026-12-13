@@ -14,13 +14,14 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger'
 import { JoinVenueInput } from '@positive/contracts'
 import type { JoinVenueResult } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
-import { GuestJoinService } from './guest-join.service'
+import { GuestJoinService, JOIN_LIMIT, JOIN_WINDOW_MIN } from './guest-join.service'
 import { GuestGuard } from './guest.guard'
 
 /**
@@ -48,6 +49,9 @@ export class GuestJoinController {
     description:
       'CHANNEL_NOT_FOUND — кода нет в этом заведении или источник выключен; ' +
       'VENUE_NOT_LISTED — без кода, а заведение не показывается в списке',
+  })
+  @ApiTooManyRequestsResponse({
+    description: `RATE_LIMITED — ${String(JOIN_LIMIT)} новых участий за ${String(JOIN_WINDOW_MIN)} минут`,
   })
   async join(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,

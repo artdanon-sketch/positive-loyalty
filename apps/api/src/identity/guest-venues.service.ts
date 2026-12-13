@@ -1,8 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { ProgramConfig } from '@positive/contracts'
+import { ProgramConfig, Tier } from '@positive/contracts'
 import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
 
-import { checkRates, earnedTier } from '../core/tiers'
 import { PrismaService } from '../core/prisma.service'
 import { welcomeOffer } from '../core/welcome-offer'
 
@@ -20,9 +19,13 @@ import { currentGuestId } from './current-guest'
  * `guest_venue_directory()` (миграция 20261214120000) отдаёт малую часть
  * настроек — ровно то, из чего здесь собирается карточка.
  *
- * СТАВКА — ВХОДНОГО СТАТУСА. Новичок живёт по нижней ступени лестницы (статус
- * без условий), а если лестницы нет — по базовой ставке. Это та же функция,
- * что считает чек на кассе: обещание в списке не разойдётся с первым чеком.
+ * СТАВКА — ВХОДНОГО СТАТУСА. Новичок живёт по последнему открытому статусу без
+ * условий (как `earnedTier` в core/tiers.ts), а если такого нет — по базовой
+ * ставке. Статус выбирает функция базы: лестница целиком из неё не выходит.
+ *
+ * ОДНО ПРАВИЛО ДЛЯ СПИСКА И ДЛЯ ВСТУПЛЕНИЯ. «Вступить» без кода спрашивает ту же
+ * функцию и тот же разбор (`find`), что и список: заведение, скрытое из списка
+ * (выключен показ, закрыто, настройки не разбираются), без кода не принимает.
  */
 
 interface DirectoryRow {
@@ -31,13 +34,11 @@ interface DirectoryRow {
   readonly address: string | null
   readonly mode: string | null
   readonly baseEarnRate: unknown
-  readonly tiers: unknown
+  /** earnRate входного статуса; null — входного статуса нет. */
+  readonly entryRate: unknown
   readonly welcomeBonus: unknown
   readonly joined: boolean
 }
-
-/** Новичок: ни оборота, ни визитов. Его статус — входной. */
-const NEWCOMER = { tierId: null, tierManual: false, spentTotal: 0, visitsTotal: 0, referrals: 0 }
 
 /** Ключи со значением null функция отдаёт, когда в настройках их нет: тогда — умолчание. */
 const present = (row: DirectoryRow): Record<string, unknown> =>
@@ -45,7 +46,6 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
     Object.entries({
       mode: row.mode,
       baseEarnRate: row.baseEarnRate,
-      tiers: row.tiers,
       welcomeBonus: row.welcomeBonus,
     }).filter(([, value]) => value !== null),
   )
@@ -57,38 +57,44 @@ export class GuestVenuesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(): Promise<GuestVenueDirectory> {
-    const guestId = currentGuestId()
-
     const rows = await this.prisma.forGuest(
-      guestId,
+      currentGuestId(),
       async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
     )
 
-    return { items: rows.flatMap((row) => this.toVenue(row)) }
+    return { items: rows.flatMap((row) => this.toVenue(row) ?? []) }
   }
 
-  private toVenue(row: DirectoryRow): DirectoryVenue[] {
+  /** Одно заведение списка глазами гостя; null — в списке его нет. */
+  async find(guestId: string, tenantId: string): Promise<DirectoryVenue | null> {
+    const rows = await this.prisma.forGuest(
+      guestId,
+      async (tx) =>
+        tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory() WHERE id = ${tenantId}`,
+    )
+
+    return rows[0] === undefined ? null : this.toVenue(rows[0])
+  }
+
+  private toVenue(row: DirectoryRow): DirectoryVenue | null {
     const config = ProgramConfig.safeParse(present(row))
+    const entry = row.entryRate === null ? null : Tier.shape.earnRate.safeParse(row.entryRate)
 
     // Заведение с неразборчивыми настройками в список не попадает: обещать гостю
     // ставку, которую касса прочитать не может, хуже, чем промолчать.
-    if (!config.success) {
+    if (!config.success || entry?.success === false) {
       this.logger.warn(`Настройки заведения ${row.id} не проходят схему — в списке не показано`)
-      return []
+      return null
     }
 
-    const { earnRate } = checkRates(config.data, earnedTier(config.data.tiers, NEWCOMER))
-
-    return [
-      {
-        tenantId: row.id,
-        brandName: row.brandName,
-        address: row.address,
-        mode: config.data.mode,
-        earnRate,
-        welcome: welcomeOffer(config.data.welcomeBonus),
-        joined: row.joined,
-      },
-    ]
+    return {
+      tenantId: row.id,
+      brandName: row.brandName,
+      address: row.address,
+      mode: config.data.mode,
+      earnRate: entry?.data ?? config.data.baseEarnRate,
+      welcome: welcomeOffer(config.data.welcomeBonus),
+      joined: row.joined,
+    }
   }
 }

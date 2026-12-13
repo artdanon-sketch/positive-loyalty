@@ -1650,12 +1650,15 @@ describe('Заведения: вступить из приложения', () =>
     expect(kefir.getByText('Раваи, Пхукет')).toBeInTheDocument()
     expect(kefir.getByText(/50\s฿ баллами за первую покупку/)).toBeInTheDocument()
     expect(kefir.getByText('5% баллами с каждой покупки')).toBeInTheDocument()
+    // До нажатия гость знает, что заведение увидит его телефон и имя.
+    expect(kefir.getByText(t('venues.consent'))).toBeInTheDocument()
 
     // Уже участник — не «Вступить», а «Открыть карту».
     const kata = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
     expect(kata.getByText(t('venues.member'))).toBeInTheDocument()
     expect(kata.getByText('Скидка 7% сразу на чек')).toBeInTheDocument()
     expect(kata.getByRole('button', { name: t('venues.open') })).toBeInTheDocument()
+    expect(kata.queryByText(t('venues.consent'))).not.toBeInTheDocument()
 
     fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
 

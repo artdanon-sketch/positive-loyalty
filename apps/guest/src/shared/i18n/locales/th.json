@@ -256,5 +256,6 @@
   "venues.joining": "กำลังสมัคร…",
   "venues.member": "คุณเป็นสมาชิกแล้ว",
   "venues.open": "เปิดบัตร",
-  "card.empty.choose": "เลือกร้าน"
+  "card.empty.choose": "เลือกร้าน",
+  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ"
 }

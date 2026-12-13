@@ -117,16 +117,19 @@ function VenueTile({ venue }: { venue: DirectoryVenue }): ReactElement {
           {t('venues.open')}
         </button>
       ) : (
-        <button
-          className="venue-tile__action"
-          type="button"
-          disabled={join.isPending}
-          onClick={() => {
-            join.mutate(venue.tenantId, { onSuccess: openCard })
-          }}
-        >
-          {join.isPending ? t('venues.joining') : t('venues.join')}
-        </button>
+        <>
+          <p className="venue-tile__consent">{t('venues.consent')}</p>
+          <button
+            className="venue-tile__action"
+            type="button"
+            disabled={join.isPending}
+            onClick={() => {
+              join.mutate(venue.tenantId, { onSuccess: openCard })
+            }}
+          >
+            {join.isPending ? t('venues.joining') : t('venues.join')}
+          </button>
+        </>
       )}
     </section>
   )

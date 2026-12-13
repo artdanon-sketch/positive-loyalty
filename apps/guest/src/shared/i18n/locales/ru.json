@@ -256,5 +256,6 @@
   "venues.joining": "Вступаем…",
   "venues.member": "Вы участник",
   "venues.open": "Открыть карту",
-  "card.empty.choose": "Выбрать заведение"
+  "card.empty.choose": "Выбрать заведение",
+  "venues.consent": "После вступления заведение увидит ваш телефон и имя."
 }
