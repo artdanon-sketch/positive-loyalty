@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config'
 import { APP_FILTER, APP_GUARD } from '@nestjs/core'
 
 import { AdminModule } from './admin/admin.module'
+import { AppReleasesModule } from './app-releases/app-releases.module'
 import { AuthModule } from './auth/auth.module'
 import { LedgerExceptionFilter } from './common/errors/ledger-exception.filter'
 import { TenantContextMiddleware } from './common/tenant/tenant-context.middleware'
@@ -33,6 +34,7 @@ import { PosModule } from './pos/pos.module'
     // а в process.env её кладёт именно ConfigModule.
     CoreModule,
     HealthModule,
+    AppReleasesModule,
     AuthModule,
     IdentityModule,
     AdminModule,
