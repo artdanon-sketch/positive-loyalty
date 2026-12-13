@@ -15,7 +15,7 @@ import { AppReleasesService, RELEASES_BASE } from './app-releases.service'
 const MANIFEST = {
   app: 'guest',
   build: 57,
-  apkUrl: `${RELEASES_BASE}/android-guest/positive-guest.apk`,
+  apkUrl: `${RELEASES_BASE}/android-guest/positive-guest-57.apk`,
 }
 
 const json = (payload: unknown, status = 200): Response =>
@@ -123,6 +123,31 @@ describe('AppReleasesService', () => {
 
     github.mockResolvedValueOnce(json({ ...MANIFEST, app: 'owner' }))
     expect(await service.latest('owner', 0)).toBeNull()
+  })
+
+  it('ссылка не по точному шаблону — не отдаёт: «..», %-кодирование, чужой номер', async () => {
+    const service = new AppReleasesService()
+    const tries = [
+      `${RELEASES_BASE}/android-guest/../android-owner/positive-guest-57.apk`,
+      `${RELEASES_BASE}/android-guest/positive-guest-57.apk%2F..`,
+      `${RELEASES_BASE}/android-guest/positive-guest-56.apk`,
+      `${RELEASES_BASE}/android-guest/positive-guest.apk`,
+    ]
+
+    for (const [i, apkUrl] of tries.entries()) {
+      github.mockResolvedValueOnce(json({ ...MANIFEST, apkUrl }))
+      expect(await service.latest('guest', i * 60_000 + 1)).toBeNull()
+    }
+  })
+
+  it('GitHub прилёг — отдаёт последний удачный ответ', async () => {
+    const service = new AppReleasesService()
+
+    github.mockResolvedValueOnce(json(MANIFEST))
+    expect(await service.latest('guest', 0)).toEqual(MANIFEST)
+
+    github.mockRejectedValueOnce(new TypeError('fetch failed'))
+    expect(await service.latest('guest', 10 * 60_000 + 1)).toEqual(MANIFEST)
   })
 
   it('битый манифест — null, а не исключение', async () => {

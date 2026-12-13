@@ -49,6 +49,16 @@ on:
 permissions:
   contents: read
 
+env:
+  # Номер сборки — номер запуска этого workflow: растёт сам и не повторяется.
+  # Становится versionCode APK (app/build.gradle), VITE_APP_BUILD веб-части и номером
+  # в имени файла релиза — по нему плашка «Доступна новая версия» сравнивает версии.
+  # ⚠ Счёт нельзя сбрасывать (переименование workflow или файла начинает его с 1):
+  # Android откажется ставить «понижение» versionCode поверх установленного.
+  POSITIVE_BUILD: ${{ github.run_number }}
+  # Боевой API. Дублирует default входа apiUrl (выражения там не работают).
+  DEFAULT_API_URL: 'https://positive-loyalty-production.up.railway.app/v1'
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -68,20 +78,14 @@ jobs:
 
     name: ${{ matrix.label }}
 
-    # Запись — ради шага «Publish release» (GitHub Release с APK). Он идёт только
-    # при ручном запуске; на pull request из форка GitHub всё равно даёт токен
-    # только на чтение.
     permissions:
-      contents: write
-
-    env:
-      # Номер сборки — номер запуска этого workflow: растёт сам и не повторяется.
-      # Становится versionCode APK (app/build.gradle) и VITE_APP_BUILD веб-части —
-      # по нему плашка «Доступна новая версия» сравнивает установленное с выпущенным.
-      POSITIVE_BUILD: ${{ github.run_number }}
+      contents: read
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Сборке токен в .git не нужен: выпуск — отдельная задача publish.
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v6
 
@@ -114,7 +118,7 @@ jobs:
         # Подстановка нужна дважды: `inputs.apiUrl` есть только при ручном
         # запуске, а на сборке по тегу и на pull request он пустой.
         env:
-          VITE_API_URL: ${{ inputs.apiUrl || 'https://positive-loyalty-production.up.railway.app/v1' }}
+          VITE_API_URL: ${{ inputs.apiUrl || env.DEFAULT_API_URL }}
           # Ключ приложения в Google.
           #
           # Без него приложение соберётся, но кнопки «Войти через Google»
@@ -167,48 +171,95 @@ jobs:
         # рядом, различить приложения было бы нечем.
         run: |
           mv "apps/mobile/${{ matrix.app }}/android/app/build/outputs/apk/debug/app-debug.apk" \
-             "positive-${{ matrix.app }}.apk"
+             "positive-${{ matrix.app }}-$POSITIVE_BUILD.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: positive-${{ matrix.app }}-apk
-          path: positive-${{ matrix.app }}.apk
+          path: positive-${{ matrix.app }}-${{ env.POSITIVE_BUILD }}.apk
           if-no-files-found: error
           retention-days: 30
 
+  publish:
+    # Куда телефон идёт за новой версией (14.12.2026, владелец: «приложение само
+    # узнаёт о новом APK и предлагает скачать»).
+    #
+    # GitHub Release с ПОСТОЯННЫМ тегом на приложение (android-guest, -owner,
+    # -cashier): positive-<app>-<N>.apk и latest.json { app, build, apkUrl }.
+    # latest.json телефону отдаёт наш API — почему посредником, см.
+    # apps/api/src/app-releases/app-releases.service.ts.
+    #
+    # Отдельная задача: право записи только у неё, сборка его не видит.
+    # !cancelled(): упало одно приложение — остальные всё равно выпускаем.
+    name: Выпуск
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Два выпуска одновременно перемешали бы latest.json и чистку старых APK.
+    concurrency:
+      group: android-release
+      cancel-in-progress: false
+
+    steps:
+      - name: Gate
+        # Людям уходит только main и только с боевым адресом API: сборка с адресом
+        # ноутбука у всех гостей искала бы сервер в чужой сети.
+        id: gate
+        env:
+          API_URL: ${{ inputs.apiUrl || env.DEFAULT_API_URL }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          reason=""
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            reason="запуск не с main ($GITHUB_REF)"
+          elif [ "$API_URL" != "$DEFAULT_API_URL" ]; then
+            reason="адрес API не боевой ($API_URL)"
+          elif [ -z "$KEYSTORE_B64" ]; then
+            # Без постоянного ключа APK не встанет поверх установленного.
+            reason="нет постоянного ключа подписи"
+          fi
+          if [ -n "$reason" ]; then
+            echo "::notice::Выпуск пропущен: $reason. APK — только в артефактах запуска."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.go == 'true'
+        with:
+          pattern: positive-*-apk
+          merge-multiple: true
+          path: apk
+
       - name: Publish release
-        # Куда телефон идёт за новой версией (14.12.2026, владелец: «приложение само
-        # узнаёт о новом APK и предлагает скачать»).
-        #
-        # GitHub Release с ПОСТОЯННЫМ тегом на приложение (android-guest, -owner,
-        # -cashier): positive-<app>.apk и latest.json { app, build, apkUrl }, оба
-        # заменяются. latest.json телефону отдаёт наш API — почему посредником,
-        # см. apps/api/src/app-releases/app-releases.service.ts.
-        #
-        # Порядок важен: сначала APK, потом манифест — манифест не должен
-        # указывать на файл, которого ещё нет. Секретов в манифесте нет.
-        # Тег создаётся один раз и к коду не привязан: номер сборки — в манифесте.
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: steps.gate.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          APP: ${{ matrix.app }}
-          LABEL: ${{ matrix.label }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          # Без постоянного ключа APK не встанет поверх установленного — людям
-          # пришлось бы удалять приложение. Такое не выпускаем.
-          if [ -z "${POSITIVE_KEYSTORE:-}" ]; then
-            echo "::error::Нет постоянного ключа подписи — выпуск отменён"
-            exit 1
-          fi
-          TAG="android-$APP"
-          APK="positive-$APP.apk"
-          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
-          printf '{"app":"%s","build":%s,"apkUrl":"%s"}\n' "$APP" "$POSITIVE_BUILD" "$URL" > latest.json
-          if ! gh release view "$TAG" > /dev/null 2>&1; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
-              --title "$LABEL для Android" \
-              --notes "Последняя сборка приложения. Ссылка на файл постоянная, номер сборки — в latest.json."
-          fi
-          gh release upload "$TAG" "$APK" --clobber
-          gh release upload "$TAG" latest.json --clobber
-          echo "Выпущена сборка $POSITIVE_BUILD: $URL" >> "$GITHUB_STEP_SUMMARY"
+          for APP in guest owner cashier; do
+            FILE="positive-$APP-$POSITIVE_BUILD.apk"
+            if [ ! -f "apk/$FILE" ]; then
+              echo "::warning::$APP не собрался — не выпускаем"
+              continue
+            fi
+            TAG="android-$APP"
+            URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+            if ! gh release view "$TAG" > /dev/null 2>&1; then
+              gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+                --title "positive-$APP для Android" \
+                --notes "Последняя сборка приложения. Номер и ссылка на файл — в latest.json."
+            fi
+            # Порядок важен: файл, потом манифест, потом чистка — манифест никогда
+            # не указывает на файл, которого нет.
+            gh release upload "$TAG" "apk/$FILE" --clobber
+            printf '{"app":"%s","build":%s,"apkUrl":"%s"}\n' "$APP" "$POSITIVE_BUILD" "$URL" > latest.json
+            gh release upload "$TAG" latest.json --clobber
+            gh release view "$TAG" --json assets --jq '.assets[].name' \
+              | grep -E "^positive-$APP-[0-9]+\.apk$" | grep -vxF "$FILE" \
+              | while read -r OLD; do gh release delete-asset "$TAG" "$OLD" --yes; done
+            echo "Выпущена сборка $POSITIVE_BUILD: $URL" >> "$GITHUB_STEP_SUMMARY"
+          done

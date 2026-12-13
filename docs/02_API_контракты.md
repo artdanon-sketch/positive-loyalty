@@ -84,7 +84,7 @@ GET /v1/app-releases/guest
 {
   "app": "guest",
   "build": 57,
-  "apkUrl": "https://github.com/artdanon-sketch/positive-loyalty/releases/download/android-guest/positive-guest.apk"
+  "apkUrl": "https://github.com/artdanon-sketch/positive-loyalty/releases/download/android-guest/positive-guest-57.apk"
 }
 ```
 
@@ -94,7 +94,7 @@ GET /v1/app-releases/guest
 | `400 VALIDATION_FAILED` | Приложение не из `guest`, `owner`, `cashier` |
 | `404 RELEASE_NOT_FOUND` | Сборку ещё не публиковали или GitHub не ответил — приложение молчит |
 
-Схема — `AppReleaseResponse` в `packages/contracts/src/app-release.ts`. Источник — файл `latest.json`, который CI (`android.yml`) кладёт рядом с APK в GitHub Release с постоянным тегом `android-<app>`. Сервер — посредник (почему — в `apps/api/src/app-releases/app-releases.service.ts`). Ответ кэшируется на 10 минут, неудача — на минуту. Ссылка, ведущая не в релиз этого приложения, отбрасывается. Тенантных данных нет — кросс-тенантного теста не требуется.
+Схема — `AppReleaseResponse` в `packages/contracts/src/app-release.ts`. Источник — файл `latest.json`, который CI (`android.yml`) кладёт рядом с APK в GitHub Release с постоянным тегом `android-<app>`. Сервер — посредник (почему — в `apps/api/src/app-releases/app-releases.service.ts`). Ответ кэшируется на 10 минут, неудача — на минуту; при сбое GitHub отдаётся последний удачный ответ. Ссылка принимается только по точному шаблону `…/releases/download/android-<app>/positive-<app>-<build>.apk` с тем же номером, что в `build`. Тенантных данных нет — кросс-тенантного теста не требуется.
 
 ---
 

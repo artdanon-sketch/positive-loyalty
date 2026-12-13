@@ -3739,11 +3739,10 @@ body {
   border-top: 1px solid var(--line);
 }
 
-/* ── «Доступна новая версия» — только в приложениях для Android (shared/update) ── */
+/* ── «Доступна новая версия» — только в приложениях для Android (shared/update) ──
+   В потоке, а не липкая: липкая на top:0 наезжала бы на .app-topbar при прокрутке.
+   Близнец — apps/guest/src/styles/global.css. */
 .update-banner {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -3752,7 +3751,7 @@ body {
   background: var(--surf);
   border-bottom: 1px solid var(--line);
   color: var(--tx);
-  font-size: var(--fs-secondary-lg);
+  font-size: 14px;
 }
 
 .update-banner__text {
@@ -3764,8 +3763,8 @@ body {
   padding: var(--sp-2) var(--sp-4);
   border-radius: var(--r-sm-lg);
   background: var(--grad);
-  color: var(--bg);
-  font-weight: 650;
+  color: var(--on-grad);
+  font-weight: 700;
   text-decoration: none;
 }
 

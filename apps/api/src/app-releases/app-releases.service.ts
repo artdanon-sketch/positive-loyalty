@@ -3,8 +3,9 @@ import { AppReleaseResponse, type AndroidApp } from '@positive/contracts'
 
 /**
  * Где лежат APK: GitHub Release с постоянным тегом на каждое приложение
- * (`android-guest`, `android-owner`, `android-cashier`). CI после ручной сборки
- * заменяет в нём `positive-<app>.apk` и `latest.json` (`.github/workflows/android.yml`).
+ * (`android-guest`, `android-owner`, `android-cashier`). CI после ручной сборки кладёт
+ * туда `positive-<app>-<N>.apk`, затем `latest.json` (`.github/workflows/android.yml`,
+ * задача `publish`).
  *
  * ПОЧЕМУ СЕРВЕР ПОСРЕДНИКОМ, А НЕ ТЕЛЕФОН НАПРЯМУЮ.
  * - Файл релиза отдаётся через переадресацию github.com без CORS-заголовков —
@@ -17,7 +18,24 @@ import { AppReleaseResponse, type AndroidApp } from '@positive/contracts'
  *
  * Репозиторий публичный, вход не нужен ни серверу, ни телефону.
  */
-export const RELEASES_BASE = 'https://github.com/artdanon-sketch/positive-loyalty/releases/download'
+
+/**
+ * Единственное место с именем репозитория в API. CI берёт его из `$GITHUB_REPOSITORY`:
+ * переименовали или перенесли репозиторий — поправь здесь, иначе плашка замолчит
+ * (ссылки из нового релиза не пройдут проверку `apkUrlPattern`).
+ */
+export const RELEASES_REPO = 'artdanon-sketch/positive-loyalty'
+
+export const RELEASES_BASE = `https://github.com/${RELEASES_REPO}/releases/download`
+
+/**
+ * Единственная допустимая ссылка на APK: релиз этого приложения и файл с номером сборки.
+ * Точный шаблон, а не «начинается с»: `..` и `%2e` в хвосте увели бы в чужой релиз.
+ */
+const apkUrlPattern = (app: AndroidApp): RegExp =>
+  new RegExp(
+    `^${RELEASES_BASE.replaceAll('.', '\\.')}/android-${app}/positive-${app}-(\\d+)\\.apk$`,
+  )
 
 /** Успешный ответ живёт 10 минут: новая сборка дойдёт до телефонов с этой задержкой. */
 const FRESH_MS = 10 * 60_000
@@ -26,9 +44,8 @@ const FAILED_MS = 60_000
 const TIMEOUT_MS = 5_000
 
 interface Cached {
-  readonly at: number
-  /** Срок жизни уточняется, когда ответ пришёл: неудачу помним меньше. */
-  ttl: number
+  /** Неудача укорачивает срок: пересчитывается, когда пришёл ответ. */
+  until: number
   readonly value: Promise<AppReleaseResponse | null>
 }
 
@@ -36,24 +53,31 @@ interface Cached {
 export class AppReleasesService {
   private readonly logger = new Logger(AppReleasesService.name)
   private readonly cache = new Map<AndroidApp, Cached>()
+  /** Последний удачный ответ: GitHub прилёг — телефоны получают его, а не тишину. */
+  private readonly lastGood = new Map<AndroidApp, AppReleaseResponse>()
 
-  /** null — сборка ещё не опубликована или GitHub не ответил: приложение промолчит. */
+  /** null — сборку ни разу не удалось прочитать: приложение промолчит. */
   latest(app: AndroidApp, now = Date.now()): Promise<AppReleaseResponse | null> {
     const hit = this.cache.get(app)
 
-    if (hit !== undefined && now - hit.at < hit.ttl) {
+    if (hit !== undefined && now < hit.until) {
       return hit.value
     }
 
     // Обещание в кэше сразу, до ответа: десять одновременных запусков приложения
     // дают один поход на GitHub, а не десять.
-    const entry: Cached = { at: now, ttl: FRESH_MS, value: this.download(app) }
+    const entry: Cached = {
+      until: now + FRESH_MS,
+      value: this.download(app).then((fresh) => {
+        if (fresh !== null) {
+          this.lastGood.set(app, fresh)
+          return fresh
+        }
+        entry.until = now + FAILED_MS
+        return this.lastGood.get(app) ?? null
+      }),
+    }
     this.cache.set(app, entry)
-    void entry.value.then((release) => {
-      if (release === null) {
-        entry.ttl = FAILED_MS
-      }
-    })
 
     return entry.value
   }
@@ -73,9 +97,12 @@ export class AppReleasesService {
 
       const parsed = AppReleaseResponse.safeParse(await response.json())
 
-      // Ссылка обязана вести в релиз этого же приложения: плашка отправляет человека
-      // ставить файл, и это единственное место, откуда мы согласны его брать.
-      if (!parsed.success || parsed.data.app !== app || !parsed.data.apkUrl.startsWith(folder)) {
+      // Ссылка обязана вести на APK этой же сборки в релизе этого приложения: плашка
+      // отправляет человека ставить файл, и это единственное место, откуда мы согласны его брать.
+      const fileBuild = parsed.success
+        ? apkUrlPattern(app).exec(parsed.data.apkUrl)?.[1]
+        : undefined
+      if (!parsed.success || parsed.data.app !== app || Number(fileBuild) !== parsed.data.build) {
         this.logger.warn(`latest.json приложения ${app} не прошёл проверку`)
         return null
       }

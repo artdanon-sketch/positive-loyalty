@@ -2043,16 +2043,14 @@ output {
 }
 
 /* «Доступна новая версия» — только в приложении для Android (shared/update/update-banner.tsx).
-   Липкая сверху, но в потоке: код для кассы она не перекрывает, а сдвигает. */
+   В потоке, а не липкая: показывается при запуске сверху и уезжает со страницей —
+   ни код для кассы, ни липкую шапку бэк-офиса не перекрывает. Близнец — apps/admin/src/styles.css. */
 .update-banner {
-  position: sticky;
-  top: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  padding-top: max(10px, env(safe-area-inset-top));
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
+  padding-top: max(var(--sp-2), env(safe-area-inset-top));
   background: var(--surf);
   border-bottom: 1px solid var(--line);
   color: var(--tx);
@@ -2065,8 +2063,8 @@ output {
 }
 
 .update-banner__action {
-  padding: 8px 14px;
-  border-radius: 10px;
+  padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-sm-lg);
   background: var(--grad);
   color: var(--on-grad);
   font-weight: 700;
@@ -2074,7 +2072,7 @@ output {
 }
 
 .update-banner__later {
-  padding: 8px 10px;
+  padding: var(--sp-2);
   border: 0;
   background: none;
   color: var(--tx-2);
