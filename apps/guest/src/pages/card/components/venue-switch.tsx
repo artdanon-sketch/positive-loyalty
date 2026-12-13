@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
+import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 
@@ -8,7 +9,9 @@ import { useFormat, useT } from '../../../shared/i18n/i18n-context'
  * и балансом. На экране всегда одно заведение — баллы каждого тратятся только
  * там (круг 1, В3), и общая сумма гостя путала.
  *
- * Одно заведение — переключателя нет: выбирать не из чего.
+ * Одно заведение — чипа заведения нет: выбирать не из чего. Чип «+ Заведения»
+ * есть всегда, когда есть хоть одно: через него вступают в следующее (docs/02, 2.4).
+ * У нового гостя без заведений туда же ведёт пустая карта.
  */
 export function VenueSwitch({
   memberships,
@@ -22,13 +25,15 @@ export function VenueSwitch({
   const t = useT()
   const format = useFormat()
 
-  if (memberships.length < 2) {
+  if (memberships.length === 0) {
     return null
   }
 
+  const chips = memberships.length > 1 ? memberships : []
+
   return (
     <nav className="venue-switch" aria-label={t('card.venues.switch')}>
-      {memberships.map((membership) => (
+      {chips.map((membership) => (
         <button
           key={membership.tenantId}
           className="venue-switch__chip"
@@ -44,6 +49,9 @@ export function VenueSwitch({
           </span>
         </button>
       ))}
+      <Link className="venue-switch__chip venue-switch__chip--add" to="/venues">
+        {t('venues.add')}
+      </Link>
     </nav>
   )
 }

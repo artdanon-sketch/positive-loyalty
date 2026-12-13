@@ -19,6 +19,7 @@ import type {
   InvitePreview,
   GuestReview,
   GuestReviews,
+  GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
   WalletMembership,
@@ -45,6 +46,7 @@ import {
   type GuestReferralView,
   fetchInvitePreview,
   fetchReviews,
+  fetchVenueDirectory,
   fetchWallet,
   joinVenue,
   markNewsSeen,
@@ -62,6 +64,7 @@ export const MESSAGES_QUERY_KEY = ['guest', 'messages'] as const
 export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
 export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
+export const DIRECTORY_QUERY_KEY = ['guest', 'venues'] as const
 
 /**
  * Как часто открытая карта перечитывает баллы. Гость у стойки ждёт баллы за
@@ -348,6 +351,38 @@ export function useSaveProfile(): UseMutationResult<GuestMe, Error, UpdateGuestP
   })
 }
 
+/** Список заведений, в которые можно вступить из приложения (docs/02, раздел 2.4). */
+export function useVenueDirectory(): UseQueryResult<GuestVenueDirectory, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: DIRECTORY_QUERY_KEY,
+    queryFn: () => fetchVenueDirectory(authGet),
+    enabled: session !== null,
+    staleTime: 60_000,
+  })
+}
+
+/**
+ * «Вступить» из списка. После — кошелёк перечитывается; выбрать заведение и
+ * вернуться на карту — дело экрана (`pages/venues/Page.tsx`).
+ */
+export function useJoinFromList(): UseMutationResult<JoinVenueResult, Error, string> {
+  const { authPost } = useSession()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (tenantId) => joinVenue(authPost, tenantId),
+    onSuccess: async () => {
+      // Список — перечитать при следующем открытии, а не сейчас: гость уходит на карту.
+      void queryClient.invalidateQueries({ queryKey: DIRECTORY_QUERY_KEY, refetchType: 'none' })
+      // Кошелёк — дочитать до возврата на карту, хоть он сейчас и не на экране:
+      // иначе карта мигнула бы прежним заведением, пока новое не приехало.
+      await queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY, refetchType: 'all' })
+    },
+  })
+}
+
 /** Витрина «что взять за баллы». Пустая — блок на карте не показывается. */
 export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
   const { authGet, session } = useSession()
@@ -405,6 +440,15 @@ export function forgetSelectedVenue(): void {
   }
 }
 
+/** Запомнить выбор — карта откроется на нём, даже если выбран он на другом экране. */
+export function rememberSelectedVenue(tenantId: string): void {
+  try {
+    window.localStorage.setItem(VENUE_STORAGE_KEY, tenantId)
+  } catch {
+    // Не запомнили — откроется первое заведение, как раньше.
+  }
+}
+
 const readStoredVenue = (): string | null => {
   try {
     return window.localStorage.getItem(VENUE_STORAGE_KEY)
@@ -425,11 +469,7 @@ export function useSelectedVenue(
 
   const select = useCallback((tenantId: string) => {
     setChosen(tenantId)
-    try {
-      window.localStorage.setItem(VENUE_STORAGE_KEY, tenantId)
-    } catch {
-      // Не запомнили — на этом экране выбор всё равно сделан.
-    }
+    rememberSelectedVenue(tenantId)
   }, [])
 
   const selected =

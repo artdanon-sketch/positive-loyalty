@@ -1911,6 +1911,40 @@ describe('Настройки программы', () => {
     expect(await screen.findByText('100,00 ฿')).toBeInTheDocument()
   })
 
+  it('ПОКАЗ В ПРИЛОЖЕНИИ ГОСТЯ: ВЫКЛЮЧЕН, ВЛАДЕЛЕЦ ВКЛЮЧАЕТ — НА СЕРВЕР УХОДИТ listed', async () => {
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      '/v1/admin/settings/program/directory': (init) =>
+        init?.method === 'PUT' ? json(JSON.parse(init.body as string)) : json({ listed: false }),
+      '/v1/admin/settings/program/suspicious': () => json(SUSPICIOUS_SETTINGS),
+      '/v1/admin/settings/program/reviews': () => json(REVIEW_SETTINGS),
+      '/v1/admin/settings/program/birthday': () => json(BIRTHDAY_SETTINGS),
+      '/v1/admin/settings/program/referral': () => json(REFERRAL_SETTINGS),
+      '/v1/admin/settings/program/staff-reward': () => json(STAFF_REWARD_SETTINGS),
+      '/v1/admin/settings/program/tiers': () => json(TIER_SETTINGS),
+      '/v1/admin/settings/program': () => json(PROGRAM_SETTINGS),
+    })
+    render(<App />)
+
+    await openSettings()
+
+    const section = within(await screen.findByRole('region', { name: t('directory.title') }))
+    const toggle = await section.findByRole('checkbox', { name: t('directory.listed') })
+    expect(toggle).not.toBeChecked()
+    expect(section.getByRole('button', { name: t('directory.save') })).toBeDisabled()
+
+    fireEvent.click(toggle)
+    fireEvent.click(section.getByRole('button', { name: t('directory.save') }))
+
+    expect(await section.findByText(t('directory.savedOn'))).toBeInTheDocument()
+    const put = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        requestOf(input as RequestInfo | URL).endsWith('/settings/program/directory') &&
+        (init as RequestInit | undefined)?.method === 'PUT',
+    )
+    expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ listed: true })
+  })
+
   it('ДОПЛАТА КАССИРАМ: ВКЛЮЧИЛИ, ЗАДАЛИ СУММУ — УШЛО В САТАНГАХ, СО СТОИМОСТЬЮ НА ЭКРАНЕ', async () => {
     const fetchMock = stubApi({
       '/v1/auth/staff/pin': () => json(OWNER_TOKENS),

@@ -101,10 +101,16 @@ export const ChannelReport = z
 
 export type ChannelReport = z.infer<typeof ChannelReport>
 
-/** Гость открыл ссылку источника. */
+/**
+ * Гость открыл ссылку источника — или нажал «Вступить» в списке заведений.
+ *
+ * Без кода — вступление из списка (docs/02, раздел 2.4): источник `CATALOG`,
+ * и только в заведение, включившее показ в списке. Поле необязательное, а не
+ * новое: старые сборки приложения шлют `channel` и работают по-прежнему.
+ */
 export const JoinVenueInput = z
   .object({
-    channel: HumanCode,
+    channel: HumanCode.optional(),
   })
   .strict()
 

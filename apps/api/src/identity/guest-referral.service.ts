@@ -17,6 +17,7 @@ import { PrismaService } from '../core/prisma.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { isUniqueViolation, randomCode } from '../core/random-code'
 import { currentGuestId } from './current-guest'
+import { welcomeOffer } from '../core/welcome-offer'
 
 /**
  * «Пригласить друга» в приложении гостя. docs/02, раздел 2.5 · docs/11, У6.
@@ -105,10 +106,7 @@ export class GuestReferralService {
         tenantId,
         brandName: tenant.brandName,
         inviterName,
-        welcome:
-          bonus !== null && bonus.enabled && bonus.amount > 0
-            ? { amount: bonus.amount, trigger: bonus.trigger }
-            : null,
+        welcome: bonus === null ? null : welcomeOffer(bonus),
       }
     })
   }

@@ -24,7 +24,8 @@ import { GuestJoinService } from './guest-join.service'
 import { GuestGuard } from './guest.guard'
 
 /**
- * Вступить в заведение по ссылке источника. docs/02, раздел 2.6 · docs/11, У7.
+ * Вступить в заведение по ссылке источника (docs/02, раздел 2.6 · docs/11, У7)
+ * или кнопкой «Вступить» в списке заведений (раздел 2.4).
  *
  * Заведение — в адресе, как у приглашения друга: у гостя нет своего заведения.
  */
@@ -37,11 +38,16 @@ export class GuestJoinController {
 
   @Post()
   @HttpCode(200)
-  @ApiOperation({ summary: 'Стать гостем заведения по ссылке источника' })
+  @ApiOperation({
+    summary: 'Стать гостем заведения по ссылке источника или из списка заведений',
+    description: 'Без `channel` — из списка: только заведение, включившее показ (docs/02, 2.4).',
+  })
   @ApiOkResponse({ description: 'joined: false — гость уже был гостем заведения' })
   @ApiBadRequestResponse({ description: 'Код не из восьми букв и цифр' })
   @ApiNotFoundResponse({
-    description: 'CHANNEL_NOT_FOUND — кода нет в этом заведении или источник выключен',
+    description:
+      'CHANNEL_NOT_FOUND — кода нет в этом заведении или источник выключен; ' +
+      'VENUE_NOT_LISTED — без кода, а заведение не показывается в списке',
   })
   async join(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,

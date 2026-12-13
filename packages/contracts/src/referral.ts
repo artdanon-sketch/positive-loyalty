@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { HUMAN_CODE_LENGTH, HumanCode } from './code.js'
+import { WelcomeOffer } from './welcome-offer.js'
 
 /**
  * Приглашения друзей. docs/02, разделы 2.5 и 5.6.2 · docs/11, У6 · docs/05, раздел 6.2.
@@ -132,13 +133,7 @@ export const InvitePreview = z
     /** Имя пригласившего сокращённо; null — не представился или ссылка источника. */
     inviterName: z.string().nullable(),
     /** Приветственный подарок новому гостю; null — заведение его не дарит. */
-    welcome: z
-      .object({
-        amount: z.number().int().positive(),
-        trigger: z.enum(['ON_JOIN', 'ON_FIRST_PURCHASE']),
-      })
-      .strict()
-      .nullable(),
+    welcome: WelcomeOffer.nullable(),
   })
   .strict()
 
