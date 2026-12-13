@@ -27,6 +27,11 @@ on:
         # меняется в самом приложении. Это нужно, когда сервер переезжает
         # на свой домен или когда проверяют сборку на ноутбуке.
         default: 'https://positive-loyalty-production.up.railway.app/v1'
+      publish:
+        description: 'Выпустить людям: APK в GitHub Release, в приложениях появится «Доступна новая версия»'
+        type: boolean
+        required: false
+        default: true
   # На pull request — только когда мобильная часть и правда менялась.
   # Полная сборка Android тяжёлая, и гонять её на каждый коммит в API незачем;
   # но менять упаковку вслепую и узнавать о поломке после слияния — хуже.
@@ -62,6 +67,18 @@ jobs:
             label: Карта гостя
 
     name: ${{ matrix.label }}
+
+    # Запись — ради шага «Publish release» (GitHub Release с APK). Он идёт только
+    # при ручном запуске; на pull request из форка GitHub всё равно даёт токен
+    # только на чтение.
+    permissions:
+      contents: write
+
+    env:
+      # Номер сборки — номер запуска этого workflow: растёт сам и не повторяется.
+      # Становится versionCode APK (app/build.gradle) и VITE_APP_BUILD веб-части —
+      # по нему плашка «Доступна новая версия» сравнивает установленное с выпущенным.
+      POSITIVE_BUILD: ${{ github.run_number }}
 
     steps:
       - uses: actions/checkout@v7
@@ -108,6 +125,7 @@ jobs:
           #
           # Секретом значение не является: оно и так попадает в код страницы.
           VITE_GOOGLE_CLIENT_ID: '440017639472-eteoghugm5pdce0pjkf481u1re2coo6b.apps.googleusercontent.com'
+          VITE_APP_BUILD: ${{ env.POSITIVE_BUILD }}
         run: pnpm --filter @positive/mobile-${{ matrix.app }} run web
 
       - name: Copy web bundle into the shell
@@ -157,3 +175,40 @@ jobs:
           path: positive-${{ matrix.app }}.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish release
+        # Куда телефон идёт за новой версией (14.12.2026, владелец: «приложение само
+        # узнаёт о новом APK и предлагает скачать»).
+        #
+        # GitHub Release с ПОСТОЯННЫМ тегом на приложение (android-guest, -owner,
+        # -cashier): positive-<app>.apk и latest.json { app, build, apkUrl }, оба
+        # заменяются. latest.json телефону отдаёт наш API — почему посредником,
+        # см. apps/api/src/app-releases/app-releases.service.ts.
+        #
+        # Порядок важен: сначала APK, потом манифест — манифест не должен
+        # указывать на файл, которого ещё нет. Секретов в манифесте нет.
+        # Тег создаётся один раз и к коду не привязан: номер сборки — в манифесте.
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ matrix.app }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          # Без постоянного ключа APK не встанет поверх установленного — людям
+          # пришлось бы удалять приложение. Такое не выпускаем.
+          if [ -z "${POSITIVE_KEYSTORE:-}" ]; then
+            echo "::error::Нет постоянного ключа подписи — выпуск отменён"
+            exit 1
+          fi
+          TAG="android-$APP"
+          APK="positive-$APP.apk"
+          URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
+          printf '{"app":"%s","build":%s,"apkUrl":"%s"}\n' "$APP" "$POSITIVE_BUILD" "$URL" > latest.json
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "$LABEL для Android" \
+              --notes "Последняя сборка приложения. Ссылка на файл постоянная, номер сборки — в latest.json."
+          fi
+          gh release upload "$TAG" "$APK" --clobber
+          gh release upload "$TAG" latest.json --clobber
+          echo "Выпущена сборка $POSITIVE_BUILD: $URL" >> "$GITHUB_STEP_SUMMARY"

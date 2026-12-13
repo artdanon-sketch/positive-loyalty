@@ -5,6 +5,17 @@ import { dictionaries } from '../shared/i18n/dictionaries'
 import { App } from './App'
 
 /**
+ * Номер установленной сборки: в jsdom это всегда веб (null). Тесты плашки
+ * обновления ставят номер сами — как будто карта открыта в приложении Android.
+ */
+const build = vi.hoisted(() => ({ installed: null as number | null }))
+
+vi.mock('../shared/update/app-update', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../shared/update/app-update')>()),
+  installedBuild: () => build.installed,
+}))
+
+/**
  * Гостевое приложение: вход по коду → карта с кошельком и QR.
  *
  * Сервер подменяется на уровне fetch: компонентные тесты проверяют экран,
@@ -168,6 +179,7 @@ const openCode = async (): Promise<ReturnType<typeof within>> => {
 }
 
 beforeEach(() => {
+  build.installed = null
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
 })
@@ -1493,5 +1505,77 @@ describe('Ссылка друга до входа (круг 3, В1)', () => {
     await waitFor(() => {
       expect(within(claim).getByText(welcome)).toBeVisible()
     })
+  })
+})
+
+describe('Плашка «Доступна новая версия» (приложение для Android)', () => {
+  const APK_URL =
+    'https://github.com/artdanon-sketch/positive-loyalty/releases/download/android-guest/positive-guest.apk'
+  const askedRelease = (): boolean =>
+    fetchCalls().some(([input]) => pathOf(input) === '/v1/app-releases/guest')
+  const release = (buildNumber: number) => ({
+    '/v1/app-releases/guest': () => json({ app: 'guest', build: buildNumber, apkUrl: APK_URL }),
+  })
+
+  it('на сервере сборка новее — плашка со ссылкой на APK; «Позже» прячет до следующей', async () => {
+    build.installed = 10
+    stubApi(release(11))
+    render(<App />)
+
+    const banner = await screen.findByText(t('update.ready'))
+    expect(screen.getByRole('link', { name: t('update.action') })).toHaveAttribute('href', APK_URL)
+
+    fireEvent.click(screen.getByRole('button', { name: t('update.later') }))
+
+    expect(banner).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('positive.guest.update.dismissed')).toBe('11')
+  })
+
+  it('отложенная сборка не возвращается после перезапуска', async () => {
+    build.installed = 10
+    window.localStorage.setItem('positive.guest.update.dismissed', '11')
+    stubApi(release(11))
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    await waitFor(() => {
+      expect(askedRelease()).toBe(true)
+    })
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+  })
+
+  it('стоит та же сборка — плашки нет', async () => {
+    build.installed = 11
+    stubApi(release(11))
+    render(<App />)
+
+    await waitFor(() => {
+      expect(askedRelease()).toBe(true)
+    })
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+  })
+
+  it('сборку не публиковали или нет сети — молчит', async () => {
+    build.installed = 10
+    stubApi({
+      '/v1/app-releases/guest': () =>
+        json({ error: { code: 'RELEASE_NOT_FOUND', message: 'нет' } }, 404),
+    })
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    await waitFor(() => {
+      expect(askedRelease()).toBe(true)
+    })
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+  })
+
+  it('в вебе не спрашивает сервер и не показывается никогда', async () => {
+    stubApi(release(11))
+    render(<App />)
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(fetchCalls().some(([input]) => pathOf(input).includes('/app-releases'))).toBe(false)
+    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
   })
 })
