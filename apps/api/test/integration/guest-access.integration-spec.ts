@@ -8,6 +8,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
+import { resetEnvCache } from '../../src/common/config/env'
 import { signAccessToken } from '../../src/common/tenant/access-token'
 import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
@@ -418,6 +419,79 @@ describe('Гостевое API', () => {
       'Покажите код на кассе',
       'Десерт',
     ])
+  })
+
+  it('КАССА POSITIVE ГАСИТ ПОДАРКИ (POS_TILL_REDEEMS_CODES=1) — «НА КАССЕ», КРОМЕ ТЕХ, ЧТО ОНА НЕ ПОНИМАЕТ', async () => {
+    // 15.12.2026, «единая лояльность»: касса гасит подарки кошелька сама. Баллы и штампы
+    // партнёрства она не гасит — такому подарку «покажите на кассе» было бы неправдой.
+    const linked = await createMembershipFixture(prisma)
+
+    await prisma.posLink.create({
+      data: {
+        tenantId: linked.tenantId,
+        posMerchantId: `pos-${randomUUID().slice(0, 8)}`,
+        webhookSecret: `test-secret-${randomUUID()}`,
+      },
+    })
+
+    const dessert = `D-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    const points = `F-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+
+    await prisma.forTenant(linked.tenantId, async (tx) => {
+      for (const [code, reward] of [
+        [dessert, { kind: 'FREE_ITEM', itemName: 'Десерт', minCheck: 0 }],
+        [points, { kind: 'FIXED_POINTS', amount: 10_000 }],
+      ] as const) {
+        const offer = await tx.offer.create({
+          data: {
+            tenantId: linked.tenantId,
+            type: 'GOODWILL',
+            status: 'LIVE',
+            audience: {},
+            schedule: {},
+            limits: {},
+            reward,
+            i18n: { title: { ru: code }, howTo: { ru: ['Покажите код на кассе'] } },
+          },
+          select: { id: true },
+        })
+
+        await tx.offerGrant.create({
+          data: {
+            offerId: offer.id,
+            tenantId: linked.tenantId,
+            guestId: linked.guestId,
+            code,
+            nonce: `nonce-${code}`,
+            state: 'ISSUED',
+            expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+          },
+        })
+      }
+    })
+
+    process.env['POS_TILL_REDEEMS_CODES'] = '1'
+    resetEnvCache()
+
+    try {
+      const auth = await loginGuest(linked.guestPhone)
+      const wallet = await request(server())
+        .get('/v1/guest/wallet')
+        .set('Authorization', `Bearer ${auth.accessToken}`)
+        .expect(200)
+
+      const { vouchers } = wallet.body as { vouchers: Array<{ code: string; howTo: string[] }> }
+
+      expect(vouchers.find((voucher) => voucher.code === dessert)?.howTo).toEqual([
+        'Покажите код на кассе',
+      ])
+      expect(vouchers.find((voucher) => voucher.code === points)?.howTo).toEqual([
+        'Покажите код администратору заведения — касса этот код не гасит',
+      ])
+    } finally {
+      delete process.env['POS_TILL_REDEEMS_CODES']
+      resetEnvCache()
+    }
   })
 
   it('staff-токен в гостевое API не проходит, гостевой — в бэк-офис', async () => {

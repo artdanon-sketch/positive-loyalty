@@ -371,6 +371,9 @@ export class PosController {
   @Get('grants')
   @ApiOperation({ summary: 'Живые подарки гостя для кассы' })
   @ApiOkResponse({ description: 'Подарки и что каждый даёт на кассе' })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED — нужен ровно один из membershipId или code',
+  })
   async guestGrants(@Query() query: Record<string, string>): Promise<PosGuestGrants> {
     const parsed = PosGuestGrantsQuery.safeParse(query)
 
@@ -392,21 +395,29 @@ export class PosController {
   @Roles('POS_LINK', 'MANAGER', 'OWNER')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Вернуть погашенный подарок в кошелёк' })
-  @ApiNotFoundResponse({ description: 'Такого кода в заведении нет' })
+  @ApiOkResponse({
+    description: 'restored: true — вернули сейчас; false — повтор или погашен другим чеком',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED — код или receiptId не прошли проверку',
+  })
+  @ApiForbiddenResponse({ description: 'Кассиру возврат подарка без чека не положен' })
+  @ApiNotFoundResponse({ description: 'GRANT_NOT_FOUND — такого кода в заведении нет' })
   async unredeemGrant(
     @Param('code') rawCode: string,
     @Body() body: unknown,
   ): Promise<UnredeemGrantResult> {
-    const code = this.grantCode(rawCode)
+    // Та же проверка кода, что у погашения (4–32 знака): погашенное кассой обязано и возвращаться.
+    const code = RedeemGrantInput.shape.code.safeParse(rawCode)
     const parsed = UnredeemGrantInput.safeParse(body)
 
-    if (!parsed.success) {
+    if (!code.success || !parsed.success) {
       throw new BadRequestException({
         error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
       })
     }
 
-    return this.posGrants.unredeem(code, parsed.data.receiptId)
+    return this.posGrants.unredeem(code.data, parsed.data.receiptId)
   }
 
   private grantCode(raw: string): string {

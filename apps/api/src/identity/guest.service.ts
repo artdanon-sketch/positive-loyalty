@@ -6,7 +6,13 @@ import type {
   GuestWallet,
   WalletVoucher,
 } from '@positive/contracts'
-import { offerHowTo, offerTitle, ProgramConfig, voucherSteps } from '@positive/contracts'
+import {
+  offerHowTo,
+  offerTitle,
+  ProgramConfig,
+  tillGiftOf,
+  voucherSteps,
+} from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { maskPhone } from '../common/pii/mask-phone'
@@ -291,7 +297,7 @@ export class GuestService {
           code: true,
           nonce: true,
           expiresAt: true,
-          offer: { select: { i18n: true } },
+          offer: { select: { i18n: true, reward: true } },
           tenant: { select: { brandName: true } },
         },
         orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
@@ -321,7 +327,14 @@ export class GuestService {
       howTo: voucherSteps(
         offerHowTo(row.offer.i18n, locale),
         locale,
-        tillRedeemsCode(posLinked, row.tenantId, row.nonce, getEnv().posTillRedeemsCodes),
+        // Касса POSitive гасит подарок, только если понимает, что он даёт (баллы и штампы
+        // партнёрства — нет): иначе «покажите на кассе» было бы обещанием, которое касса не выполнит.
+        tillRedeemsCode(
+          posLinked,
+          row.tenantId,
+          row.nonce,
+          getEnv().posTillRedeemsCodes && tillGiftOf(row.offer.reward) !== null,
+        ),
       ),
     }))
   }
