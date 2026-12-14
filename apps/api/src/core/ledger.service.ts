@@ -4,6 +4,7 @@ import {
   ExpireInput,
   EarnInput,
   GrantInput,
+  ReceiptPartInput,
   RedeemInput,
   ReverseInput,
   LedgerOperationResult,
@@ -652,8 +653,61 @@ export class LedgerService {
   async adjust(input: AdjustInput, scope: TenantScope): Promise<LedgerOperationResult> {
     const parsed = parseInput(AdjustInput, input, 'adjust')
 
+    return this.writeAdjust('adjust', parsed, scope, {
+      allowNegative: false,
+      currency: parsed.currency,
+      refId: null,
+      basisAmount: null,
+    })
+  }
+
+  /**
+   * Доля чека при частичном возврате: вернуть часть потраченных баллов (+)
+   * или снять часть начисленных (−). Решение владельца 17.11.2026 —
+   * «Пересчитывать сами» вместо задачи человеку.
+   *
+   * Тип ADJUST, но с `refType = receipt`: полная отмена того же чека находит
+   * эти строки по номеру и компенсирует вместе с начислением и списанием.
+   *
+   * В МИНУС ПУСКАЕТ, как и отмена чека (решение владельца 13.11.2026, см. `reverse`):
+   * гость мог уже потратить баллы, начисленные за возвращённое блюдо, и отказ
+   * здесь оставил бы возврат без пересчёта навсегда. Минус — долг гостя,
+   * следующие покупки гасят его первыми.
+   *
+   * Визит и оборот не двигаются: визит остался (часть чека оплачена), а
+   * spentTotal полная отмена уменьшает на всю сумму чека разом.
+   */
+  async refundReceiptPart(
+    input: ReceiptPartInput,
+    scope: TenantScope,
+  ): Promise<LedgerOperationResult> {
+    const parsed = parseInput(ReceiptPartInput, input, 'refund-part')
+
+    return this.writeAdjust('refund-part', parsed, scope, {
+      allowNegative: true,
+      currency: undefined,
+      refId: parsed.refId,
+      basisAmount: parsed.basisAmount ?? null,
+    })
+  }
+
+  /**
+   * Строка ADJUST — общая для ручной правки и доли чека. Отличаются они
+   * только тем, пускают ли в минус и привязаны ли к чеку (`refId`).
+   */
+  private writeAdjust(
+    operation: string,
+    parsed: OriginInput & { membershipId: string; amount: number; idempotencyKey: string },
+    scope: TenantScope,
+    opts: {
+      allowNegative: boolean
+      currency: string | undefined
+      refId: string | null
+      basisAmount: number | null
+    },
+  ): Promise<LedgerOperationResult> {
     return this.commit({
-      operation: 'adjust',
+      operation,
       idempotencyKey: parsed.idempotencyKey,
       tenantId: scope.tenantId,
       expectation: { type: 'ADJUST', membershipId: parsed.membershipId, amount: parsed.amount },
@@ -662,7 +716,7 @@ export class LedgerService {
 
         // Проверка достаточности — ВНУТРИ транзакции, как у redeem: снаружи её
         // обгоняет параллельное списание.
-        if (membership.pointsBalance + parsed.amount < 0) {
+        if (!opts.allowNegative && membership.pointsBalance + parsed.amount < 0) {
           throw new InsufficientBalanceError(
             membership.id,
             membership.pointsBalance,
@@ -680,10 +734,10 @@ export class LedgerService {
             type: 'ADJUST',
             amount: parsed.amount,
             balanceAfter,
-            basisAmount: null,
-            currency: parsed.currency ?? membership.tenant.currency,
-            refType: null,
-            refId: null,
+            basisAmount: opts.basisAmount,
+            currency: opts.currency ?? membership.tenant.currency,
+            refType: opts.refId === null ? null : 'receipt',
+            refId: opts.refId,
             idempotencyKey: parsed.idempotencyKey,
             offerId: null,
             saleKindId: null,

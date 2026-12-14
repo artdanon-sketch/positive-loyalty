@@ -23,7 +23,9 @@ export class GuestHistoryController {
   @Get()
   @ApiOperation({
     summary: 'История начислений и списаний — свежие сверху',
-    description: 'По всем заведениям гостя; tenantId сужает до одного.',
+    description:
+      'По всем заведениям гостя; tenantId сужает до одного. detail=1 добавляет в записи ' +
+      'kind (за что — по смыслу) и note (название подарка за баллы).',
   })
   @ApiOkResponse({ description: 'Страница записей и признак «есть ещё»' })
   @ApiBadRequestResponse({ description: 'Неверные параметры страницы' })

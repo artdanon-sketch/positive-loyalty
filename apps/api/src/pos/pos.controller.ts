@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -19,10 +20,12 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import {
+  cardCodeFromPhone,
   CommitInput,
   PosGuestQuery,
   PosTagInput,
   RedeemRewardInput,
+  PosRefundInput,
   PosVoidInput,
   PreviewInput,
   RedeemGrantInput,
@@ -31,21 +34,26 @@ import {
   PosInvite,
   PosMe,
   PosRewardsQuery,
+  RedeemRewardVoidInput,
 } from '@positive/contracts'
 import type {
   CommitResult,
   PosConfig,
   PosGuest,
+  PosRefundResult,
   PosVoidResult,
   PreviewResult,
+  PosCatalog,
   PosRewards,
   RedeemGrantResult,
   RedeemRewardResult,
+  RedeemRewardVoidResult,
   SaleKind,
 } from '@positive/contracts'
 
 import { Roles } from '../common/tenant/roles.decorator'
 
+import { LOOKUP_INPUT_INVALID } from './guest-lookup-messages'
 import { PosAppService } from './pos-app.service'
 import { PosService } from './pos.service'
 
@@ -54,10 +62,11 @@ import { PosService } from './pos.service'
  *
  * Доступно кассиру, менеджеру и владельцу: за кассу встают все трое.
  * Бэк-офис при этом кассиру закрыт — права разные, и это не симметрично.
+ * `POS_LINK` — сервер кассы POSitive POS, у него чек пробит, а не введён руками.
  */
 @ApiTags('pos')
 @Controller('pos')
-@Roles('CASHIER', 'MANAGER', 'OWNER')
+@Roles('CASHIER', 'MANAGER', 'OWNER', 'POS_LINK')
 export class PosController {
   constructor(
     private readonly posService: PosService,
@@ -87,8 +96,19 @@ export class PosController {
   @ApiOperation({
     summary: 'Найти гостя на кассе',
     description:
-      'Находит гостя, у которого уже есть участие в этом заведении. Гость, впервые ' +
-      'пришедший сюда, оформляется через собственную регистрацию в гостевом приложении.',
+      'По телефону — только гостя, у которого уже есть участие в этом заведении. ' +
+      'Гость, впервые пришедший сюда, показывает карту: QR (token) или шесть цифр под ним ' +
+      '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу. ' +
+      'Код одноразовый: удачная находка его гасит и пишется в AuditLog.',
+  })
+  @ApiOkResponse({ description: 'Гость, его баллы и статус в этом заведении' })
+  @ApiBadRequestResponse({
+    description:
+      'VALIDATION_FAILED — не ровно один из token/phone/code; MANUAL_ENTRY_DISABLED; ' +
+      'RATE_LIMITED — слишком много неверных кодов карты (на заведение или на весь API)',
+  })
+  @ApiNotFoundResponse({
+    description: 'Гость не найден, QR не читается, код карты неверен, погашен или истёк',
   })
   async findGuest(@Query() query: Record<string, unknown>): Promise<PosGuest> {
     const parsed = PosGuestQuery.safeParse(query)
@@ -97,17 +117,30 @@ export class PosController {
       throw new BadRequestException({
         error: {
           code: 'VALIDATION_FAILED',
-          message: 'Укажите либо token, либо phone',
+          // Не тот ввод в поле гостя — кассиру нужны слова, а не имена полей.
+          message: parsed.error.issues.some((issue) =>
+            ['phone', 'code'].includes(String(issue.path[0])),
+          )
+            ? LOOKUP_INPUT_INVALID
+            : 'Укажите одно из: token, phone или code',
           details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
         },
       })
     }
 
-    if (parsed.data.token !== undefined) {
-      return this.posService.findGuestByQrToken(parsed.data.token)
+    const { token, phone, code } = parsed.data
+
+    if (token !== undefined) {
+      return this.posService.findGuestByQrToken(token)
     }
 
-    return this.posService.findGuestByPhone(parsed.data.phone as string)
+    // Касса POSitive шлёт код карты как «телефон» (+482173) — см. cardCodeFromPhone.
+    const cardCode = code ?? (phone === undefined ? null : cardCodeFromPhone(phone))
+    if (cardCode !== null) {
+      return this.posService.findGuestByCardCode(cardCode)
+    }
+
+    return this.posService.findGuestByPhone(phone as string)
   }
 
   @Post('guest/:membershipId/tags')
@@ -164,6 +197,41 @@ export class PosController {
     }
 
     return this.posService.rewards(parsed.data.membershipId)
+  }
+
+  @Get('rewards/catalog')
+  @ApiOperation({
+    summary: 'Витрина наград заведения без гостя',
+    description: 'Бэк-офису кассы — один раз связать награду с блюдом меню.',
+  })
+  @ApiOkResponse({ description: 'Позиции с ценой в баллах в порядке владельца' })
+  async catalog(): Promise<PosCatalog> {
+    return this.posService.catalog()
+  }
+
+  @Post('rewards/void')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Отменить выданную награду',
+    description:
+      'Возвращает гостю баллы выдачи с этим redemptionId. Повтор ничего не делает второй раз; ' +
+      'выдачи не было — found: false.',
+  })
+  @ApiOkResponse({ description: 'Баллы возвращены или выдачи не было' })
+  async voidReward(@Body() body: unknown): Promise<RedeemRewardVoidResult> {
+    const parsed = RedeemRewardVoidInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Укажите номер выдачи',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.posService.voidReward(parsed.data.redemptionId)
   }
 
   @Post('rewards/redeem')
@@ -293,6 +361,37 @@ export class PosController {
     }
 
     return this.posService.voidTransaction(transactionId, parsed.data.reason, parsed.data.comment)
+  }
+
+  @Post('transactions/:transactionId/refund')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Частичный возврат проведённого чека',
+    description:
+      'Возвращает гостю долю оплаты баллами и снимает долю начисленного за возвращённые ' +
+      'деньги. Суммы — накопленные по чеку: повтор и опоздавший возврат ничего не задваивают.',
+  })
+  @ApiOkResponse({ description: 'Возврат учтён (или уже был учтён раньше)' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED, NOT_A_RECEIPT' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND — операции нет у этого заведения' })
+  @ApiConflictResponse({ description: 'ALREADY_VOIDED — чек уже отменён целиком' })
+  async refundTransaction(
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @Body() body: unknown,
+  ): Promise<PosRefundResult> {
+    const parsed = PosRefundInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Некорректный запрос',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.posService.refundTransaction(transactionId, parsed.data)
   }
 
   @Get('invite')

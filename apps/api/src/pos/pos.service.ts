@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
@@ -14,7 +15,12 @@ import type {
   ProgramConfig,
   RedeemRewardInput,
   RedeemRewardResult,
+  RedeemRewardVoidResult,
+  PosCashier,
+  PosCatalog,
   PosRewards,
+  PosRefundInput,
+  PosRefundResult,
   PosVoidResult,
   PreviewResult,
   RedeemGrantResult,
@@ -39,6 +45,8 @@ import { BirthdayService } from '../core/birthday.service'
 import { LedgerService } from '../core/ledger.service'
 import { readGiftAttempts } from '../core/first-purchase-gifts'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
+import { AuditService } from '../core/audit.service'
+import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
@@ -46,8 +54,9 @@ import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
 import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
+import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
-import { receiptKey, rewardKey } from './receipt-keys'
+import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
 
 /**
  * Касса: найти гостя, посчитать, провести.
@@ -154,6 +163,42 @@ const loadOfferCandidates = async (
   }))
 }
 
+/**
+ * Сколько начисленного снять, когда вернули `refundedMoney` из `basis` денег чека.
+ * Целочисленно (BigInt: сатанги × баллы не влезают в 2^53), к ближайшему,
+ * не больше начисленного.
+ */
+/** Нарушение UNIQUE — Prisma или драйвер, как ловит его `StaffService`. */
+const isUniqueViolation = (error: unknown): boolean => {
+  const record = error as { code?: string; cause?: { code?: string } } | null
+  return record?.code === 'P2002' || record?.code === '23505' || record?.cause?.code === '23505'
+}
+
+/**
+ * Происхождение записи, сделанной кассиром или сервером кассы.
+ *
+ * Сервер кассы POSitive (`POS_LINK`) присылает пробитый чек — это `POS_SYNC`, а не
+ * ручной ввод. Пока все чеки POSitive писались как `STAFF_MANUAL`, обзор владельца
+ * советовал «вводится руками: 100 %» и посылал искать мошенничество, которого нет
+ * (круг 1, В4). `STAFF_MANUAL` остаётся у кассы самой лояльности (`/pos`): там
+ * сумму действительно вбивают руками.
+ */
+const cashOrigin = (actorId: string | null) => ({
+  source:
+    TenantContext.getOrThrow().role === 'POS_LINK'
+      ? ('POS_SYNC' as const)
+      : ('STAFF_MANUAL' as const),
+  actorType: 'STAFF' as const,
+  ...(actorId === null ? {} : { actorId }),
+})
+
+export const partOfEarned = (earned: number, basis: number, refundedMoney: number): number => {
+  if (earned <= 0 || basis <= 0 || refundedMoney <= 0) return 0
+  const money = BigInt(Math.min(refundedMoney, basis))
+  const share = (2n * BigInt(earned) * money + BigInt(basis)) / (2n * BigInt(basis))
+  return Math.min(earned, Number(share))
+}
+
 const tenantTimezone = async (tx: Tx, tenantId: string): Promise<string> => {
   const tenant = await tx.tenant.findFirst({ where: { id: tenantId }, select: { timezone: true } })
   return tenant?.timezone ?? 'Asia/Bangkok'
@@ -189,6 +234,8 @@ export class PosService {
     private readonly rules: MembershipRulesService,
     private readonly birthdays: BirthdayService,
     private readonly shares: ReferralSharesService,
+    private readonly cardCodes: GuestCardCodeService,
+    private readonly audit: AuditService,
   ) {}
 
   /**
@@ -275,8 +322,8 @@ export class PosService {
    *
    * Значит, оформление гостя, впервые пришедшего в это заведение, — отдельный
    * поток: гость регистрируется сам (OTP в гостевом приложении) и предъявляет
-   * свой код. Этот поток ждёт выбора SMS-провайдера и здесь не реализован.
-   * Ручной поиск по телефону работает для тех, кто уже участник.
+   * QR или шесть цифр под ним (`findGuestByCardCode`). Ручной поиск по телефону
+   * работает для тех, кто уже участник, — отказ подсказывает кассиру про код.
    */
   async findGuestByPhone(phone: string): Promise<PosGuest> {
     const { tenantId } = TenantContext.getOrThrow()
@@ -317,7 +364,10 @@ export class PosService {
       // 404 одинаково на «нет такого гостя» и «есть, но не ваш»: различие
       // превратило бы кассу в способ проверять чужую клиентскую базу.
       throw new NotFoundException({
-        error: { code: 'NOT_FOUND', message: 'Гость не найден' },
+        error: {
+          code: 'NOT_FOUND',
+          message: PHONE_NOT_FOUND,
+        },
       })
     }
 
@@ -367,16 +417,86 @@ export class PosService {
       })
     }
 
+    return (await this.enrollShownGuest(tenantId, guestId)).guest
+  }
+
+  /**
+   * Поиск гостя по шести цифрам под QR (`GuestCardCodeService`) — тот же смысл,
+   * что у QR: гость сам показал карту, значит согласен вступить. Для кассы без
+   * 2D-сканера это единственный способ оформить нового гостя (круг 1, Б2).
+   */
+  async findGuestByCardCode(code: string): Promise<PosGuest> {
+    const { tenantId, actorId, role, requestId } = TenantContext.getOrThrow()
+
+    const lookup = this.cardCodes.resolve(tenantId, code)
+
+    if (lookup.kind === 'limited') {
+      throw new BadRequestException({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Слишком много неверных кодов. Подождите десять минут или отсканируйте QR.',
+        },
+      })
+    }
+
+    if (lookup.kind === 'missing') {
+      throw new NotFoundException({
+        error: {
+          code: 'NOT_FOUND',
+          message: CARD_CODE_NOT_FOUND,
+        },
+      })
+    }
+
+    const { guest: found, created } = await this.enrollShownGuest(tenantId, lookup.guestId)
+
+    // Повторное «Найти» тем же кодом — не новая находка: в журнал не пишется. Кроме
+    // случая, когда участие оформил именно повтор (первая попытка упала): иначе
+    // находка пропала бы из журнала, а он — единственный способ увидеть перебор.
+    if (lookup.repeat && !created) {
+      return found
+    }
+
+    // Код — 20 бит; удачные находки в журнале — единственный способ увидеть перебор.
+    await this.audit.write({
+      action: 'GUEST_FOUND_BY_CARD_CODE',
+      actorType: role === 'CASHIER' || role === 'MANAGER' || role === 'OWNER' ? role : 'SYSTEM',
+      actorId,
+      tenantId,
+      entityType: 'Membership',
+      entityId: found.membershipId,
+      newValue: { guestId: found.guestId, isNew: found.isNew, via: role },
+      requestId,
+    })
+
+    return found
+  }
+
+  /** Гость показал карту (QR или код): найти, при первом визите — оформить участие. */
+  private async enrollShownGuest(
+    tenantId: string,
+    guestId: string,
+  ): Promise<{ guest: PosGuest; created: boolean }> {
     const config = await this.loadConfig(tenantId)
 
     const found = await this.prisma.forTenant(tenantId, async (tx) => {
       const guest = await tx.guest.findFirst({ where: { id: guestId } })
 
+      // Два «Найти» одним кодом одновременно (ревью круга 2, О1): оба не видят участия.
+      // Обычный create второго упал бы на уникальности (guestId, tenantId) и отдал
+      // кассе 500, а упавшая вставка ещё и отравила бы транзакцию. ON CONFLICT DO
+      // NOTHING ждёт первую транзакцию и молча ничего не делает — второй читает её участие.
+      const existing = await tx.membership.findFirst({ where: { guestId, tenantId } })
+      const created =
+        existing === null &&
+        (
+          await tx.membership.createMany({
+            data: [{ guestId, tenantId, source: 'ORGANIC' }],
+            skipDuplicates: true,
+          })
+        ).count === 1
       const membership =
-        (await tx.membership.findFirst({ where: { guestId, tenantId } })) ??
-        (await tx.membership.create({
-          data: { guestId, tenantId, source: 'ORGANIC' },
-        }))
+        existing ?? (await tx.membership.findFirstOrThrow({ where: { guestId, tenantId } }))
 
       // Гость может быть ещё не виден тенантному контуру (участие создано
       // этой же транзакцией — политика Guest смотрит на участия). Читаем
@@ -392,10 +512,10 @@ export class PosService {
       const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
       const tags = await this.tagsFor(tx, tenantId, membership.id, config)
 
-      return { guest: visibleGuest, membership, tier, tags }
+      return { guest: visibleGuest, membership, tier, tags, created }
     })
 
-    const { guest, membership, tier, tags } = found
+    const { guest, membership, tier, tags, created } = found
 
     // Приветственные баллы «при вступлении» — после транзакции: журнал пишет своей
     // транзакцией и участия, созданного в чужой незавершённой, не увидел бы.
@@ -406,20 +526,23 @@ export class PosService {
     const celebrated = await this.birthdays.grantDueAt(tenantId, guestId)
 
     return {
-      guestId: guest.id,
-      membershipId: membership.id,
-      displayName: guest.displayName,
-      isNew: membership.visitsTotal === 0,
-      mode: guest.mode,
-      points: celebrated ?? welcomed ?? membership.pointsBalance,
-      visitsTotal: membership.visitsTotal,
-      avgCheck:
-        membership.visitsTotal > 0
-          ? Math.round(membership.spentTotal / membership.visitsTotal)
-          : null,
-      isControlGroup: membership.isControlGroup,
-      tier: tierBadge(tier),
-      tags,
+      created,
+      guest: {
+        guestId: guest.id,
+        membershipId: membership.id,
+        displayName: guest.displayName,
+        isNew: membership.visitsTotal === 0,
+        mode: guest.mode,
+        points: celebrated ?? welcomed ?? membership.pointsBalance,
+        visitsTotal: membership.visitsTotal,
+        avgCheck:
+          membership.visitsTotal > 0
+            ? Math.round(membership.spentTotal / membership.visitsTotal)
+            : null,
+        isControlGroup: membership.isControlGroup,
+        tier: tierBadge(tier),
+        tags,
+      },
     }
   }
 
@@ -436,7 +559,7 @@ export class PosService {
     locationId?: string | undefined
     withoutDiscount?: boolean | undefined
   }): Promise<PreviewResult> {
-    const { tenantId, actorId } = TenantContext.getOrThrow()
+    const { tenantId, actorId, role } = TenantContext.getOrThrow()
     const config = await this.loadConfig(tenantId)
 
     if (config.cashierRules.requireReceiptNumber && input.receiptNumber === undefined) {
@@ -448,8 +571,10 @@ export class PosService {
       })
     }
 
+    // Потолок — против суммы, вбитой кассиром руками. Сервер кассы присылает итог
+    // пробитого чека, и банкет выше потолка иначе остался бы без баллов.
     const cap = config.cashierRules.maxManualAmount
-    if (cap !== null && input.amount > cap) {
+    if (cap !== null && role !== 'POS_LINK' && input.amount > cap) {
       throw new BadRequestException({
         error: {
           code: 'AMOUNT_ABOVE_CAP',
@@ -591,14 +716,17 @@ export class PosService {
     receiptId: string
     paidBy?: string | undefined
     saleKindId?: string | undefined
+    cashier?: PosCashier | undefined
   }): Promise<CommitResult> {
-    const { tenantId, actorId } = TenantContext.getOrThrow()
+    const { tenantId } = TenantContext.getOrThrow()
 
     const alreadyCommitted = await this.findCommittedReceipt(tenantId, input.receiptId)
 
     if (alreadyCommitted !== null) {
       return alreadyCommitted
     }
+
+    const actorId = await this.actorOf(tenantId, input.cashier)
 
     const preview = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.transactionPreview.findFirst({ where: { id: input.previewId, tenantId } }),
@@ -660,9 +788,7 @@ export class PosService {
 
     const scope = { tenantId }
     const origin = {
-      source: 'STAFF_MANUAL' as const,
-      actorType: 'STAFF' as const,
-      ...(actorId === null ? {} : { actorId }),
+      ...cashOrigin(actorId),
       ...(preview.locationId === null ? {} : { locationId: preview.locationId }),
     }
 
@@ -801,36 +927,9 @@ export class PosService {
   ): Promise<PosVoidResult> {
     const { tenantId, role, actorId, requestId } = TenantContext.getOrThrow()
 
-    const anchor = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.ledgerEntry.findFirst({ where: { id: transactionId, tenantId } }),
-    )
-
-    if (anchor === null) {
-      throw new NotFoundException({
-        error: { code: 'NOT_FOUND', message: 'Операция не найдена' },
-      })
-    }
-
-    if (anchor.refType !== 'receipt' || anchor.refId === null) {
-      throw new BadRequestException({
-        error: {
-          code: 'NOT_A_RECEIPT',
-          message: 'Отменять можно только операции, проведённые чеком',
-        },
-      })
-    }
-
-    const legs = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.ledgerEntry.findMany({
-        where: {
-          tenantId,
-          membershipId: anchor.membershipId,
-          refType: 'receipt',
-          refId: anchor.refId,
-          type: { in: ['EARN', 'REDEEM'] },
-        },
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      }),
+    const { anchor, entries } = await this.loadReceipt(tenantId, transactionId, 'Отменять')
+    const legs = entries.filter((entry) =>
+      (RECEIPT_LEG_TYPES as readonly string[]).includes(entry.type),
     )
 
     if (legs.length === 0) {
@@ -902,11 +1001,7 @@ export class PosService {
     }
 
     const scope = { tenantId }
-    const origin = {
-      source: 'STAFF_MANUAL' as const,
-      actorType: 'STAFF' as const,
-      ...(actorId === null ? {} : { actorId }),
-    }
+    const origin = cashOrigin(actorId)
 
     await this.voidCheckGrants(tenantId, anchor.refId)
 
@@ -966,15 +1061,163 @@ export class PosService {
 
     // Баланс читаем после всех компенсаций: порядок записей чека не обязан
     // совпадать с порядком компенсаций, «последняя строка цикла» — не истина.
-    const balanceNow = await this.prisma.forTenant(tenantId, async (tx) => {
+    const balanceNow = await this.readBalance(tenantId, anchor.membershipId)
+
+    return { transactionId, reversals, newBalance: balanceNow, replayed }
+  }
+
+  /**
+   * Частичный возврат чека: доля баллов — назад гостю, доля начисленного — снять.
+   *
+   * Решение владельца 17.11.2026 на «что делать с баллами при частичном
+   * возврате»: «Пересчитывать сами». До этого касса оставляла задачу человеку
+   * («поправить баллы на ฿…») и начисленное не трогала вовсе.
+   *
+   * РАСЧЁТ. Вход — НАКОПЛЕННЫЕ по чеку суммы возврата (деньгами и баллами).
+   *   • вернуть баллами — ровно `refundedPoints`, но не больше списанного чеком:
+   *     сколько оплаты баллами отдали гостю, столько баллов и вернулось;
+   *   • снять — начисление × refundedMoney / база начисления (деньги чека),
+   *     к ближайшему, не больше начисленного. Начисляли с денег (5% с денежной
+   *     части) — с возвращённых денег и снимаем.
+   * В журнал пишется только разница с уже записанным: опоздавший из очереди
+   * старый возврат ничего не делает, повтор — тоже.
+   *
+   * КЛЮЧ — от цели, а не от номера возврата: `…:p<всего вернуть>` и
+   * `…:e<всего снять>`. Два одновременных досыла одного возврата (сразу и из
+   * очереди) считают одну цель и упираются в один ключ — вторая строка не
+   * появится. Номер возврата уходит в лог.
+   *
+   * ЧТО НЕ ТРОГАЕМ: визит (часть чека оплачена), подарок за первую покупку,
+   * проценты пригласившим и промокоды за чек — всё это забирает только
+   * полная отмена. Без окна и без комментария: возврат приходит от сервера
+   * кассы, где его уже провёл человек со своими правами.
+   */
+  async refundTransaction(transactionId: string, input: PosRefundInput): Promise<PosRefundResult> {
+    const { tenantId, actorId, requestId } = TenantContext.getOrThrow()
+    const { anchor, entries } = await this.loadReceipt(tenantId, transactionId, 'Возвращать')
+    const receiptId = anchor.refId
+
+    const earn = entries.find((entry) => entry.type === 'EARN')
+    const redeem = entries.find((entry) => entry.type === 'REDEEM')
+    const reversed = new Set(entries.map((entry) => entry.reversalOfId))
+
+    if ((earn && reversed.has(earn.id)) || (redeem && reversed.has(redeem.id))) {
+      // Чек уже отменён целиком: вернулось всё, долей больше нет.
+      throw new ConflictException({
+        error: { code: 'ALREADY_VOIDED', message: 'Чек уже отменён целиком' },
+      })
+    }
+
+    // Доли — ADJUST по чеку: «+» вернули баллы, «−» сняли начисленное.
+    const parts = entries.filter((entry) => entry.type === 'ADJUST' && !reversed.has(entry.id))
+    const returnedBefore = parts.reduce((sum, e) => sum + Math.max(0, e.amount), 0)
+    const takenBefore = parts.reduce((sum, e) => sum + Math.max(0, -e.amount), 0)
+
+    const targetReturn = Math.min(-(redeem?.amount ?? 0), input.refundedPoints)
+    const targetTake = partOfEarned(earn?.amount ?? 0, earn?.basisAmount ?? 0, input.refundedMoney)
+    const toReturn = Math.max(0, targetReturn - returnedBefore)
+    const toTake = Math.max(0, targetTake - takenBefore)
+    // Ключ привязан к первой записи чека: номер чека длиной до 64 не влез бы в 128.
+    const keyBase = `pos:${tenantId}:part:${(earn ?? redeem ?? anchor).id}`
+    // Сначала вернуть, потом снять: так баланс реже проходит через минус.
+    const steps = [
+      { amount: toReturn, key: `${keyBase}:p${targetReturn}` },
+      {
+        amount: -toTake,
+        key: `${keyBase}:e${targetTake}`,
+        basisAmount: Math.min(input.refundedMoney, earn?.basisAmount ?? 0),
+      },
+    ].filter((step) => step.amount !== 0)
+
+    let newBalance: number | null = null
+    for (const step of steps) {
+      const result = await this.ledger.refundReceiptPart(
+        {
+          membershipId: anchor.membershipId,
+          amount: step.amount,
+          idempotencyKey: step.key,
+          refId: receiptId,
+          ...(step.basisAmount === undefined ? {} : { basisAmount: step.basisAmount }),
+          ...cashOrigin(actorId),
+        },
+        { tenantId },
+      )
+      newBalance = result.entry.balanceAfter
+    }
+
+    if (steps.length > 0) {
+      this.logger.log(
+        `Частичный возврат ${input.refundId} по чеку ${receiptId}: вернуть ${toReturn}, снять ${toTake}, requestId ${requestId}`,
+      )
+    }
+
+    return {
+      transactionId,
+      refundId: input.refundId,
+      pointsReturned: toReturn,
+      pointsTakenBack: toTake,
+      totalReturned: Math.max(returnedBefore, targetReturn),
+      totalTakenBack: Math.max(takenBefore, targetTake),
+      // Записали — баланс в последней строке; повтор — читаем.
+      newBalance: newBalance ?? (await this.readBalance(tenantId, anchor.membershipId)),
+      replayed: steps.length === 0,
+    }
+  }
+
+  /**
+   * Чек по любой его записи: сама запись и все записи чека этого гостя.
+   * `verb` — в текст отказа: «Отменять / Возвращать можно только…».
+   * Одна транзакция `forTenant` вместо двух подряд.
+   */
+  private async loadReceipt(tenantId: string, transactionId: string, verb: string) {
+    const found = await this.prisma.forTenant(tenantId, async (tx) => {
+      const anchor = await tx.ledgerEntry.findFirst({ where: { id: transactionId, tenantId } })
+      if (anchor === null || anchor.refType !== 'receipt' || anchor.refId === null) {
+        return { anchor, entries: [] }
+      }
+      const entries = await tx.ledgerEntry.findMany({
+        where: {
+          tenantId,
+          membershipId: anchor.membershipId,
+          refType: 'receipt',
+          refId: anchor.refId,
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+      return { anchor, entries }
+    })
+
+    const { anchor, entries } = found
+    if (anchor === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Операция не найдена' },
+      })
+    }
+    if (anchor.refType !== 'receipt' || anchor.refId === null) {
+      throw new BadRequestException({
+        error: {
+          code: 'NOT_A_RECEIPT',
+          message: `${verb} можно только операции, проведённые чеком`,
+        },
+      })
+    }
+    if (!entries.some((entry) => entry.type === 'EARN' || entry.type === 'REDEEM')) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Операция не найдена' },
+      })
+    }
+    return { anchor: { ...anchor, refId: anchor.refId }, entries }
+  }
+
+  /** Баланс участия сейчас — после записей, порядок которых не обязан совпадать с циклом. */
+  private async readBalance(tenantId: string, membershipId: string): Promise<number> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
       const membership = await tx.membership.findFirst({
-        where: { id: anchor.membershipId, tenantId },
+        where: { id: membershipId, tenantId },
         select: { pointsBalance: true },
       })
       return membership?.pointsBalance ?? 0
     })
-
-    return { transactionId, reversals, newBalance: balanceNow, replayed }
   }
 
   /**
@@ -1125,7 +1368,8 @@ export class PosService {
   }
 
   async redeemReward(input: RedeemRewardInput): Promise<RedeemRewardResult> {
-    const { tenantId, actorId } = TenantContext.getOrThrow()
+    const { tenantId } = TenantContext.getOrThrow()
+    const actorId = await this.actorOf(tenantId, input.cashier)
 
     const item = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.catalogItem.findFirst({
@@ -1150,9 +1394,7 @@ export class PosService {
           idempotencyKey: rewardKey(tenantId, input.redemptionId),
           refType: 'catalog_item',
           refId: input.itemId,
-          source: 'STAFF_MANUAL',
-          actorType: 'STAFF',
-          actorId: actorId ?? undefined,
+          ...cashOrigin(actorId),
         },
         { tenantId },
       )
@@ -1170,6 +1412,136 @@ export class PosService {
       }
 
       throw error
+    }
+  }
+
+  /**
+   * Кто сделал запись: сотрудник из токена или кассир POSitive POS из тела.
+   *
+   * Сервер кассы (`POS_LINK`) входит без сотрудника, поэтому человека называет
+   * тело — и лояльность заводит ему сотрудника без входа (`Staff.posStaffRef`).
+   * Имя догоняет: кассира переименовали в кассе — отчёт покажет новое имя.
+   *
+   * От входа по PIN тело не слушаем: там человек уже в токене, а чужое имя в
+   * теле начисляло бы доплату за гостя кому угодно.
+   */
+  private async actorOf(tenantId: string, cashier: PosCashier | undefined): Promise<string | null> {
+    const { actorId, role } = TenantContext.getOrThrow()
+
+    if (role !== 'POS_LINK' || cashier === undefined) {
+      return actorId
+    }
+
+    const where = { tenantId_posStaffRef: { tenantId, posStaffRef: cashier.ref } }
+    const upsert = () =>
+      this.prisma.forTenant(tenantId, async (tx) =>
+        tx.staff.upsert({
+          where,
+          create: {
+            tenantId,
+            role: 'CASHIER',
+            displayName: cashier.name,
+            posStaffRef: cashier.ref,
+          },
+          update: { displayName: cashier.name },
+          select: { id: true },
+        }),
+      )
+
+    try {
+      return (await upsert()).id
+    } catch (error) {
+      // Два первых чека одного кассира разом: второй упирается в уникальность —
+      // строка уже есть, повтор её обновит.
+      if (isUniqueViolation(error)) {
+        return (await upsert()).id
+      }
+
+      throw error
+    }
+  }
+
+  /** Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. */
+  async catalog(): Promise<PosCatalog> {
+    const { tenantId } = TenantContext.getOrThrow()
+
+    const items = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.catalogItem.findMany({
+        where: { tenantId, isActive: true, pointsPrice: { not: null } },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        select: { id: true, name: true, pointsPrice: true, imageUrl: true },
+      }),
+    )
+
+    return {
+      items: items.flatMap((item) =>
+        item.pointsPrice === null ? [] : [{ ...item, pointsPrice: item.pointsPrice }],
+      ),
+    }
+  }
+
+  /**
+   * Отменить выдачу награды: баллы назад гостю.
+   *
+   * Касса зовёт, когда чек с подарком не записался или его вернули целиком.
+   * Ключ компенсации выводится из ключа выдачи — повтор попадает в него же.
+   * Выдачи не было — `found: false`: касса могла не дождаться ответа на запрос,
+   * который до нас так и не дошёл, и отменять тогда нечего.
+   */
+  async voidReward(redemptionId: string): Promise<RedeemRewardVoidResult> {
+    const { tenantId, actorId } = TenantContext.getOrThrow()
+    const key = rewardKey(tenantId, redemptionId)
+
+    const entry = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.ledgerEntry.findFirst({
+        where: { tenantId, idempotencyKey: key },
+        select: { id: true, membershipId: true },
+      }),
+    )
+
+    if (entry === null) {
+      return { found: false, pointsReturned: 0, balanceAfter: null, replayed: false }
+    }
+
+    let replayed: boolean
+    let amount: number
+
+    try {
+      const result = await this.ledger.reverse(
+        {
+          entryId: entry.id,
+          idempotencyKey: `pos:void:${key}`,
+          reason: 'RECEIPT_VOIDED',
+          ...cashOrigin(actorId),
+        },
+        { tenantId },
+      )
+      replayed = result.replayed
+      amount = result.entry.amount
+    } catch (error) {
+      if (!(error instanceof AlreadyReversedError)) {
+        throw error
+      }
+
+      // Компенсировали другим путём (из бэк-офиса) — для кассы исход тот же.
+      const existing = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.ledgerEntry.findFirst({
+          where: { tenantId, reversalOfId: entry.id },
+          select: { amount: true },
+        }),
+      )
+      if (existing === null) {
+        throw error
+      }
+      replayed = true
+      amount = existing.amount
+    }
+
+    return {
+      found: true,
+      pointsReturned: Math.abs(amount),
+      balanceAfter: await this.readBalance(tenantId, entry.membershipId),
+      replayed,
     }
   }
 

@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
 import { giftValueText } from '../gift-value'
 import { useClaimPromo, usePromos } from '../hooks'
 
@@ -22,6 +22,8 @@ import { useClaimPromo, usePromos } from '../hooks'
  */
 export function PromoList(): ReactElement | null {
   const t = useT()
+  const format = useFormat()
+  const locale = useLocale()
   const promos = usePromos()
   const claim = useClaimPromo()
 
@@ -45,17 +47,14 @@ export function PromoList(): ReactElement | null {
               <div className="promo__main">
                 <span className="promo__name">{item.title}</span>
                 {/* Что именно получит гость: по названию это не всегда понятно. */}
-                <span className="promo__value">{giftValueText(item.value, t)}</span>
+                <span className="promo__value">{giftValueText(item.value, t, locale)}</span>
                 <span className="promo__venue">{item.venue}</span>
                 <span className="promo__validity">
                   {t('promo.validityLead')} {item.validityDays}
                 </span>
                 {item.endsAt === null ? null : (
                   <span className="promo__validity">
-                    {t('promo.endsAt').replace(
-                      '{date}',
-                      new Date(item.endsAt).toLocaleDateString(),
-                    )}
+                    {t('promo.endsAt').replace('{date}', format.date(item.endsAt))}
                   </span>
                 )}
                 {item.left === null || item.claimed ? null : (

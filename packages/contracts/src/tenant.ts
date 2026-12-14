@@ -1,10 +1,12 @@
 import { z } from 'zod'
 
 import { BirthdayConfig } from './birthday.js'
+import { DirectoryConfig } from './directory-config.js'
 import { NO_REFERRAL_LEVELS, ReferralLevels } from './referral.js'
 import { ReviewConfig } from './review-config.js'
 import { SuspiciousConfig } from './security-config.js'
 import { TenantProfileExtra } from './tenant-profile.js'
+import { WelcomeTrigger } from './welcome-offer.js'
 
 /**
  * Конфигурация программы лояльности заведения.
@@ -101,7 +103,7 @@ export const WelcomeBonus = z
   .object({
     enabled: z.boolean().default(false),
     amount: z.number().int().nonnegative().default(0),
-    trigger: z.enum(['ON_JOIN', 'ON_FIRST_PURCHASE']).default('ON_FIRST_PURCHASE'),
+    trigger: WelcomeTrigger.default('ON_FIRST_PURCHASE'),
   })
   .strict()
 
@@ -182,6 +184,8 @@ export const ProgramConfig = z
     cashierRules: CashierRules.default(CashierRules.parse({})),
     staffReward: StaffRewardConfig.default(StaffRewardConfig.parse({})),
     ordering: OrderingConfig.default(OrderingConfig.parse({})),
+    /** Показ в списке «Заведения» приложения гостя (directory-config.ts). */
+    directory: DirectoryConfig.default(DirectoryConfig.parse({})),
     /**
      * Раздел «О заведении» (tenant-profile.ts). Экран профиля кладёт его в те же
      * настройки ключом `profile`, поэтому схема обязана этот ключ знать.

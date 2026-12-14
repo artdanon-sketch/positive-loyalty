@@ -8,6 +8,7 @@ import {
 import { parseProgramConfig } from '@positive/contracts'
 import type {
   BirthdaySettings,
+  DirectorySettings,
   ProgramConfig,
   ProgramSettings,
   ReferralSettings,
@@ -108,6 +109,10 @@ const pickReferral = (config: ProgramConfig): ReferralSettings => ({
 
 const pickReviews = (config: ProgramConfig): ReviewSettings => ({
   autoReplies: config.reviews.autoReplies,
+})
+
+const pickDirectory = (config: ProgramConfig): DirectorySettings => ({
+  listed: config.directory.listed,
 })
 
 const pickSuspicious = (config: ProgramConfig): SuspiciousSettings => ({
@@ -550,6 +555,70 @@ export class ProgramSettingsService {
       })
 
       return { before: pickReviews(current), after: pickReviews(checked) }
+    })
+
+    await this.audit.write({
+      action: 'PROGRAM_CONFIG_CHANGED',
+      actorType: (role ?? 'OWNER') as AuditActorType,
+      actorId,
+      tenantId,
+      entityType: 'Tenant',
+      entityId: tenantId,
+      oldValue: before,
+      newValue: after,
+    })
+
+    return after
+  }
+
+  /** Показ в списке «Заведения» приложения гостя. docs/02, раздел 5.6.9. */
+  async getDirectory(): Promise<DirectorySettings> {
+    const { tenantId } = TenantContext.getOrThrow()
+
+    const tenant = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.tenant.findFirst({ where: { id: tenantId }, select: { settings: true } }),
+    )
+
+    if (tenant === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Заведение не найдено' },
+      })
+    }
+
+    return pickDirectory(this.parse(tenantId, tenant.settings))
+  }
+
+  /**
+   * Включить или выключить показ — тем же подмешиванием. Выключение не трогает
+   * гостей, уже вступивших из списка: они остаются гостями, заведение лишь пропадает
+   * из списка и перестаёт принимать новых без ссылки.
+   */
+  async updateDirectory(input: DirectorySettings): Promise<DirectorySettings> {
+    const { tenantId, actorId, role } = TenantContext.getOrThrow()
+
+    const { before, after } = await this.prisma.forTenant(tenantId, async (tx) => {
+      const tenant = await tx.tenant.findFirst({
+        where: { id: tenantId },
+        select: { settings: true },
+      })
+
+      if (tenant === null) {
+        throw new NotFoundException({
+          error: { code: 'NOT_FOUND', message: 'Заведение не найдено' },
+        })
+      }
+
+      const raw = isRecord(tenant.settings) ? tenant.settings : {}
+      const current = this.parse(tenantId, raw)
+      const merged: Record<string, unknown> = { ...raw, directory: input }
+      const checked = this.parse(tenantId, merged)
+
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: { settings: merged as Prisma.InputJsonValue },
+      })
+
+      return { before: pickDirectory(current), after: pickDirectory(checked) }
     })
 
     await this.audit.write({

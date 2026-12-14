@@ -69,9 +69,10 @@ const TRIGGER: Readonly<Record<WelcomeMoment, ProgramConfig['welcomeBonus']['tri
 /**
  * Базовый ключ приветственных баллов. Действующий подарок — один на участие;
  * после отмены первой покупки следующая выдаётся ключом с номером
- * (first-purchase-gifts.ts).
+ * (first-purchase-gifts.ts). Префикс общий: по нему история гостя узнаёт приветственные.
  */
-export const welcomeKey = (membershipId: string): string => `welcome:${membershipId}`
+export const WELCOME_KEY_PREFIX = 'welcome:'
+export const welcomeKey = (membershipId: string): string => `${WELCOME_KEY_PREFIX}${membershipId}`
 
 @Injectable()
 export class MembershipRulesService {

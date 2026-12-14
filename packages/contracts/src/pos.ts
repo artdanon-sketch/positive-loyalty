@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
+import { GUEST_PHONE_E164, GuestCardCode, normalizeGuestPhone } from './guest.js'
 import { ReversalReason } from './ledger.js'
+import { PosCashier } from './pos-cashier.js'
 import { AppliedOffer, IssuedGrant, SkippedOffer } from './offer-rules.js'
 import { TierBadge } from './tier.js'
 
@@ -78,18 +80,33 @@ export const PosConfig = z
 
 export type PosConfig = z.infer<typeof PosConfig>
 
+/**
+ * Касса POSitive отправляет всё, набранное без точки, как телефон: код «482 173»
+ * приходит сюда как `phone=+482173`. Телефонов из шести цифр не бывает (E.164 —
+ * от восьми), поэтому такой «телефон» однозначно читается как код карты.
+ */
+export const cardCodeFromPhone = (phone: string): string | null =>
+  phone.startsWith('+') && GuestCardCode.safeParse(phone.slice(1)).success ? phone.slice(1) : null
+
 export const PosGuestQuery = z
   .object({
     token: z.string().min(8).max(512).optional(),
+    // Тот же разбор номера, что у входа гостя: «+66 0812…» — это +66812….
     phone: z
       .string()
-      .regex(/^\+[1-9]\d{7,14}$/, 'Телефон в формате E.164, например +66812345678')
+      .transform(normalizeGuestPhone)
+      .refine(
+        (value) => GUEST_PHONE_E164.test(value) || cardCodeFromPhone(value) !== null,
+        'Телефон в формате E.164, например +66812345678, или код карты',
+      )
       .optional(),
+    code: GuestCardCode.optional(),
   })
   .strict()
   .refine(
-    (value) => (value.token === undefined) !== (value.phone === undefined),
-    'Нужен ровно один параметр: token или phone',
+    (value) =>
+      [value.token, value.phone, value.code].filter((part) => part !== undefined).length === 1,
+    'Нужен ровно один параметр: token, phone или code',
   )
 
 export type PosGuestQuery = z.infer<typeof PosGuestQuery>
@@ -207,6 +224,8 @@ export const CommitInput = z
      * Необязателен: список видов ведут не все заведения.
      */
     saleKindId: z.uuid().optional(),
+    /** Кто пробил чек — только от сервера кассы (`POS_LINK`), см. `PosCashier`. */
+    cashier: PosCashier.optional(),
   })
   .strict()
 
@@ -316,6 +335,51 @@ export const PosVoidResult = z
   .strict()
 
 export type PosVoidResult = z.infer<typeof PosVoidResult>
+
+/**
+ * Частичный возврат чека. `POST /v1/pos/transactions/:transactionId/refund`.
+ *
+ * Суммы — НАКОПЛЕННЫЕ по чеку, а не доля этого возврата: касса досылает
+ * возвраты из очереди, и они могут прийти не по порядку или дважды. Сервис
+ * дописывает в журнал только разницу между тем, что должно быть снято
+ * и возвращено при таких суммах, и тем, что уже снято и возвращено. Опоздавший
+ * старый возврат тогда ничего не делает, а не задваивает.
+ */
+export const PosRefundInput = z
+  .object({
+    /** Номер возврата на кассе. Ключ идемпотентности этого вызова. */
+    refundId: z.string().trim().min(1).max(64),
+    /** Сколько денег чека (не баллами) возвращено гостю всего, минорные. */
+    refundedMoney: z.number().int().nonnegative().max(2_147_483_647),
+    /** Сколько оплаты баллами чека возвращено всего — баллы, те же минорные. */
+    refundedPoints: z.number().int().nonnegative().max(2_147_483_647),
+  })
+  .strict()
+  .refine((value) => value.refundedMoney + value.refundedPoints > 0, {
+    error: 'возврат на ноль ничего не меняет',
+    path: ['refundedMoney'],
+  })
+
+export type PosRefundInput = z.infer<typeof PosRefundInput>
+
+export const PosRefundResult = z
+  .object({
+    transactionId: z.uuid(),
+    refundId: z.string(),
+    /** Баллы, возвращённые гостю ЭТИМ вызовом (доля оплаты баллами). */
+    pointsReturned: z.number().int().nonnegative(),
+    /** Баллы, снятые ЭТИМ вызовом (доля начисленного за возвращённые деньги). */
+    pointsTakenBack: z.number().int().nonnegative(),
+    /** Всего по чеку после вызова. */
+    totalReturned: z.number().int().nonnegative(),
+    totalTakenBack: z.number().int().nonnegative(),
+    newBalance: z.number().int(),
+    /** true — этот возврат уже проводили: повтор вернул прежний итог. */
+    replayed: z.boolean(),
+  })
+  .strict()
+
+export type PosRefundResult = z.infer<typeof PosRefundResult>
 
 /**
  * Приложение кассира: вкладки сверх «Счёта». docs/02, раздел 3.9.

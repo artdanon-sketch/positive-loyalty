@@ -23,7 +23,7 @@ import {
 import {
   AdminGuestCardQuery,
   AdminGuestsQuery,
-  AdminListQuery,
+  AdminLedgerQuery,
   DashboardQuery,
   GuestExportInput,
 } from '@positive/contracts'
@@ -127,7 +127,12 @@ export class AdminController {
 
   @Get('ledger')
   @ApiOperation({ summary: 'Операции заведения' })
-  @ApiOkResponse({ description: 'Страница журнала своего заведения' })
+  @ApiOkResponse({
+    description:
+      'Страница журнала своего заведения; type — фильтр по типу; detail=1 — смысл записи, ' +
+      'гость, номер чека кассы и название подарка за баллы',
+  })
+  @ApiBadRequestResponse({ description: 'Некорректные limit/offset/type/detail' })
   async listLedger(@Query() query: Record<string, unknown>): Promise<AdminLedgerList> {
     // Разбор через контракт, а не через @Query('limit'): так границы (1..100)
     // живут в одном месте с типом и не разъедутся с фронтом.
@@ -135,7 +140,7 @@ export class AdminController {
     // safeParse, а не parse: непойманный ZodError уходит в обработчик как
     // неизвестная ошибка и превращается в 500. Кривой query — это 400,
     // и путать одно с другим нельзя: 500 поднимает алерты и прячет настоящие сбои.
-    const parsed = AdminListQuery.safeParse(query)
+    const parsed = AdminLedgerQuery.safeParse(query)
 
     if (!parsed.success) {
       throw new BadRequestException({
@@ -148,7 +153,7 @@ export class AdminController {
       })
     }
 
-    return this.adminService.listLedger(parsed.data.limit, parsed.data.offset)
+    return this.adminService.listLedger(parsed.data)
   }
 
   @Get('guests')

@@ -313,6 +313,25 @@ export const AdjustInput = z
 
 export type AdjustInput = z.infer<typeof AdjustInput>
 
+/** Вход LedgerService.refundReceiptPart — те же поля, что у правки, плюс чек. */
+export const ReceiptPartInput = AdjustInput.omit({ currency: true }).extend({
+  /** Номер чека — тот же refId, что у его начисления и списания. */
+  refId: z.string().trim().min(1).max(64),
+  /** Сколько денег чека вернули этим возвратом (для выписки), минорные. */
+  basisAmount: MinorUnits.optional(),
+})
+
+export type ReceiptPartInput = z.infer<typeof ReceiptPartInput>
+
+/**
+ * Вход LedgerService.refundReceiptPart — доля чека при частичном возврате.
+ *
+ * Запись типа ADJUST, но привязанная к чеку (refType = receipt): по `refId`
+ * её находит полная отмена того же чека и компенсирует вместе с ногами чека.
+ * Знак — у вызывающего: плюс возвращает гостю потраченные баллы, минус снимает
+ * начисленные. Сумму считает касса-сервис (`PosService.refundTransaction`) из
+ * ног чека, а не берёт снаружи как есть.
+ */
 /**
  * Вход LedgerService.reverse — компенсация ранее проведённой операции.
  *

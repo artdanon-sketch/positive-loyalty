@@ -98,10 +98,13 @@ export type AuditAction =
   /** Включён, выключен или изменён автоматический сценарий рассылки. */
   | 'AUTOMATION_CHANGED'
   | 'TENANT_PROFILE_CHANGED'
+  | 'INTEGRATION_CONNECTED'
   | 'INTEGRATION_SECRET_REVEALED'
   | 'INTEGRATION_SECRET_ROTATED'
   | 'CATALOG_ITEM_CHANGED'
   | 'VENUE_BOT_CHANGED'
+  /** Касса нашла гостя по шести цифрам с карты — перебор кодов должен быть виден. */
+  | 'GUEST_FOUND_BY_CARD_CODE'
 
 export interface AuditEntry {
   readonly action: AuditAction

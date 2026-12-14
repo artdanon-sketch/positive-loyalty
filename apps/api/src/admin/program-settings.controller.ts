@@ -9,6 +9,7 @@ import {
 } from '@nestjs/swagger'
 import {
   BirthdaySettings,
+  DirectorySettings,
   ProgramSettings,
   ReferralSettings,
   StaffRewardSettings,
@@ -112,6 +113,41 @@ export class ProgramSettingsController {
     }
 
     return this.settings.updateTiers(parsed.data)
+  }
+
+  @Get('directory')
+  @ApiOperation({
+    summary: 'Показ в списке «Заведения» приложения гостя',
+    description: 'По умолчанию выключен: без согласия в общий список не попадаем. docs/02, 5.6.9.',
+  })
+  @ApiOkResponse({ description: 'Включён ли показ' })
+  @ApiForbiddenResponse({ description: 'Не владелец' })
+  async getDirectory(): Promise<DirectorySettings> {
+    return this.settings.getDirectory()
+  }
+
+  @Put('directory')
+  @ApiOperation({
+    summary: 'Включить или выключить показ в списке заведений',
+    description: 'Остальные настройки не трогает. Вступившие из списка гости остаются гостями.',
+  })
+  @ApiOkResponse({ description: 'Сохранено' })
+  @ApiBadRequestResponse({ description: 'Нет поля listed или лишние поля' })
+  @ApiForbiddenResponse({ description: 'Не владелец' })
+  async updateDirectory(@Body() body: unknown): Promise<DirectorySettings> {
+    const parsed = DirectorySettings.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Некорректная настройка показа',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.settings.updateDirectory(parsed.data)
   }
 
   @Get('staff-reward')
