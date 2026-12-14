@@ -16,16 +16,32 @@ import { useSession } from '../../../shared/session/session-context'
  * выданный при открытии карты, он протух бы к моменту, когда гость до него
  * дошёл.
  *
- * У ЗАВЕДЕНИЯ БЕЗ СВОЕГО БОТА КНОПКИ НЕТ. Сервер отвечает «нет бота», и мы
- * молча убираем блок: предлагать подключиться к тому, чего нет, — обман.
+ * У ЗАВЕДЕНИЯ БЕЗ СВОЕГО БОТА — «ПОКА НЕДОСТУПНО». Раньше кнопка молча исчезала
+ * после нажатия и выглядела поломкой; владелец 15.12.2026: «просто добавь запись
+ * пока не доступно». Кошелёк (`venueBot`, `?detail=1`) говорит об этом заранее —
+ * кнопка сразу неактивна. От API старше карты поля нет: узнаём по ответу «нет бота».
+ * Общий бот POSitive гостю пишет как прежде — это только бот самого заведения.
  */
-export function VenueBotInviteButton({ tenantId }: { tenantId: string }): ReactElement | null {
+export function VenueBotInviteButton({
+  tenantId,
+  available,
+}: {
+  tenantId: string
+  /** `venueBot` из кошелька; undefined — API старше карты, узнаём по нажатию. */
+  available?: boolean | undefined
+}): ReactElement {
   const t = useT()
   const { authPost } = useSession()
-  const [state, setState] = useState<'idle' | 'loading' | 'hidden'>('idle')
+  const [state, setState] = useState<'idle' | 'loading' | 'unavailable'>(
+    available === false ? 'unavailable' : 'idle',
+  )
 
-  if (state === 'hidden') {
-    return null
+  if (state === 'unavailable') {
+    return (
+      <button className="row-button" disabled type="button">
+        {t('venueBot.connect')} · {t('venueBot.unavailable')}
+      </button>
+    )
   }
 
   const open = (): void => {
@@ -43,8 +59,8 @@ export function VenueBotInviteButton({ tenantId }: { tenantId: string }): ReactE
         // приложение, а всплывающее окно браузер на телефоне может и закрыть.
         window.location.href = invite.url
       } catch {
-        // Своего бота у заведения нет — блок просто исчезает.
-        setState('hidden')
+        // Своего бота у заведения нет — кнопка остаётся, «Пока недоступно».
+        setState('unavailable')
       }
     }
 

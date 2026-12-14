@@ -1,11 +1,17 @@
 import type { ReactElement } from 'react'
-import type { DirectoryVenue, WalletVoucher } from '@positive/contracts'
+import { useQuery } from '@tanstack/react-query'
+import type { DirectoryVenue, GuestWallet, WalletVoucher } from '@positive/contracts'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { CardError } from '../card/components/card-error'
 import { OrderLink } from '../card/components/order-link'
-import { rememberSelectedVenue, useJoinFromList, useVenueDirectory, useWallet } from '../card/hooks'
+import {
+  rememberSelectedVenue,
+  useJoinFromList,
+  useVenueDirectory,
+  WALLET_QUERY_KEY,
+} from '../card/hooks'
 import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 
 /**
@@ -22,9 +28,11 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 export function Page(): ReactElement {
   const t = useT()
   const directory = useVenueDirectory()
-  // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
-  // Кошелёк уже в кэше карты; не загрузился — список без пометок, а не ошибка.
-  const vouchers = useWallet().data?.vouchers ?? []
+  // Подарки гостя — из кошелька в кэше карты: пометка «дарит вам» у заведения, где
+  // они действуют. Только чтение кэша — список не опрашивает тяжёлый кошелёк сам;
+  // кэша нет (открыли список ссылкой) — список без пометок, а не ошибка.
+  const vouchers =
+    useQuery<GuestWallet>({ queryKey: WALLET_QUERY_KEY, enabled: false }).data?.vouchers ?? []
 
   return (
     <main className="card venues">

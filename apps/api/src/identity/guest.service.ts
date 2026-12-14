@@ -9,7 +9,7 @@ import type {
 import {
   offerHowTo,
   offerTitle,
-  orderUrlOf,
+  orderUrlFrom,
   ProgramConfig,
   voucherSteps,
 } from '@positive/contracts'
@@ -212,6 +212,11 @@ export class GuestService {
       }),
     )
 
+    // У каких заведений свой бот — одним запросом на все участия (`detail`). Таблица
+    // ботов гостю закрыта (там ключ), читает её владелец базы, как VenueBotLinkService;
+    // наружу — только «есть / нет».
+    const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
+
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
     // узнать заранее, а не обнаружить пропажу баллов у стойки.
     const expiring = await this.expiringByMembership(guestId, rows)
@@ -250,7 +255,12 @@ export class GuestService {
             ? referral.reward
             : null,
         expiring: expiring.get(row.id) ?? null,
-        ...(detail ? { orderUrl: program.success ? orderUrlOf(program.data.ordering) : null } : {}),
+        ...(withBot === null
+          ? {}
+          : {
+              orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
+              venueBot: withBot.has(row.tenantId),
+            }),
         tier: tier === null ? null : { name: tier.name },
         nextTier:
           progress === null
@@ -266,7 +276,11 @@ export class GuestService {
     return {
       totalPoints: memberships.reduce((sum, membership) => sum + membership.points, 0),
       memberships,
-      vouchers: await this.vouchers(guestId, detail),
+      vouchers: await this.vouchers(
+        guestId,
+        detail,
+        new Map(rows.map((row) => [row.tenantId, row.tenant.brandName])),
+      ),
     }
   }
 
@@ -284,7 +298,11 @@ export class GuestService {
    * «что я могу получить сейчас». Просроченный код в списке — это обещание,
    * которое не выполнят у стойки.
    */
-  private async vouchers(guestId: string, detail: boolean): Promise<WalletVoucher[]> {
+  private async vouchers(
+    guestId: string,
+    detail: boolean,
+    memberVenues: ReadonlyMap<string, string>,
+  ): Promise<WalletVoucher[]> {
     const now = new Date()
 
     // Язык гостя читается здесь, а не передаётся сверху: он нужен ТОЛЬКО
@@ -316,7 +334,14 @@ export class GuestService {
       this.prisma,
       rows.map((row) => row.tenantId),
     )
-    const venues = await this.venueNames(rows.map((row) => row.tenantId))
+    // Названия заведений с участием гостя уже прочитаны кошельком; отдельно — только
+    // подарки соседей, где гость не участник (обычно их нет — и запросов нет).
+    const venues = new Map([
+      ...memberVenues,
+      ...(await this.venueNames(
+        rows.map((row) => row.tenantId).filter((tenantId) => !memberVenues.has(tenantId)),
+      )),
+    ])
 
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
@@ -338,6 +363,20 @@ export class GuestService {
       // PARTNER. Дарит заведение подарка (`venue`), а не то, где гость его заработал.
       ...(detail ? { partner: row.offer.visibility === 'PARTNER' } : {}),
     }))
+  }
+
+  /** Заведения из списка, у которых есть свой включённый бот. */
+  private async venuesWithBot(tenantIds: readonly string[]): Promise<Set<string>> {
+    if (tenantIds.length === 0) {
+      return new Set()
+    }
+
+    const bots = await this.prisma.venueBot.findMany({
+      where: { tenantId: { in: [...tenantIds] }, isActive: true },
+      select: { tenantId: true },
+    })
+
+    return new Set(bots.map((bot) => bot.tenantId))
   }
 
   /**

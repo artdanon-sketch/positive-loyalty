@@ -199,6 +199,7 @@
   "promo.error": "รับไม่สำเร็จ ลองอีกครั้ง",
   "venueBot.connect": "รับข้อความจากร้าน",
   "venueBot.opening": "กำลังเปิด Telegram…",
+  "venueBot.unavailable": "ยังไม่พร้อมใช้งาน",
   "invite.level.1": "ได้ {pct}% เป็นแต้ม จากทุกการซื้อของเพื่อน",
   "invite.level.2": "จากการซื้อของเพื่อนของเพื่อน {pct}%",
   "invite.level.3": "และวงถัดไปอีก {pct}%",

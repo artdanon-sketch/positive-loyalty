@@ -1833,3 +1833,41 @@ describe('«Заказать» и «От соседей»', () => {
     )
   })
 })
+
+describe('Сообщения от заведения: своего бота нет', () => {
+  const unavailable = (): RegExp =>
+    new RegExp(`${t('venueBot.connect')} · ${t('venueBot.unavailable')}`)
+
+  it('кошелёк знает заранее (venueBot: false) — сразу «Пока недоступно», без запроса', async () => {
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_RESPONSE,
+          memberships: WALLET_RESPONSE.memberships.map((membership) => ({
+            ...membership,
+            venueBot: false,
+          })),
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(await screen.findByRole('button', { name: unavailable() })).toBeDisabled()
+    expect(fetchCalls().some(([input]) => pathOf(input).includes('/bot/invite'))).toBe(false)
+  })
+
+  it('API старше карты — после ответа «нет бота» кнопка остаётся: «Пока недоступно»', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/bot/invite`]: () =>
+        json({ error: { code: 'NOT_FOUND', message: 'У заведения нет своего бота' } }, 404),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('venueBot.connect') }))
+
+    expect(await screen.findByRole('button', { name: unavailable() })).toBeDisabled()
+  })
+})

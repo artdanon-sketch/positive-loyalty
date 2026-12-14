@@ -199,6 +199,7 @@
   "promo.error": "Не получилось забрать. Попробуйте ещё раз.",
   "venueBot.connect": "Получать сообщения от заведения",
   "venueBot.opening": "Открываем Telegram…",
+  "venueBot.unavailable": "Пока недоступно",
   "invite.level.1": "С каждой покупки друга — {pct} % баллами.",
   "invite.level.2": "С покупок его друзей — {pct} %.",
   "invite.level.3": "И со следующего круга — {pct} %.",

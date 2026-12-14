@@ -207,6 +207,12 @@ export const WalletMembership = z
      * Только в ответе `?detail=1`: строгая схема старых сборок приложения поля не знает.
      */
     orderUrl: z.string().nullable().optional(),
+    /**
+     * У заведения свой Telegram-бот: кнопка «Получать сообщения от заведения» работает.
+     * false — кнопка видна неактивной, «Пока недоступно» (владелец 15.12.2026).
+     * Только в ответе `?detail=1`, как `orderUrl`.
+     */
+    venueBot: z.boolean().optional(),
   })
   .strict()
 

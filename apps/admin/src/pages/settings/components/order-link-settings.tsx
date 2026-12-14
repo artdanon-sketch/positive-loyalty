@@ -53,7 +53,8 @@ function OrderLinkForm({ initial }: { initial: string | null }): ReactElement {
   const [draft, setDraft] = useState(initial ?? '')
   const [invalid, setInvalid] = useState(false)
 
-  const saved = save.data === undefined ? initial : save.data.url
+  // После сохранения хук кладёт ответ в кэш — `initial` уже сохранённый адрес.
+  const saved = initial
   const typed = draft.trim() === '' ? null : draft.trim()
   const dirty = typed !== saved
 

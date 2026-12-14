@@ -81,7 +81,7 @@ export function Page(): ReactElement {
                 <NeighbourGifts tenantId={selected.tenantId} vouchers={wallet.data.vouchers} />
                 <VenuePerks membership={selected} vouchers={wallet.data.vouchers} />
                 <RewardsList membership={selected} />
-                <VenueBotInviteButton tenantId={selected.tenantId} />
+                <VenueBotInviteButton tenantId={selected.tenantId} available={selected.venueBot} />
               </div>
             )}
           </div>

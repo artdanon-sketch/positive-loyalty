@@ -1672,6 +1672,7 @@ output {
 
 /* Кнопка на пустой карте нового гостя: ведёт в список заведений. */
 .venue-card__choose,
+.venue-card__order,
 .venue-tile__action {
   display: flex;
   align-items: center;
@@ -1690,6 +1691,7 @@ output {
 }
 
 .venue-card__choose:active,
+.venue-card__order:active,
 .venue-tile__action:active {
   transform: scale(0.98);
 }
@@ -1793,24 +1795,9 @@ output {
 /* «Заказать на сайте» — второе действие карты: обводкой, а не заливкой,
    чтобы не спорить с «Открыть карту» и «Вступить». */
 .venue-card__order {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--hit-target);
-  margin-top: 12px;
-  padding: 10px 18px;
   border: 1.5px solid currentcolor;
-  border-radius: var(--r-pill);
   background: var(--venue-veil);
   color: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  text-decoration: none;
-  transition: transform var(--dur-press) var(--spring);
-}
-
-.venue-card__order:active {
-  transform: scale(0.98);
 }
 
 /* «От соседей» — подарки по партнёрству на карте заведения, где гость платит. */

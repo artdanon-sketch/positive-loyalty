@@ -199,6 +199,7 @@
   "promo.error": "Could not claim. Please try again.",
   "venueBot.connect": "Get messages from this venue",
   "venueBot.opening": "Opening Telegram…",
+  "venueBot.unavailable": "Not available yet",
   "invite.level.1": "{pct}% of every purchase your friend makes, in points.",
   "invite.level.2": "{pct}% of purchases by their friends.",
   "invite.level.3": "And {pct}% from the next circle.",

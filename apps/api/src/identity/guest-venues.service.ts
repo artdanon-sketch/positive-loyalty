@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { OrderingConfig, orderUrlOf, ProgramConfig, Tier } from '@positive/contracts'
+import { orderUrlFrom, ProgramConfig, Tier } from '@positive/contracts'
 import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -57,13 +57,6 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
     }).filter(([, value]) => value !== null),
   )
 
-/** Адрес «Заказать» из сырой настройки заказа; неразборчивая — кнопки нет. */
-const orderUrlFrom = (ordering: unknown): string | null => {
-  const parsed = OrderingConfig.safeParse(ordering ?? {})
-
-  return parsed.success ? orderUrlOf(parsed.data) : null
-}
-
 @Injectable()
 export class GuestVenuesService {
   private readonly logger = new Logger(GuestVenuesService.name)
@@ -80,11 +73,9 @@ export class GuestVenuesService {
       items: rows.flatMap((row) => {
         const venue = this.toVenue(row)
 
-        if (venue === null) {
-          return []
-        }
-
-        return detail ? [{ ...venue, orderUrl: orderUrlFrom(row.ordering) }] : [venue]
+        return venue === null
+          ? []
+          : [detail ? { ...venue, orderUrl: orderUrlFrom(row.ordering) } : venue]
       }),
     }
   }

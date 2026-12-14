@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { OrderingConfig } from './tenant.js'
+import { OrderingConfig } from './tenant.js'
 
 /**
  * «Заказать» в приложении гостя — адрес сайта заведения. docs/02, разделы 2.1, 2.4 и 5.6.10.
@@ -56,4 +56,11 @@ export const orderUrlOf = (ordering: OrderingConfig): string | null => {
   const url = OrderUrl.safeParse(ordering.url)
 
   return url.success ? url.data : null
+}
+
+/** То же из сырой настройки `ordering` (строка базы): неразборчивая — кнопки нет. */
+export const orderUrlFrom = (ordering: unknown): string | null => {
+  const parsed = OrderingConfig.safeParse(ordering ?? {})
+
+  return parsed.success ? orderUrlOf(parsed.data) : null
 }

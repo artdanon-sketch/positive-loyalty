@@ -188,6 +188,8 @@ describe('приложение гостя', () => {
 
     const cafe = body.memberships.find((item) => item.tenantId === cafeId)
     expect(cafe?.orderUrl).toBe('https://kefir.asia/menu')
+    // Своего бота у «Кафе» нет — карта сразу пишет «Пока недоступно».
+    expect(cafe?.venueBot).toBe(false)
 
     // Подарок лежит в заведении, где гость НЕ участник: прежде кошелёк падал 500.
     const gift = body.vouchers.find((item) => item.tenantId === neighbourId)
@@ -205,7 +207,9 @@ describe('приложение гостя', () => {
       vouchers: Record<string, unknown>[]
     }
 
-    expect(body.memberships.every((item) => !('orderUrl' in item))).toBe(true)
+    expect(body.memberships.every((item) => !('orderUrl' in item) && !('venueBot' in item))).toBe(
+      true,
+    )
     expect(body.vouchers.length).toBeGreaterThan(0)
     expect(body.vouchers.every((item) => !('partner' in item))).toBe(true)
   })
