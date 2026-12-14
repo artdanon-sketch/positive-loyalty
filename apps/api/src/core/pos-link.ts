@@ -1,3 +1,4 @@
+import { getEnv } from '../common/config/env'
 import type { PrismaService } from './prisma.service'
 import type { Prisma } from '../generated/prisma/client'
 
@@ -24,14 +25,17 @@ export const POS_GRANT_NONCE_PREFIX = 'posgrant:'
 
 /**
  * Погасит ли код касса заведения: да, если кассы POSitive нет (гасит своя касса
- * лояльности) или код выдала сама касса POSitive. `nonce` — null у кода, которого
- * ещё нет (промо-сертификат до «Забрать»). Единственное место этого правила.
+ * лояльности), код выдала сама касса POSitive или касса POSitive уже гасит
+ * подарки кошелька (`POS_TILL_REDEEMS_CODES=1`, с 15.12.2026). `nonce` — null у
+ * кода, которого ещё нет (промо-сертификат до «Забрать»). Единственное место этого правила.
  */
 export const tillRedeemsCode = (
   posLinked: ReadonlySet<string>,
   tenantId: string,
   nonce: string | null,
-): boolean => !posLinked.has(tenantId) || (nonce?.startsWith(POS_GRANT_NONCE_PREFIX) ?? false)
+  posRedeemsAll: boolean = getEnv().posTillRedeemsCodes,
+): boolean =>
+  posRedeemsAll || !posLinked.has(tenantId) || (nonce?.startsWith(POS_GRANT_NONCE_PREFIX) ?? false)
 
 /**
  * Какие из заведений ведут чеки кассой POSitive. Связка лежит под политикой

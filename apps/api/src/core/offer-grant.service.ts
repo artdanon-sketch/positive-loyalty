@@ -438,7 +438,7 @@ export class OfferGrantService {
  * заведения на Пхукете, разница нулевая; при выходе за пределы Таиланда это
  * место придётся починить, и лучше, чтобы оно было названо, чем найдено.
  */
-const withinWindow = (schedule: unknown, at: Date): boolean => {
+export const withinWindow = (schedule: unknown, at: Date): boolean => {
   if (typeof schedule !== 'object' || schedule === null) {
     return true
   }

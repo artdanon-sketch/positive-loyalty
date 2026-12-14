@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { PosGrantCode, PutPosGrantInput } from './pos-grant.js'
+import { PosGrantCode, PutPosGrantInput, tillGiftOf } from './pos-grant.js'
 
 const base = {
   phone: '+66812345678',
@@ -31,5 +31,48 @@ describe('Промокод POSitive: тело запроса', () => {
 
   it('телефон только в E.164', () => {
     expect(PutPosGrantInput.safeParse({ ...base, phone: '0812345678' }).success).toBe(false)
+  })
+})
+
+describe('Подарок кошелька на кассе POSitive: что он даёт', () => {
+  it('акция конструктора — подарок из GIFT_CODE, без порога', () => {
+    expect(
+      tillGiftOf({
+        kind: 'GIFT_CODE',
+        gift: { kind: 'FIXED_OFF', amount: 20_000 },
+        validityDays: 14,
+      }),
+    ).toEqual({ kind: 'FIXED_OFF', amount: 20_000, minCheck: 0 })
+  })
+
+  it('сертификат — из CERTIFICATE.value', () => {
+    expect(
+      tillGiftOf({
+        kind: 'CERTIFICATE',
+        value: { kind: 'PERCENT_OFF', percent: 10, maxDiscount: 30_000 },
+        validityDays: 30,
+      }),
+    ).toEqual({ kind: 'PERCENT_OFF', percent: 10, maxDiscount: 30_000, minCheck: 0 })
+  })
+
+  it('подарок из карточки и партнёрское блюдо — как лежат, с порогом', () => {
+    expect(tillGiftOf({ kind: 'FREE_ITEM', itemName: 'Десерт', minCheck: 50_000 })).toEqual({
+      kind: 'FREE_ITEM',
+      itemName: 'Десерт',
+      minCheck: 50_000,
+    })
+  })
+
+  it('баллы и штампы партнёрства, кэшбэк, мусор — касса не гасит', () => {
+    for (const reward of [
+      { kind: 'FIXED_POINTS', amount: 100 },
+      { kind: 'GIFT_STAMPS', count: 2 },
+      { kind: 'EARN_PERCENT', percent: 5 },
+      null,
+      'x',
+      { kind: 'GIFT_CODE' },
+    ]) {
+      expect(tillGiftOf(reward)).toBeNull()
+    }
   })
 })
