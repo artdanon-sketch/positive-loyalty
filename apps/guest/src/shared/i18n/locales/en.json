@@ -243,5 +243,22 @@
   "code.showDigits": "No scanner? Show digits",
   "update.ready": "A new version is available",
   "update.action": "Update",
-  "update.later": "Later"
+  "update.later": "Later",
+  "venues.title": "Places",
+  "venues.subtitle": "Join and collect points where you go",
+  "venues.back": "← Card",
+  "venues.add": "+ Places",
+  "venues.loading": "Loading places",
+  "venues.empty.title": "Nothing here yet",
+  "venues.empty.text": "Places appear here once they open joining from the app. Meanwhile, ask for the QR code at the till.",
+  "venues.rate.cashback": "{rate}% back in points on every purchase",
+  "venues.rate.discount": "{rate}% off your bill right away",
+  "venues.welcome.visit": "{amount} in points on your first visit",
+  "venues.welcome.purchase": "{amount} in points for your first purchase",
+  "venues.join": "Join",
+  "venues.joining": "Joining…",
+  "venues.member": "You're a member",
+  "venues.open": "Open card",
+  "card.empty.choose": "Choose a place",
+  "venues.consent": "Once you join, the venue will see your phone number and name."
 }

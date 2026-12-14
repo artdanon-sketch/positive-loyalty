@@ -186,6 +186,7 @@ export const DEMO_SETTINGS: ProgramConfig = ProgramConfig.parse({
     shiftCap: 15,
   },
   ordering: { mode: 'OFF' },
+  directory: { listed: false },
   // Раздел «О заведении»: лежит в тех же настройках ключом profile.
   profile: {
     about: 'Кафе у пляжа Ката: завтраки, паста и кофе с собой. Демо-заведение POSitive.',

@@ -1453,5 +1453,11 @@
   "referral.problem.nothing": "Set one-off points per friend or a share of purchases — otherwise inviting is pointless",
   "update.ready": "A new version is available",
   "update.action": "Update",
-  "update.later": "Later"
+  "update.later": "Later",
+  "directory.title": "Venue in the guest app",
+  "directory.hint": "Guests see the venue in the «Places» list of their app and join with one tap — no table QR needed. The list shows the name, address, earn rate and welcome points; never revenue or guest counts. When off, the venue is hidden from the list and guests can join only by link or QR.",
+  "directory.listed": "Show the venue in the list and accept joining from the app",
+  "directory.save": "Save listing",
+  "directory.savedOn": "The venue now appears in the guest app list.",
+  "directory.savedOff": "The venue is hidden from the list. Guests who already joined stay."
 }

@@ -6,6 +6,8 @@ import { GuestAuthController } from './guest-auth.controller'
 import { GuestAuthService } from './guest-auth.service'
 import { GuestJoinController } from './guest-join.controller'
 import { GuestJoinService } from './guest-join.service'
+import { GuestVenuesController } from './guest-venues.controller'
+import { GuestVenuesService } from './guest-venues.service'
 import { GuestInvitePreviewController, GuestReferralController } from './guest-referral.controller'
 import { GuestReferralService } from './guest-referral.service'
 import { GuestReviewsController } from './guest-reviews.controller'
@@ -45,6 +47,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestReferralController,
     GuestInvitePreviewController,
     GuestJoinController,
+    GuestVenuesController,
     GuestReviewsController,
     VenueBotLinkController,
     GuestCatalogController,
@@ -59,6 +62,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestService,
     GuestReferralService,
     GuestJoinService,
+    GuestVenuesService,
     GuestReviewsService,
     TelegramApiFactory,
     VenueBotLinkService,

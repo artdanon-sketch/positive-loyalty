@@ -1579,3 +1579,163 @@ describe('Плашка «Доступна новая версия» (прило�
     expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
   })
 })
+
+describe('Заведения: вступить из приложения', () => {
+  const KEFIR_ID = '55555555-5555-4555-8555-555555555555'
+
+  const DIRECTORY = {
+    items: [
+      {
+        tenantId: KEFIR_ID,
+        brandName: 'Kefir',
+        address: 'Раваи, Пхукет',
+        mode: 'CASHBACK',
+        earnRate: 5,
+        welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+        joined: false,
+      },
+      {
+        tenantId: KATA_ID,
+        brandName: 'Kata Beach Kitchen',
+        address: null,
+        mode: 'DISCOUNT',
+        earnRate: 7,
+        welcome: null,
+        joined: true,
+      },
+    ],
+  }
+
+  const KEFIR_MEMBERSHIP = {
+    tenantId: KEFIR_ID,
+    brandName: 'Kefir',
+    points: 0,
+    visitsTotal: 0,
+    lastVisitAt: null,
+    isControlGroup: false,
+    tier: null,
+    nextTier: null,
+    inviteReward: null,
+  }
+
+  /** Войти и открыть «Заведения» чипом «+ Заведения» над картой. */
+  const openVenues = async (): Promise<void> => {
+    await signIn()
+    await findCard()
+    const chips = within(screen.getByRole('navigation', { name: t('card.venues.switch') }))
+    fireEvent.click(chips.getByRole('link', { name: t('venues.add') }))
+    await screen.findByRole('heading', { level: 1, name: t('venues.title') })
+  }
+
+  it('ВСТУПИЛ ИЗ СПИСКА — ЗАВЕДЕНИЕ В ЧИПАХ И ВЫБРАНО', async () => {
+    let joined = false
+    stubApi({
+      [`/v1/guest/venues/${KEFIR_ID}/join`]: () => {
+        joined = true
+        return json({ tenantId: KEFIR_ID, brandName: 'Kefir', joined: true })
+      },
+      '/v1/guest/venues': () => json(DIRECTORY),
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_WITHOUT_VOUCHERS,
+          memberships: joined
+            ? [...WALLET_WITHOUT_VOUCHERS.memberships, KEFIR_MEMBERSHIP]
+            : WALLET_WITHOUT_VOUCHERS.memberships,
+        }),
+    })
+    render(<App />)
+    await openVenues()
+
+    const kefir = within(await screen.findByRole('region', { name: 'Kefir' }))
+    expect(kefir.getByText('Раваи, Пхукет')).toBeInTheDocument()
+    expect(kefir.getByText(/50\s฿ баллами за первую покупку/)).toBeInTheDocument()
+    expect(kefir.getByText('5% баллами с каждой покупки')).toBeInTheDocument()
+    // До нажатия гость знает, что заведение увидит его телефон и имя.
+    expect(kefir.getByText(t('venues.consent'))).toBeInTheDocument()
+
+    // Уже участник — не «Вступить», а «Открыть карту».
+    const kata = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
+    expect(kata.getByText(t('venues.member'))).toBeInTheDocument()
+    expect(kata.getByText('Скидка 7% сразу на чек')).toBeInTheDocument()
+    expect(kata.getByRole('button', { name: t('venues.open') })).toBeInTheDocument()
+    expect(kata.queryByText(t('venues.consent'))).not.toBeInTheDocument()
+
+    fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
+
+    // Вернулись на карту, и она открыта на Kefir.
+    expect(await screen.findByRole('button', { name: /Kefir/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('region', { name: 'Kefir' })).toBeInTheDocument()
+
+    const call = fetchCalls().find(([input]) => pathOf(input).endsWith(`${KEFIR_ID}/join`))
+    // Без кода источника: сервер пишет «из каталога» и сам проверяет согласие заведения.
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({})
+  })
+
+  it('«Открыть карту» у заведения, где гость уже участник, — карта этого заведения', async () => {
+    stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
+    render(<App />)
+    await openVenues()
+
+    const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
+    fireEvent.click(kata.getByRole('button', { name: t('venues.open') }))
+
+    await findCard()
+    expect(window.localStorage.getItem('positive.guest.venue')).toBe(KATA_ID)
+  })
+
+  it('НОВЫЙ ГОСТЬ БЕЗ ЗАВЕДЕНИЙ: ПУСТАЯ КАРТА ВЕДЁТ В СПИСОК; ПУСТОЙ СПИСОК — ПОДСКАЗКА', async () => {
+    stubApi({
+      '/v1/guest/wallet': () => json({ totalPoints: 0, memberships: [], vouchers: [] }),
+      '/v1/guest/venues': () => json({ items: [] }),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('link', { name: t('card.empty.choose') }))
+
+    expect(await screen.findByText(t('venues.empty.title'))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: t('venues.title') })).toBeInTheDocument()
+  })
+
+  it('отказ сервера при вступлении — текст на карточке, кнопка снова доступна', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KEFIR_ID}/join`]: () =>
+        json(
+          { error: { code: 'VENUE_NOT_LISTED', message: 'Заведение не принимает гостей' } },
+          404,
+        ),
+      '/v1/guest/venues': () => json(DIRECTORY),
+    })
+    render(<App />)
+    await openVenues()
+
+    const kefir = within(await screen.findByRole('region', { name: 'Kefir' }))
+    fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
+
+    expect(await kefir.findByRole('alert')).toHaveTextContent('Заведение не принимает гостей')
+    expect(kefir.getByRole('button', { name: t('venues.join') })).toBeEnabled()
+  })
+
+  it('ошибка загрузки списка — можно повторить', async () => {
+    let fail = true
+    stubApi({
+      '/v1/guest/venues': () =>
+        fail
+          ? json({ error: { code: 'INTERNAL', message: 'Сервер недоступен' } }, 500)
+          : json(DIRECTORY),
+    })
+    render(<App />)
+    await openVenues()
+
+    // Запрос повторяется один раз сам (query-provider) — ошибка появляется после него.
+    expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(
+      'Сервер недоступен',
+    )
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: t('card.error.retry') }))
+    expect(await screen.findByRole('region', { name: 'Kefir' })).toBeInTheDocument()
+  })
+})

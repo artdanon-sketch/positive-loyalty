@@ -1,8 +1,9 @@
-import type { CSSProperties, ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
+import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
-import { nameInitial, venueTone } from '../venue-tone'
+import { nameInitial, toneStyle, venueTone } from '../venue-tone'
 import { ExpiryNote } from './expiry-note'
 
 /**
@@ -89,15 +90,10 @@ export function VenueCard({ membership }: { membership: WalletMembership }): Rea
   )
 }
 
-/** Тон карты — три переменной из токенов `--venue-N*` (0 — пустая карта нового гостя). */
-const toneStyle = (tone: number): CSSProperties =>
-  ({
-    '--tone': `var(--venue-${String(tone)})`,
-    '--tone-glow': `var(--venue-${String(tone)}-glow)`,
-    '--tone-mark': `var(--venue-${String(tone)}-mark)`,
-  }) as CSSProperties
-
-/** Карта нового гостя: заведений ещё нет — показать код, и первые баллы придут. */
+/**
+ * Карта нового гостя: заведений ещё нет. Показать код — и первые баллы придут;
+ * или выбрать заведение из списка и вступить, не дожидаясь кассы.
+ */
 export function EmptyVenueCard(): ReactElement {
   const t = useT()
 
@@ -116,6 +112,9 @@ export function EmptyVenueCard(): ReactElement {
       </span>
       <p className="venue-card__emptyTitle">{t('card.empty.title')}</p>
       <p className="venue-card__worth">{t('card.empty.text')}</p>
+      <Link className="venue-card__choose" to="/venues">
+        {t('card.empty.choose')}
+      </Link>
     </section>
   )
 }

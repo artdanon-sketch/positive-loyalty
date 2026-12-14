@@ -1661,6 +1661,124 @@ output {
   background: var(--venue-veil);
 }
 
+/* «+ Заведения» в переключателе: пунктир — это действие, а не ещё одно заведение. */
+.venue-switch__chip--add {
+  align-items: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--tx);
+  text-decoration: none;
+}
+
+/* Кнопка на пустой карте нового гостя: ведёт в список заведений. */
+.venue-card__choose,
+.venue-tile__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit-target);
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--venue-ink);
+  color: var(--tone-mark);
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform var(--dur-press) var(--spring);
+}
+
+.venue-card__choose:active,
+.venue-tile__action:active {
+  transform: scale(0.98);
+}
+
+.venue-tile__action:disabled {
+  opacity: 0.7;
+}
+
+/* Экран «Заведения». Карточка — та же карта заведения, только без баланса. */
+.venues__head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.venues__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-target);
+  margin-bottom: 4px;
+  color: var(--tx-2);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.venues__title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.venues__subtitle {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.venues__list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venue-tile__address {
+  font-size: 13px;
+  opacity: 0.88;
+}
+
+.venue-tile__welcome {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.venue-tile__rate {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+.venue-tile__consent {
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.venue-tile__consent + .venue-tile__action {
+  margin-top: 6px;
+}
+
+.venue-tile__error {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-sm-lg);
+  background: var(--venue-shade);
+  font-size: 13px;
+  font-weight: 650;
+}
+
 /* «Показать код на кассе»: в тёмной теме светлая плашка, в светлой — тёмная. */
 .code-button {
   display: flex;

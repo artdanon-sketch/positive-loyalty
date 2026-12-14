@@ -243,5 +243,22 @@
   "code.showDigits": "Нет сканера? Показать цифры",
   "update.ready": "Доступна новая версия",
   "update.action": "Обновить",
-  "update.later": "Позже"
+  "update.later": "Позже",
+  "venues.title": "Заведения",
+  "venues.subtitle": "Вступите — и копите баллы там, где бываете",
+  "venues.back": "← Карта",
+  "venues.add": "+ Заведения",
+  "venues.loading": "Загружаем заведения",
+  "venues.empty.title": "Пока здесь пусто",
+  "venues.empty.text": "Заведения появятся, когда откроют вступление из приложения. А пока — попросите QR-код на кассе.",
+  "venues.rate.cashback": "{rate}% баллами с каждой покупки",
+  "venues.rate.discount": "Скидка {rate}% сразу на чек",
+  "venues.welcome.visit": "{amount} баллами при первом визите",
+  "venues.welcome.purchase": "{amount} баллами за первую покупку",
+  "venues.join": "Вступить",
+  "venues.joining": "Вступаем…",
+  "venues.member": "Вы участник",
+  "venues.open": "Открыть карту",
+  "card.empty.choose": "Выбрать заведение",
+  "venues.consent": "После вступления заведение увидит ваш телефон и имя."
 }

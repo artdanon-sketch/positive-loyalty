@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 /**
  * Цвет карты заведения (вид A+C, 12.12.2026).
  *
@@ -33,3 +35,11 @@ export function nameInitial(name: string): string {
   )
   return (letter ?? '•').toLocaleUpperCase()
 }
+
+/** Тон карты — три переменные из токенов `--venue-N*` (0 — пустая карта нового гостя). */
+export const toneStyle = (tone: number): CSSProperties =>
+  ({
+    '--tone': `var(--venue-${String(tone)})`,
+    '--tone-glow': `var(--venue-${String(tone)}-glow)`,
+    '--tone-mark': `var(--venue-${String(tone)}-mark)`,
+  }) as CSSProperties

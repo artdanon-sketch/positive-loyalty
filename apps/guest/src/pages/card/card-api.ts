@@ -15,6 +15,7 @@ import {
   InvitePreview,
   GuestReview,
   GuestReviews,
+  GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
   PromoCertificateList,
@@ -103,17 +104,25 @@ export function acceptReferral(
   )
 }
 
-/** Стать гостем заведения по ссылке источника: табличка, Instagram (docs/02, раздел 2.6). */
+/**
+ * Стать гостем заведения по ссылке источника: табличка, Instagram (docs/02, раздел 2.6).
+ * Без кода — кнопкой «Вступить» в списке заведений (раздел 2.4).
+ */
 export function joinVenue(
   authPost: AuthPost,
   tenantId: string,
-  channel: string,
+  channel?: string,
 ): Promise<JoinVenueResult> {
   return authPost(
     `/guest/venues/${encodeURIComponent(tenantId)}/join`,
     { channel },
     JoinVenueResult,
   )
+}
+
+/** Заведения, в которые можно вступить из приложения (docs/02, раздел 2.4). */
+export function fetchVenueDirectory(authGet: AuthGet): Promise<GuestVenueDirectory> {
+  return authGet('/guest/venues', GuestVenueDirectory)
 }
 
 /** Профиль гостя: здесь нужен ради дня рождения (docs/02, раздел 2.7). */

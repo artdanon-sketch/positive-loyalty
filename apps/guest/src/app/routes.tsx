@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { Page as CardPage } from '../pages/card/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
+import { Page as VenuesPage } from '../pages/venues/Page'
 import { useSession } from '../shared/session/session-context'
 import { useT } from '../shared/i18n/i18n-context'
 import { useTelegramAutoLogin } from '../shared/telegram/use-telegram-auto-login'
@@ -45,7 +46,15 @@ export function AppRoutes(): ReactElement {
           </RequireGuest>
         }
       />
-      {/* Неизвестный адрес возвращаем на карту: у гостя в приложении один экран. */}
+      <Route
+        path="/venues"
+        element={
+          <RequireGuest>
+            <VenuesPage />
+          </RequireGuest>
+        }
+      />
+      {/* Неизвестный адрес возвращаем на карту: она — главный экран гостя. */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

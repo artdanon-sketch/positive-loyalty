@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
   BirthdaySettings,
+  DirectorySettings,
   ProgramSettings,
   ReferralSettings,
   ReviewSettings,
@@ -28,6 +29,7 @@ const STAFF_REWARD_KEY = ['admin', 'settings', 'staff-reward'] as const
 const BIRTHDAY_KEY = ['admin', 'settings', 'birthday'] as const
 const REVIEWS_KEY = ['admin', 'settings', 'reviews'] as const
 const SUSPICIOUS_KEY = ['admin', 'settings', 'suspicious'] as const
+const DIRECTORY_KEY = ['admin', 'settings', 'directory'] as const
 
 export function useProgramSettings(): UseQueryResult<ProgramSettings, Error> {
   const { authFetch } = useAuth()
@@ -119,6 +121,37 @@ export function useSaveReferralSettings(): UseMutationResult<
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(REFERRAL_KEY, saved)
+    },
+  })
+}
+
+/** Показ в списке «Заведения» приложения гостя — своим входом (docs/02, раздел 5.6.9). */
+export function useDirectorySettings(): UseQueryResult<DirectorySettings, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: DIRECTORY_KEY,
+    queryFn: () => authFetch<DirectorySettings>('/admin/settings/program/directory'),
+  })
+}
+
+export function useSaveDirectorySettings(): UseMutationResult<
+  DirectorySettings,
+  Error,
+  DirectorySettings
+> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (settings) =>
+      authFetch<DirectorySettings>('/admin/settings/program/directory', {
+        method: 'PUT',
+        body: JSON.stringify(settings),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(DIRECTORY_KEY, saved)
     },
   })
 }

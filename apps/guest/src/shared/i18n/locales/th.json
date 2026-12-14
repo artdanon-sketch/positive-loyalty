@@ -243,5 +243,22 @@
   "code.showDigits": "ไม่มีเครื่องสแกน? แสดงตัวเลข",
   "update.ready": "มีเวอร์ชันใหม่",
   "update.action": "อัปเดต",
-  "update.later": "ภายหลัง"
+  "update.later": "ภายหลัง",
+  "venues.title": "ร้าน",
+  "venues.subtitle": "สมัครแล้วสะสมแต้มที่ร้านที่คุณไปประจำ",
+  "venues.back": "← บัตร",
+  "venues.add": "+ ร้าน",
+  "venues.loading": "กำลังโหลดร้าน",
+  "venues.empty.title": "ยังไม่มีร้าน",
+  "venues.empty.text": "ร้านจะปรากฏที่นี่เมื่อเปิดให้สมัครผ่านแอป ระหว่างนี้ขอ QR โค้ดที่แคชเชียร์ได้",
+  "venues.rate.cashback": "รับแต้ม {rate}% ทุกการซื้อ",
+  "venues.rate.discount": "ลด {rate}% ทันทีที่บิล",
+  "venues.welcome.visit": "รับ {amount} แต้มเมื่อมาครั้งแรก",
+  "venues.welcome.purchase": "รับ {amount} แต้มเมื่อซื้อครั้งแรก",
+  "venues.join": "สมัคร",
+  "venues.joining": "กำลังสมัคร…",
+  "venues.member": "คุณเป็นสมาชิกแล้ว",
+  "venues.open": "เปิดบัตร",
+  "card.empty.choose": "เลือกร้าน",
+  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ"
 }
