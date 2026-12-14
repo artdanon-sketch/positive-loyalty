@@ -1,9 +1,11 @@
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { DirectoryVenue, GuestWallet, WalletVoucher } from '@positive/contracts'
+import type { DirectoryVenue, WalletVoucher } from '@positive/contracts'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { useSession } from '../../shared/session/session-context'
+import { fetchWallet } from '../card/card-api'
 import { CardError } from '../card/components/card-error'
 import { OrderLink } from '../card/components/order-link'
 import {
@@ -28,11 +30,17 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 export function Page(): ReactElement {
   const t = useT()
   const directory = useVenueDirectory()
-  // Подарки гостя — из кошелька в кэше карты: пометка «дарит вам» у заведения, где
-  // они действуют. Только чтение кэша — список не опрашивает тяжёлый кошелёк сам;
-  // кэша нет (открыли список ссылкой) — список без пометок, а не ошибка.
+  // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
+  // Обычно он уже в кэше карты; нет (открыли список ссылкой) — загрузим один раз.
+  // Без своего опроса (staleTime: Infinity): тяжёлый кошелёк опрашивает карта.
+  const { authGet, session } = useSession()
   const vouchers =
-    useQuery<GuestWallet>({ queryKey: WALLET_QUERY_KEY, enabled: false }).data?.vouchers ?? []
+    useQuery({
+      queryKey: WALLET_QUERY_KEY,
+      queryFn: () => fetchWallet(authGet),
+      enabled: session !== null,
+      staleTime: Infinity,
+    }).data?.vouchers ?? []
 
   return (
     <main className="card venues">

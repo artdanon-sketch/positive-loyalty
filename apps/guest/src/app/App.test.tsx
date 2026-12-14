@@ -1870,4 +1870,19 @@ describe('Сообщения от заведения: своего бота не
 
     expect(await screen.findByRole('button', { name: unavailable() })).toBeDisabled()
   })
+
+  it('сбой сервера — не «Пока недоступно»: кнопка снова доступна', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/bot/invite`]: () =>
+        json({ error: { code: 'INTERNAL', message: 'Сбой' } }, 500),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('venueBot.connect') }))
+
+    expect(await screen.findByRole('button', { name: t('venueBot.connect') })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: unavailable() })).not.toBeInTheDocument()
+  })
 })

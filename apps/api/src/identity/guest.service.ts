@@ -212,9 +212,8 @@ export class GuestService {
       }),
     )
 
-    // У каких заведений свой бот — одним запросом на все участия (`detail`). Таблица
-    // ботов гостю закрыта (там ключ), читает её владелец базы, как VenueBotLinkService;
-    // наружу — только «есть / нет».
+    // У каких заведений свой бот (`detail`). Таблица ботов гостю закрыта (там ключ) —
+    // читается под контуром заведения, наружу — только «есть / нет».
     const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
 
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
@@ -365,18 +364,25 @@ export class GuestService {
     }))
   }
 
-  /** Заведения из списка, у которых есть свой включённый бот. */
+  /**
+   * Заведения из списка, у которых есть свой включённый бот. Под контуром КАЖДОГО
+   * заведения: политика tenant_isolation на VenueBot принудительная, и запрос без
+   * контура отдаёт роли приложения пустоту — «бота нет» у всех.
+   */
   private async venuesWithBot(tenantIds: readonly string[]): Promise<Set<string>> {
-    if (tenantIds.length === 0) {
-      return new Set()
+    const withBot = new Set<string>()
+
+    for (const tenantId of new Set(tenantIds)) {
+      const bot = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.venueBot.findFirst({ where: { tenantId, isActive: true }, select: { id: true } }),
+      )
+
+      if (bot !== null) {
+        withBot.add(tenantId)
+      }
     }
 
-    const bots = await this.prisma.venueBot.findMany({
-      where: { tenantId: { in: [...tenantIds] }, isActive: true },
-      select: { tenantId: true },
-    })
-
-    return new Set(bots.map((bot) => bot.tenantId))
+    return withBot
   }
 
   /**
