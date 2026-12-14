@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common'
 import {
@@ -96,9 +97,14 @@ export class GuestController {
   }
 
   @Get('wallet')
-  @ApiOperation({ summary: 'Кошелёк: баллы во всех заведениях' })
-  async wallet(): Promise<GuestWallet> {
-    return this.guestService.wallet()
+  @ApiOperation({
+    summary: 'Кошелёк: баллы во всех заведениях',
+    description:
+      'detail=1 добавляет адрес «Заказать» заведения (orderUrl) и пометку подарка соседа ' +
+      '(partner). Без него — прежний ответ: строгая схема старых сборок этих полей не знает.',
+  })
+  async wallet(@Query('detail') detail?: string): Promise<GuestWallet> {
+    return this.guestService.wallet(detail === '1')
   }
 
   @Get('qr-token')

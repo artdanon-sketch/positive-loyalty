@@ -10,6 +10,7 @@ import {
 import {
   BirthdaySettings,
   DirectorySettings,
+  OrderLinkSettings,
   ProgramSettings,
   ReferralSettings,
   StaffRewardSettings,
@@ -148,6 +149,41 @@ export class ProgramSettingsController {
     }
 
     return this.settings.updateDirectory(parsed.data)
+  }
+
+  @Get('ordering')
+  @ApiOperation({
+    summary: 'Адрес кнопки «Заказать» в приложении гостя',
+    description: 'Сайт заведения; null — кнопки нет. docs/02, 5.6.10.',
+  })
+  @ApiOkResponse({ description: 'Адрес или null' })
+  @ApiForbiddenResponse({ description: 'Не владелец' })
+  async getOrderLink(): Promise<OrderLinkSettings> {
+    return this.settings.getOrderLink()
+  }
+
+  @Put('ordering')
+  @ApiOperation({
+    summary: 'Задать или убрать адрес кнопки «Заказать»',
+    description: 'Только https и имя сайта. Остальные настройки не трогает.',
+  })
+  @ApiOkResponse({ description: 'Сохранено' })
+  @ApiBadRequestResponse({ description: 'Не https, не домен, логин в адресе, лишние поля' })
+  @ApiForbiddenResponse({ description: 'Не владелец' })
+  async updateOrderLink(@Body() body: unknown): Promise<OrderLinkSettings> {
+    const parsed = OrderLinkSettings.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: parsed.error.issues[0]?.message ?? 'Некорректный адрес',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.settings.updateOrderLink(parsed.data)
   }
 
   @Get('staff-reward')

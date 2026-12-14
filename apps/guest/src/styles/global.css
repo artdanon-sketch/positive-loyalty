@@ -1672,6 +1672,7 @@ output {
 
 /* Кнопка на пустой карте нового гостя: ведёт в список заведений. */
 .venue-card__choose,
+.venue-card__order,
 .venue-tile__action {
   display: flex;
   align-items: center;
@@ -1690,6 +1691,7 @@ output {
 }
 
 .venue-card__choose:active,
+.venue-card__order:active,
 .venue-tile__action:active {
   transform: scale(0.98);
 }
@@ -1777,6 +1779,86 @@ output {
   background: var(--venue-shade);
   font-size: 13px;
   font-weight: 650;
+}
+
+/* «Дарит вам» в списке заведений: у этого заведения гостя ждёт подарок. */
+.venue-tile__gift {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--venue-shade);
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+/* «Заказать на сайте» — второе действие карты: обводкой, а не заливкой,
+   чтобы не спорить с «Открыть карту» и «Вступить». */
+.venue-card__order {
+  border: 1.5px solid currentcolor;
+  background: var(--venue-veil);
+  color: inherit;
+}
+
+/* «От соседей» — подарки по партнёрству на карте заведения, где гость платит. */
+.neighbours {
+  display: grid;
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--mint) 30%, var(--line));
+  border-radius: var(--r-card-lg);
+  background: color-mix(in srgb, var(--mint) 12%, var(--surf));
+}
+
+.neighbours__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx-2);
+}
+
+.neighbours__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.neighbours__gift {
+  display: grid;
+  gap: 3px;
+}
+
+.neighbours__from {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.neighbours__what {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.neighbours__expiry {
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.neighbours__steps {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.neighbours__code {
+  justify-self: start;
+  color: var(--mint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 /* «Показать код на кассе»: в тёмной теме светлая плашка, в светлой — тёмная. */

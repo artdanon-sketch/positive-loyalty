@@ -1459,5 +1459,12 @@
   "directory.listed": "Show the venue in the list and accept joining from the app",
   "directory.save": "Save listing",
   "directory.savedOn": "The venue now appears in the guest app list.",
-  "directory.savedOff": "The venue is hidden from the list. Guests who already joined stay."
+  "directory.savedOff": "The venue is hidden from the list. Guests who already joined stay.",
+  "orderLink.title": "Ordering from the guest app",
+  "orderLink.hint": "The website where guests place orders, e.g. https://kefir.asia. The venue card gets an “Order” button that opens this site. The guest's phone and other data are never added to the address. Leave empty to hide the button.",
+  "orderLink.url": "Ordering website",
+  "orderLink.invalid": "Use an address like https://site-name — https only, no login or password.",
+  "orderLink.save": "Save address",
+  "orderLink.savedOn": "Done: guests now see an “Order” button on the venue card.",
+  "orderLink.savedOff": "The “Order” button is removed from the guest card."
 }

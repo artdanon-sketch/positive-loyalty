@@ -9,6 +9,7 @@ import type {
 import {
   offerHowTo,
   offerTitle,
+  orderUrlFrom,
   ProgramConfig,
   tillGiftOf,
   voucherSteps,
@@ -193,8 +194,12 @@ export class GuestService {
    * Кошелёк — участия во всех заведениях. Гостевой контур RLS отдаёт ровно
    * свои строки: и участия, и витрины заведений (миграция 20260826230000).
    * Никакого перебора тенантов в коде: изоляцию держит база.
+   *
+   * `detail` — адрес «Заказать» у заведений и пометка подарков соседей. Без него
+   * этих полей в ответе нет: строгая схема старых сборок приложения их не знает,
+   * а сборка в APK живёт на телефоне, пока гость не обновит приложение.
    */
-  async wallet(): Promise<GuestWallet> {
+  async wallet(detail = false): Promise<GuestWallet> {
     const guestId = currentGuestId()
 
     // Подарок ко дню рождения — до чтения кошелька: баллы и сертификат гость видит сразу.
@@ -207,6 +212,10 @@ export class GuestService {
         orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
       }),
     )
+
+    // У каких заведений свой бот (`detail`). Таблица ботов гостю закрыта (там ключ) —
+    // читается под контуром заведения, наружу — только «есть / нет».
+    const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
 
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
     // узнать заранее, а не обнаружить пропажу баллов у стойки.
@@ -246,6 +255,12 @@ export class GuestService {
             ? referral.reward
             : null,
         expiring: expiring.get(row.id) ?? null,
+        ...(withBot === null
+          ? {}
+          : {
+              orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
+              venueBot: withBot.has(row.tenantId),
+            }),
         tier: tier === null ? null : { name: tier.name },
         nextTier:
           progress === null
@@ -261,7 +276,11 @@ export class GuestService {
     return {
       totalPoints: memberships.reduce((sum, membership) => sum + membership.points, 0),
       memberships,
-      vouchers: await this.vouchers(guestId),
+      vouchers: await this.vouchers(
+        guestId,
+        detail,
+        new Map(rows.map((row) => [row.tenantId, row.tenant.brandName])),
+      ),
     }
   }
 
@@ -279,7 +298,11 @@ export class GuestService {
    * «что я могу получить сейчас». Просроченный код в списке — это обещание,
    * которое не выполнят у стойки.
    */
-  private async vouchers(guestId: string): Promise<WalletVoucher[]> {
+  private async vouchers(
+    guestId: string,
+    detail: boolean,
+    memberVenues: ReadonlyMap<string, string>,
+  ): Promise<WalletVoucher[]> {
     const now = new Date()
 
     // Язык гостя читается здесь, а не передаётся сверху: он нужен ТОЛЬКО
@@ -297,8 +320,7 @@ export class GuestService {
           code: true,
           nonce: true,
           expiresAt: true,
-          offer: { select: { i18n: true, reward: true } },
-          tenant: { select: { brandName: true } },
+          offer: { select: { i18n: true, visibility: true, reward: true } },
         },
         orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
       })
@@ -312,6 +334,14 @@ export class GuestService {
       this.prisma,
       rows.map((row) => row.tenantId),
     )
+    // Названия заведений с участием гостя уже прочитаны кошельком; отдельно — только
+    // подарки соседей, где гость не участник (обычно их нет — и запросов нет).
+    const venues = new Map([
+      ...memberVenues,
+      ...(await this.venueNames(
+        rows.map((row) => row.tenantId).filter((tenantId) => !memberVenues.has(tenantId)),
+      )),
+    ])
 
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
@@ -319,7 +349,7 @@ export class GuestService {
       grantId: row.id,
       offerId: row.offerId,
       tenantId: row.tenantId,
-      venue: row.tenant.brandName,
+      venue: venues.get(row.tenantId) ?? '—',
       title: offerTitle(row.offer.i18n, locale),
       code: row.code,
       expiresAt: row.expiresAt.toISOString(),
@@ -336,7 +366,60 @@ export class GuestService {
           getEnv().posTillRedeemsCodes && tillGiftOf(row.offer.reward) !== null,
         ),
       ),
+      // Подарок соседа — акция, рождённая условием партнёрства (docs/07): её видимость
+      // PARTNER. Дарит заведение подарка (`venue`), а не то, где гость его заработал.
+      ...(detail ? { partner: row.offer.visibility === 'PARTNER' } : {}),
     }))
+  }
+
+  /**
+   * Заведения из списка, у которых есть свой включённый бот. Под контуром КАЖДОГО
+   * заведения: политика tenant_isolation на VenueBot принудительная, и запрос без
+   * контура отдаёт роли приложения пустоту — «бота нет» у всех.
+   */
+  private async venuesWithBot(tenantIds: readonly string[]): Promise<Set<string>> {
+    const withBot = new Set<string>()
+
+    for (const tenantId of new Set(tenantIds)) {
+      const bot = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.venueBot.findFirst({ where: { tenantId, isActive: true }, select: { id: true } }),
+      )
+
+      if (bot !== null) {
+        withBot.add(tenantId)
+      }
+    }
+
+    return withBot
+  }
+
+  /**
+   * Названия заведений, где лежат подарки гостя, — под контуром КАЖДОГО заведения,
+   * а не гостя (как `posLinkedTenants`).
+   *
+   * ПОДАРОК СОСЕДА ЛЕЖИТ ТАМ, ГДЕ ГОСТЬ ЕЩЁ НЕ УЧАСТНИК. Условие партнёрства выдаёт
+   * код заведения-донора, а участия у донора не заводит. Политика `guest_tenants`
+   * отдаёт гостю только заведения с его участием — и связь «подарок → заведение»
+   * приходила пустой: кошелёк падал 500, карта гостя не открывалась целиком
+   * (стенд 15.12.2026, первый же партнёрский подарок).
+   *
+   * Идентификаторы — из собственных подарков гостя, которые отдала его политика:
+   * чужого заведения по своему выбору так не прочитать. Наружу — только название.
+   */
+  private async venueNames(tenantIds: readonly string[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>()
+
+    for (const tenantId of new Set(tenantIds)) {
+      const tenant = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.tenant.findFirst({ where: { id: tenantId }, select: { brandName: true } }),
+      )
+
+      if (tenant !== null) {
+        names.set(tenantId, tenant.brandName)
+      }
+    }
+
+    return names
   }
 
   // Не async: подпись токена синхронная, а пустой async обещает ожидание,
