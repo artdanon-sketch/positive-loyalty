@@ -1,4 +1,3 @@
-import { getEnv } from '../common/config/env'
 import type { PrismaService } from './prisma.service'
 import type { Prisma } from '../generated/prisma/client'
 
@@ -33,7 +32,7 @@ export const tillRedeemsCode = (
   posLinked: ReadonlySet<string>,
   tenantId: string,
   nonce: string | null,
-  posRedeemsAll: boolean = getEnv().posTillRedeemsCodes,
+  posRedeemsAll: boolean,
 ): boolean =>
   posRedeemsAll || !posLinked.has(tenantId) || (nonce?.startsWith(POS_GRANT_NONCE_PREFIX) ?? false)
 

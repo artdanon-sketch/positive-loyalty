@@ -337,21 +337,15 @@ export class PosGrantsService {
     const { tenantId } = TenantContext.getOrThrow()
     const now = new Date()
 
-    const rows = await this.prisma.forTenant(tenantId, async (tx) => {
-      const where =
-        'membershipId' in query
-          ? await tx.membership
-              .findFirst({ where: { id: query.membershipId, tenantId }, select: { guestId: true } })
-              .then((m) => (m === null ? null : { guestId: m.guestId }))
-          : { code: query.code.trim().toUpperCase() }
+    const owner =
+      'membershipId' in query
+        ? { guest: { memberships: { some: { id: query.membershipId, tenantId } } } }
+        : { code: query.code.trim().toUpperCase() }
 
-      if (where === null) {
-        return []
-      }
-
-      return tx.offerGrant.findMany({
+    const rows = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offerGrant.findMany({
         where: {
-          ...where,
+          ...owner,
           tenantId,
           state: 'ISSUED',
           expiresAt: { gt: now },
@@ -365,8 +359,8 @@ export class PosGrantsService {
         },
         orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
         take: 50,
-      })
-    })
+      }),
+    )
 
     return {
       items: rows.map((row) => ({

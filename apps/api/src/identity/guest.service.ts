@@ -321,7 +321,7 @@ export class GuestService {
       howTo: voucherSteps(
         offerHowTo(row.offer.i18n, locale),
         locale,
-        tillRedeemsCode(posLinked, row.tenantId, row.nonce),
+        tillRedeemsCode(posLinked, row.tenantId, row.nonce, getEnv().posTillRedeemsCodes),
       ),
     }))
   }

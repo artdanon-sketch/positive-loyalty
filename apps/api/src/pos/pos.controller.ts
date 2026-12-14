@@ -397,15 +397,16 @@ export class PosController {
     @Param('code') rawCode: string,
     @Body() body: unknown,
   ): Promise<UnredeemGrantResult> {
+    const code = this.grantCode(rawCode)
     const parsed = UnredeemGrantInput.safeParse(body)
 
-    if (!parsed.success || rawCode.trim().length < 3 || rawCode.length > 32) {
+    if (!parsed.success) {
       throw new BadRequestException({
         error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
       })
     }
 
-    return this.posGrants.unredeem(rawCode, parsed.data.receiptId)
+    return this.posGrants.unredeem(code, parsed.data.receiptId)
   }
 
   private grantCode(raw: string): string {

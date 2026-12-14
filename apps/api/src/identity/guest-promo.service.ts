@@ -3,6 +3,7 @@ import { CertificateOfferReward, offerHowTo, offerTitle, voucherSteps } from '@p
 import type { ClaimedPromoCertificate, PromoCertificate } from '@positive/contracts'
 
 import { OfferGrantService, OfferSoldOutError } from '../core/offer-grant.service'
+import { getEnv } from '../common/config/env'
 import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 import { promoLeft, promoOpen, termsOf } from '../core/promo-terms'
@@ -124,7 +125,7 @@ export class GuestPromoService {
           howTo: voucherSteps(
             offerHowTo(offer.i18n, locale),
             locale,
-            tillRedeemsCode(posLinked, offer.tenantId, null),
+            tillRedeemsCode(posLinked, offer.tenantId, null, getEnv().posTillRedeemsCodes),
           ),
           claimed,
           endsAt: terms.endsAt,
