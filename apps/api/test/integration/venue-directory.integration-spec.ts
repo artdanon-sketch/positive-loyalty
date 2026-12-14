@@ -387,10 +387,12 @@ describe('Функция базы guest_venue_directory()', () => {
       ssl: local ? false : { rejectUnauthorized: false },
     })
     await client.connect()
+    // CI гоняет тесты в своей схеме (DATABASE_SCHEMA) — прямой клиент её сам не знает.
+    const schema = process.env['DATABASE_SCHEMA']?.trim() || 'public'
     try {
-      await expect(client.query('SELECT * FROM guest_venue_directory()')).rejects.toThrow(
-        /permission denied/,
-      )
+      await expect(
+        client.query(`SELECT * FROM "${schema}".guest_venue_directory()`),
+      ).rejects.toThrow(/permission denied/)
     } finally {
       await client.end()
     }
