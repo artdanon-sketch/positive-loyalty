@@ -311,3 +311,147 @@ describe('Промокод POSitive: снять из кошелька', () => {
     expect((await grantOf(own.tenantId, code)).state).toBe('ISSUED')
   })
 })
+
+describe('Подарки кошелька для кассы POSitive: список, погашение, возврат', () => {
+  const offerWith = (tenantId: string, reward: object, schedule: object = {}) =>
+    prisma.offer.create({
+      data: {
+        tenantId,
+        type: 'GOODWILL',
+        status: 'LIVE',
+        visibility: 'VENUE_ONLY',
+        audience: {},
+        schedule,
+        limits: {},
+        reward,
+        i18n: { title: { ru: 'Подарок' } },
+      },
+      select: { id: true },
+    })
+
+  const grantFor = async (
+    tenantId: string,
+    guestId: string,
+    reward: object,
+    extra: object = {},
+  ) => {
+    const offer = await offerWith(tenantId, reward)
+    return prisma.offerGrant.create({
+      data: {
+        offerId: offer.id,
+        tenantId,
+        guestId,
+        code: uniqueCode(),
+        nonce: `gift:${tenantId}:${randomUUID()}`,
+        expiresAt: new Date(later(7)),
+        ...extra,
+      },
+      select: { id: true, code: true },
+    })
+  }
+
+  const list = (token: string, query: Record<string, string>) =>
+    request(server()).get('/v1/pos/grants').query(query).set('Authorization', `Bearer ${token}`)
+
+  const unredeem = (token: string, code: string, receiptId: string) =>
+    request(server())
+      .post(`/v1/pos/grants/${code}/unredeem`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ receiptId })
+
+  interface ListBody {
+    items: Array<{ code: string; gift: unknown; availableNow: boolean }>
+  }
+
+  it('живые подарки гостя — с тем, что они дают; зеркала промокодов POSitive и погашенные не видны', async () => {
+    const { tenantId, link } = await venue()
+    const guest = await createMembershipFixture(prisma, { tenantId })
+    const dessert = await grantFor(tenantId, guest.guestId, {
+      kind: 'FREE_ITEM',
+      itemName: 'Десерт',
+      minCheck: 0,
+    })
+    const off = await grantFor(tenantId, guest.guestId, {
+      kind: 'GIFT_CODE',
+      gift: { kind: 'FIXED_OFF', amount: 20_000 },
+      validityDays: 7,
+    })
+    await grantFor(
+      tenantId,
+      guest.guestId,
+      { kind: 'FIXED_OFF', amount: 100, minCheck: 0 },
+      { state: 'REDEEMED' },
+    )
+    const mirror = uniqueCode()
+    await put(link, mirror, body(guest.guestPhone)).expect(200)
+
+    const res = await list(link, { membershipId: guest.membershipId }).expect(200)
+    const items = (res.body as ListBody).items
+
+    expect(items.map((i) => i.code).sort()).toEqual([dessert.code, off.code].sort())
+    expect(items.find((i) => i.code === off.code)?.gift).toEqual({
+      kind: 'FIXED_OFF',
+      amount: 20_000,
+      minCheck: 0,
+    })
+    expect(items.every((i) => i.availableNow)).toBe(true)
+
+    const byCode = await list(link, { code: dessert.code.toLowerCase() }).expect(200)
+    expect((byCode.body as ListBody).items.map((i) => i.code)).toEqual([dessert.code])
+  })
+
+  it('чужого заведения не видно ни по участию, ни по коду', async () => {
+    const own = await venue()
+    const other = await venue()
+    const guest = await createMembershipFixture(prisma, { tenantId: other.tenantId })
+    const grant = await grantFor(other.tenantId, guest.guestId, {
+      kind: 'FIXED_OFF',
+      amount: 500,
+      minCheck: 0,
+    })
+
+    const byMember = await list(own.link, { membershipId: guest.membershipId }).expect(200)
+    expect((byMember.body as ListBody).items).toEqual([])
+    const byCode = await list(own.link, { code: grant.code }).expect(200)
+    expect((byCode.body as ListBody).items).toEqual([])
+  })
+
+  it('погашенный чеком возвращается только этим чеком; повтор безопасен; потом гасится снова', async () => {
+    const { tenantId, link } = await venue()
+    const guest = await createMembershipFixture(prisma, { tenantId })
+    const grant = await grantFor(tenantId, guest.guestId, {
+      kind: 'FIXED_OFF',
+      amount: 5_000,
+      minCheck: 0,
+    })
+    const receipt = `pos-${randomUUID()}`
+
+    await redeem(link, grant.code, receipt).expect(200)
+
+    const foreign = await unredeem(link, grant.code, `pos-${randomUUID()}`).expect(200)
+    expect(foreign.body).toMatchObject({ restored: false, state: 'REDEEMED' })
+
+    const back = await unredeem(link, grant.code, receipt).expect(200)
+    expect(back.body).toMatchObject({ code: grant.code, restored: true, state: 'ISSUED' })
+    const again = await unredeem(link, grant.code, receipt).expect(200)
+    expect(again.body).toMatchObject({ restored: false, state: 'ISSUED' })
+
+    const audit = await prisma.auditLog.count({
+      where: { tenantId, action: 'GIFT_RESTORED', entityId: grant.id },
+    })
+    expect(audit).toBe(1)
+
+    await redeem(link, grant.code, receipt).expect(200)
+    expect((await prisma.offerGrant.findUniqueOrThrow({ where: { id: grant.id } })).state).toBe(
+      'REDEEMED',
+    )
+  })
+
+  it('вернуть подарок кассиру нельзя — 403; неизвестный код — 404', async () => {
+    const { tenantId, link } = await venue()
+    const cashier = signAccessToken({ tenantId, actorId: null, role: 'CASHIER' }, SECRET, 3600)
+
+    await unredeem(cashier, 'ABCDEF', 'r-1').expect(403)
+    expect(errorCode(await unredeem(link, 'NOSUCHCODE', 'r-1').expect(404))).toBe('GRANT_NOT_FOUND')
+  })
+})

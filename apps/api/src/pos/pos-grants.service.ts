@@ -4,11 +4,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import type { PutPosGrantInput, PutPosGrantResult, VoidPosGrantResult } from '@positive/contracts'
+import {
+  offerTitle,
+  tillGiftOf,
+  type PosGuestGrants,
+  type PosGuestGrantsQuery,
+  type PutPosGrantInput,
+  type PutPosGrantResult,
+  type UnredeemGrantResult,
+  type VoidPosGrantResult,
+} from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
-import { OfferGrantService } from '../core/offer-grant.service'
+import { OfferGrantService, withinWindow } from '../core/offer-grant.service'
+import { POS_GRANT_NONCE_PREFIX } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 
 /**
@@ -313,6 +323,119 @@ export class PosGrantsService {
     })
 
     return { grantId: existing.id, code, expiresAt: expiresAt.toISOString(), created: false }
+  }
+
+  /**
+   * Живые подарки кошелька для кассы POSitive (15.12.2026, «единая лояльность»):
+   * акции конструктора, сертификаты, подарки из карточки, партнёрские предложения.
+   *
+   * Только этого заведения (код гасится в контексте своего тенанта) и без зеркал
+   * промокодов POSitive: их касса гасит как свои, второй строкой они задвоились бы.
+   * По `code` — тот же ответ одним подарком: гость назвал код, а не показал карту.
+   */
+  async listForTill(query: PosGuestGrantsQuery): Promise<PosGuestGrants> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const now = new Date()
+
+    const owner =
+      'membershipId' in query
+        ? { guest: { memberships: { some: { id: query.membershipId, tenantId } } } }
+        : { code: query.code.trim().toUpperCase() }
+
+    const rows = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offerGrant.findMany({
+        where: {
+          ...owner,
+          tenantId,
+          state: 'ISSUED',
+          expiresAt: { gt: now },
+          NOT: { nonce: { startsWith: POS_GRANT_NONCE_PREFIX } },
+        },
+        select: {
+          id: true,
+          code: true,
+          expiresAt: true,
+          offer: { select: { i18n: true, reward: true, schedule: true } },
+        },
+        orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
+        take: 50,
+      }),
+    )
+
+    return {
+      items: rows.map((row) => ({
+        grantId: row.id,
+        code: row.code,
+        title: offerTitle(row.offer.i18n, 'ru'),
+        gift: tillGiftOf(row.offer.reward),
+        expiresAt: row.expiresAt.toISOString(),
+        availableNow: withinWindow(row.offer.schedule, now),
+      })),
+    }
+  }
+
+  /**
+   * Вернуть в кошелёк подарок, погашенный кассой POSitive: чек не записался,
+   * отменён или возвращён. Только погашенный ЭТИМ чеком — иначе отмена одного
+   * чека вернула бы подарок, честно отданный другому. Повтор безопасен.
+   *
+   * Истёкший за это время код возвращается тоже: кошелёк его не покажет, а
+   * держать его «погашенным» неправда — подарок гость не получил.
+   */
+  async unredeem(code: string, receiptId: string): Promise<UnredeemGrantResult> {
+    const { tenantId, actorId, requestId } = TenantContext.getOrThrow()
+    const normalized = code.trim().toUpperCase()
+
+    const result = await this.prisma.forTenant(tenantId, async (tx) => {
+      const grant = await tx.offerGrant.findFirst({
+        where: { tenantId, code: normalized },
+        select: { id: true, state: true, redeemedReceiptId: true },
+      })
+
+      if (grant === null) {
+        return null
+      }
+
+      if (grant.state !== 'REDEEMED' || grant.redeemedReceiptId !== receiptId) {
+        return { id: grant.id, restored: false, state: grant.state }
+      }
+
+      // Условие на состояние и чек — в самом UPDATE, как у погашения: две
+      // одновременные отмены вернут подарок один раз.
+      const changed = await tx.offerGrant.updateMany({
+        where: { id: grant.id, state: 'REDEEMED', redeemedReceiptId: receiptId },
+        data: { state: 'ISSUED', redeemedAt: null, redeemedBy: null, redeemedReceiptId: null },
+      })
+
+      return {
+        id: grant.id,
+        restored: changed.count === 1,
+        state: changed.count === 1 ? ('ISSUED' as const) : grant.state,
+      }
+    })
+
+    if (result === null) {
+      throw new NotFoundException({
+        error: { code: 'GRANT_NOT_FOUND', message: 'Такого кода нет' },
+      })
+    }
+
+    if (result.restored) {
+      await this.audit.write({
+        action: 'GIFT_RESTORED',
+        actorType: 'SYSTEM',
+        actorId,
+        tenantId,
+        entityType: 'OfferGrant',
+        entityId: result.id,
+        oldValue: { state: 'REDEEMED', receiptId },
+        newValue: { code: normalized, state: 'ISSUED' },
+        reason: 'Касса вернула подарок: чек отменён или возвращён',
+        requestId,
+      })
+    }
+
+    return { code: normalized, restored: result.restored, state: result.state }
   }
 
   private async endOffer(tenantId: string, offerId: string): Promise<void> {

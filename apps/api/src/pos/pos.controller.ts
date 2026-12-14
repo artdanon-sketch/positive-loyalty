@@ -24,7 +24,9 @@ import {
   cardCodeFromPhone,
   CommitInput,
   PosGrantCode,
+  PosGuestGrantsQuery,
   PutPosGrantInput,
+  UnredeemGrantInput,
   PosGuestQuery,
   PosTagInput,
   RedeemRewardInput,
@@ -42,6 +44,8 @@ import {
 import type {
   CommitResult,
   PutPosGrantResult,
+  PosGuestGrants,
+  UnredeemGrantResult,
   VoidPosGrantResult,
   PosConfig,
   PosGuest,
@@ -357,6 +361,63 @@ export class PosController {
   @ApiNotFoundResponse({ description: 'Промокода POSitive с таким кодом в заведении нет' })
   async voidPosGrant(@Param('code') rawCode: string): Promise<VoidPosGrantResult> {
     return this.posGrants.void(this.grantCode(rawCode))
+  }
+
+  /**
+   * Живые подарки гостя для кассы POSitive: по участию (найденный гость) или по
+   * коду (гость назвал код). Зеркал промокодов POSitive здесь нет — их касса
+   * гасит как свои. Гасится тем же `grants/redeem`, возвращается `grants/:code/unredeem`.
+   */
+  @Get('grants')
+  @ApiOperation({ summary: 'Живые подарки гостя для кассы' })
+  @ApiOkResponse({ description: 'Подарки и что каждый даёт на кассе' })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED — нужен ровно один из membershipId или code',
+  })
+  async guestGrants(@Query() query: Record<string, string>): Promise<PosGuestGrants> {
+    const parsed = PosGuestGrantsQuery.safeParse(query)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Укажите membershipId или code' },
+      })
+    }
+
+    return this.posGrants.listForTill(parsed.data)
+  }
+
+  /**
+   * Вернуть подарок, погашенный этим чеком: чек не записался, отменён или
+   * возвращён. Связка кассы, менеджер и владелец; кассиру — нет: возврат
+   * подарка без чека — это подарок второй раз.
+   */
+  @Post('grants/:code/unredeem')
+  @Roles('POS_LINK', 'MANAGER', 'OWNER')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Вернуть погашенный подарок в кошелёк' })
+  @ApiOkResponse({
+    description: 'restored: true — вернули сейчас; false — повтор или погашен другим чеком',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED — код или receiptId не прошли проверку',
+  })
+  @ApiForbiddenResponse({ description: 'Кассиру возврат подарка без чека не положен' })
+  @ApiNotFoundResponse({ description: 'GRANT_NOT_FOUND — такого кода в заведении нет' })
+  async unredeemGrant(
+    @Param('code') rawCode: string,
+    @Body() body: unknown,
+  ): Promise<UnredeemGrantResult> {
+    // Та же проверка кода, что у погашения (4–32 знака): погашенное кассой обязано и возвращаться.
+    const code = RedeemGrantInput.shape.code.safeParse(rawCode)
+    const parsed = UnredeemGrantInput.safeParse(body)
+
+    if (!code.success || !parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
+      })
+    }
+
+    return this.posGrants.unredeem(code.data, parsed.data.receiptId)
   }
 
   private grantCode(raw: string): string {

@@ -11,6 +11,7 @@ import {
   offerTitle,
   orderUrlFrom,
   ProgramConfig,
+  tillGiftOf,
   voucherSteps,
 } from '@positive/contracts'
 
@@ -319,7 +320,7 @@ export class GuestService {
           code: true,
           nonce: true,
           expiresAt: true,
-          offer: { select: { i18n: true, visibility: true } },
+          offer: { select: { i18n: true, visibility: true, reward: true } },
         },
         orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
       })
@@ -356,7 +357,14 @@ export class GuestService {
       howTo: voucherSteps(
         offerHowTo(row.offer.i18n, locale),
         locale,
-        tillRedeemsCode(posLinked, row.tenantId, row.nonce),
+        // Касса POSitive гасит подарок, только если понимает, что он даёт (баллы и штампы
+        // партнёрства — нет): иначе «покажите на кассе» было бы обещанием, которое касса не выполнит.
+        tillRedeemsCode(
+          posLinked,
+          row.tenantId,
+          row.nonce,
+          getEnv().posTillRedeemsCodes && tillGiftOf(row.offer.reward) !== null,
+        ),
       ),
       // Подарок соседа — акция, рождённая условием партнёрства (docs/07): её видимость
       // PARTNER. Дарит заведение подарка (`venue`), а не то, где гость его заработал.
