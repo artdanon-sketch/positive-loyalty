@@ -1779,6 +1779,101 @@ output {
   font-weight: 650;
 }
 
+/* «Дарит вам» в списке заведений: у этого заведения гостя ждёт подарок. */
+.venue-tile__gift {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: var(--venue-shade);
+  font-size: 13.5px;
+  font-weight: 750;
+}
+
+/* «Заказать на сайте» — второе действие карты: обводкой, а не заливкой,
+   чтобы не спорить с «Открыть карту» и «Вступить». */
+.venue-card__order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit-target);
+  margin-top: 12px;
+  padding: 10px 18px;
+  border: 1.5px solid currentcolor;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform var(--dur-press) var(--spring);
+}
+
+.venue-card__order:active {
+  transform: scale(0.98);
+}
+
+/* «От соседей» — подарки по партнёрству на карте заведения, где гость платит. */
+.neighbours {
+  display: grid;
+  gap: 8px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--mint) 30%, var(--line));
+  border-radius: var(--r-card-lg);
+  background: color-mix(in srgb, var(--mint) 12%, var(--surf));
+}
+
+.neighbours__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tx-2);
+}
+
+.neighbours__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.neighbours__gift {
+  display: grid;
+  gap: 3px;
+}
+
+.neighbours__from {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.neighbours__what {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.neighbours__expiry {
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.neighbours__steps {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--tx-2);
+}
+
+.neighbours__code {
+  justify-self: start;
+  color: var(--mint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 /* «Показать код на кассе»: в тёмной теме светлая плашка, в светлой — тёмная. */
 .code-button {
   display: flex;

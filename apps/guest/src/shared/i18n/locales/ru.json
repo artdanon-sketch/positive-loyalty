@@ -260,5 +260,11 @@
   "venues.member": "Вы участник",
   "venues.open": "Открыть карту",
   "card.empty.choose": "Выбрать заведение",
-  "venues.consent": "После вступления заведение увидит ваш телефон и имя."
+  "venues.consent": "После вступления заведение увидит ваш телефон и имя.",
+  "order.action": "Заказать на сайте",
+  "neighbours.title": "От соседей",
+  "neighbours.gives": "{venue} дарит вам",
+  "neighbours.code": "Код подарка: {code} ↓",
+  "neighbours.badge": "{venue} · подарок соседей",
+  "venues.gift": "Дарит вам: {title}"
 }

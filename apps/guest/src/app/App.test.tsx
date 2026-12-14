@@ -1739,3 +1739,97 @@ describe('Заведения: вступить из приложения', () =>
     expect(await screen.findByRole('region', { name: 'Kefir' })).toBeInTheDocument()
   })
 })
+
+describe('«Заказать» и «От соседей»', () => {
+  const SABAI_ID = '44444444-4444-4444-8444-444444444444'
+
+  /** Кошелёк нового API (`?detail=1`): адрес заказа у Kata и подарок соседа от Sabai. */
+  const WALLET_DETAIL = {
+    ...WALLET_RESPONSE,
+    memberships: WALLET_RESPONSE.memberships.map((membership) => ({
+      ...membership,
+      orderUrl: membership.tenantId === KATA_ID ? 'https://kata.example/order' : null,
+    })),
+    vouchers: [
+      {
+        ...WALLET_RESPONSE.vouchers[1],
+        tenantId: SABAI_ID,
+        venue: 'Sabai Thai Massage',
+        title: 'Массаж стоп в подарок',
+        code: 'SABAI-FEET',
+        expiresInDays: 6,
+        howTo: ['Покажите код администратору'],
+        partner: true,
+      },
+    ],
+  }
+
+  it('карта: «Заказать на сайте» открывает сайт заведения, «От соседей» — кто дарит и что', async () => {
+    stubApi({ '/v1/guest/wallet': () => json(WALLET_DETAIL) })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const order = await screen.findByRole('link', { name: t('order.action') })
+    expect(order).toHaveAttribute('href', 'https://kata.example/order')
+    expect(order).toHaveAttribute('target', '_blank')
+    // Сайту не уходит, откуда пришли; данных гостя в адресе нет.
+    expect(order).toHaveAttribute('rel', 'noopener noreferrer')
+
+    const neighbours = within(screen.getByRole('region', { name: t('neighbours.title') }))
+    expect(
+      neighbours.getByText(t('neighbours.gives').replace('{venue}', 'Sabai Thai Massage')),
+    ).toBeInTheDocument()
+    expect(neighbours.getByText('Массаж стоп в подарок')).toBeInTheDocument()
+    expect(neighbours.getByText('Покажите код администратору')).toBeInTheDocument()
+
+    // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
+    expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=1')).toBe(true)
+  })
+
+  it('API старше карты (без новых полей) — ни кнопки, ни блока, карта работает', async () => {
+    stubApi({ '/v1/guest/wallet': () => json(WALLET_RESPONSE) })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(screen.queryByRole('link', { name: t('order.action') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: t('neighbours.title') })).not.toBeInTheDocument()
+  })
+
+  it('список «Заведения»: «Заказать» и пометка «дарит вам» у заведения с подарком', async () => {
+    stubApi({
+      '/v1/guest/wallet': () => json(WALLET_DETAIL),
+      '/v1/guest/venues': () =>
+        json({
+          items: [
+            {
+              tenantId: SABAI_ID,
+              brandName: 'Sabai Thai Massage',
+              address: null,
+              mode: 'CASHBACK',
+              earnRate: 8,
+              welcome: null,
+              joined: false,
+              orderUrl: 'https://sabai.example',
+            },
+          ],
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+    fireEvent.click(screen.getByRole('link', { name: t('venues.add') }))
+
+    const sabai = within(await screen.findByRole('region', { name: 'Sabai Thai Massage' }))
+    expect(
+      sabai.getByText(t('venues.gift').replace('{title}', 'Массаж стоп в подарок'), {
+        exact: false,
+      }),
+    ).toBeInTheDocument()
+    expect(sabai.getByRole('link', { name: t('order.action') })).toHaveAttribute(
+      'href',
+      'https://sabai.example',
+    )
+  })
+})

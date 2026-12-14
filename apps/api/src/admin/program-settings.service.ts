@@ -5,10 +5,11 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common'
-import { parseProgramConfig } from '@positive/contracts'
+import { orderUrlOf, parseProgramConfig } from '@positive/contracts'
 import type {
   BirthdaySettings,
   DirectorySettings,
+  OrderLinkSettings,
   ProgramConfig,
   ProgramSettings,
   ReferralSettings,
@@ -113,6 +114,10 @@ const pickReviews = (config: ProgramConfig): ReviewSettings => ({
 
 const pickDirectory = (config: ProgramConfig): DirectorySettings => ({
   listed: config.directory.listed,
+})
+
+const pickOrderLink = (config: ProgramConfig): OrderLinkSettings => ({
+  url: orderUrlOf(config.ordering),
 })
 
 const pickSuspicious = (config: ProgramConfig): SuspiciousSettings => ({
@@ -619,6 +624,73 @@ export class ProgramSettingsService {
       })
 
       return { before: pickDirectory(current), after: pickDirectory(checked) }
+    })
+
+    await this.audit.write({
+      action: 'PROGRAM_CONFIG_CHANGED',
+      actorType: (role ?? 'OWNER') as AuditActorType,
+      actorId,
+      tenantId,
+      entityType: 'Tenant',
+      entityId: tenantId,
+      oldValue: before,
+      newValue: after,
+    })
+
+    return after
+  }
+
+  /** Адрес кнопки «Заказать» в приложении гостя. docs/02, раздел 5.6.10. */
+  async getOrderLink(): Promise<OrderLinkSettings> {
+    const { tenantId } = TenantContext.getOrThrow()
+
+    const tenant = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.tenant.findFirst({ where: { id: tenantId }, select: { settings: true } }),
+    )
+
+    if (tenant === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Заведение не найдено' },
+      })
+    }
+
+    return pickOrderLink(this.parse(tenantId, tenant.settings))
+  }
+
+  /**
+   * Адрес — в прежний ключ `ordering` (режим EXTERNAL_LINK), тем же подмешиванием.
+   * Новый ключ в настройках сломал бы разбор у API до этой версии, и откат API
+   * пришлось бы начинать с уборки ключа; `ordering` старый API знает.
+   * `null` — режим OFF: кнопка «Заказать» пропадает у гостя при следующем чтении.
+   */
+  async updateOrderLink(input: OrderLinkSettings): Promise<OrderLinkSettings> {
+    const { tenantId, actorId, role } = TenantContext.getOrThrow()
+
+    const { before, after } = await this.prisma.forTenant(tenantId, async (tx) => {
+      const tenant = await tx.tenant.findFirst({
+        where: { id: tenantId },
+        select: { settings: true },
+      })
+
+      if (tenant === null) {
+        throw new NotFoundException({
+          error: { code: 'NOT_FOUND', message: 'Заведение не найдено' },
+        })
+      }
+
+      const raw = isRecord(tenant.settings) ? tenant.settings : {}
+      const current = this.parse(tenantId, raw)
+      const ordering =
+        input.url === null ? { mode: 'OFF' } : { mode: 'EXTERNAL_LINK', url: input.url }
+      const merged: Record<string, unknown> = { ...raw, ordering }
+      const checked = this.parse(tenantId, merged)
+
+      await tx.tenant.update({
+        where: { id: tenantId },
+        data: { settings: merged as Prisma.InputJsonValue },
+      })
+
+      return { before: pickOrderLink(current), after: pickOrderLink(checked) }
     })
 
     await this.audit.write({

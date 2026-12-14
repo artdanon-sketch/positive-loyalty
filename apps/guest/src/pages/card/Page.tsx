@@ -11,6 +11,7 @@ import { CodeSheet } from './components/code-sheet'
 import { HistoryList } from './components/history-list'
 import { InstallCard } from './components/install-card'
 import { InviteClaim } from './components/invite-claim'
+import { NeighbourGifts } from './components/neighbour-gifts'
 import { NotifyCard } from './components/notify-card'
 import { ProfileCard } from './components/profile-card'
 import { PromoList } from './components/promo-list'
@@ -77,6 +78,7 @@ export function Page(): ReactElement {
               // key — чтобы раскрытое приглашение и кнопка бота не переезжали
               // к соседнему заведению при переключении.
               <div className="card__venueExtras" key={selected.tenantId}>
+                <NeighbourGifts tenantId={selected.tenantId} vouchers={wallet.data.vouchers} />
                 <VenuePerks membership={selected} vouchers={wallet.data.vouchers} />
                 <RewardsList membership={selected} />
                 <VenueBotInviteButton tenantId={selected.tenantId} />

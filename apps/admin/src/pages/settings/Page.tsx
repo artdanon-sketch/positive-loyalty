@@ -6,6 +6,7 @@ import type { TranslationKey } from '../../shared/i18n'
 import { BirthdaySettingsSection } from './components/birthday-settings'
 import { ChannelSettingsSection } from './components/channel-settings'
 import { DirectorySettingsSection } from './components/directory-settings'
+import { OrderLinkSettingsSection } from './components/order-link-settings'
 import { BotSettingsSection } from './components/bot-settings'
 import { IntegrationSettingsSection } from './components/integration-settings'
 import { ProfileSettingsSection } from './components/profile-settings'
@@ -164,6 +165,7 @@ export function SettingsPage(): ReactElement {
             <SettingsForm initial={settings.data} />
             <TierSettingsSection />
             <DirectorySettingsSection />
+            <OrderLinkSettingsSection />
           </>
         ) : null}
         {section === 'referral' ? <ReferralSettingsSection /> : null}

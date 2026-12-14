@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { ProgramConfig, Tier } from '@positive/contracts'
+import { OrderingConfig, orderUrlOf, ProgramConfig, Tier } from '@positive/contracts'
 import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -26,6 +26,11 @@ import { currentGuestId } from './current-guest'
  * ОДНО ПРАВИЛО ДЛЯ СПИСКА И ДЛЯ ВСТУПЛЕНИЯ. «Вступить» без кода спрашивает ту же
  * функцию и тот же разбор (`find`), что и список: заведение, скрытое из списка
  * (выключен показ, закрыто, настройки не разбираются), без кода не принимает.
+ *
+ * АДРЕС «ЗАКАЗАТЬ» — ТОЛЬКО ПО `detail`. Строгая схема старых сборок приложения
+ * (в APK — до обновления) поля `orderUrl` не знает; без `detail` ответ прежний.
+ * Неразборчивая настройка заказа заведение из списка не убирает: без кнопки
+ * «Заказать» оно по-прежнему годится, чтобы вступить.
  */
 
 interface DirectoryRow {
@@ -38,6 +43,8 @@ interface DirectoryRow {
   readonly entryRate: unknown
   readonly welcomeBonus: unknown
   readonly joined: boolean
+  /** Настройка заказа (ключ `ordering`); null — ключа нет. Миграция 20261215180000. */
+  readonly ordering?: unknown
 }
 
 /** Ключи со значением null функция отдаёт, когда в настройках их нет: тогда — умолчание. */
@@ -50,19 +57,36 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
     }).filter(([, value]) => value !== null),
   )
 
+/** Адрес «Заказать» из сырой настройки заказа; неразборчивая — кнопки нет. */
+const orderUrlFrom = (ordering: unknown): string | null => {
+  const parsed = OrderingConfig.safeParse(ordering ?? {})
+
+  return parsed.success ? orderUrlOf(parsed.data) : null
+}
+
 @Injectable()
 export class GuestVenuesService {
   private readonly logger = new Logger(GuestVenuesService.name)
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(): Promise<GuestVenueDirectory> {
+  async list(detail = false): Promise<GuestVenueDirectory> {
     const rows = await this.prisma.forGuest(
       currentGuestId(),
       async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
     )
 
-    return { items: rows.flatMap((row) => this.toVenue(row) ?? []) }
+    return {
+      items: rows.flatMap((row) => {
+        const venue = this.toVenue(row)
+
+        if (venue === null) {
+          return []
+        }
+
+        return detail ? [{ ...venue, orderUrl: orderUrlFrom(row.ordering) }] : [venue]
+      }),
+    }
   }
 
   /** Одно заведение списка глазами гостя; null — в списке его нет. */

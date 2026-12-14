@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react'
-import type { DirectoryVenue } from '@positive/contracts'
+import type { DirectoryVenue, WalletVoucher } from '@positive/contracts'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { CardError } from '../card/components/card-error'
-import { rememberSelectedVenue, useJoinFromList, useVenueDirectory } from '../card/hooks'
+import { OrderLink } from '../card/components/order-link'
+import { rememberSelectedVenue, useJoinFromList, useVenueDirectory, useWallet } from '../card/hooks'
 import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 
 /**
@@ -21,6 +22,9 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 export function Page(): ReactElement {
   const t = useT()
   const directory = useVenueDirectory()
+  // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
+  // Кошелёк уже в кэше карты; не загрузился — список без пометок, а не ошибка.
+  const vouchers = useWallet().data?.vouchers ?? []
 
   return (
     <main className="card venues">
@@ -52,7 +56,10 @@ export function Page(): ReactElement {
         <ul className="venues__list">
           {directory.data.items.map((venue) => (
             <li key={venue.tenantId}>
-              <VenueTile venue={venue} />
+              <VenueTile
+                venue={venue}
+                gifts={vouchers.filter((voucher) => voucher.tenantId === venue.tenantId)}
+              />
             </li>
           ))}
         </ul>
@@ -61,7 +68,13 @@ export function Page(): ReactElement {
   )
 }
 
-function VenueTile({ venue }: { venue: DirectoryVenue }): ReactElement {
+function VenueTile({
+  venue,
+  gifts,
+}: {
+  venue: DirectoryVenue
+  gifts: readonly WalletVoucher[]
+}): ReactElement {
   const t = useT()
   const format = useFormat()
   const navigate = useNavigate()
@@ -95,6 +108,16 @@ function VenueTile({ venue }: { venue: DirectoryVenue }): ReactElement {
 
       {venue.address === null ? null : <p className="venue-tile__address">{venue.address}</p>}
 
+      {gifts[0] === undefined ? null : (
+        <p className="venue-tile__gift">
+          <span aria-hidden="true">🎁 </span>
+          {t('venues.gift').replace('{title}', gifts[0].title ?? t('card.vouchers.noTitle'))}
+          {gifts.length > 1
+            ? ` · ${t('voucherTile.more').replace('{n}', String(gifts.length - 1))}`
+            : ''}
+        </p>
+      )}
+
       {venue.welcome === null ? null : (
         <p className="venue-tile__welcome">
           {t(
@@ -111,6 +134,8 @@ function VenueTile({ venue }: { venue: DirectoryVenue }): ReactElement {
           {join.error.message}
         </p>
       ) : null}
+
+      {venue.orderUrl ? <OrderLink url={venue.orderUrl} /> : null}
 
       {venue.joined ? (
         <button className="venue-tile__action" type="button" onClick={openCard}>

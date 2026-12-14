@@ -39,7 +39,11 @@ export function VoucherList({ vouchers }: { vouchers: readonly WalletVoucher[] }
             <li className="voucher" key={voucher.grantId}>
               <div className="voucher__head">
                 <b className="voucher__title">{voucher.title ?? t('card.vouchers.noTitle')}</b>
-                <span className="voucher__venue">{voucher.venue}</span>
+                <span className="voucher__venue">
+                  {voucher.partner === true
+                    ? t('neighbours.badge').replace('{venue}', voucher.venue)
+                    : voucher.venue}
+                </span>
               </div>
 
               {/* Код — не текст, а предмет: его показывают, а не читают. */}

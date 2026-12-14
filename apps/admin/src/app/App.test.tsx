@@ -1945,6 +1945,49 @@ describe('Настройки программы', () => {
     expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ listed: true })
   })
 
+  it('АДРЕС «ЗАКАЗАТЬ»: http ОТВЕРГНУТ НА МЕСТЕ, https УХОДИТ НА СЕРВЕР', async () => {
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      '/v1/admin/settings/program/ordering': (init) =>
+        init?.method === 'PUT' ? json(JSON.parse(init.body as string)) : json({ url: null }),
+      '/v1/admin/settings/program/directory': () => json({ listed: true }),
+      '/v1/admin/settings/program/suspicious': () => json(SUSPICIOUS_SETTINGS),
+      '/v1/admin/settings/program/reviews': () => json(REVIEW_SETTINGS),
+      '/v1/admin/settings/program/birthday': () => json(BIRTHDAY_SETTINGS),
+      '/v1/admin/settings/program/referral': () => json(REFERRAL_SETTINGS),
+      '/v1/admin/settings/program/staff-reward': () => json(STAFF_REWARD_SETTINGS),
+      '/v1/admin/settings/program/tiers': () => json(TIER_SETTINGS),
+      '/v1/admin/settings/program': () => json(PROGRAM_SETTINGS),
+    })
+    render(<App />)
+
+    await openSettings()
+
+    const section = within(await screen.findByRole('region', { name: t('orderLink.title') }))
+    const input = await section.findByLabelText(t('orderLink.url'))
+    const save = section.getByRole('button', { name: t('orderLink.save') })
+    expect(save).toBeDisabled()
+
+    const puts = (): unknown[] =>
+      fetchMock.mock.calls.filter(
+        ([request, init]) =>
+          requestOf(request as RequestInfo | URL).endsWith('/settings/program/ordering') &&
+          (init as RequestInit | undefined)?.method === 'PUT',
+      )
+
+    fireEvent.change(input, { target: { value: 'http://kefir.asia' } })
+    fireEvent.click(save)
+    expect(await section.findByText(t('orderLink.invalid'))).toBeInTheDocument()
+    expect(puts()).toHaveLength(0)
+
+    fireEvent.change(input, { target: { value: 'https://kefir.asia' } })
+    fireEvent.click(save)
+
+    expect(await section.findByText(t('orderLink.savedOn'))).toBeInTheDocument()
+    const put = puts()[0] as [unknown, RequestInit]
+    expect(JSON.parse(put[1].body as string)).toEqual({ url: 'https://kefir.asia' })
+  })
+
   it('ДОПЛАТА КАССИРАМ: ВКЛЮЧИЛИ, ЗАДАЛИ СУММУ — УШЛО В САТАНГАХ, СО СТОИМОСТЬЮ НА ЭКРАНЕ', async () => {
     const fetchMock = stubApi({
       '/v1/auth/staff/pin': () => json(OWNER_TOKENS),

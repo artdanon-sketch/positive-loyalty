@@ -260,5 +260,11 @@
   "venues.member": "You're a member",
   "venues.open": "Open card",
   "card.empty.choose": "Choose a place",
-  "venues.consent": "Once you join, the venue will see your phone number and name."
+  "venues.consent": "Once you join, the venue will see your phone number and name.",
+  "order.action": "Order online",
+  "neighbours.title": "From neighbours",
+  "neighbours.gives": "{venue} has a gift for you",
+  "neighbours.code": "Gift code: {code} ↓",
+  "neighbours.badge": "{venue} · neighbour gift",
+  "venues.gift": "A gift for you: {title}"
 }

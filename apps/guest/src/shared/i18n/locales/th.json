@@ -260,5 +260,11 @@
   "venues.member": "คุณเป็นสมาชิกแล้ว",
   "venues.open": "เปิดบัตร",
   "card.empty.choose": "เลือกร้าน",
-  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ"
+  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ",
+  "order.action": "สั่งออนไลน์",
+  "neighbours.title": "จากร้านเพื่อนบ้าน",
+  "neighbours.gives": "{venue} มีของขวัญให้คุณ",
+  "neighbours.code": "รหัสของขวัญ: {code} ↓",
+  "neighbours.badge": "{venue} · ของขวัญจากร้านเพื่อนบ้าน",
+  "venues.gift": "ของขวัญสำหรับคุณ: {title}"
 }
