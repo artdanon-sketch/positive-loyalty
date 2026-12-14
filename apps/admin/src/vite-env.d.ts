@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_GUEST_URL?: string
   /** 'true' в сборке для мобильного приложения. Управляет настройкой адреса сервера. */
   readonly VITE_NATIVE?: string
+  /** Номер сборки APK — номер запуска Actions (android.yml). Пусто в вебе и в локальной сборке. */
+  readonly VITE_APP_BUILD?: string
   /** 'cashier' в сборке приложения кассира. В вебе не задан. */
   readonly VITE_APP_ROLE?: string
 }

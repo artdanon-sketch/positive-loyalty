@@ -143,6 +143,31 @@ describe('Интеграция с кассой: состояние', () => {
   })
 })
 
+describe('Интеграция с кассой: флаг для менеджера', () => {
+  const summary = (token: string) =>
+    request(server()).get('/v1/admin/integration/summary').set('Authorization', `Bearer ${token}`)
+
+  it('МЕНЕДЖЕР ВИДИТ, ЧТО КАССА ПОДКЛЮЧЕНА, — И НИЧЕГО БОЛЬШЕ', async () => {
+    const response = await summary(managerToken)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ connected: true })
+  })
+
+  it('ЗАВЕДЕНИЕ БЕЗ КАССЫ — false, СОСЕДСКАЯ СВЯЗКА НЕ ПРОСВЕЧИВАЕТ', async () => {
+    const response = await summary(emptyOwnerToken)
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({ connected: false })
+  })
+
+  it('КАССИРУ ФЛАГ НЕ НУЖЕН', async () => {
+    const cashier = signAccessToken({ tenantId, actorId: null, role: 'CASHIER' }, SECRET)
+
+    expect((await summary(cashier)).status).toBe(403)
+  })
+})
+
 describe('Интеграция с кассой: ключ', () => {
   it('ПОЛНЫЙ КЛЮЧ ВЫДАЁТСЯ ОТДЕЛЬНО И ПОПАДАЕТ В ИСТОРИЮ', async () => {
     const response = await request(server())

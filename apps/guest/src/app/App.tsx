@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 
 import { captureInvite } from '../shared/invite/pending-invite'
+import { UpdateBanner } from '../shared/update/update-banner'
 import { AppProviders } from './providers/app-providers'
 import { AppRoutes } from './routes'
 
@@ -13,6 +14,7 @@ export function App() {
 
   return (
     <AppProviders>
+      <UpdateBanner />
       <AppRoutes />
     </AppProviders>
   )

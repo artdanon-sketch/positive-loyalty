@@ -280,6 +280,7 @@ export const TENANTS: readonly TenantSeed[] = [
         shiftCap: 15,
       },
       ordering: { mode: 'EXTERNAL_LINK' },
+      directory: { listed: false },
     }),
   },
   {
@@ -329,6 +330,7 @@ export const TENANTS: readonly TenantSeed[] = [
         shiftCap: 10,
       },
       ordering: { mode: 'OFF' },
+      directory: { listed: false },
     }),
   },
   {
@@ -375,6 +377,7 @@ export const TENANTS: readonly TenantSeed[] = [
         shiftCap: 15,
       },
       ordering: { mode: 'OFF' },
+      directory: { listed: false },
     }),
   },
 ]

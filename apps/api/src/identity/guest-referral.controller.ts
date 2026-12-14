@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common'
 import {
@@ -17,8 +18,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger'
-import { AcceptReferralInput } from '@positive/contracts'
-import type { AcceptReferralResult, GuestReferral } from '@positive/contracts'
+import { AcceptReferralInput, ReferralCode } from '@positive/contracts'
+import type {
+  AcceptReferralResult,
+  GuestReferral,
+  GuestReferralDetail,
+  InvitePreview,
+} from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -45,8 +51,14 @@ export class GuestReferralController {
     description: 'Код появляется при первом открытии; приглашения выключены — кода нет',
   })
   @ApiNotFoundResponse({ description: 'Гость ещё не бывал в этом заведении' })
-  async referral(@Param('tenantId', ParseUUIDPipe) tenantId: string): Promise<GuestReferral> {
-    return this.referrals.referral(tenantId)
+  async referral(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('detail') detail?: string,
+  ): Promise<GuestReferral | GuestReferralDetail> {
+    // Без detail — прежний ответ: строгая схема старых сборок карты не знает `earned`.
+    return detail === '1'
+      ? this.referrals.referralDetail(tenantId)
+      : this.referrals.referral(tenantId)
   }
 
   @Post('accept')
@@ -75,5 +87,41 @@ export class GuestReferralController {
     }
 
     return this.referrals.accept(tenantId, parsed.data.code)
+  }
+}
+
+/**
+ * Что видит друг по ссылке до входа (круг 3, В1). Публичный: токена у него ещё нет.
+ * Имя пригласившего — сокращённое, телефона нет; код без права вступить не даёт.
+ */
+@ApiTags('guest')
+@Controller('guest/venues/:tenantId/invite-preview')
+@Public()
+export class GuestInvitePreviewController {
+  constructor(private readonly referrals: GuestReferralService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Куда зовёт ссылка, кто зовёт и что получит новый гость' })
+  @ApiOkResponse({
+    description: 'inviterName — сокращённо; welcome — приветственный подарок или null',
+  })
+  @ApiBadRequestResponse({ description: 'Код не из восьми букв и цифр' })
+  @ApiNotFoundResponse({ description: 'INVITE_NOT_FOUND — заведения нет или код не действует' })
+  async preview(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Query('ref') ref?: string,
+  ): Promise<InvitePreview> {
+    if (ref === undefined || ref === '') {
+      return this.referrals.preview(tenantId, null)
+    }
+
+    const code = ReferralCode.safeParse(ref)
+    if (!code.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Код приглашения — восемь букв и цифр' },
+      })
+    }
+
+    return this.referrals.preview(tenantId, code.data)
   }
 }

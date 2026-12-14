@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   AcceptReferralResult,
   CreateGuestMessageInput,
@@ -12,13 +13,16 @@ import type {
   GuestNewsSeen,
   GuestNewsSeenInput,
   UpdateGuestProfileInput,
+  GuestCardCodeResult,
   GuestQrToken,
   CreateReviewInput,
-  GuestReferral,
+  InvitePreview,
   GuestReview,
   GuestReviews,
+  GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
+  WalletMembership,
   ClaimedPromoCertificate,
   PromoCertificateList,
 } from '@positive/contracts'
@@ -36,9 +40,13 @@ import {
   fetchHistory,
   fetchNews,
   fetchPromos,
+  fetchCardCode,
   fetchQrToken,
   fetchReferral,
+  type GuestReferralView,
+  fetchInvitePreview,
   fetchReviews,
+  fetchVenueDirectory,
   fetchWallet,
   joinVenue,
   markNewsSeen,
@@ -48,25 +56,62 @@ import {
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
+export const CARD_CODE_QUERY_KEY = ['guest', 'card-code'] as const
 export const ME_QUERY_KEY = ['guest', 'me'] as const
 export const REVIEWS_QUERY_KEY = ['guest', 'reviews'] as const
 export const NEWS_QUERY_KEY = ['guest', 'news'] as const
 export const MESSAGES_QUERY_KEY = ['guest', 'messages'] as const
 export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
+export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
+export const DIRECTORY_QUERY_KEY = ['guest', 'venues'] as const
+
+/**
+ * Как часто открытая карта перечитывает баллы. Гость у стойки ждёт баллы за
+ * только что оплаченный чек — полминуты он подождёт, а дольше начнёт обновлять
+ * страницу. Скрытая вкладка не опрашивает (так TanStack Query делает по умолчанию).
+ */
+export const WALLET_REFRESH_MS = 30_000
+
+/** Как часто перечитывается показанный код карты. */
+const CARD_CODE_REFRESH_MS = 20_000
 
 /**
  * Кошелёк. Состояние экрана — производная от состояния запроса:
  * `isPending` → загрузка, `isError` → ошибка, иначе данные.
+ *
+ * СВЕЖЕСТЬ (круг 1, В2). Раньше кошелёк читался один раз: после покупки карта
+ * показывала старый баланс, пока гость не перезайдёт. Теперь — опрос, пока карта
+ * на экране, и сразу при возврате на вкладку. Изменился баланс — перечитываются
+ * история и «За баллы» (круг 2, В1): иначе цифра и строки под ней расходятся, а
+ * награда висит «пока не хватает» при уже хватающем балансе.
  */
 export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const { authGet, session } = useSession()
+  const queryClient = useQueryClient()
 
-  return useQuery({
+  const wallet = useQuery({
     queryKey: WALLET_QUERY_KEY,
     queryFn: () => fetchWallet(authGet),
     enabled: session !== null,
+    refetchInterval: WALLET_REFRESH_MS,
+    // Кошелёк дорогой (день рождения, сгорание, подарки) — сразу после опроса
+    // возврат на вкладку его не повторяет.
+    refetchOnWindowFocus: true,
+    staleTime: 10_000,
   })
+
+  const total = wallet.data?.totalPoints
+  const seen = useRef(total)
+  useEffect(() => {
+    if (seen.current !== undefined && total !== undefined && seen.current !== total) {
+      void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
+    }
+    seen.current = total
+  }, [total, queryClient])
+
+  return wallet
 }
 
 /**
@@ -90,19 +135,42 @@ export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
 }
 
 /**
- * Код приглашения — по нажатию «Пригласить друга», а не при открытии карты:
- * сервер заводит код при первом запросе, и заводить его каждому гостю незачем.
+ * Шесть цифр под QR — только после кнопки «Показать код». Отдельный запрос, а не поле
+ * токена (см. `GuestCardCodeResult`).
+ */
+export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResult, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: CARD_CODE_QUERY_KEY,
+    queryFn: () => fetchCardCode(authGet),
+    enabled: enabled && session !== null,
+    // Часто, а не за полминуты до конца: код гаснет, как только касса нашла гостя
+    // (её повторное «Найти» он ещё выдержит, чужая касса — уже нет), и после
+    // перезапуска API. Мёртвые цифры на экране — не дольше 20 секунд (круг 2, В7);
+    // запрос дешёвый — код лежит в памяти API.
+    refetchInterval: CARD_CODE_REFRESH_MS,
+    staleTime: 0,
+  })
+}
+
+/**
+ * Код приглашения и «заработано на друзьях» — по нажатию «Пригласить друга», а не
+ * при открытии карты: сервер заводит код при первом запросе, и заводить его каждому
+ * гостю незачем (ревью вида A+C вернуло это правило). Свежесть в пределах минут
+ * не важна — переключение между заведениями не повторяет запрос.
  */
 export function useReferral(
   tenantId: string,
   enabled: boolean,
-): UseQueryResult<GuestReferral, Error> {
+): UseQueryResult<GuestReferralView, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: ['guest', 'referral', tenantId],
     queryFn: () => fetchReferral(authGet, tenantId),
     enabled: enabled && session !== null,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -126,6 +194,25 @@ export function useClaimInvite(): UseMutationResult<
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
     },
+  })
+}
+
+/**
+ * Что обещает ссылка: заведение, кто зовёт, приветственный подарок (круг 3, В1).
+ * Нужна и на входе (до токена), и в ответе «вы вступили» — запрос один и публичный.
+ */
+export function useInvitePreview(
+  invite: PendingInvite | null,
+): UseQueryResult<InvitePreview, Error> {
+  return useQuery({
+    queryKey: ['guest', 'invite-preview', invite?.tenantId, invite?.code, invite?.kind],
+    queryFn: () =>
+      invite === null
+        ? Promise.reject(new Error('нет приглашения'))
+        : fetchInvitePreview(invite.tenantId, invite.kind === 'referral' ? invite.code : null),
+    enabled: invite !== null,
+    retry: false,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -264,14 +351,48 @@ export function useSaveProfile(): UseMutationResult<GuestMe, Error, UpdateGuestP
   })
 }
 
+/** Список заведений, в которые можно вступить из приложения (docs/02, раздел 2.4). */
+export function useVenueDirectory(): UseQueryResult<GuestVenueDirectory, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: DIRECTORY_QUERY_KEY,
+    queryFn: () => fetchVenueDirectory(authGet),
+    enabled: session !== null,
+    staleTime: 60_000,
+  })
+}
+
+/**
+ * «Вступить» из списка. После — кошелёк перечитывается; выбрать заведение и
+ * вернуться на карту — дело экрана (`pages/venues/Page.tsx`).
+ */
+export function useJoinFromList(): UseMutationResult<JoinVenueResult, Error, string> {
+  const { authPost } = useSession()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (tenantId) => joinVenue(authPost, tenantId),
+    onSuccess: async () => {
+      // Список — перечитать при следующем открытии, а не сейчас: гость уходит на карту.
+      void queryClient.invalidateQueries({ queryKey: DIRECTORY_QUERY_KEY, refetchType: 'none' })
+      // Кошелёк — дочитать до возврата на карту, хоть он сейчас и не на экране:
+      // иначе карта мигнула бы прежним заведением, пока новое не приехало.
+      await queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY, refetchType: 'all' })
+    },
+  })
+}
+
 /** Витрина «что взять за баллы». Пустая — блок на карте не показывается. */
 export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
-    queryKey: ['guest', 'catalog'],
+    queryKey: CATALOG_QUERY_KEY,
     queryFn: () => fetchGuestCatalog(authGet),
     enabled: session !== null,
+    // Перечитывается, когда меняется баланс (`useWallet`); по таймеру — незачем.
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -306,4 +427,53 @@ export function useClaimPromo(): UseMutationResult<ClaimedPromoCertificate, Erro
       void queryClient.invalidateQueries({ queryKey: PROMO_QUERY_KEY })
     },
   })
+}
+
+const VENUE_STORAGE_KEY = 'positive.guest.venue'
+
+/** «Выйти»: следующий гость на этом телефоне не должен открыть карту на чужом выборе. */
+export function forgetSelectedVenue(): void {
+  try {
+    window.localStorage.removeItem(VENUE_STORAGE_KEY)
+  } catch {
+    // Нечего забывать.
+  }
+}
+
+/** Запомнить выбор — карта откроется на нём, даже если выбран он на другом экране. */
+export function rememberSelectedVenue(tenantId: string): void {
+  try {
+    window.localStorage.setItem(VENUE_STORAGE_KEY, tenantId)
+  } catch {
+    // Не запомнили — откроется первое заведение, как раньше.
+  }
+}
+
+const readStoredVenue = (): string | null => {
+  try {
+    return window.localStorage.getItem(VENUE_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Какое заведение на экране (вид A+C). Выбор переживает перезагрузку: гость,
+ * открывший ThaiNuki, вернётся к ThaiNuki, а не к первому в списке. Выбранного
+ * больше нет в кошельке (или не было) — первое. Заведений нет — null.
+ */
+export function useSelectedVenue(
+  memberships: readonly WalletMembership[],
+): readonly [WalletMembership | null, (tenantId: string) => void] {
+  const [chosen, setChosen] = useState<string | null>(readStoredVenue)
+
+  const select = useCallback((tenantId: string) => {
+    setChosen(tenantId)
+    rememberSelectedVenue(tenantId)
+  }, [])
+
+  const selected =
+    memberships.find((membership) => membership.tenantId === chosen) ?? memberships[0] ?? null
+
+  return [selected, select] as const
 }

@@ -18,6 +18,33 @@ import { LedgerType } from './ledger.js'
  * начисление, которого «вдруг» не стало. Отмена приходит своей строкой.
  */
 
+/**
+ * ЗА ЧТО — по смыслу, а не по типу записи (круг 1, В6). `GRANT` бывает и
+ * приветственными баллами, и наградой за друга, и подарком ко дню рождения;
+ * `REVERSAL` — и возвратом чека, и отменой подарка. Гостю нужна разница.
+ */
+export const GuestHistoryKind = z.enum([
+  'PURCHASE',
+  'POINTS_PAYMENT',
+  'REFUND',
+  'GIFT_FOR_POINTS',
+  'GIFT_CANCELLED',
+  'WELCOME',
+  'REFERRAL_FRIEND',
+  'REFERRAL_SHARE',
+  'REFERRAL_SHARE_VOID',
+  'REFERRAL_FRIEND_VOID',
+  'POINTS_RETURNED',
+  'BIRTHDAY',
+  'BROADCAST_GIFT',
+  'GIFT',
+  'MANUAL',
+  'EXPIRE',
+  'OTHER',
+])
+
+export type GuestHistoryKind = z.infer<typeof GuestHistoryKind>
+
 /** Сколько записей отдаём за раз. Дальше — «показать ещё». */
 export const GUEST_HISTORY_PAGE = 20
 
@@ -36,6 +63,15 @@ export const GuestHistoryEntry = z
     basisAmount: z.number().int().nullable(),
     /** Баланс в этом заведении после операции. */
     balanceAfter: z.number().int(),
+    /**
+     * Только при `detail=1`. Необязательные — ради старых сборок приложения: они
+     * разбирают ответ строгой схемой и не просят `detail`, значит полей не получат.
+     */
+    // `.catch`: вид, которого эта сборка не знает (сервер новее), — общая подпись,
+    // а не ошибка разбора всей страницы истории (ревью круга 1, Ж4).
+    kind: GuestHistoryKind.catch('OTHER').optional(),
+    /** Уточнение к подписи: название подарка за баллы. null — уточнять нечем. */
+    note: z.string().nullable().optional(),
   })
   .strict()
 
@@ -57,6 +93,8 @@ export const GuestHistoryQuery = z
     offset: z.coerce.number().int().min(0).default(0),
     /** Только это заведение. Пусто — все. */
     tenantId: z.uuid().optional(),
+    /** `1` — добавить в записи `kind` и `note`. См. пояснение у полей. */
+    detail: z.literal('1').optional(),
   })
   .strict()
 

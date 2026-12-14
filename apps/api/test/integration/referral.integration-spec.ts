@@ -427,3 +427,84 @@ describe('Приглашения в бэк-офисе', () => {
     })
   })
 })
+
+describe('Круг 3, В1: что видит друг по ссылке и сколько заработано на друзьях', () => {
+  const preview = (tenantId: string, ref?: string) =>
+    request(server()).get(
+      `/v1/guest/venues/${tenantId}/invite-preview${ref === undefined ? '' : `?ref=${ref}`}`,
+    )
+
+  it('ДРУГ ДО ВХОДА ВИДИТ ЗАВЕДЕНИЕ, СОКРАЩЁННОЕ ИМЯ ПРИГЛАСИВШЕГО И СВОЙ ПРИВЕТСТВЕННЫЙ ПОДАРОК', async () => {
+    await prisma.forGuest(inviter.guestId, async (tx) =>
+      tx.guest.update({
+        where: { id: inviter.guestId },
+        data: { displayName: 'Somchai Kittisak' },
+      }),
+    )
+    await writeSettings(inviter.tenantId, {
+      ...REFERRAL_ON,
+      welcomeBonus: { enabled: true, amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+    })
+
+    const response = await preview(inviter.tenantId, await inviterCode())
+
+    expect(response.status).toBe(200)
+    expect(response.body).toEqual({
+      tenantId: inviter.tenantId,
+      brandName: expect.any(String) as string,
+      inviterName: 'Somchai K.',
+      welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+    })
+    // Публичный ответ: ни телефона, ни полного имени.
+    expect(JSON.stringify(response.body)).not.toContain('Kittisak')
+  })
+
+  it('ссылка источника без кода — только заведение; чужой или выдуманный код — 404, не по форме — 400', async () => {
+    const plain = await preview(inviter.tenantId)
+    expect(plain.status).toBe(200)
+    expect(plain.body).toMatchObject({ inviterName: null })
+
+    const neighbourCode = (
+      (await getReferral(neighbour.tenantId, neighbour.guestId)).body as ReferralBody
+    ).code
+    expect((await preview(inviter.tenantId, neighbourCode ?? '')).status).toBe(404)
+    expect((await preview(inviter.tenantId, 'ZZZZZZZZ')).status).toBe(404)
+    expect((await preview(inviter.tenantId, 'x')).status).toBe(400)
+    expect((await preview(randomUUID())).status).toBe(404)
+  })
+
+  it('«ЗАРАБОТАНО НА ДРУЗЬЯХ» — СУММА ЖУРНАЛА ЗА ВЫЧЕТОМ ОТМЕН; БЕЗ detail ОТВЕТ ПРЕЖНИЙ', async () => {
+    const detail = () =>
+      request(server())
+        .get(`/v1/guest/venues/${inviter.tenantId}/referral?detail=1`)
+        .set('Authorization', `Bearer ${guestToken(inviter.guestId)}`)
+
+    const before = (await detail()).body as { earned: number }
+    expect(before.earned).toBe(REWARD)
+    expect((await getReferral(inviter.tenantId, inviter.guestId)).body).not.toHaveProperty('earned')
+
+    const grant = await prisma.forTenant(inviter.tenantId, async (tx) =>
+      tx.ledgerEntry.findFirstOrThrow({
+        where: { membershipId: inviter.membershipId, type: 'GRANT', refType: 'referral' },
+        select: { id: true },
+      }),
+    )
+    await ledger.reverse(
+      {
+        entryId: grant.id,
+        idempotencyKey: idempotencyKey('referral-reverse'),
+        reason: 'RECEIPT_VOIDED',
+        source: 'SYSTEM',
+        actorType: 'SYSTEM',
+      },
+      { tenantId: inviter.tenantId },
+    )
+
+    expect(((await detail()).body as { earned: number }).earned).toBe(0)
+    // Соседу — не его заведение: 404, а не чужая сумма.
+    const neighbourDetail = await request(server())
+      .get(`/v1/guest/venues/${inviter.tenantId}/referral?detail=1`)
+      .set('Authorization', `Bearer ${guestToken(neighbour.guestId)}`)
+    expect(neighbourDetail.status).toBe(404)
+  })
+})

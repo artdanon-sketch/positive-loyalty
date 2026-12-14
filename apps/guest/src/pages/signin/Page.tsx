@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
+import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/api-client'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n/i18n-context'
+import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { useSession } from '../../shared/session/session-context'
-import { ThemeToggle } from '../../shared/theme/theme-toggle'
+import { LookControls } from '../../shared/theme/theme-toggle'
 
+import { InviteBanner } from './invite-banner'
 import { SocialSection } from './SocialSection'
 
 /**
@@ -21,6 +24,7 @@ import { SocialSection } from './SocialSection'
  * production) — показываем его подсказкой. Появится провайдер — подсказка
  * исчезнет сама: поля в ответе не будет.
  */
+
 export function Page(): ReactElement {
   const t = useT()
   const session = useSession()
@@ -31,6 +35,8 @@ export function Page(): ReactElement {
   const [devCode, setDevCode] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [serverOpen, setServerOpen] = useState(false)
+  const pressTimer = useRef<number | null>(null)
 
   if (session.session !== null) {
     return <Navigate to="/" replace />
@@ -41,12 +47,24 @@ export function Page(): ReactElement {
 
   const onRequest = (event: FormEvent): void => {
     event.preventDefault()
+    // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
+    const normalized = normalizeGuestPhone(phone)
+
+    // Не похоже на телефон — говорим, как набрать, а не «Некорректный запрос» сервера.
+    if (!GUEST_PHONE_E164.test(normalized)) {
+      setError(t('signin.error.phone'))
+      return
+    }
+
     setPending(true)
     setError(null)
 
     void session
-      .requestCode(phone.trim())
+      .requestCode(normalized)
       .then((result) => {
+        // На экране кода — номер, на который код ушёл: «06…» француза и тайский
+        // мобильный не отличить, пусть человек увидит «+66» (ревью круга 2, Ж3).
+        setPhone(normalized)
         setRequestId(result.requestId)
         setDevCode(result.devCode ?? null)
       })
@@ -83,14 +101,55 @@ export function Page(): ReactElement {
     })
   }
 
+  // «Адрес сервера» — только после долгого нажатия на карту (22.11.2026):
+  // гостю поле не нужно, а нам на ноутбуке и стенде — да. См. ServerSetting.
+  const startPress = (): void => {
+    pressTimer.current = window.setTimeout(() => {
+      setServerOpen(true)
+    }, 1500)
+  }
+  const endPress = (): void => {
+    if (pressTimer.current !== null) {
+      window.clearTimeout(pressTimer.current)
+      pressTimer.current = null
+    }
+  }
+
   return (
     <div className="signin">
-      <div className="signin__theme">
-        <ThemeToggle />
+      <div className="signin__top">
+        <LanguageSwitch />
+        <LookControls />
       </div>
 
+      {/*
+        Карта, какой она станет после входа (вариант A, 22.11.2026): гость видит,
+        ради чего вводит телефон. Баллов не выдумываем — на месте числа прочерк.
+      */}
+      <div
+        className="signin__preview"
+        aria-hidden="true"
+        onPointerDown={startPress}
+        onPointerUp={endPress}
+        onPointerLeave={endPress}
+        onContextMenu={(event) => {
+          event.preventDefault()
+        }}
+      >
+        <span className="signin__previewLabel">{t('signin.cardLabel')}</span>
+        <span className="signin__previewPoints">
+          <small>{t('signin.cardPoints')}</small>฿ —
+        </span>
+        <span className="signin__previewCode">
+          {Array.from({ length: 16 }, (_, index) => (
+            <i key={index} />
+          ))}
+        </span>
+      </div>
+
+      <InviteBanner />
+
       <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
-        <span className="signin__mark" aria-hidden="true" />
         <h1 className="signin__title">{t('signin.title')}</h1>
 
         {requestId === null ? (
@@ -116,7 +175,9 @@ export function Page(): ReactElement {
           </>
         ) : (
           <>
-            <p className="signin__hint">{t('signin.hint.code')}</p>
+            <p className="signin__hint">
+              {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
+            </p>
 
             <label className="signin__field">
               <span className="signin__label">{t('signin.code')}</span>
@@ -162,7 +223,7 @@ export function Page(): ReactElement {
           </p>
         ) : null}
 
-        <ServerSetting />
+        {serverOpen ? <ServerSetting initiallyOpen /> : null}
 
         <button className="signin__submit" type="submit" disabled={pending}>
           {pending

@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
 import { hashPin } from '../../src/auth/pin'
+import { signAccessToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 
 import { createMembershipFixture } from './ledger-test-context'
@@ -666,5 +667,68 @@ describe('Контрольная группа', () => {
     expect(entries[0]?.type).toBe('EARN')
     expect(entries[0]?.amount).toBe(0)
     expect(entries[0]?.basisAmount).toBe(150_000)
+  })
+})
+
+describe('Журнал «Операции» и поиск по номеру чека кассы (круг 2, В2 и В3)', () => {
+  it('detail=1: смысл записи, имя гостя и номер чека кассы вместо UUID; фильтр по типу', async () => {
+    const fixture = await createMembershipFixture(prisma, { tenantId })
+    await prisma.guest.update({
+      where: { id: fixture.guestId },
+      data: { displayName: 'Гость с чеком 23' },
+    })
+    const receiptId = `rcpt-number-${Date.now()}`
+
+    // Касса POSitive присылает номер заказа без нулей: «№0023» на экране — это «23».
+    const preview = await request(server())
+      .post('/v1/pos/transactions/preview')
+      .set(...auth())
+      .send({ membershipId: fixture.membershipId, amount: 120_000, receiptNumber: '23' })
+      .expect(200)
+    await request(server())
+      .post('/v1/pos/transactions/commit')
+      .set(...auth())
+      .send({ previewId: (preview.body as PreviewBody).previewId, receiptId })
+      .expect(200)
+
+    const owner = signAccessToken({ tenantId, actorId: null, role: 'OWNER' }, SECRET)
+    const journal = await request(server())
+      .get('/v1/admin/ledger?limit=100&detail=1&type=EARN')
+      .set('Authorization', `Bearer ${owner}`)
+      .expect(200)
+    const body = journal.body as {
+      items: Array<{
+        type: string
+        refId: string | null
+        kind?: string
+        guestName?: string | null
+        receiptNumber?: string | null
+      }>
+    }
+
+    expect(body.items.every((item) => item.type === 'EARN')).toBe(true)
+    expect(body.items.find((item) => item.refId === receiptId)).toMatchObject({
+      kind: 'PURCHASE',
+      guestName: 'Гость с чеком 23',
+      receiptNumber: '23',
+    })
+
+    // Без detail ответ прежний: старые сборки «Владельца» разбирают его строгой схемой.
+    const plain = await request(server())
+      .get('/v1/admin/ledger?limit=1')
+      .set('Authorization', `Bearer ${owner}`)
+      .expect(200)
+    expect(Object.keys((plain.body as { items: object[] }).items[0] ?? {})).not.toContain('kind')
+
+    // Гостя находят по номеру, как его называет кассир.
+    const found = await request(server())
+      .get(`/v1/admin/guests?q=${encodeURIComponent('№0023')}`)
+      .set('Authorization', `Bearer ${owner}`)
+      .expect(200)
+    expect(
+      (found.body as { items: Array<{ membershipId: string }> }).items.map(
+        (row) => row.membershipId,
+      ),
+    ).toContain(fixture.membershipId)
   })
 })

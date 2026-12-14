@@ -88,6 +88,43 @@ const setup = async () => {
   return { tenantId, link, guest, coffee, pos, sale }
 }
 
+describe('Источник записи (круг 1, В4)', () => {
+  it('ЧЕК СЕРВЕРА КАССЫ — POS_SYNC, ЧЕК КАССИРА ЛОЯЛЬНОСТИ — STAFF_MANUAL', async () => {
+    const { tenantId, guest, pos, sale } = await setup()
+
+    const synced = await sale(100_000, { ref: 'pos-user-src', name: 'Ира' })
+
+    const cashier = await prisma.staff.create({
+      data: { tenantId, role: 'CASHIER', displayName: 'Кассир лояльности' },
+    })
+    const pin = signAccessToken({ tenantId, actorId: cashier.id, role: 'CASHIER' }, SECRET, 3600)
+    const preview = await pos(
+      '/v1/pos/transactions/preview',
+      { membershipId: guest.membershipId, amount: 50_000, redeemRequested: 0 },
+      pin,
+    ).expect(200)
+    const manual = await pos(
+      '/v1/pos/transactions/commit',
+      {
+        previewId: (preview.body as { previewId: string }).previewId,
+        receiptId: `r-${randomUUID()}`,
+      },
+      pin,
+    ).expect(200)
+
+    const sourceOf = async (id: string) =>
+      (await prisma.ledgerEntry.findFirst({ where: { tenantId, id }, select: { source: true } }))
+        ?.source
+
+    // Обзор владельца считает «вводится руками» по STAFF_MANUAL — чек POSitive
+    // туда попадать не должен, иначе совет «100 % вручную» ложный.
+    expect(await sourceOf(synced.transactionId)).toBe('POS_SYNC')
+    expect(await sourceOf((manual.body as { transactionId: string }).transactionId)).toBe(
+      'STAFF_MANUAL',
+    )
+  })
+})
+
 describe('Кассир POSitive POS в чеке', () => {
   it('ЗАВОДИТ СОТРУДНИКА БЕЗ ВХОДА ОДИН РАЗ, ИМЯ ДОГОНЯЕТ, ЧЕК ЗАПИСАН НА НЕГО', async () => {
     const { tenantId, sale } = await setup()
