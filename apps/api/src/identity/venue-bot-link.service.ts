@@ -35,12 +35,16 @@ export class VenueBotLinkService {
   async invite(tenantId: string): Promise<VenueBotInvite> {
     const guestId = currentGuestId()
 
-    // Бот читается владельцем базы: гостю таблица ботов недоступна, и это
-    // правильно — там лежит ключ.
-    const bot = await this.prisma.venueBot.findFirst({
-      where: { tenantId, isActive: true },
-      select: { username: true },
-    })
+    // Бот читается под контуром заведения: гостю таблица ботов недоступна, и это
+    // правильно — там лежит ключ. Без контура принудительная политика tenant_isolation
+    // отдаёт роли приложения пустоту — и «нет бота» отвечалось ВСЕМ заведениям, даже
+    // с ботом (кнопка «Получать сообщения» исчезала; найдено 15.12.2026).
+    const bot = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.venueBot.findFirst({
+        where: { tenantId, isActive: true },
+        select: { username: true },
+      }),
+    )
 
     if (bot === null) {
       throw new NotFoundException({

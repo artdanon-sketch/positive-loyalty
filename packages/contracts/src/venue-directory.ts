@@ -28,6 +28,11 @@ export const DirectoryVenue = z
     welcome: WelcomeOffer.nullable(),
     /** Гость уже участник: кнопка «Вступить» не нужна. */
     joined: z.boolean(),
+    /**
+     * Сайт заведения для кнопки «Заказать» (order-link.ts); null — заказа из приложения нет.
+     * Только в ответе `?detail=1`: строгая схема старых сборок приложения поля не знает.
+     */
+    orderUrl: z.string().nullable().optional(),
   })
   .strict()
 

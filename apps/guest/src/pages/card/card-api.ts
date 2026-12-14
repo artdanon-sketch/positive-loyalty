@@ -44,9 +44,14 @@ type AuthPost = <T>(path: string, body: unknown, schema: ZodType<T>) => Promise<
 
 type AuthPut = AuthPost
 
-/** Кошелёк: баллы по всем заведениям острова (docs/02, раздел 2.1). */
+/**
+ * Кошелёк: баллы по всем заведениям острова (docs/02, раздел 2.1).
+ *
+ * `detail=1` — адрес «Заказать» и пометка подарков соседей. API старше карты параметр
+ * не читает и отдаёт прежний ответ: новые поля в схеме необязательны, повтор не нужен.
+ */
 export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
-  return authGet('/guest/wallet', GuestWallet)
+  return authGet('/guest/wallet?detail=1', GuestWallet)
 }
 
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */
@@ -122,7 +127,8 @@ export function joinVenue(
 
 /** Заведения, в которые можно вступить из приложения (docs/02, раздел 2.4). */
 export function fetchVenueDirectory(authGet: AuthGet): Promise<GuestVenueDirectory> {
-  return authGet('/guest/venues', GuestVenueDirectory)
+  // detail=1 — адрес «Заказать»; API старше карты параметр не читает (как у кошелька).
+  return authGet('/guest/venues?detail=1', GuestVenueDirectory)
 }
 
 /** Профиль гостя: здесь нужен ради дня рождения (docs/02, раздел 2.7). */

@@ -199,6 +199,7 @@
   "promo.error": "รับไม่สำเร็จ ลองอีกครั้ง",
   "venueBot.connect": "รับข้อความจากร้าน",
   "venueBot.opening": "กำลังเปิด Telegram…",
+  "venueBot.unavailable": "ยังไม่พร้อมใช้งาน",
   "invite.level.1": "ได้ {pct}% เป็นแต้ม จากทุกการซื้อของเพื่อน",
   "invite.level.2": "จากการซื้อของเพื่อนของเพื่อน {pct}%",
   "invite.level.3": "และวงถัดไปอีก {pct}%",
@@ -260,5 +261,11 @@
   "venues.member": "คุณเป็นสมาชิกแล้ว",
   "venues.open": "เปิดบัตร",
   "card.empty.choose": "เลือกร้าน",
-  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ"
+  "venues.consent": "เมื่อสมัครแล้ว ร้านจะเห็นเบอร์โทรและชื่อของคุณ",
+  "order.action": "สั่งออนไลน์",
+  "neighbours.title": "จากร้านเพื่อนบ้าน",
+  "neighbours.gives": "{venue} มีของขวัญให้คุณ",
+  "neighbours.code": "รหัสของขวัญ: {code} ↓",
+  "neighbours.badge": "{venue} · ของขวัญจากร้านเพื่อนบ้าน",
+  "venues.gift": "ของขวัญสำหรับคุณ: {title}"
 }

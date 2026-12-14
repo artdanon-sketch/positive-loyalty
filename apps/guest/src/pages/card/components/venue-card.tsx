@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { nameInitial, toneStyle, venueTone } from '../venue-tone'
 import { ExpiryNote } from './expiry-note'
+import { OrderLink } from './order-link'
 
 /**
  * Большая карта заведения (вид A+C, 12.12.2026): логотип-буква, статус,
@@ -86,6 +87,9 @@ export function VenueCard({ membership }: { membership: WalletMembership }): Rea
           <span className="venue-card__badge">{t('card.venues.control')}</span>
         ) : null}
       </p>
+
+      {/* Сайт заведения — если оно его задало (`?detail=1`; у API старше карты поля нет). */}
+      {membership.orderUrl ? <OrderLink url={membership.orderUrl} /> : null}
     </section>
   )
 }

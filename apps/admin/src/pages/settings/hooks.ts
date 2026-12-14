@@ -3,6 +3,7 @@ import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
   BirthdaySettings,
   DirectorySettings,
+  OrderLinkSettings,
   ProgramSettings,
   ReferralSettings,
   ReviewSettings,
@@ -30,6 +31,7 @@ const BIRTHDAY_KEY = ['admin', 'settings', 'birthday'] as const
 const REVIEWS_KEY = ['admin', 'settings', 'reviews'] as const
 const SUSPICIOUS_KEY = ['admin', 'settings', 'suspicious'] as const
 const DIRECTORY_KEY = ['admin', 'settings', 'directory'] as const
+const ORDER_LINK_KEY = ['admin', 'settings', 'ordering'] as const
 
 export function useProgramSettings(): UseQueryResult<ProgramSettings, Error> {
   const { authFetch } = useAuth()
@@ -152,6 +154,37 @@ export function useSaveDirectorySettings(): UseMutationResult<
       }),
     onSuccess: (saved) => {
       queryClient.setQueryData(DIRECTORY_KEY, saved)
+    },
+  })
+}
+
+/** Адрес кнопки «Заказать» в приложении гостя — своим входом (docs/02, раздел 5.6.10). */
+export function useOrderLinkSettings(): UseQueryResult<OrderLinkSettings, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: ORDER_LINK_KEY,
+    queryFn: () => authFetch<OrderLinkSettings>('/admin/settings/program/ordering'),
+  })
+}
+
+export function useSaveOrderLinkSettings(): UseMutationResult<
+  OrderLinkSettings,
+  Error,
+  OrderLinkSettings
+> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (settings) =>
+      authFetch<OrderLinkSettings>('/admin/settings/program/ordering', {
+        method: 'PUT',
+        body: JSON.stringify(settings),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(ORDER_LINK_KEY, saved)
     },
   })
 }
