@@ -151,7 +151,9 @@ function VenueTile({
         </p>
       ) : null}
 
-      {venue.orderUrl ? <OrderLink url={venue.orderUrl} /> : null}
+      {venue.orderUrl ? (
+        <OrderLink venueId={venue.joined ? venue.tenantId : null} url={venue.orderUrl} />
+      ) : null}
 
       {venue.joined ? (
         <button className="venue-tile__action" type="button" onClick={openCard}>

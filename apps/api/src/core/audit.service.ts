@@ -115,6 +115,8 @@ export type AuditAction =
   | 'POS_TICKET_SIGNED_IN'
   /** Билет POSik настоящий, но человека с его почтой в заведении нет. */
   | 'POS_TICKET_REJECTED'
+  /** Выдан (или перевыдан) ключ сайта для «Заказать» из приложения — `pnpm site:key`. */
+  | 'SITE_KEY_ISSUED'
 
 export interface AuditEntry {
   readonly action: AuditAction

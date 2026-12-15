@@ -1,0 +1,61 @@
+import { Injectable, NotFoundException } from '@nestjs/common'
+import { ORDER_TICKET_TTL_SECONDS, orderUrlFrom, ProgramConfig } from '@positive/contracts'
+import type { OrderTicketIssued } from '@positive/contracts'
+
+import { PrismaService } from '../core/prisma.service'
+
+import { currentGuestId } from './current-guest'
+import { hashSecret, newOrderTicket, withOrderTicket } from './order-ticket'
+
+/**
+ * Билет «Заказать»: адрес сайта заведения, по которому сайт узнаёт гостя.
+ * docs/02, раздел 5.6.11. Обмен — `SiteOrderTicketService`.
+ */
+@Injectable()
+export class OrderTicketService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Выдать билет гостю — участнику заведения с адресом «Заказать».
+   *
+   * 404 одинаковый для «не участник», «нет такого заведения» и «у заведения нет
+   * сайта»: приложение во всех трёх случаях открывает голый адрес, как раньше.
+   */
+  async issue(tenantId: string): Promise<OrderTicketIssued> {
+    const guestId = currentGuestId()
+    const ticket = newOrderTicket()
+
+    const url = await this.prisma.forGuest(guestId, async (tx) => {
+      const membership = await tx.membership.findUnique({
+        where: { guestId_tenantId: { guestId, tenantId } },
+        select: { tenant: { select: { settings: true } } },
+      })
+      const program = ProgramConfig.safeParse(membership?.tenant.settings ?? {})
+      const orderUrl =
+        membership === null ? null : orderUrlFrom(program.success ? program.data.ordering : null)
+
+      if (orderUrl === null) {
+        return null
+      }
+
+      await tx.orderTicket.create({
+        data: {
+          tenantId,
+          guestId,
+          ticketHash: hashSecret(ticket),
+          expiresAt: new Date(Date.now() + ORDER_TICKET_TTL_SECONDS * 1000),
+        },
+      })
+
+      return orderUrl
+    })
+
+    if (url === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'У заведения нет сайта для заказа' },
+      })
+    }
+
+    return { url: withOrderTicket(url, ticket) }
+  }
+}
