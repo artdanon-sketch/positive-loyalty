@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -87,6 +88,18 @@ export class StaffController {
     }
 
     return this.staff.update(id, parsed.data)
+  }
+
+  @Delete(':id/pos-link')
+  @ApiOperation({
+    summary: 'Снять связку с POSik',
+    description: 'Следующий вход из POSik снова попросит пароль. Сессии не отзываются.',
+  })
+  @ApiOkResponse({ description: 'Связка снята (или её не было)' })
+  @ApiForbiddenResponse({ description: 'Не владелец' })
+  @ApiNotFoundResponse({ description: 'Сотрудника нет в этом заведении' })
+  async unlinkPos(@Param('id', ParseUUIDPipe) id: string): Promise<StaffMember> {
+    return this.staff.unlinkPos(id)
   }
 
   @Post(':id/pin')

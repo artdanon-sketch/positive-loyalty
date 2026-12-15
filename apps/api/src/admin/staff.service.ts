@@ -54,6 +54,7 @@ const STAFF_SELECT = {
   pinLockedUntil: true,
   lastSeenAt: true,
   createdAt: true,
+  posUserLinkedAt: true,
   devices: {
     select: { deviceId: true, label: true, isActive: true, revokedAt: true },
     orderBy: { registeredAt: 'asc' as const },
@@ -68,6 +69,7 @@ interface StaffRow {
   pinLockedUntil: Date | null
   lastSeenAt: Date | null
   createdAt: Date
+  posUserLinkedAt: Date | null
   devices: Array<{ deviceId: string; label: string; isActive: boolean; revokedAt: Date | null }>
 }
 
@@ -84,6 +86,7 @@ const view = (row: StaffRow, now: Date): StaffMember => ({
     label: device.label,
     isActive: device.isActive && device.revokedAt === null,
   })),
+  posLinkedAt: row.posUserLinkedAt?.toISOString() ?? null,
 })
 
 const generateDeviceCode = (): string => {
@@ -275,6 +278,49 @@ export class StaffService {
       entityType: 'Staff',
       entityId: row.id,
     })
+
+    return view(row, now)
+  }
+
+  /**
+   * Снять связку сотрудника с POSik (15.12.2026, `AuthService.staffPosLink`):
+   * следующий вход из POSik снова попросит пароль. В том числе у самого
+   * владельца — поэтому не через `findManaged`, который владельца не трогает.
+   *
+   * Живые сессии не отзывает: это обычные сессии, как после пароля, и
+   * отвязка — про будущие входы, а не «выгнать сейчас» (для этого — отключить).
+   */
+  async unlinkPos(id: string): Promise<StaffMember> {
+    const { tenantId, actorId, role } = TenantContext.getOrThrow()
+    const now = new Date()
+
+    const { row, posUserId } = await this.prisma.forTenant(tenantId, async (tx) => {
+      const current = await tx.staff.findFirst({
+        where: { id, tenantId },
+        select: { id: true, posUserId: true },
+      })
+      if (current === null) {
+        throw notFound()
+      }
+      const updated = await tx.staff.update({
+        where: { id: current.id },
+        data: { posUserId: null, posUserLinkedAt: null },
+        select: STAFF_SELECT,
+      })
+      return { row: updated, posUserId: current.posUserId }
+    })
+
+    if (posUserId !== null) {
+      await this.audit.write({
+        action: 'POS_USER_UNLINKED',
+        actorType: (role ?? 'OWNER') as AuditActorType,
+        actorId,
+        tenantId,
+        entityType: 'Staff',
+        entityId: row.id,
+        oldValue: { posUserId },
+      })
+    }
 
     return view(row, now)
   }

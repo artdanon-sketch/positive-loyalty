@@ -9,17 +9,29 @@ import { getApiUrl } from '../config/api-url'
 export class ApiError extends Error {
   readonly code: string
   readonly status: number
+  /** `error.details` конверта — то, что сервер приложил к отказу (поля, пропуск на привязку). */
+  readonly details: Readonly<Record<string, unknown>>
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details: Readonly<Record<string, unknown>> = {},
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.details = details
   }
 }
 
 interface ErrorEnvelope {
-  readonly error?: { readonly code?: unknown; readonly message?: unknown }
+  readonly error?: {
+    readonly code?: unknown
+    readonly message?: unknown
+    readonly details?: unknown
+  }
 }
 
 const readEnvelope = (payload: unknown, status: number): ApiError => {
@@ -30,7 +42,12 @@ const readEnvelope = (payload: unknown, status: number): ApiError => {
       ? envelope.error.message
       : 'Сервер ответил ошибкой без описания'
 
-  return new ApiError(status, code, message)
+  const details =
+    typeof envelope.error?.details === 'object' && envelope.error.details !== null
+      ? (envelope.error.details as Record<string, unknown>)
+      : {}
+
+  return new ApiError(status, code, message, details)
 }
 
 /**

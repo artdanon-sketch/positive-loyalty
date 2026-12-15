@@ -146,6 +146,17 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     [applyTokens],
   )
 
+  const loginByPosLink = useCallback(
+    async (linkToken: string, email: string, password: string): Promise<void> => {
+      const tokens = await requestJson<AuthTokens>('/auth/staff/pos-link', {
+        method: 'POST',
+        body: JSON.stringify({ linkToken, email, password }),
+      })
+      applyTokens(tokens)
+    },
+    [applyTokens],
+  )
+
   const authFetch = useCallback(
     async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       const withToken = (token: string): RequestInit => ({
@@ -231,8 +242,28 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   }, [dropSession])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, session, login, loginByEmail, loginByTicket, logout, authFetch, authStream }),
-    [authFetch, authStream, login, loginByEmail, loginByTicket, logout, session, status],
+    () => ({
+      status,
+      session,
+      login,
+      loginByEmail,
+      loginByTicket,
+      loginByPosLink,
+      logout,
+      authFetch,
+      authStream,
+    }),
+    [
+      authFetch,
+      authStream,
+      login,
+      loginByEmail,
+      loginByTicket,
+      loginByPosLink,
+      logout,
+      session,
+      status,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

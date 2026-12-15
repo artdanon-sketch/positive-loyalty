@@ -19,13 +19,14 @@ import {
   RefreshInput,
   StaffEmailLoginInput,
   StaffPinLoginInput,
+  StaffPosLinkInput,
   StaffPosTicketLoginInput,
 } from '@positive/contracts'
 import type { AuthTokens } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
-import { AuthService } from './auth.service'
+import { AuthService, type RequestMeta } from './auth.service'
 
 /**
  * Аутентификация. Оба маршрута публичны по определению: токена ещё нет.
@@ -78,14 +79,7 @@ export class AuthController {
     const parsed = StaffEmailLoginInput.safeParse(body)
 
     if (!parsed.success) {
-      throw new BadRequestException({
-        error: {
-          code: 'VALIDATION_FAILED',
-          message: parsed.error.issues[0]?.message ?? 'Некорректный запрос',
-          // Только имена полей: значения содержат пароль.
-          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
-        },
-      })
+      throw withPasswordInvalid(parsed.error.issues)
     }
 
     return this.authService.staffEmailLogin(parsed.data.email, parsed.data.password)
@@ -119,10 +113,38 @@ export class AuthController {
       })
     }
 
-    return this.authService.staffPosTicketLogin(parsed.data.ticket, {
-      ip,
-      userAgent: userAgent?.slice(0, 300) ?? null,
-    })
+    return this.authService.staffPosTicketLogin(parsed.data.ticket, requestMeta(ip, userAgent))
+  }
+
+  @Post('staff/pos-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Связать человека POSitive с сотрудником заведения — один раз, паролем',
+    description:
+      'Пропуск — из отказа POS_TICKET_LINK_REQUIRED входа по билету. Дальше вход из POSik без пароля.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Пропуск просрочен или подделан, почта или пароль не подошли',
+  })
+  @ApiForbiddenResponse({ description: 'Почта — сотрудник другого заведения лояльности' })
+  @ApiBadRequestResponse({ description: 'Тело не по схеме' })
+  async staffPosLink(
+    @Body() body: unknown,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string | undefined,
+  ): Promise<AuthTokens> {
+    const parsed = StaffPosLinkInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw withPasswordInvalid(parsed.error.issues)
+    }
+
+    return this.authService.staffPosLink(
+      parsed.data.linkToken,
+      parsed.data.email,
+      parsed.data.password,
+      requestMeta(ip, userAgent),
+    )
   }
 
   @Post('refresh')
@@ -146,3 +168,24 @@ export class AuthController {
     return this.authService.refresh(parsed.data.refreshToken)
   }
 }
+
+/**
+ * Отказ валидации для тел с паролем: сообщение первой проблемы — наружу,
+ * в детали — только имена полей, значения содержат пароль.
+ */
+const withPasswordInvalid = (
+  issues: readonly { path: PropertyKey[]; message: string }[],
+): BadRequestException =>
+  new BadRequestException({
+    error: {
+      code: 'VALIDATION_FAILED',
+      message: issues[0]?.message ?? 'Некорректный запрос',
+      details: { fields: issues.map((issue) => issue.path.join('.')) },
+    },
+  })
+
+/** IP и браузер — в аудит входа из POSik; строку браузера режем, она бывает огромной. */
+const requestMeta = (ip: string, userAgent: string | undefined): RequestMeta => ({
+  ip,
+  userAgent: userAgent?.slice(0, 300) ?? null,
+})
