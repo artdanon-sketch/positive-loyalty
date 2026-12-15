@@ -2258,18 +2258,6 @@ output {
   opacity: 0.6;
 }
 
-/* Кнопка «Показать цифры» в листе кода — тихая, как подпись. */
-.sheet__reveal {
-  min-height: var(--hit-target);
-  padding: 8px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: none;
-  color: var(--qr-ink);
-  font-size: 14px;
-  font-weight: 650;
-}
-
 /* Подпись к выбору фона в подвале: квадраты без слов непонятны. */
 .card__look {
   display: flex;

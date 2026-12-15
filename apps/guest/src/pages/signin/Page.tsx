@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
 import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/api-client'
+import { fetchServerLogins } from '../../shared/api/server-logins'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n/i18n-context'
 import { LanguageSwitch } from '../../shared/i18n/language-switch'
@@ -19,6 +20,11 @@ import { SocialSection } from './SocialSection'
  * Два шага на одном экране, без перехода: переход между страницами посреди
  * ввода кода теряет контекст, а гость стоит у кассы. Возврат к телефону —
  * ссылкой, чтобы исправить опечатку не начиная сначала.
+ *
+ * ПОЛЕ ТЕЛЕФОНА — ТОЛЬКО КОГДА СЕРВЕР УМЕЕТ ДОСЛАТЬ КОД (`/health`, `logins.phone`).
+ * На боевой SMS-провайдера нет: гость вводил номер и ждал кода, которого не будет.
+ * Владелец 15.12.2026: «убери поле телефона со входа». Без телефона на экране —
+ * Telegram и Google; появится провайдер — поле вернётся само.
  *
  * Пока нет SMS-провайдера, сервер возвращает код в ответе (только вне
  * production) — показываем его подсказкой. Появится провайдер — подсказка
@@ -37,6 +43,21 @@ export function Page(): ReactElement {
   const [error, setError] = useState<string | null>(null)
   const [serverOpen, setServerOpen] = useState(false)
   const pressTimer = useRef<number | null>(null)
+  const [phoneOn, setPhoneOn] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+
+    void fetchServerLogins().then((logins) => {
+      if (alive) {
+        setPhoneOn(logins.phone)
+      }
+    })
+
+    return () => {
+      alive = false
+    }
+  }, [])
 
   if (session.session !== null) {
     return <Navigate to="/" replace />
@@ -152,7 +173,9 @@ export function Page(): ReactElement {
       <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
         <h1 className="signin__title">{t('signin.title')}</h1>
 
-        {requestId === null ? (
+        {requestId === null && !phoneOn ? (
+          <p className="signin__hint">{t('signin.hint.social')}</p>
+        ) : requestId === null ? (
           <>
             <p className="signin__hint">{t('signin.hint.phone')}</p>
 
@@ -225,15 +248,19 @@ export function Page(): ReactElement {
 
         {serverOpen ? <ServerSetting initiallyOpen /> : null}
 
-        <button className="signin__submit" type="submit" disabled={pending}>
-          {pending
-            ? t('signin.pending')
-            : requestId === null
-              ? t('signin.getCode')
-              : t('signin.submit')}
-        </button>
+        {requestId === null && !phoneOn ? null : (
+          <button className="signin__submit" type="submit" disabled={pending}>
+            {pending
+              ? t('signin.pending')
+              : requestId === null
+                ? t('signin.getCode')
+                : t('signin.submit')}
+          </button>
+        )}
 
-        {requestId === null ? <SocialSection onGoogleToken={onGoogle} disabled={pending} /> : null}
+        {requestId === null ? (
+          <SocialSection onGoogleToken={onGoogle} disabled={pending} alone={!phoneOn} />
+        ) : null}
       </form>
     </div>
   )
