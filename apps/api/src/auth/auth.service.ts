@@ -62,6 +62,20 @@ const maskDevice = (deviceId: string): string =>
 const actorTypeOf = (role: string): AuditActorType =>
   role === 'OWNER' || role === 'MANAGER' || role === 'CASHIER' ? role : 'SYSTEM'
 
+/**
+ * Пропуск на привязку не годится: истёк, подделан или уже использован. Отдельный
+ * код, а не безликий 401 пароля: иначе человек вводит верный пароль в мёртвую
+ * форму. Оракула нет — пропуск выписали мы, о пароле ответ ничего не говорит.
+ */
+const linkExpired = (): UnauthorizedException =>
+  new UnauthorizedException({
+    error: {
+      code: 'POS_LINK_EXPIRED',
+      message:
+        'Ссылка для привязки устарела. Нажмите «Бэк-офис лояльности» в POSik ещё раз — пароль понадобится один раз.',
+    },
+  })
+
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
   readonly ip: string | null
@@ -447,14 +461,19 @@ export class AuthService {
     try {
       claims = verifyPosLinkToken(linkToken, this.secret)
     } catch (error) {
-      throw this.rejected('пропуск на привязку не прошёл проверку', {
-        reason: error instanceof PosTicketError ? error.message : 'неизвестно',
-      })
+      this.logger.warn(
+        `Пропуск на привязку не принят: ${error instanceof PosTicketError ? error.message : 'неизвестно'}`,
+      )
+      throw linkExpired()
     }
 
     const { tenantId, staff } = await this.checkPassword(email, password)
 
     if (tenantId !== claims.tenantId) {
+      // Пароль верный — это не попытка подбора; счётчик того сотрудника не копим.
+      await this.prisma.forTenant(tenantId, (tx) =>
+        tx.staff.update({ where: { id: staff.id }, data: { pinFailedAttempts: 0 } }),
+      )
       throw new ForbiddenException({
         error: {
           code: 'POS_LINK_OTHER_TENANT',
@@ -491,8 +510,13 @@ export class AuthService {
         }
       })
       .catch((error: unknown) => {
+        // Два уникальных ключа: id сессии (пропуск уже использован) и (tenantId, posUserId)
+        // (параллельная привязка того же человека). В обоих случаях — нажать кнопку заново.
         if (isUniqueViolation(error)) {
-          throw this.rejected('пропуск на привязку уже использован', { jti: claims.jti })
+          this.logger.warn(
+            `Привязка к POSik отклонена: повтор пропуска или гонка, jti ${claims.jti}`,
+          )
+          throw linkExpired()
         }
         throw error
       })
@@ -505,7 +529,11 @@ export class AuthService {
       tenantId,
       entityType: 'Staff',
       entityId: staff.id,
-      oldValue: replaced === null ? null : { staffId: replaced },
+      // Что связка вытеснила: у другого сотрудника — этого человека, у этого — другого человека.
+      oldValue:
+        replaced === null && staff.posUserId === null
+          ? null
+          : { staffId: replaced, posUserId: staff.posUserId },
       newValue: { posUserId: claims.posUserId, posVenueId: claims.posVenueId },
       ...meta,
     })

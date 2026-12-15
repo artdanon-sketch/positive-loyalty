@@ -172,8 +172,9 @@ describe('Вход по билету POSik: привязка паролем, д�
     const linked = await link(pass, ownerEmail, PASSWORD).expect(200)
     expect((linked.body as { subject: { staffId: string } }).subject.staffId).toBe(ownerId)
     expect(await posUserOf(ownerId)).toBe('pos-user-1')
-    // Пропуск одноразовый, как и билет: второй раз — отказ.
-    await link(pass, ownerEmail, PASSWORD).expect(401)
+    // Пропуск одноразовый, как и билет: второй раз — отказ со своим кодом.
+    const again = await link(pass, ownerEmail, PASSWORD).expect(401)
+    expect((again.body as { error: { code: string } }).error.code).toBe('POS_LINK_EXPIRED')
 
     const jti = randomUUID()
     const response = await exchange(ticket({}, { jwtid: jti })).expect(200)
