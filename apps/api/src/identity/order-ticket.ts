@@ -9,11 +9,13 @@ import { ORDER_TICKET_FRAGMENT } from '@positive/contracts'
 export const newOrderTicket = (): string => randomBytes(32).toString('base64url')
 
 /**
- * Адрес сайта с билетом во фрагменте. Прежний фрагмент адреса заменяется:
- * адрес «Заказать» — главная или страница меню, якорь в нём не нужен.
+ * Адрес сайта с билетом во фрагменте. Прежний фрагмент адреса сохраняется, билет
+ * дописывается через `&` (`#dish=12&lt=…`): сайт делит фрагмент по `&`, забирает
+ * `lt=` и возвращает остальное в адрес.
  */
 export const withOrderTicket = (url: string, ticket: string): string => {
   const target = new URL(url)
-  target.hash = `${ORDER_TICKET_FRAGMENT}=${ticket}`
+  const kept = target.hash.replace(/^#/, '')
+  target.hash = `${kept === '' ? '' : `${kept}&`}${ORDER_TICKET_FRAGMENT}=${ticket}`
   return target.toString()
 }

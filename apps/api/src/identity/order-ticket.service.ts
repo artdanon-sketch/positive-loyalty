@@ -43,6 +43,13 @@ export class OrderTicketService {
         return null
       }
 
+      // Живой билет у гостя в заведении — один: прежние гасятся, как у приглашения
+      // в бота заведения. Нажимать «Заказать» можно сколько угодно — копиться нечему.
+      await tx.orderTicket.updateMany({
+        where: { tenantId, guestId, usedAt: null },
+        data: { usedAt: new Date() },
+      })
+
       await tx.orderTicket.create({
         data: {
           tenantId,

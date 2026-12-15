@@ -1381,6 +1381,7 @@ model OrderTicket {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([tenantId, guestId])
   @@index([expiresAt])
 }
 

@@ -19,10 +19,10 @@ describe('секреты «Заказать» из приложения', () => 
     expect(hashSecret(ticket)).not.toContain(ticket)
   })
 
-  it('билет во фрагменте адреса, прежний якорь заменён, путь и параметры целы', () => {
+  it('билет во фрагменте адреса; прежний фрагмент, путь и параметры целы', () => {
     expect(withOrderTicket('https://kefir.asia', 'abc')).toBe('https://kefir.asia/#lt=abc')
-    expect(withOrderTicket('https://thainuki.asia/menu?x=1#top', 'abc')).toBe(
-      'https://thainuki.asia/menu?x=1#lt=abc',
+    expect(withOrderTicket('https://thainuki.asia/menu?x=1#dish=12', 'abc')).toBe(
+      'https://thainuki.asia/menu?x=1#dish=12&lt=abc',
     )
   })
 

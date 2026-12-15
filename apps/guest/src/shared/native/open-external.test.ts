@@ -22,10 +22,10 @@ afterEach(() => {
 })
 
 describe('куда открывать чужой сайт', () => {
-  it('веб — новая вкладка, Telegram — то же окно', () => {
+  it('веб — новая вкладка, Telegram — его openLink', () => {
     expect(externalTarget()).toBe('new-tab')
     ;(window as TestWindow).Telegram = { WebApp: {} }
-    expect(externalTarget()).toBe('same-window')
+    expect(externalTarget()).toBe('telegram')
   })
 })
 
@@ -81,6 +81,27 @@ describe('openExternal', () => {
 
     expect(browserOpen).toHaveBeenCalledWith({ url: WITH_TICKET })
     expect(open).not.toHaveBeenCalled()
+  })
+
+  it('Telegram — ссылка через openLink, окно карты остаётся', async () => {
+    const openLink = vi.fn()
+    ;(window as TestWindow).Telegram = { WebApp: { openLink } }
+    const open = vi.spyOn(window, 'open')
+
+    await openExternal(BARE, () => Promise.resolve(WITH_TICKET), 'telegram')
+
+    expect(openLink).toHaveBeenCalledWith(WITH_TICKET)
+    expect(open).not.toHaveBeenCalled()
+  })
+
+  it('старый Telegram без openLink — переход в том же окне', async () => {
+    ;(window as TestWindow).Telegram = { WebApp: {} }
+    const assign = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign })
+
+    await openExternal(BARE, () => Promise.resolve(WITH_TICKET), 'telegram')
+
+    expect(assign).toHaveBeenCalledWith(WITH_TICKET)
   })
 
   it('APK без модуля Browser — тот же экран: оболочка отдаст адрес системному браузеру', async () => {

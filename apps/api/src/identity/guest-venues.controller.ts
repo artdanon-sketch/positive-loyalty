@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import {
+  ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -58,6 +59,7 @@ export class GuestVenuesController {
       'и телефон гостя (POST /integrations/site/order-ticket/redeem). docs/02, раздел 5.6.11.',
   })
   @ApiOkResponse({ description: '{ url } — адрес сайта с #lt=<билет>' })
+  @ApiBadRequestResponse({ description: 'venueId — не UUID' })
   @ApiNotFoundResponse({ description: 'Гость не участник заведения или у заведения нет сайта' })
   @ApiUnauthorizedResponse({ description: 'Гость не вошёл' })
   async orderTicket(@Param('venueId', ParseUUIDPipe) venueId: string): Promise<OrderTicketIssued> {

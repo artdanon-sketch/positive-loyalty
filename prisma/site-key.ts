@@ -21,7 +21,8 @@ import { loadApiRuntime } from './api-runtime.ts'
  * закрыта целиком. Каждая выдача — строка SITE_KEY_ISSUED в журнале аудита.
  *
  * Запуск:
- *   pnpm site:key thainuki.asia Kefir ThaiNuki
+ *   pnpm site:key thainuki.asia Kefir ThaiNuki     — выдать (или заменить) ключ
+ *   pnpm site:key --revoke thainuki.asia           — отозвать: сайт перестаёт узнавать гостей
  *
  * Заведения — по названию (без учёта регистра) или по id.
  */
@@ -36,14 +37,18 @@ const die = (message: string): never => {
   process.exit(1)
 }
 
-const [siteArg, ...venues] = process.argv.slice(2).map((arg) => arg.trim())
+const args = process.argv.slice(2).map((arg) => arg.trim())
+const revoke = args[0] === '--revoke'
+const [siteArg, ...venues] = revoke ? args.slice(1) : args
 
 const USAGE =
-  'Пример:  pnpm site:key thainuki.asia Kefir ThaiNuki\n  Сначала имя сайта, потом заведения.'
+  'Пример:  pnpm site:key thainuki.asia Kefir ThaiNuki\n' +
+  '         pnpm site:key --revoke thainuki.asia\n' +
+  '  Сначала имя сайта, потом заведения.'
 
 const site = siteArg !== undefined && siteArg.length > 0 ? siteArg : die(USAGE)
 
-if (venues.length === 0) {
+if (revoke ? venues.length > 0 : venues.length === 0) {
   die(USAGE)
 }
 
@@ -68,62 +73,93 @@ const { AuditService } = (await import(AUDIT_MODULE.href)) as {
 const runtime = await loadApiRuntime()
 const { prisma } = runtime
 
-try {
-  const found: Array<{ id: string; brandName: string }> = []
-
-  for (const venue of venues) {
-    const matches = await prisma.tenant.findMany({
-      where: {
-        OR: [{ id: venue }, { brandName: { equals: venue, mode: 'insensitive' } }],
-      },
-      select: { id: true, brandName: true },
-    })
-
-    if (matches.length !== 1) {
-      die(
-        matches.length === 0
-          ? `Заведение «${venue}» не найдено. Ничего не изменено.`
-          : `Заведений «${venue}» несколько — укажи id. Ничего не изменено.`,
-      )
+/** Ключ сайта отозван: обмен билетов этим ключом — сразу 401. Строка остаётся для аудита. */
+const revokeKey = async (): Promise<void> => {
+  const done = await prisma.$transaction(async (tx) => {
+    const row = await tx.siteKey.findUnique({ where: { name: site }, select: { id: true } })
+    if (row === null) {
+      return false
     }
-
-    const match = matches[0]
-    if (match !== undefined && !found.some((f) => f.id === match.id)) {
-      found.push(match)
-    }
-  }
-
-  const key = newSiteKey()
-  const keyHash = hashSecret(key)
-  const tenantIds = found.map((f) => f.id)
-
-  // Ключ и след в аудите — одной транзакцией: выданный без следа ключ недопустим.
-  await prisma.$transaction(async (tx) => {
-    const row = await tx.siteKey.upsert({
-      where: { name: site },
-      update: { keyHash, tenantIds, revokedAt: null },
-      create: { id: randomUUID(), name: site, keyHash, tenantIds },
-      select: { id: true },
-    })
-
-    // AuditService пишет сырым INSERT — транзакционному клиенту этого хватает.
+    await tx.siteKey.update({ where: { id: row.id }, data: { revokedAt: new Date() } })
     await new AuditService(tx as unknown as PrismaService).writeOrThrow({
-      action: 'SITE_KEY_ISSUED',
+      action: 'SITE_KEY_REVOKED',
       actorType: 'SYSTEM',
       entityType: 'SiteKey',
       entityId: row.id,
-      newValue: { site, tenantIds },
+      newValue: { site },
     })
+    return true
   })
 
   say('')
-  say(`Ключ сайта ${site} для: ${found.map((f) => f.brandName).join(', ')}`)
+  say(
+    done
+      ? `Ключ сайта ${site} отозван. Новый — тем же скриптом без --revoke.`
+      : `✗ Ключа сайта ${site} нет.`,
+  )
   say('')
-  say(`  ${key}`)
-  say('')
-  say('  Показывается ОДИН раз. Положи его в секрет сайта (LOYALTY_SITE_KEY) и закрой окно.')
-  say('  Прежний ключ этого сайта, если был, больше не работает.')
-  say('')
+}
+
+try {
+  if (revoke) {
+    await revokeKey()
+  } else {
+    const found: Array<{ id: string; brandName: string }> = []
+
+    for (const venue of venues) {
+      const matches = await prisma.tenant.findMany({
+        where: {
+          OR: [{ id: venue }, { brandName: { equals: venue, mode: 'insensitive' } }],
+        },
+        select: { id: true, brandName: true },
+      })
+
+      if (matches.length !== 1) {
+        die(
+          matches.length === 0
+            ? `Заведение «${venue}» не найдено. Ничего не изменено.`
+            : `Заведений «${venue}» несколько — укажи id. Ничего не изменено.`,
+        )
+      }
+
+      const match = matches[0]
+      if (match !== undefined && !found.some((f) => f.id === match.id)) {
+        found.push(match)
+      }
+    }
+
+    const key = newSiteKey()
+    const keyHash = hashSecret(key)
+    const tenantIds = found.map((f) => f.id)
+
+    // Ключ и след в аудите — одной транзакцией: выданный без следа ключ недопустим.
+    await prisma.$transaction(async (tx) => {
+      const row = await tx.siteKey.upsert({
+        where: { name: site },
+        update: { keyHash, tenantIds, revokedAt: null },
+        create: { id: randomUUID(), name: site, keyHash, tenantIds },
+        select: { id: true },
+      })
+
+      // AuditService пишет сырым INSERT — транзакционному клиенту этого хватает.
+      await new AuditService(tx as unknown as PrismaService).writeOrThrow({
+        action: 'SITE_KEY_ISSUED',
+        actorType: 'SYSTEM',
+        entityType: 'SiteKey',
+        entityId: row.id,
+        newValue: { site, tenantIds },
+      })
+    })
+
+    say('')
+    say(`Ключ сайта ${site} для: ${found.map((f) => f.brandName).join(', ')}`)
+    say('')
+    say(`  ${key}`)
+    say('')
+    say('  Показывается ОДИН раз. Положи его в секрет сайта (LOYALTY_SITE_KEY) и закрой окно.')
+    say('  Прежний ключ этого сайта, если был, больше не работает.')
+    say('')
+  }
 } finally {
   await runtime.close()
 }

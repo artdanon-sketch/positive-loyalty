@@ -110,6 +110,13 @@ describe('Выдача билета гостю', () => {
     expect(await prisma.orderTicket.count({ where: { ticketHash: ticket } })).toBe(0)
   })
 
+  it('новый билет гасит прежний: живой билет у гостя в заведении один', async () => {
+    const first = await ticketOf()
+    const second = await ticketOf()
+    await redeem(first).expect(401)
+    await redeem(second).expect(200)
+  })
+
   it('ЧУЖОЙ ГОСТЬ: в заведение, где гость не участник, билета нет — 404', async () => {
     await issue(other.tenantId).expect(404)
   })
@@ -222,6 +229,54 @@ describe('Роль приложения', () => {
       `,
     )
     expect(rows.map((row) => row.membershipId)).toEqual([guest.membershipId])
+  })
+
+  it('выдача работает под ролью приложения: политики пускают своё заведение и свой билет', async () => {
+    const created = await asApp(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.guest_id', ${guest.guestId}, true)`
+      const tenant = await tx.tenant.findFirst({
+        where: { id: guest.tenantId, memberships: { some: { guestId: guest.guestId } } },
+        select: { id: true },
+      })
+      const foreign = await tx.tenant.findFirst({
+        where: { id: other.tenantId, memberships: { some: { guestId: guest.guestId } } },
+        select: { id: true },
+      })
+      await tx.orderTicket.updateMany({
+        where: { tenantId: guest.tenantId, guestId: guest.guestId, usedAt: null },
+        data: { usedAt: new Date() },
+      })
+      const ticket = await tx.orderTicket.create({
+        data: {
+          tenantId: guest.tenantId,
+          guestId: guest.guestId,
+          ticketHash: hashSecret(randomUUID()),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+        select: { id: true },
+      })
+      return { tenant, foreign, ticket }
+    })
+
+    expect(created.tenant?.id).toBe(guest.tenantId)
+    expect(created.foreign).toBeNull()
+    expect(created.ticket.id).toBeTruthy()
+  })
+
+  it('ЧУЖОМУ ГОСТЮ БИЛЕТ НЕ ЗАПИСАТЬ: политика проверяет вставку', async () => {
+    await expect(
+      asApp(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.guest_id', ${other.guestId}, true)`
+        return tx.orderTicket.create({
+          data: {
+            tenantId: guest.tenantId,
+            guestId: guest.guestId,
+            ticketHash: hashSecret(randomUUID()),
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        })
+      }),
+    ).rejects.toThrow(/row-level security|policy/i)
   })
 
   it('чужие билеты гостю не видны: политика гостевого контура', async () => {

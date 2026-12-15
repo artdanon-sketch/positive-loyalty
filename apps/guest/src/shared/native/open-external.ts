@@ -1,5 +1,5 @@
 import { isNativeApp } from '../config/platform'
-import { insideTelegram } from '../telegram/mini-app'
+import { insideTelegram, telegramOpenLink } from '../telegram/mini-app'
 
 import { nativePlugin } from './capacitor-bridge'
 
@@ -7,8 +7,10 @@ import { nativePlugin } from './capacitor-bridge'
  * Открыть чужой сайт так, как принято на каждой площадке:
  *  • APK с модулем `@capacitor/browser` — окно внутри приложения (Custom Tabs: те же
  *    cookie и localStorage сайта, что в Chrome; «назад» возвращает в карту);
- *  • Telegram Mini App и APK без модуля — тот же экран: Telegram держит страницу
- *    в своём окне, а старая оболочка APK отдаёт чужой адрес системному браузеру;
+ *  • Telegram Mini App — `openLink` Telegram (на телефоне — его браузер поверх
+ *    чата, на компьютере — браузер системы); старый клиент без него — тот же экран;
+ *  • APK без модуля — тот же экран: старая оболочка отдаёт чужой адрес системному
+ *    браузеру;
  *  • веб — новая вкладка, карта остаётся.
  *
  * Адрес может быть отложенным (`() => Promise<string>`, например с билетом от API).
@@ -18,7 +20,7 @@ import { nativePlugin } from './capacitor-bridge'
  * адрес не пришёл — открывается `fallbackUrl`.
  */
 
-export type ExternalTarget = 'in-app' | 'same-window' | 'new-tab'
+export type ExternalTarget = 'in-app' | 'telegram' | 'new-tab'
 
 interface BrowserPlugin {
   open: (options: { url: string }) => Promise<void>
@@ -28,7 +30,7 @@ export function externalTarget(): ExternalTarget {
   if (isNativeApp()) {
     return 'in-app'
   }
-  return insideTelegram() ? 'same-window' : 'new-tab'
+  return insideTelegram() ? 'telegram' : 'new-tab'
 }
 
 /** Окно внутри приложения. `false` — модуля нет (старый APK) или он отказал. */
@@ -58,6 +60,9 @@ export async function openExternal(
   const url = resolveUrl === null ? fallbackUrl : await resolveUrl().catch(() => fallbackUrl)
 
   if (target === 'in-app' && (await openInApp(url))) {
+    return
+  }
+  if (target === 'telegram' && telegramOpenLink(url)) {
     return
   }
   if (tab !== null) {
