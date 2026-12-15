@@ -13,7 +13,8 @@
 
 .tabbar {
   position: fixed;
-  z-index: 20;
+  /* Ниже листа кода (.sheet — 20): лист модальный и закрывает меню вместе со страницей. */
+  z-index: 10;
   inset: auto 0 0;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -168,14 +169,7 @@
   height: 22px;
 }
 
-/* Значки плиток — формы токенами, без картинок: грузить нечего, тема их перекрасит. */
-.home-tile__art--cards {
-  background:
-    linear-gradient(160deg, var(--venue-2), var(--venue-4)) 6px 9px / 24px 17px no-repeat,
-    linear-gradient(160deg, var(--venue-1), var(--venue-3)) 10px 14px / 24px 17px no-repeat,
-    var(--tint);
-}
-
+/* Подарки — монетой из токенов, как монета на карте заведения. */
 .home-tile__art--gifts {
   background: var(--coin);
   box-shadow: var(--coin-shadow);
@@ -332,12 +326,12 @@
   border-radius: var(--r-block-lg);
   background:
     radial-gradient(
-      circle at 12% 20%,
+      circle at 0 0,
       color-mix(in srgb, var(--mint) 18%, transparent) 0 40px,
       transparent 41px
     ),
     radial-gradient(
-      circle at 90% 80%,
+      circle at 100% 100%,
       color-mix(in srgb, var(--violet) 18%, transparent) 0 54px,
       transparent 55px
     ),

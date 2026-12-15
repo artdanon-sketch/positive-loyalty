@@ -16,7 +16,27 @@ export function HomeTiles({ cards, gifts }: { cards: number; gifts: number }): R
   return (
     <nav className="home-tiles" aria-label={t('home.tiles')}>
       <Link className="home-tile" to="/cards">
-        <span className="home-tile__art home-tile__art--cards" aria-hidden="true" />
+        <span className="home-tile__art" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect
+              x="3"
+              y="6"
+              width="15"
+              height="11"
+              rx="2.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+            <path
+              d="M7 3.5h11.5A2.5 2.5 0 0 1 21 6v8.5M6.5 13.5h4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
         <span className="home-tile__label">{t('nav.cards')}</span>
         <span className="home-tile__count" data-numeric="">
           {cards}

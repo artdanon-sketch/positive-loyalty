@@ -153,14 +153,14 @@ function FriendVenue({
       <div className="friend-venue__pills">
         {you > 0 ? (
           <span className="pill pill--good">
-            {t('friends.you').replace('{amount}', format.bahtShort(you))}
+            {t('friends.you').replace('{amount}', format.pointsNumber(you))}
           </span>
         ) : (
           <span className="pill pill--good">{t('friends.youPercent')}</span>
         )}
         {venue?.welcome == null ? null : (
           <span className="pill pill--violet">
-            {t('friends.friend').replace('{amount}', format.bahtShort(venue.welcome.amount))}
+            {t('friends.friend').replace('{amount}', format.pointsNumber(venue.welcome.amount))}
           </span>
         )}
       </div>
