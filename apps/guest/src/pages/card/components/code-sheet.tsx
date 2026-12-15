@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { GuestQrToken } from '@positive/contracts'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { useGoBack } from '../../../shared/navigation/go-back'
 import { useCardCode, useQrToken } from '../hooks'
 import { QrCode } from './qr-code'
+
+const CODE_SHEET = 'code'
 
 /** «482173» → «482 173»: шесть цифр подряд кассир на слух сбивает, по три — нет. */
 const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.slice(3)}`
@@ -23,22 +27,34 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * у кассы без сканера лишнее нажатие стоит дороже. Код по-прежнему живёт в памяти
  * API, гаснет после «Найти» на кассе и обновляется сам (CARD_CODE_REFRESH_MS).
  *
+ * ЛИСТ — ШАГ В ИСТОРИИ (`location.state.sheet`): системное «назад» Android, жест и
+ * кнопка браузера закрывают лист, а не приложение (владелец 15.12.2026). «Готово» и
+ * Escape тоже идут назад — иначе в истории осталась бы лишняя запись с открытым листом.
+ *
  * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
  * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
  */
 export function CodeSheet(): ReactElement {
   const t = useT()
-  const [open, setOpen] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const open = (location.state as { sheet?: unknown } | null)?.sheet === CODE_SHEET
   const trigger = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(open)
   // Один наблюдатель на карту и лист: токен обновляется по таймеру и к нажатию
   // уже готов; второй наблюдатель в листе перезапрашивал бы его при открытии.
   const qr = useQrToken()
   // Стабильная ссылка: опрос кошелька перерисовывает страницу, и новая функция
   // заново ставила бы фокус на «Готово» посреди чтения кода.
-  const close = useCallback(() => {
-    setOpen(false)
-    trigger.current?.focus()
-  }, [])
+  const close = useGoBack()
+
+  // Фокус — на кнопку, когда лист закрылся любым путём, включая системное «назад».
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      trigger.current?.focus()
+    }
+    wasOpen.current = open
+  }, [open])
 
   return (
     <>
@@ -48,7 +64,7 @@ export function CodeSheet(): ReactElement {
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
-          setOpen(true)
+          void navigate('.', { state: { sheet: CODE_SHEET } })
         }}
       >
         <QrGlyph />

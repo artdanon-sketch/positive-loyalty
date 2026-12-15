@@ -5,6 +5,8 @@ import type {
   GuestQrToken,
   GuestWallet,
   WalletVoucher,
+  WelcomeBonus,
+  WelcomeOffer,
 } from '@positive/contracts'
 import {
   offerHowTo,
@@ -24,6 +26,7 @@ import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
+import { welcomeAwaiting } from '../core/welcome-offer'
 import type { UpdateGuestProfileInput } from '@positive/contracts'
 
 import { currentGuestId } from './current-guest'
@@ -45,6 +48,20 @@ const DAY_MS = 24 * 60 * 60 * 1000
  */
 const daysUntil = (expiresAt: Date, now: Date): number =>
   Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / DAY_MS))
+
+/**
+ * Приветственные, которые гость ещё получит — тем же правилом, что касса
+ * (`welcomeAwaiting`). «При первом визите» (ON_JOIN) касса дарит при первом
+ * сканировании, до покупки: начисленный подарок виден баллами — обещание снимаем.
+ */
+const welcomePending = (
+  bonus: WelcomeBonus | null,
+  row: { visitsTotal: number; isControlGroup: boolean; pointsBalance: number },
+): WelcomeOffer | null => {
+  const offer = bonus === null ? null : welcomeAwaiting(bonus, row)
+
+  return offer?.trigger === 'ON_JOIN' && row.pointsBalance > 0 ? null : offer
+}
 
 @Injectable()
 export class GuestService {
@@ -199,7 +216,9 @@ export class GuestService {
    * этих полей в ответе нет: строгая схема старых сборок приложения их не знает,
    * а сборка в APK живёт на телефоне, пока гость не обновит приложение.
    */
-  async wallet(detail = false): Promise<GuestWallet> {
+  async wallet(level: 0 | 1 | 2 = 0): Promise<GuestWallet> {
+    // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
+    const detail = level > 0
     const guestId = currentGuestId()
 
     // Подарок ко дню рождения — до чтения кошелька: баллы и сертификат гость видит сразу.
@@ -260,6 +279,14 @@ export class GuestService {
           : {
               orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
               venueBot: withBot.has(row.tenantId),
+              ...(level === 2
+                ? {
+                    welcomePending: welcomePending(
+                      program.success ? program.data.welcomeBonus : null,
+                      row,
+                    ),
+                  }
+                : {}),
             }),
         tier: tier === null ? null : { name: tier.name },
         nextTier:

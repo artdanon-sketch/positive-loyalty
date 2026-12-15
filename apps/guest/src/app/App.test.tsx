@@ -375,6 +375,31 @@ describe('Гостевое приложение', () => {
     )
   })
 
+  it('ВСТУПИЛ, ПОКУПОК НЕ БЫЛО — КАРТА ОБЕЩАЕТ ПРИВЕТСТВЕННЫЕ «ПОСЛЕ ПЕРВОЙ ПОКУПКИ» (владелец 15.12.2026)', async () => {
+    const [kata] = WALLET_RESPONSE.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_RESPONSE,
+          memberships: [
+            {
+              ...kata,
+              points: 0,
+              visitsTotal: 0,
+              welcomePending: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+            },
+          ],
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(
+      await screen.findByText(`🎁 ${t('venues.welcome.purchase').replace('{amount}', '50 ฿')}`),
+    ).toBeInTheDocument()
+  })
+
   it('API СТАРШЕ КАРТЫ: ВХОД БЕЗ locale, ПРИГЛАШЕНИЕ БЕЗ earned — КАРТА НЕ ЛОМАЕТСЯ (ревью A+C)', async () => {
     stubApi({
       // Старый API: строгая схема не знает `locale`.
@@ -446,14 +471,30 @@ describe('Гостевое приложение', () => {
     expect(within(screen.getByRole('dialog')).getAllByRole('button')[0]).toHaveFocus()
 
     fireEvent.click(sheet.getByRole('button', { name: t('code.done') }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
     expect(button).toHaveFocus()
     expect(document.body.style.overflow).toBe('')
 
     fireEvent.click(button)
     await screen.findByRole('dialog', { name: t('code.title') })
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    // Системное «назад» (Android, жест, кнопка браузера) закрывает лист, а не уводит
+    // с карты: лист — шаг в истории (владелец 15.12.2026).
+    fireEvent.click(button)
+    await screen.findByRole('dialog', { name: t('code.title') })
+    act(() => {
+      window.history.back()
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(await findCard()).toBeInTheDocument()
   })
 
   it('местный номер с нулём после +66 уходит без нуля', async () => {
@@ -1807,7 +1848,7 @@ describe('«Заказать» и «От соседей»', () => {
     expect(neighbours.getByText('Покажите код администратору')).toBeInTheDocument()
 
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
-    expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=1')).toBe(true)
+    expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2')).toBe(true)
   })
 
   it('API старше карты (без новых полей) — ни кнопки, ни блока, карта работает', async () => {

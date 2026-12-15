@@ -1625,6 +1625,17 @@ output {
   opacity: 0.92;
 }
 
+/* «🎁 ฿50 баллами за первую покупку»: обещание заведения, пока подарок не начислен. */
+.venue-card__welcome {
+  display: inline-block;
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  font-size: 14px;
+  font-weight: 650;
+}
+
 .venue-card__emptyTitle {
   margin-top: 8px;
   font-size: 26px;
