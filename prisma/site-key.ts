@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import type { AuditService as AuditServiceType } from '../apps/api/src/core/audit.service.ts'
@@ -23,6 +23,8 @@ import { loadApiRuntime } from './api-runtime.ts'
  * Запуск:
  *   pnpm site:key thainuki.asia Kefir ThaiNuki     — выдать (или заменить) ключ
  *   pnpm site:key --revoke thainuki.asia           — отозвать: сайт перестаёт узнавать гостей
+ *   pnpm site:key thainuki.asia Kefir --out site.env — ключ не на экран, а в файл
+ *                                                     `LOYALTY_SITE_KEY=…` (для `supabase secrets set --env-file`)
  *
  * Заведения — по названию (без учёта регистра) или по id.
  */
@@ -37,19 +39,37 @@ const die = (message: string): never => {
   process.exit(1)
 }
 
-const args = process.argv.slice(2).map((arg) => arg.trim())
+const argv = process.argv.slice(2).map((arg) => arg.trim())
+const outAt = argv.indexOf('--out')
+const outFile = outAt === -1 ? undefined : argv[outAt + 1]
+const args = outAt === -1 ? argv : argv.filter((_, i) => i !== outAt && i !== outAt + 1)
 const revoke = args[0] === '--revoke'
 const [siteArg, ...venues] = revoke ? args.slice(1) : args
 
 const USAGE =
   'Пример:  pnpm site:key thainuki.asia Kefir ThaiNuki\n' +
   '         pnpm site:key --revoke thainuki.asia\n' +
+  '         pnpm site:key thainuki.asia Kefir --out site.env   (ключ — в файл, не на экран)\n' +
   '  Сначала имя сайта, потом заведения.'
 
 const site = siteArg !== undefined && siteArg.length > 0 ? siteArg : die(USAGE)
 
 if (revoke ? venues.length > 0 : venues.length === 0) {
   die(USAGE)
+}
+
+if (
+  outAt !== -1 &&
+  (revoke || outFile === undefined || outFile === '' || outFile.startsWith('--'))
+) {
+  die(USAGE)
+}
+
+// Под владельцем базы, как setup:business: роли приложения таблица SiteKey закрыта
+// целиком (REVOKE ALL). Подменяется ДО загрузки рантайма — PrismaService читает адрес при создании пула.
+const ownerUrl = process.env['DATABASE_URL_OWNER']?.trim()
+if (ownerUrl !== undefined && ownerUrl !== '') {
+  process.env['DATABASE_URL'] = ownerUrl
 }
 
 const DIST = new URL('../apps/api/dist/', import.meta.url)
@@ -154,9 +174,14 @@ try {
     say('')
     say(`Ключ сайта ${site} для: ${found.map((f) => f.brandName).join(', ')}`)
     say('')
-    say(`  ${key}`)
-    say('')
-    say('  Показывается ОДИН раз. Положи его в секрет сайта (LOYALTY_SITE_KEY) и закрой окно.')
+    if (outFile === undefined) {
+      say(`  ${key}`)
+      say('')
+      say('  Показывается ОДИН раз. Положи его в секрет сайта (LOYALTY_SITE_KEY) и закрой окно.')
+    } else {
+      writeFileSync(outFile, `LOYALTY_SITE_KEY=${key}\n`, { mode: 0o600 })
+      say(`  Записан в ${outFile} (на экран не выводится). Отдай файл в секреты сайта и удали его.`)
+    }
     say('  Прежний ключ этого сайта, если был, больше не работает.')
     say('')
   }

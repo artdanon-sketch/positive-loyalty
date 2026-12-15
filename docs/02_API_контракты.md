@@ -3746,7 +3746,7 @@ Authorization: Bearer plsk_…
 **Ключ сайта** — один на сайт, со списком заведений. Выдаёт владелец платформы:
 
 ```bash
-pnpm site:key thainuki.asia Kefir ThaiNuki
+pnpm site:key thainuki.asia Kefir ThaiNuki --out site.env   # ключ в файл, не на экран
 ```
 
 Ключ (`plsk_…`) показывается один раз; в базе (`SiteKey`) — хеш, роли приложения таблица
