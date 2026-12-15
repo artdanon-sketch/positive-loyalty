@@ -1,21 +1,41 @@
-import type { ReactElement } from 'react'
+import type { MouseEvent, ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { useOrderSite } from '../order-site'
 
 /**
  * «Заказать» — сайт заведения (владелец 15.12.2026: заказ пока через сайт, родное меню
  * потом). Адрес задаёт заведение в бэк-офисе, сервер пропускает только https.
  *
- * Обычная ссылка, как «Обновить» плашки обновления: в приложении для Android оболочка
- * отдаёт чужой адрес системному браузеру, в вебе — новая вкладка, карта остаётся.
- * Ни телефона, ни других данных гостя в адрес не добавляем — и адрес, откуда пришли,
- * сайту не отдаём (`noreferrer`).
+ * Нажатие берёт у API одноразовый билет и открывает сайт с ним — сайт узнаёт гостя
+ * (`order-site.ts`). Ссылка остаётся ссылкой: долгое нажатие и «открыть в новой
+ * вкладке» ведут на голый адрес, без данных гостя.
+ *
+ * `venueId` — заведение, где гость участник; `null` — билета не будет (список
+ * «Заведения» до вступления), открывается голый адрес.
  */
-export function OrderLink({ url }: { url: string }): ReactElement {
+export function OrderLink({ venueId, url }: { venueId: string | null; url: string }): ReactElement {
   const t = useT()
+  const { open, pending } = useOrderSite(venueId, url)
+
+  const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
+    // Ctrl/Cmd/Shift-клик и средняя кнопка — как у любой ссылки: голый адрес.
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return
+    }
+    event.preventDefault()
+    open()
+  }
 
   return (
-    <a className="venue-card__order" href={url} target="_blank" rel="noopener noreferrer">
+    <a
+      className="venue-card__order"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-busy={pending}
+      onClick={onClick}
+    >
       {t('order.action')}
     </a>
   )

@@ -152,6 +152,7 @@ model Tenant {
   venueBot               VenueBot?
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
+  orderTickets           OrderTicket[]
   posQueueItems          PosQueueItem[]
   offers                 Offer[]
   offerGrants            OfferGrant[]
@@ -211,6 +212,7 @@ model Guest {
   pushSubscriptions PushSubscription[]
   venueBotChats     VenueBotChat[]
   venueBotLinks     VenueBotLink[]
+  orderTickets      OrderTicket[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -1435,6 +1437,48 @@ model VenueBotLink {
   @@index([expiresAt])
 }
 
+/// Билет «Заказать»: гость нажал кнопку в приложении — сайт заведения получает
+/// адрес с `#lt=<билет>` и меняет билет на имя и телефон гостя
+/// (`POST /integrations/site/order-ticket/redeem`). docs/02, раздел 5.6.12.
+///
+/// Живёт 120 секунд, обменивается один раз: повтор ловит сама база — обмен
+/// идёт одним UPDATE … WHERE "usedAt" IS NULL в функции redeem_order_ticket.
+model OrderTicket {
+  id       String @id @default(uuid())
+  tenantId String
+  guestId  String
+
+  /// SHA-256 билета. Сам билет не хранится: он предъявляется вместо подписи.
+  ticketHash String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, guestId])
+  @@index([expiresAt])
+}
+
+/// Ключ сайта заведения: им сайт меняет билет «Заказать» на данные гостя.
+/// Один ключ на сайт, список заведений, которые он обслуживает (сайт
+/// thainuki.asia — Kefir и ThaiNuki). В базе — только хеш; выдаёт скрипт
+/// `pnpm site:key`, сам ключ показывается один раз.
+///
+/// Роли приложения таблица закрыта целиком: ключ ищет функция
+/// redeem_order_ticket (SECURITY DEFINER), заводит — скрипт под владельцем базы.
+model SiteKey {
+  id        String    @id @default(uuid())
+  /// Имя сайта для людей и для повторной выдачи: «thainuki.asia».
+  name      String    @unique
+  keyHash   String    @unique
+  /// Заведения, данные гостей которых сайту можно отдавать. Не FK: массив.
+  tenantIds String[]
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+}
+
 model VenueBotChat {
   id       String @id @default(uuid())
   tenantId String
@@ -2078,7 +2122,7 @@ model NewsView {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Партнёры-блогеры. docs/02, разделы 3.11 и 5.6.11 · контракт POSitive ↔ Loyalty v1.
+// Партнёры-блогеры. docs/02, разделы 3.11 и 5.6.12 · контракт POSitive ↔ Loyalty v1.
 //
 // Блогер приводит гостей, POSitive шлёт продажи по его промокоду, здесь блогер
 // получает ставку. Деньги — только дописываются (PartnerEntry, append-only), как

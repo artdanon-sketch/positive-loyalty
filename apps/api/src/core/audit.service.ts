@@ -127,6 +127,10 @@ export type AuditAction =
   | 'PARTNER_CLAIMED'
   /** Заведение отметило «Выплачено» блогеру. */
   | 'PARTNER_PAID'
+  /** Выдан (или перевыдан) ключ сайта для «Заказать» из приложения — `pnpm site:key`. */
+  | 'SITE_KEY_ISSUED'
+  /** Ключ сайта отозван — `pnpm site:key --revoke`. */
+  | 'SITE_KEY_REVOKED'
 
 export interface AuditEntry {
   readonly action: AuditAction

@@ -14,7 +14,7 @@ import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
 
 /**
- * Деньги партнёров-блогеров. docs/02, разделы 3.11 и 5.6.11 · контракт POSitive ↔ Loyalty v1.
+ * Деньги партнёров-блогеров. docs/02, разделы 3.11 и 5.6.12 · контракт POSitive ↔ Loyalty v1.
  *
  * ─── ОДИН ЧЕК — ОДНО НАЧИСЛЕНИЕ ───────────────────────────────────────────
  * Чек приходит двумя дорогами: POSitive шлёт `partners/sales` (промокод блогера

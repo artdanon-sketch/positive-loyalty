@@ -24,6 +24,7 @@ interface TelegramWebApp {
   readonly BackButton?: TelegramBackButton
   ready?: () => void
   expand?: () => void
+  openLink?: (url: string) => void
 }
 
 interface TelegramBackButton {
@@ -97,6 +98,25 @@ export function telegramColorScheme(): 'dark' | 'light' | null {
   const scheme = webApp()?.colorScheme
 
   return scheme === 'dark' || scheme === 'light' ? scheme : null
+}
+
+/**
+ * Открыть чужой сайт средствами Telegram: на телефоне — его встроенный браузер
+ * поверх чата, на компьютере и в вебе — браузер системы. Переход «в том же окне»
+ * там не годится: мини-приложение на компьютере живёт во фрейме, и сайт, запретивший
+ * показ во фрейме, открылся бы пустым. `false` — клиент старый, метода нет.
+ */
+export function telegramOpenLink(url: string): boolean {
+  const app = webApp()
+  if (typeof app?.openLink !== 'function') {
+    return false
+  }
+  try {
+    app.openLink(url)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**

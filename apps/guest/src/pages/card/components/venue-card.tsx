@@ -101,7 +101,9 @@ export function VenueCard({ membership }: { membership: WalletMembership }): Rea
       </p>
 
       {/* Сайт заведения — если оно его задало (`?detail=1`; у API старше карты поля нет). */}
-      {membership.orderUrl ? <OrderLink url={membership.orderUrl} /> : null}
+      {membership.orderUrl ? (
+        <OrderLink venueId={membership.tenantId} url={membership.orderUrl} />
+      ) : null}
     </section>
   )
 }
