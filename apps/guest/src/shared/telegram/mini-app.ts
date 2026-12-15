@@ -21,9 +21,17 @@ interface TelegramWebApp {
   readonly initData?: string
   readonly initDataUnsafe?: { readonly start_param?: unknown }
   readonly colorScheme?: string
+  readonly BackButton?: TelegramBackButton
   ready?: () => void
   expand?: () => void
   openLink?: (url: string) => void
+}
+
+interface TelegramBackButton {
+  show?: () => void
+  hide?: () => void
+  onClick?: (callback: () => void) => void
+  offClick?: (callback: () => void) => void
 }
 
 interface TelegramWindow {
@@ -108,5 +116,26 @@ export function telegramOpenLink(url: string): boolean {
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * Кнопка «назад» в шапке Telegram. Пока её нет, системное «назад» Android в
+ * мини-приложении закрывает карту целиком; показанная — приходит к нам нажатием.
+ * Возвращает «убрать»: снять обработчик и спрятать кнопку. Старый клиент без
+ * BackButton — ничего не делаем.
+ */
+export function showTelegramBack(onBack: () => void): () => void {
+  const button = webApp()?.BackButton
+  if (button === undefined) {
+    return () => undefined
+  }
+
+  button.onClick?.(onBack)
+  button.show?.()
+
+  return () => {
+    button.offClick?.(onBack)
+    button.hide?.()
   }
 }

@@ -113,8 +113,10 @@ export type AuditAction =
   | 'GUEST_FOUND_BY_CARD_CODE'
   /** Владелец или менеджер вошёл в бэк-офис из POSik по билету, без пароля. */
   | 'POS_TICKET_SIGNED_IN'
-  /** Билет POSik настоящий, но человека с его почтой в заведении нет. */
-  | 'POS_TICKET_REJECTED'
+  /** Человек POSitive привязан к сотруднику заведения входом по паролю после кнопки POSik. */
+  | 'POS_USER_LINKED'
+  /** Владелец снял связку сотрудника с POSik в «Команде». */
+  | 'POS_USER_UNLINKED'
   /** Выдан (или перевыдан) ключ сайта для «Заказать» из приложения — `pnpm site:key`. */
   | 'SITE_KEY_ISSUED'
   /** Ключ сайта отозван — `pnpm site:key --revoke`. */

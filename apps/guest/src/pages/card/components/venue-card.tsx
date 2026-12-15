@@ -68,6 +68,18 @@ export function VenueCard({ membership }: { membership: WalletMembership }): Rea
           .replace('{venue}', membership.brandName)}
       </p>
 
+      {/* Обещанные приветственные — пока их не начислили (владелец 15.12.2026). Тексты — те же, что в «Заведениях». */}
+      {membership.welcomePending ? (
+        <p className="venue-card__welcome">
+          🎁{' '}
+          {t(
+            membership.welcomePending.trigger === 'ON_JOIN'
+              ? 'venues.welcome.visit'
+              : 'venues.welcome.purchase',
+          ).replace('{amount}', format.bahtShort(membership.welcomePending.amount))}
+        </p>
+      ) : null}
+
       {nextTier === null || ways.length === 0 ? null : (
         <p className="venue-card__next">
           {t('card.tier.next')

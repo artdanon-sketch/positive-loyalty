@@ -51,7 +51,8 @@ type AuthPut = AuthPost
  * не читает и отдаёт прежний ответ: новые поля в схеме необязательны, повтор не нужен.
  */
 export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
-  return authGet('/guest/wallet?detail=1', GuestWallet)
+  // detail=2: с обещанными приветственными (welcomePending), detail=1 их не отдаёт.
+  return authGet('/guest/wallet?detail=2', GuestWallet)
 }
 
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */

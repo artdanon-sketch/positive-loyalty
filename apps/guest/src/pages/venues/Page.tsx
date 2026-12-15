@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { DirectoryVenue, WalletVoucher } from '@positive/contracts'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { useGoBack } from '../../shared/navigation/go-back'
 import { useSession } from '../../shared/session/session-context'
 import { fetchWallet } from '../card/card-api'
 import { CardError } from '../card/components/card-error'
@@ -29,6 +30,7 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
  */
 export function Page(): ReactElement {
   const t = useT()
+  const goBack = useGoBack()
   const directory = useVenueDirectory()
   // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
   // Обычно он уже в кэше карты; нет (открыли список ссылкой) — загрузим один раз.
@@ -45,7 +47,14 @@ export function Page(): ReactElement {
   return (
     <main className="card venues">
       <header className="venues__head">
-        <Link className="venues__back" to="/">
+        <Link
+          className="venues__back"
+          to="/"
+          onClick={(event) => {
+            event.preventDefault()
+            goBack()
+          }}
+        >
           {t('venues.back')}
         </Link>
         <h1 className="venues__title">{t('venues.title')}</h1>
@@ -93,13 +102,14 @@ function VenueTile({
 }): ReactElement {
   const t = useT()
   const format = useFormat()
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   const join = useJoinFromList()
   const titleId = `venue-tile-${venue.tenantId}`
 
   const openCard = (): void => {
     rememberSelectedVenue(venue.tenantId)
-    void navigate('/')
+    // Назад, а не новый переход: иначе «назад» с карты вернул бы в «Заведения».
+    goBack()
   }
 
   const rate = t(

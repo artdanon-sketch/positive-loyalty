@@ -41,12 +41,11 @@ const sign = (
   )
 
 describe('Билет входа из POSik', () => {
-  it('верный билет отдаёт человека, связку и точку; почта — в нижнем регистре', () => {
+  it('верный билет отдаёт человека и точку POSitive', () => {
     const claims = verifyPosTicket(sign(), KEY)
 
     expect(claims).toMatchObject({
       posUserId: 'pos-user-1',
-      email: 'owner@kefir.example',
       posVenueId: 'venue-1',
     })
   })

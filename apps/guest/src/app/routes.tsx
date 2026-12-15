@@ -7,6 +7,7 @@ import { Page as VenuesPage } from '../pages/venues/Page'
 import { useSession } from '../shared/session/session-context'
 import { useT } from '../shared/i18n/i18n-context'
 import { useTelegramAutoLogin } from '../shared/telegram/use-telegram-auto-login'
+import { TelegramBack } from '../shared/telegram/telegram-back'
 
 /**
  * Пока восстанавливается сессия — заставка, а не мигание экраном входа
@@ -36,26 +37,29 @@ function RequireGuest({ children }: { children: ReactNode }): ReactElement {
 
 export function AppRoutes(): ReactElement {
   return (
-    <Routes>
-      <Route path="/signin" element={<SignInPage />} />
-      <Route
-        path="/"
-        element={
-          <RequireGuest>
-            <CardPage />
-          </RequireGuest>
-        }
-      />
-      <Route
-        path="/venues"
-        element={
-          <RequireGuest>
-            <VenuesPage />
-          </RequireGuest>
-        }
-      />
-      {/* Неизвестный адрес возвращаем на карту: она — главный экран гостя. */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <TelegramBack />
+      <Routes>
+        <Route path="/signin" element={<SignInPage />} />
+        <Route
+          path="/"
+          element={
+            <RequireGuest>
+              <CardPage />
+            </RequireGuest>
+          }
+        />
+        <Route
+          path="/venues"
+          element={
+            <RequireGuest>
+              <VenuesPage />
+            </RequireGuest>
+          }
+        />
+        {/* Неизвестный адрес возвращаем на карту: она — главный экран гостя. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   )
 }

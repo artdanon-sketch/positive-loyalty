@@ -70,6 +70,20 @@ export const StaffPosTicketLoginInput = z
 
 export type StaffPosTicketLoginInput = z.infer<typeof StaffPosTicketLoginInput>
 
+/**
+ * Привязка к POSik: пропуск из отказа `POS_TICKET_LINK_REQUIRED` плюс почта и
+ * пароль сотрудника ЭТОГО заведения. Один раз — дальше вход из POSik без пароля.
+ */
+export const StaffPosLinkInput = z
+  .object({
+    linkToken: z.string().min(32).max(4096),
+    email: z.string().trim().toLowerCase().email('Введите почту').max(200),
+    password: z.string().min(8, 'Не короче восьми знаков').max(200),
+  })
+  .strict()
+
+export type StaffPosLinkInput = z.infer<typeof StaffPosLinkInput>
+
 export const RefreshInput = z
   .object({
     refreshToken: z.string().min(32).max(512),

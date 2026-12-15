@@ -7,12 +7,19 @@ import jwt from 'jsonwebtoken'
 import { getEnv } from '../common/config/env'
 import { signAccessToken } from '../common/tenant/access-token'
 import type { Prisma } from '../generated/prisma/client'
-import { AuditService } from '../core/audit.service'
+import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 
 import { hashPin, verifyPin } from './pin'
-import { PosTicketError, peekMerchant, posTicketKey, verifyPosTicket } from './pos-ticket'
+import {
+  PosTicketError,
+  peekMerchant,
+  posTicketKey,
+  signPosLinkToken,
+  verifyPosLinkToken,
+  verifyPosTicket,
+} from './pos-ticket'
 
 /**
  * Вход сотрудников и обновление сессий.
@@ -50,6 +57,24 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
  */
 const maskDevice = (deviceId: string): string =>
   deviceId.length <= 4 ? '…' : `…${deviceId.slice(-4)}`
+
+/** Роль сотрудника — субъект аудита; у админа платформы своего субъекта в AuditActorType нет. */
+const actorTypeOf = (role: string): AuditActorType =>
+  role === 'OWNER' || role === 'MANAGER' || role === 'CASHIER' ? role : 'SYSTEM'
+
+/**
+ * Пропуск на привязку не годится: истёк, подделан или уже использован. Отдельный
+ * код, а не безликий 401 пароля: иначе человек вводит верный пароль в мёртвую
+ * форму. Оракула нет — пропуск выписали мы, о пароле ответ ничего не говорит.
+ */
+const linkExpired = (): UnauthorizedException =>
+  new UnauthorizedException({
+    error: {
+      code: 'POS_LINK_EXPIRED',
+      message:
+        'Ссылка для привязки устарела. Нажмите «Бэк-офис лояльности» в POSik ещё раз — пароль понадобится один раз.',
+    },
+  })
 
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
@@ -228,6 +253,45 @@ export class AuthService {
    * заведены.
    */
   async staffEmailLogin(email: string, password: string): Promise<AuthTokens> {
+    const { tenantId, staff } = await this.checkPassword(email, password)
+
+    return this.prisma.forTenant(tenantId, (tx) => this.passwordSession(tx, tenantId, staff))
+  }
+
+  /**
+   * Сессия после верного пароля: счётчик неудач сброшен, `lastSeenAt` — сейчас.
+   * `extra` — что ещё записать сотруднику в той же строке (связка с POSik).
+   */
+  private async passwordSession(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    staff: { id: string; displayName: string; role: Role },
+    extra: Prisma.StaffUpdateInput = {},
+    sessionId?: string,
+  ): Promise<AuthTokens> {
+    await tx.staff.update({
+      where: { id: staff.id },
+      data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: new Date(), ...extra },
+    })
+
+    return this.issueTokens(tx, {
+      tenantId,
+      staffId: staff.id,
+      displayName: staff.displayName,
+      role: staff.role,
+      // Вход по почте не привязан к устройству: сессия без deviceId.
+      deviceId: null,
+      familyId: randomUUID(),
+      parentId: null,
+      sessionId,
+    })
+  }
+
+  /**
+   * Почта и пароль сотрудника — общая часть входа по паролю и привязки к POSik.
+   * Счётчик попыток и блокировка — те же; отказ — тот же безликий 401.
+   */
+  private async checkPassword(email: string, password: string) {
     const resolved = await this.prisma.$queryRaw<Array<{ tenantId: string | null }>>`
       SELECT auth_tenant_for_email(${email}) AS "tenantId"
     `
@@ -262,37 +326,21 @@ export class AuthService {
       throw this.rejected('вход по почте отклонён', { outcome: 'MISMATCH' })
     }
 
-    return this.prisma.forTenant(tenantId, async (tx) => {
-      await tx.staff.update({
-        where: { id: staff.id },
-        data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: new Date() },
-      })
-
-      return this.issueTokens(tx, {
-        tenantId,
-        staffId: staff.id,
-        displayName: staff.displayName,
-        role: staff.role,
-        // Вход по почте не привязан к устройству: сессия без deviceId.
-        deviceId: null,
-        familyId: randomUUID(),
-        parentId: null,
-      })
-    })
+    return { tenantId, staff }
   }
 
   /**
    * Вход из POSik по одноразовому билету — без пароля (15.12.2026, `pos-ticket.ts`).
    *
-   * Заведение — по связке кассы из билета, человек — по почте ВНУТРИ этого
-   * заведения. Почта из другого заведения лояльности не подходит, даже если
-   * она та же: билет выписан для конкретной точки кассы.
+   * Заведение — по связке кассы из билета, человек — по ЯВНОЙ связке
+   * `Staff.posUserId` внутри этого заведения. По почте не сопоставляем:
+   * у владельца сети почты лояльности свои в каждом заведении (одна почта —
+   * одно заведение) и не совпадают с почтой POSitive — 15.12 на боевой билет
+   * дошёл до конца во всех трёх точках и не нашёл никого.
    *
-   * Отказы подписи, срока и повтора — тот же безликий 401, что у пароля.
-   * «Нет такого сотрудника» — внятный 403: билет уже доказал, что его выписал
-   * сервер POSitive тому, кто вошёл в POSik, и человеку нужно знать, что делать.
-   * Сотрудника сами НЕ заводим: тихо созданный владелец — это доступ ко всем
-   * деньгам заведения, выданный без его ведома.
+   * Связки нет — 403 `POS_TICKET_LINK_REQUIRED` с пропуском на привязку:
+   * человек один раз входит паролем этого заведения (`staffPosLink`), дальше —
+   * без пароля. Отказы подписи, срока и повтора — тот же безликий 401.
    */
   async staffPosTicketLogin(ticket: string, meta: RequestMeta): Promise<AuthTokens> {
     const ticketSecret = getEnv().posTicketSecret
@@ -328,34 +376,23 @@ export class AuthService {
 
     const { tenantId } = link
     const staff = await this.prisma.forTenant(tenantId, (tx) =>
-      tx.staff.findFirst({
-        where: { tenantId, isActive: true, email: { equals: claims.email, mode: 'insensitive' } },
-      }),
+      tx.staff.findFirst({ where: { tenantId, isActive: true, posUserId: claims.posUserId } }),
     )
 
     if (staff === null) {
-      await this.audit.write({
-        action: 'POS_TICKET_REJECTED',
-        actorType: 'SYSTEM',
-        tenantId,
-        entityType: 'PosLink',
-        entityId: merchantId,
-        newValue: {
-          reason: 'NO_STAFF',
-          posUserId: claims.posUserId,
-          posVenueId: claims.posVenueId,
-        },
-        ...meta,
-      })
-      this.logger.warn(
-        `Билет POSik: в заведении ${tenantId} нет активного сотрудника с почтой из билета`,
-      )
       throw new ForbiddenException({
         error: {
-          code: 'POS_TICKET_NO_STAFF',
+          code: 'POS_TICKET_LINK_REQUIRED',
           message:
-            `В лояльности нет сотрудника с почтой ${claims.email}. ` +
-            'Владелец добавляет его в разделе «Команда» — или войдите по почте и паролю.',
+            'Один раз войдите почтой и паролем этого заведения — дальше вход из POSik будет без пароля.',
+          details: {
+            linkToken: signPosLinkToken(this.secret, {
+              tenantId,
+              posUserId: claims.posUserId,
+              posVenueId: claims.posVenueId,
+              jti: claims.jti,
+            }),
+          },
         },
       })
     }
@@ -387,7 +424,7 @@ export class AuthService {
 
     await this.audit.write({
       action: 'POS_TICKET_SIGNED_IN',
-      actorType: staff.role === 'PLATFORM_ADMIN' ? 'SYSTEM' : staff.role,
+      actorType: actorTypeOf(staff.role),
       actorId: staff.id,
       tenantId,
       entityType: 'Session',
@@ -397,6 +434,107 @@ export class AuthService {
         posVenueId: claims.posVenueId,
         posMerchantId: merchantId,
       },
+      ...meta,
+    })
+
+    return tokens
+  }
+
+  /**
+   * Привязка «человек POSitive = этот сотрудник» входом по паролю (15.12.2026).
+   *
+   * Пропуск из отказа `POS_TICKET_LINK_REQUIRED` говорит, КАКОЕ заведение и КАКОЙ
+   * человек POSitive; почта и пароль — какой сотрудник. Почта другого заведения
+   * не привязывается даже с верным паролем: кнопка вела в это заведение.
+   *
+   * Человек уже был привязан к другому сотруднику этого заведения — связка
+   * переезжает (одна на заведение), старая снимается в той же транзакции и
+   * попадает в аудит. После привязки — обычная сессия, как после пароля.
+   */
+  async staffPosLink(
+    linkToken: string,
+    email: string,
+    password: string,
+    meta: RequestMeta,
+  ): Promise<AuthTokens> {
+    let claims
+    try {
+      claims = verifyPosLinkToken(linkToken, this.secret)
+    } catch (error) {
+      this.logger.warn(
+        `Пропуск на привязку не принят: ${error instanceof PosTicketError ? error.message : 'неизвестно'}`,
+      )
+      throw linkExpired()
+    }
+
+    const { tenantId, staff } = await this.checkPassword(email, password)
+
+    if (tenantId !== claims.tenantId) {
+      // Пароль верный — это не попытка подбора; счётчик того сотрудника не копим.
+      await this.prisma.forTenant(tenantId, (tx) =>
+        tx.staff.update({ where: { id: staff.id }, data: { pinFailedAttempts: 0 } }),
+      )
+      throw new ForbiddenException({
+        error: {
+          code: 'POS_LINK_OTHER_TENANT',
+          message:
+            'Эта почта — сотрудник другого заведения лояльности. Войдите почтой того заведения, куда ведёт кнопка в POSik.',
+        },
+      })
+    }
+
+    const linked = await this.prisma
+      .forTenant(tenantId, async (tx) => {
+        // Одна связка на заведение: у прежнего сотрудника снимаем ДО записи — иначе UNIQUE.
+        const previous = await tx.staff.findFirst({
+          where: { tenantId, posUserId: claims.posUserId, id: { not: staff.id } },
+          select: { id: true },
+        })
+        if (previous !== null) {
+          await tx.staff.update({
+            where: { id: previous.id },
+            data: { posUserId: null, posUserLinkedAt: null },
+          })
+        }
+
+        return {
+          replaced: previous?.id ?? null,
+          // id сессии = jti билета: пропуск одноразовый, как и сам билет.
+          tokens: await this.passwordSession(
+            tx,
+            tenantId,
+            staff,
+            { posUserId: claims.posUserId, posUserLinkedAt: new Date() },
+            claims.jti,
+          ),
+        }
+      })
+      .catch((error: unknown) => {
+        // Два уникальных ключа: id сессии (пропуск уже использован) и (tenantId, posUserId)
+        // (параллельная привязка того же человека). В обоих случаях — нажать кнопку заново.
+        if (isUniqueViolation(error)) {
+          this.logger.warn(
+            `Привязка к POSik отклонена: повтор пропуска или гонка, jti ${claims.jti}`,
+          )
+          throw linkExpired()
+        }
+        throw error
+      })
+    const { tokens, replaced } = linked
+
+    await this.audit.write({
+      action: 'POS_USER_LINKED',
+      actorType: actorTypeOf(staff.role),
+      actorId: staff.id,
+      tenantId,
+      entityType: 'Staff',
+      entityId: staff.id,
+      // Что связка вытеснила: у другого сотрудника — этого человека, у этого — другого человека.
+      oldValue:
+        replaced === null && staff.posUserId === null
+          ? null
+          : { staffId: replaced, posUserId: staff.posUserId },
+      newValue: { posUserId: claims.posUserId, posVenueId: claims.posVenueId },
       ...meta,
     })
 
