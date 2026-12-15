@@ -47,7 +47,6 @@ describe('Билет входа из POSik', () => {
     expect(claims).toMatchObject({
       posUserId: 'pos-user-1',
       email: 'owner@kefir.example',
-      merchantId: 'merchant-1',
       posVenueId: 'venue-1',
     })
   })
@@ -62,8 +61,10 @@ describe('Билет входа из POSik', () => {
     expect(() => verifyPosTicket(ticket, KEY, Date.now() + 2 * 60_000)).toThrow(PosTicketError)
   })
 
-  it('билет со сроком больше минуты не принимается даже с верной подписью', () => {
-    expect(() => verifyPosTicket(sign({}, { expiresIn: 3600 }), KEY)).toThrow(/длиннее минуты/)
+  it('билет с длинным exp всё равно живёт минуту от iat', () => {
+    expect(() =>
+      verifyPosTicket(sign({}, { expiresIn: 3600 }), KEY, Date.now() + 2 * 60_000),
+    ).toThrow(PosTicketError)
   })
 
   it('чужая подпись: только общий секрет, только ключ связки, ключ другой связки', () => {

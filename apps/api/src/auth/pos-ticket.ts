@@ -39,8 +39,6 @@ export interface PosTicketClaims {
   /** Человек в POSitive (`user.id`). Для аудита: сопоставление — по почте. */
   readonly posUserId: string
   readonly email: string
-  /** Идентификатор связки — `PosLink.posMerchantId`. */
-  readonly merchantId: string
   /** Точка POSitive, из которой нажали кнопку. Для аудита. */
   readonly posVenueId: string
   readonly jti: string
@@ -93,17 +91,6 @@ export const verifyPosTicket = (ticket: string, key: string, now = Date.now()): 
     )
   }
 
-  // Срок ставит выписавший; длиннее минуты не принимаем даже с верной подписью.
-  const iat = raw['iat']
-  const exp = raw['exp']
-  if (
-    typeof iat !== 'number' ||
-    typeof exp !== 'number' ||
-    exp - iat > POS_TICKET_MAX_AGE_SECONDS
-  ) {
-    throw new PosTicketError('срок билета длиннее минуты или не указан')
-  }
-
   const jti = str(raw, 'jti')
   if (!UUID.test(jti)) {
     throw new PosTicketError('jti не uuid')
@@ -112,7 +99,6 @@ export const verifyPosTicket = (ticket: string, key: string, now = Date.now()): 
   return {
     posUserId: str(raw, 'sub'),
     email: str(raw, 'email').trim().toLowerCase(),
-    merchantId: str(raw, 'mid'),
     posVenueId: str(raw, 'vid'),
     jti: jti.toLowerCase(),
   }

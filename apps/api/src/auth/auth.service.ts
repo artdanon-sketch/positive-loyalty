@@ -9,6 +9,7 @@ import { signAccessToken } from '../common/tenant/access-token'
 import type { Prisma } from '../generated/prisma/client'
 import { AuditService } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+import { isUniqueViolation } from '../core/random-code'
 
 import { hashPin, verifyPin } from './pin'
 import { PosTicketError, peekMerchant, posTicketKey, verifyPosTicket } from './pos-ticket'
@@ -50,19 +51,10 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
 const maskDevice = (deviceId: string): string =>
   deviceId.length <= 4 ? '…' : `…${deviceId.slice(-4)}`
 
-/** Нарушение UNIQUE — по коду Prisma или Postgres: адаптер не всегда доносит второй. */
-const isUniqueViolation = (error: unknown): boolean => {
-  if (typeof error !== 'object' || error === null) {
-    return false
-  }
-  const record = error as { code?: unknown; cause?: { code?: unknown } }
-  return record.code === 'P2002' || record.code === '23505' || record.cause?.code === '23505'
-}
-
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
-  readonly ip?: string | null
-  readonly userAgent?: string | null
+  readonly ip: string | null
+  readonly userAgent: string | null
 }
 
 @Injectable()
@@ -302,7 +294,7 @@ export class AuthService {
    * Сотрудника сами НЕ заводим: тихо созданный владелец — это доступ ко всем
    * деньгам заведения, выданный без его ведома.
    */
-  async staffPosTicketLogin(ticket: string, meta: RequestMeta = {}): Promise<AuthTokens> {
+  async staffPosTicketLogin(ticket: string, meta: RequestMeta): Promise<AuthTokens> {
     const ticketSecret = getEnv().posTicketSecret
     if (ticketSecret.length === 0) {
       throw this.rejected('вход по билету выключен: POS_LOYALTY_TICKET_SECRET не задан')
@@ -353,8 +345,7 @@ export class AuthService {
           posUserId: claims.posUserId,
           posVenueId: claims.posVenueId,
         },
-        ip: meta.ip ?? null,
-        userAgent: meta.userAgent ?? null,
+        ...meta,
       })
       this.logger.warn(
         `Билет POSik: в заведении ${tenantId} нет активного сотрудника с почтой из билета`,
@@ -387,6 +378,7 @@ export class AuthService {
         })
       })
     } catch (error) {
+      // Единственная уникальная вставка этой транзакции — сессия с id = jti (`staff.update` ключей не трогает).
       if (isUniqueViolation(error)) {
         throw this.rejected('билет уже использован', { merchantId, jti: claims.jti })
       }
@@ -405,8 +397,7 @@ export class AuthService {
         posVenueId: claims.posVenueId,
         posMerchantId: merchantId,
       },
-      ip: meta.ip ?? null,
-      userAgent: meta.userAgent ?? null,
+      ...meta,
     })
 
     return tokens
@@ -559,7 +550,12 @@ export class AuthService {
       deviceId: string | null
       familyId: string
       parentId: string | null
-      /** Задаёт только вход по билету: id сессии = jti билета. */
+      /**
+       * Задаёт только вход по билету POSik: id сессии = jti билета, и НА ЭТОМ держится защита от повтора —
+       * второй обмен падает на первичном ключе `Session`. Отдельной таблицы использованных билетов нет
+       * сознательно (миграция ради того, что уже даёт первичный ключ). Сессии не удаляются, а отзываются,
+       * так что строка переживает минуту жизни билета с запасом.
+       */
       sessionId?: string
     },
   ): Promise<AuthTokens> {
