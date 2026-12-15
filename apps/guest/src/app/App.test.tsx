@@ -845,7 +845,8 @@ describe('Пригласить друга', () => {
     // приглашения не запрашивается при просмотре карты (ревью вида A+C).
     const tile = await screen.findByRole('button', { name: new RegExp(t('invite.open')) })
     expect(within(tile).getByText(t('friends.call').replace('{points}', '50 баллов'))).toBeVisible()
-    expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral'))).toBe(false)
+    // Код приглашения не заводится при просмотре; сводка «заработано» кода не заводит.
+    expect(fetchCalls().some(([input]) => /\/referral(\?|$)/.test(pathOf(input)))).toBe(false)
 
     fireEvent.click(tile)
     expect(tile).toHaveAttribute('aria-expanded', 'true')
@@ -2117,7 +2118,7 @@ describe('Партнёр-блогер', () => {
     expect(within(block).getByLabelText(t('partner.link'))).toHaveValue(
       `https://card.example/?venue=${KATA_ID}&src=G94WGKXX`,
     )
-    expect(within(block).getByText(/12\.5/)).toBeInTheDocument()
+    expect(within(block).getByText(/12,5/)).toBeInTheDocument()
   })
 
   it('не блогер — запроса «Я партнёр» нет', async () => {
@@ -2129,5 +2130,31 @@ describe('Партнёр-блогер', () => {
 
     expect(screen.queryByRole('region', { name: t('partner.title') })).toBeNull()
     expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/partner'))).toBe(false)
+  })
+})
+
+describe('Плитка друзей при награде деньгами', () => {
+  it('ГОСТЮ, КОТОРОМУ ПЛАТЯТ ДЕНЬГАМИ, ПЛИТКА ОБЕЩАЕТ ДЕНЬГИ, А НЕ БАЛЛЫ', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () =>
+        json({
+          tenantId: KATA_ID,
+          mode: 'CASH',
+          earned: 0,
+          earnedRecent: 0,
+          toPay: 0,
+          paidOut: 0,
+          friendsTotal: 0,
+          friends: [],
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    const tile = await screen.findByRole('button', { name: new RegExp(t('invite.open')) })
+    expect(
+      await within(tile).findByText(t('friends.callCash').replace('{points}', '50,00 ฿')),
+    ).toBeVisible()
   })
 })

@@ -299,5 +299,7 @@
   "partner.link": "Your link for followers",
   "invite.claim.partner": "Done: you're a partner of {venue}. Your promo code is {code} — link and numbers are below, under “I'm a partner”.",
   "invite.claim.partnerNotFound": "This invitation has already been used. Ask the venue to send a new one.",
-  "invite.claim.alreadyPartner": "You're already a partner of this venue with another promo code."
+  "invite.claim.alreadyPartner": "You're already a partner of this venue with another promo code.",
+  "friends.callCash": "Invite a friend — get {points} in cash",
+  "friends.callShareCash": "Invite a friend — earn cash on their purchases"
 }

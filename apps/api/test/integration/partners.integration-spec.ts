@@ -502,7 +502,14 @@ describe('Возврат и выплата', () => {
     expect((await refund(50_000)).body).toEqual({ accrued: 7_500, reversed: 5_000 })
     expect((await refund(50_000)).body).toEqual({ accrued: 7_500, reversed: 0 })
     expect((await refund(125_000)).body).toEqual({ accrued: 0, reversed: 7_500 })
-    expect(await summary(at, code)).toMatchObject({ accrued: 0, revenue: 0, holding: 0, due: 0 })
+    // Возвращённый целиком чек — уже не заказ.
+    expect(await summary(at, code)).toMatchObject({
+      orders: 0,
+      accrued: 0,
+      revenue: 0,
+      holding: 0,
+      due: 0,
+    })
 
     await request(server())
       .post(`/v1/pos/partners/sales/${randomUUID()}/refund`)

@@ -5464,11 +5464,11 @@ describe('Блогеры', () => {
 
     await openBloggers()
 
-    const row = (await screen.findByText('ANNA10')).closest('tr') as HTMLElement
+    const row = (await screen.findByText('ANNA10')).closest('li') as HTMLElement
     expect(row.textContent).toContain(formatBaht(4_500_000))
     expect(row.textContent).toContain(formatBaht(150_000))
     expect(within(row).getByText(t('bloggers.state.unlinked'))).toBeInTheDocument()
-    expect(within(row).getByText(/12\.5 %/)).toBeInTheDocument()
+    expect(within(row).getByText(/12,5 %/)).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('button', { name: t('bloggers.payOpen') }))
     fireEvent.change(within(row).getByLabelText(t('bloggers.amount')), {
@@ -5498,7 +5498,7 @@ describe('Блогеры', () => {
     const { unmount } = render(<App />)
 
     await openBloggers()
-    const row = (await screen.findByText('ANNA10')).closest('tr') as HTMLElement
+    const row = (await screen.findByText('ANNA10')).closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: t('bloggers.payOpen') }))
     fireEvent.change(within(row).getByLabelText(t('bloggers.amount')), {
       target: { value: '1500.01' },
@@ -5514,6 +5514,6 @@ describe('Блогеры', () => {
     await openBloggers()
 
     expect(await screen.findByText(t('bloggers.empty.title'))).toBeInTheDocument()
-    expect(screen.queryByRole('columnheader', { name: t('bloggers.col.actions') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('bloggers.payOpen') })).toBeNull()
   })
 })

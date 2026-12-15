@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { formatBaht } from '../../../shared/format/baht'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { useGuestPartner } from '../hooks'
 
 /**
@@ -17,6 +17,7 @@ import { useGuestPartner } from '../hooks'
  */
 export function VenuePartner({ tenantId }: { tenantId: string }): ReactElement {
   const t = useT()
+  const format = useFormat()
   const partner = useGuestPartner(tenantId, true)
   const [copied, setCopied] = useState(false)
 
@@ -76,7 +77,7 @@ export function VenuePartner({ tenantId }: { tenantId: string }): ReactElement {
   }
 
   const terms = [
-    t('partner.terms.pct').replace('{pct}', String(data.pct)),
+    t('partner.terms.pct').replace('{pct}', format.percent(data.pct)),
     ...(data.firstOrderFixed > 0
       ? [t('partner.terms.fixed').replace('{amount}', formatBaht(data.firstOrderFixed))]
       : []),
@@ -100,11 +101,14 @@ export function VenuePartner({ tenantId }: { tenantId: string }): ReactElement {
       <div className="venue__earnHero">
         <span className="venue__earnLabel">{t('partner.due')}</span>
         <span className="venue__earnValue">{formatBaht(totals.due)}</span>
-        <span className="venue__earnSub">
-          {t('partner.holding')
-            .replace('{amount}', formatBaht(totals.holding))
-            .replace('{days}', String(data.holdDays))}
-        </span>
+        {/* Выдержки нет или на ней пусто — строки нет: «0,00 ฿ — 0 дн.» только путает. */}
+        {totals.holding > 0 ? (
+          <span className="venue__earnSub">
+            {t('partner.holding')
+              .replace('{amount}', formatBaht(totals.holding))
+              .replace('{days}', String(data.holdDays))}
+          </span>
+        ) : null}
         <span className="venue__earnSub">
           {t('partner.accrued')
             .replace('{amount}', formatBaht(totals.accrued))

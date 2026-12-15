@@ -3,7 +3,8 @@ import type { ReactElement } from 'react'
 import type { WalletMembership, WalletVoucher } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
-import { useGuestCatalog, useReferral } from '../hooks'
+import { formatBaht } from '../../../shared/format/baht'
+import { useGuestCatalog, useReferral, useReferralEarnings } from '../hooks'
 import { giftPriceText, nearestGift, venueGifts } from '../nearest-gift'
 import { voucherExpiryText } from '../voucher-expiry'
 import { VenueInvite } from './venue-invite'
@@ -119,16 +120,21 @@ function FriendsTile({
   const format = useFormat()
   // Наблюдает тот же запрос, что раскрытое приглашение, но сам его не начинает.
   const referral = useReferral(membership.tenantId, false)
-  const earned = referral.data?.earned
-  const invited = referral.data?.invited ?? 0
+  // Сводка «Заработано на друзьях» кода не заводит — её можно спросить сразу: без неё
+  // гость, которому заведение платит деньгами, читал бы «вам 50 баллов» (стенд 16.12.2026).
+  const earnings = useReferralEarnings(membership.tenantId, true)
+  const cash = earnings.data?.mode === 'CASH'
+  const earned = cash ? earnings.data?.earned : referral.data?.earned
+  const invited = referral.data?.invited ?? earnings.data?.friendsTotal ?? 0
   const reward = membership.inviteReward ?? 0
+  const amount = (value: number): string => (cash ? formatBaht(value) : format.points(value))
 
   const note =
     invited > 0
       ? t('friends.count').replace('{n}', String(invited))
       : reward > 0
-        ? t('friends.call').replace('{points}', format.points(reward))
-        : t('friends.callShare')
+        ? t(cash ? 'friends.callCash' : 'friends.call').replace('{points}', amount(reward))
+        : t(cash ? 'friends.callShareCash' : 'friends.callShare')
 
   return (
     <button
@@ -143,7 +149,7 @@ function FriendsTile({
       </span>
       {earned === undefined ? null : (
         <b className="perk__big" data-numeric="">
-          {format.points(earned)}
+          {amount(earned)}
         </b>
       )}
       <span className="perk__note">{note}</span>

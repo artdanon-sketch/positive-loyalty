@@ -3,8 +3,9 @@ import type { AdminPartner } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
 import { fill } from '../../shared/format/fill'
-import { formatBaht } from '../../shared/format/format'
+import { formatBaht, formatPercent } from '../../shared/format/format'
 import { useT } from '../../shared/i18n'
+import type { TranslationKey } from '../../shared/i18n'
 import { BloggerPayout } from './components/blogger-payout'
 import { useBloggers } from './hooks'
 
@@ -15,6 +16,10 @@ import { useBloggers } from './hooks'
  * ставка. Здесь — сколько гостей он привёл, сколько они оплатили деньгами,
  * сколько ему начислено, выплачено и к выплате, и кнопка «Выплачено» у владельца.
  *
+ * КАРТОЧКА, А НЕ ТАБЛИЦА. Девять колонок на планшете уезжали вправо вместе с
+ * «К выплате» и кнопкой — ровно тем, ради чего владелец открывает раздел
+ * (проверка на стенде 16.12.2026). «К выплате» — первой плиткой и крупно.
+ *
  * «НА ВЫДЕРЖКЕ» — ещё не к выплате: возврат в эти дни снимет начисление без
  * разговора с блогером. «К выплате» меньше нуля — возврат после выплаты; гасится
  * следующими начислениями.
@@ -23,28 +28,6 @@ export function BloggersPage(): ReactElement {
   const t = useT()
   const query = useBloggers()
   const isOwner = useAuth().session?.subject.role === 'OWNER'
-
-  const terms = (partner: AdminPartner): string => {
-    const parts = [fill(t('bloggers.terms.pct'), { pct: String(partner.pct) })]
-
-    if (partner.firstOrderFixed > 0) {
-      parts.push(fill(t('bloggers.terms.fixed'), { amount: formatBaht(partner.firstOrderFixed) }))
-    }
-
-    parts.push(
-      partner.months === null
-        ? t('bloggers.terms.forever')
-        : fill(t('bloggers.terms.months'), { months: String(partner.months) }),
-    )
-
-    if (partner.cap !== null) {
-      parts.push(fill(t('bloggers.terms.cap'), { amount: formatBaht(partner.cap) }))
-    }
-
-    parts.push(t(partner.payout === 'points' ? 'bloggers.terms.points' : 'bloggers.terms.money'))
-
-    return parts.join(' · ')
-  }
 
   return (
     <section className="page">
@@ -77,57 +60,94 @@ export function BloggersPage(): ReactElement {
           <p className="state__hint">{t('bloggers.empty.hint')}</p>
         </div>
       ) : (
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{t('bloggers.col.name')}</th>
-                <th>{t('bloggers.col.guests')}</th>
-                <th>{t('bloggers.col.orders')}</th>
-                <th>{t('bloggers.col.revenue')}</th>
-                <th>{t('bloggers.col.accrued')}</th>
-                <th>{t('bloggers.col.holding')}</th>
-                <th>{t('bloggers.col.paid')}</th>
-                <th>{t('bloggers.col.due')}</th>
-                {isOwner ? <th>{t('bloggers.col.actions')}</th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.items.map((partner) => (
-                <tr key={partner.id}>
-                  <td>
-                    <strong>{partner.name}</strong> <code>{partner.promoCode}</code>{' '}
-                    {partner.isActive ? null : (
-                      <span className="chip chip--muted">{t('bloggers.state.off')}</span>
-                    )}
-                    {partner.linked ? null : (
-                      <span className="chip chip--muted">{t('bloggers.state.unlinked')}</span>
-                    )}
-                    <br />
-                    <span className="state__hint">{terms(partner)}</span>
-                  </td>
-                  <td>{partner.totals.guests}</td>
-                  <td>{partner.totals.orders}</td>
-                  <td>{formatBaht(partner.totals.revenue)}</td>
-                  <td>{formatBaht(partner.totals.accrued)}</td>
-                  <td>{formatBaht(partner.totals.holding)}</td>
-                  <td>{formatBaht(partner.totals.paid)}</td>
-                  <td className={partner.totals.due < 0 ? 'referral-cash__minus' : undefined}>
-                    {formatBaht(partner.totals.due)}
-                  </td>
-                  {isOwner ? (
-                    <td>
-                      <BloggerPayout partner={partner} />
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="bloggers">
+          {query.data.items.map((partner) => (
+            <BloggerCard key={partner.id} partner={partner} isOwner={isOwner} />
+          ))}
+        </ul>
       )}
 
       <p className="page__note">{t('bloggers.note')}</p>
     </section>
+  )
+}
+
+function BloggerCard({
+  partner,
+  isOwner,
+}: {
+  partner: AdminPartner
+  isOwner: boolean
+}): ReactElement {
+  const t = useT()
+  const { totals } = partner
+
+  const terms = [
+    fill(t('bloggers.terms.pct'), { pct: formatPercent(partner.pct) }),
+    ...(partner.firstOrderFixed > 0
+      ? [fill(t('bloggers.terms.fixed'), { amount: formatBaht(partner.firstOrderFixed) })]
+      : []),
+    partner.months === null
+      ? t('bloggers.terms.forever')
+      : fill(t('bloggers.terms.months'), { months: partner.months }),
+    ...(partner.cap === null
+      ? []
+      : [fill(t('bloggers.terms.cap'), { amount: formatBaht(partner.cap) })]),
+    t(partner.payout === 'points' ? 'bloggers.terms.points' : 'bloggers.terms.money'),
+  ].join(' · ')
+
+  const stats: ReadonlyArray<{ label: TranslationKey; value: string }> = [
+    { label: 'bloggers.col.guests', value: String(totals.guests) },
+    { label: 'bloggers.col.orders', value: String(totals.orders) },
+    { label: 'bloggers.col.revenue', value: formatBaht(totals.revenue) },
+    { label: 'bloggers.col.accrued', value: formatBaht(totals.accrued) },
+    { label: 'bloggers.col.holding', value: formatBaht(totals.holding) },
+    { label: 'bloggers.col.paid', value: formatBaht(totals.paid) },
+  ]
+
+  const titleId = `blogger-${partner.id}`
+
+  return (
+    <li className="blogger" aria-labelledby={titleId}>
+      <div className="blogger__head">
+        <div className="blogger__who">
+          <h2 className="blogger__name" id={titleId}>
+            {partner.name} <code className="blogger__code">{partner.promoCode}</code>
+          </h2>
+          <p className="blogger__terms">{terms}</p>
+          {partner.isActive && partner.linked ? null : (
+            <p className="blogger__chips">
+              {partner.isActive ? null : (
+                <span className="chip chip--muted">{t('bloggers.state.off')}</span>
+              )}
+              {partner.linked ? null : (
+                <span className="chip chip--muted">{t('bloggers.state.unlinked')}</span>
+              )}
+            </p>
+          )}
+        </div>
+        <div className="blogger__due">
+          <span className="blogger__dueLabel">{t('bloggers.col.due')}</span>
+          <b
+            className={
+              totals.due < 0 ? 'blogger__dueValue referral-cash__minus' : 'blogger__dueValue'
+            }
+          >
+            {formatBaht(totals.due)}
+          </b>
+        </div>
+      </div>
+
+      <dl className="blogger__stats">
+        {stats.map((stat) => (
+          <div key={stat.label}>
+            <dt>{t(stat.label)}</dt>
+            <dd>{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {isOwner ? <BloggerPayout partner={partner} /> : null}
+    </li>
   )
 }

@@ -335,11 +335,11 @@ export class PartnerService {
             where: { tenantId, partnerId: { in: ids } },
             _count: { _all: true },
           }),
-          tx.partnerSale.groupBy({
-            by: ['partnerId'],
+          // Строками, а не groupBy: чек, возвращённый целиком, — уже не заказ, а сравнить
+          // две колонки groupBy не умеет.
+          tx.partnerSale.findMany({
             where: { tenantId, partnerId: { in: ids }, status: SALE_STATUS.CREDITED },
-            _count: { _all: true },
-            _sum: { paidMoney: true, refundedMoney: true },
+            select: { partnerId: true, paidMoney: true, refundedMoney: true },
           }),
           tx.partnerEntry.groupBy({
             by: ['partnerId'],
@@ -382,14 +382,14 @@ export class PartnerService {
       const accrued = pick(earned, id)?._sum.amount ?? 0
       const paidOut = -(pick(paid, id)?._sum.amount ?? 0)
       const dueNow = pick(due, id)?._sum.amount ?? 0
-      const sold = pick(sales, id)
+      const sold = sales.filter((sale) => sale.partnerId === id)
 
       out.set(id, {
         guests:
           (pick(guests, id)?._count._all ?? 0) +
           (joined.find((row) => row.id === id)?.channel._count.memberships ?? 0),
-        orders: sold?._count._all ?? 0,
-        revenue: (sold?._sum.paidMoney ?? 0) - (sold?._sum.refundedMoney ?? 0),
+        orders: sold.filter((sale) => sale.refundedMoney < sale.paidMoney).length,
+        revenue: sold.reduce((sum, sale) => sum + sale.paidMoney - sale.refundedMoney, 0),
         accrued,
         paid: paidOut,
         due: dueNow,

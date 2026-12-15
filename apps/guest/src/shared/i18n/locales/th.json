@@ -299,5 +299,7 @@
   "partner.link": "ลิงก์ของคุณสำหรับผู้ติดตาม",
   "invite.claim.partner": "เรียบร้อย: คุณเป็นพาร์ทเนอร์ของ {venue} โค้ดของคุณคือ {code} — ดูลิงก์และตัวเลขด้านล่าง",
   "invite.claim.partnerNotFound": "คำเชิญนี้ถูกใช้ไปแล้ว ขอให้ร้านส่งใหม่",
-  "invite.claim.alreadyPartner": "คุณเป็นพาร์ทเนอร์ของร้านนี้แล้วด้วยโค้ดอื่น"
+  "invite.claim.alreadyPartner": "คุณเป็นพาร์ทเนอร์ของร้านนี้แล้วด้วยโค้ดอื่น",
+  "friends.callCash": "ชวนเพื่อน รับ {points} เป็นเงินสด",
+  "friends.callShareCash": "ชวนเพื่อน รับเงินจากยอดซื้อ"
 }
