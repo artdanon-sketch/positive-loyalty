@@ -38,7 +38,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export interface PosTicketClaims {
   /** Человек в POSitive (`user.id`). Для аудита: сопоставление — по почте. */
   readonly posUserId: string
-  readonly email: string
   /** Точка POSitive, из которой нажали кнопку. Для аудита. */
   readonly posVenueId: string
   readonly jti: string
@@ -98,8 +97,57 @@ export const verifyPosTicket = (ticket: string, key: string, now = Date.now()): 
 
   return {
     posUserId: str(raw, 'sub'),
-    email: str(raw, 'email').trim().toLowerCase(),
     posVenueId: str(raw, 'vid'),
     jti: jti.toLowerCase(),
+  }
+}
+
+/**
+ * Пропуск на привязку: билет настоящий, но человек POSitive ещё не связан с
+ * сотрудником заведения. Живёт десять минут — столько, чтобы набрать почту и
+ * пароль, — и сам по себе ничего не открывает: привязка требует пароль.
+ *
+ * Ключ — свой, производный от `ACCESS_TOKEN_SECRET`: подписанный тем же
+ * ключом пропуск с `tenantId` внутри гард принял бы за токен доступа.
+ */
+export interface PosLinkClaims {
+  readonly tenantId: string
+  readonly posUserId: string
+  readonly posVenueId: string
+}
+
+const POS_LINK_AUDIENCE = 'positive-loyalty-pos-link'
+const POS_LINK_TTL_SECONDS = 10 * 60
+
+const posLinkKey = (accessSecret: string): string =>
+  createHmac('sha256', accessSecret).update('pos-link-token').digest('hex')
+
+export const signPosLinkToken = (accessSecret: string, claims: PosLinkClaims): string =>
+  jwt.sign({ ...claims }, posLinkKey(accessSecret), {
+    algorithm: 'HS256',
+    audience: POS_LINK_AUDIENCE,
+    expiresIn: POS_LINK_TTL_SECONDS,
+  })
+
+export const verifyPosLinkToken = (token: string, accessSecret: string): PosLinkClaims => {
+  let raw: Record<string, unknown>
+  try {
+    const payload = jwt.verify(token, posLinkKey(accessSecret), {
+      algorithms: ['HS256'],
+      audience: POS_LINK_AUDIENCE,
+    })
+    if (typeof payload !== 'object') {
+      throw new Error('нагрузка не объект')
+    }
+    raw = payload
+  } catch (error) {
+    throw new PosTicketError(
+      `пропуск на привязку: ${error instanceof Error ? error.message : 'неизвестно'}`,
+    )
+  }
+  return {
+    tenantId: str(raw, 'tenantId'),
+    posUserId: str(raw, 'posUserId'),
+    posVenueId: str(raw, 'posVenueId'),
   }
 }

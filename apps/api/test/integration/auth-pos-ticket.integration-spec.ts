@@ -8,22 +8,26 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
+import { hashPin } from '../../src/auth/pin'
 import { POS_TICKET_AUDIENCE, POS_TICKET_ISSUER, posTicketKey } from '../../src/auth/pos-ticket'
 import { resetEnvCache } from '../../src/common/config/env'
+import { signAccessToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 
 import { createTenant } from './ledger-test-context'
 
 /**
- * Вход из POSik по билету, без пароля (15.12.2026).
+ * Вход из POSik по билету, без пароля (15.12.2026), с явной связкой учёток.
  *
  * Главное здесь — что билет не открывает больше, чем пароль того же человека:
- * только своё заведение, только по одному разу, только минуту, и только тот,
- * кто есть в «Команде».
+ * человек POSitive связывается с сотрудником заведения ТОЛЬКО паролем этого
+ * сотрудника, по почте ничего не сопоставляется, билет — одноразовый и на минуту.
  */
 
 const SECRET = 'pos-ticket-access-secret-not-used-anywhere-else'
 const TICKET_SECRET = 'pos-ticket-shared-secret-not-used-anywhere-else'
+const PASSWORD = 'пароль-сотрудника-кефира'
+const OTHER_PASSWORD = 'пароль-соседнего-владельца'
 
 let app: INestApplication
 let prisma: PrismaService
@@ -32,8 +36,11 @@ let otherTenantId: string
 let merchantId: string
 let linkSecret: string
 let ownerId: string
+let managerId: string
 let ownerEmail: string
+let managerEmail: string
 let otherEmail: string
+let otherOwnerId: string
 
 const server = (): Server => app.getHttpServer() as Server
 
@@ -43,7 +50,13 @@ const ticket = (
   key = posTicketKey(TICKET_SECRET, linkSecret),
 ): string =>
   jwt.sign(
-    { sub: 'pos-user-1', email: ownerEmail, mid: merchantId, vid: 'pos-venue-1', ...claims },
+    {
+      sub: 'pos-user-1',
+      email: 'pos-email@pos.example',
+      mid: merchantId,
+      vid: 'pos-venue-1',
+      ...claims,
+    },
     key,
     {
       algorithm: 'HS256',
@@ -57,6 +70,39 @@ const ticket = (
 
 const exchange = (value: string) =>
   request(server()).post('/v1/auth/staff/pos-ticket').send({ ticket: value })
+
+const link = (linkToken: string, email: string, password: string) =>
+  request(server()).post('/v1/auth/staff/pos-link').send({ linkToken, email, password })
+
+/** Отказ «нужна привязка» и пропуск из него. */
+const linkTokenFor = async (value: string): Promise<string> => {
+  const response = await exchange(value).expect(403)
+  const body = response.body as { error: { code: string; details: { linkToken: string } } }
+  expect(body.error.code).toBe('POS_TICKET_LINK_REQUIRED')
+  return body.error.details.linkToken
+}
+
+const posUserOf = async (id: string): Promise<string | null> =>
+  (await prisma.staff.findUnique({ where: { id }, select: { posUserId: true } }))?.posUserId ?? null
+
+const addStaff = async (
+  tenant: string,
+  role: 'OWNER' | 'MANAGER',
+  email: string,
+  password: string,
+): Promise<string> =>
+  (
+    await prisma.staff.create({
+      data: {
+        tenantId: tenant,
+        role,
+        displayName: `${role} ${email}`,
+        email,
+        passwordHash: await hashPin(password),
+      },
+      select: { id: true },
+    })
+  ).id
 
 beforeAll(async () => {
   process.env['ACCESS_TOKEN_SECRET'] = SECRET
@@ -82,22 +128,12 @@ beforeAll(async () => {
 
   const stamp = randomUUID().slice(0, 8)
   ownerEmail = `owner-${stamp}@kefir.example`
+  managerEmail = `manager-${stamp}@kefir.example`
   otherEmail = `owner-${stamp}@other.example`
-
-  const owner = await prisma.staff.create({
-    data: { tenantId, role: 'OWNER', displayName: 'Владелец Кефира', email: ownerEmail },
-    select: { id: true },
-  })
-  ownerId = owner.id
-  // Владелец СОСЕДНЕГО заведения лояльности: его почта билетом этой точки не открывается.
-  await prisma.staff.create({
-    data: {
-      tenantId: otherTenantId,
-      role: 'OWNER',
-      displayName: 'Соседний владелец',
-      email: otherEmail,
-    },
-  })
+  ownerId = await addStaff(tenantId, 'OWNER', ownerEmail, PASSWORD)
+  managerId = await addStaff(tenantId, 'MANAGER', managerEmail, PASSWORD)
+  // Владелец СОСЕДНЕГО заведения лояльности: его пароль билетом этой точки не привязывается.
+  otherOwnerId = await addStaff(otherTenantId, 'OWNER', otherEmail, OTHER_PASSWORD)
 }, 60_000)
 
 afterAll(async () => {
@@ -106,21 +142,46 @@ afterAll(async () => {
   await app.close()
 })
 
-describe('Вход по билету POSik', () => {
-  it('верный билет даёт обычную сессию того же человека; id сессии — jti билета', async () => {
+describe('Вход по билету POSik: привязка паролем, дальше без пароля', () => {
+  it('без связки — 403 с пропуском; по почте не сопоставляется, сотрудник не заводится', async () => {
+    // Почта в билете совпадает с почтой владельца — и всё равно без связки не пускает.
+    await linkTokenFor(ticket({ sub: 'pos-user-by-email', email: ownerEmail }))
+    expect(await prisma.staff.count({ where: { tenantId } })).toBe(2)
+  })
+
+  it('неверный пароль при привязке — 401, связки нет', async () => {
+    const pass = await linkTokenFor(ticket())
+    await link(pass, ownerEmail, 'совсем-не-тот-пароль').expect(401)
+    expect(await posUserOf(ownerId)).toBeNull()
+  })
+
+  it('почта и пароль СОСЕДНЕГО заведения к этой точке не привязываются', async () => {
+    const pass = await linkTokenFor(ticket())
+    const response = await link(pass, otherEmail, OTHER_PASSWORD).expect(403)
+    expect((response.body as { error: { code: string } }).error.code).toBe('POS_LINK_OTHER_TENANT')
+  })
+
+  it('пропуск, подписанный ключом токенов доступа, — 401', async () => {
+    const forged = jwt.sign({ tenantId, posUserId: 'pos-user-1', posVenueId: 'v' }, SECRET, {
+      audience: 'positive-loyalty-pos-link',
+    })
+    await link(forged, ownerEmail, PASSWORD).expect(401)
+  })
+
+  it('привязка паролем: сессия и связка; дальше билет пускает без пароля', async () => {
+    const pass = await linkTokenFor(ticket())
+    const linked = await link(pass, ownerEmail, PASSWORD).expect(200)
+    expect((linked.body as { subject: { staffId: string } }).subject.staffId).toBe(ownerId)
+    expect(await posUserOf(ownerId)).toBe('pos-user-1')
+
     const jti = randomUUID()
-    // Почта в билете в другом регистре — сопоставление не должно на этом споткнуться.
-    const response = await exchange(
-      ticket({ email: ownerEmail.toUpperCase() }, { jwtid: jti }),
-    ).expect(200)
+    const response = await exchange(ticket({}, { jwtid: jti })).expect(200)
     const body = response.body as {
       refreshToken: string
-      subject: { staffId: string; role: string; tenantId: string }
+      subject: { staffId: string; role: string }
     }
-
-    expect(body.subject).toMatchObject({ staffId: ownerId, role: 'OWNER', tenantId })
-    const session = await prisma.session.findUnique({ where: { id: jti } })
-    expect(session?.staffId).toBe(ownerId)
+    expect(body.subject).toMatchObject({ staffId: ownerId, role: 'OWNER' })
+    expect((await prisma.session.findUnique({ where: { id: jti } }))?.staffId).toBe(ownerId)
 
     // Сессия настоящая: обновляется, как после входа по паролю.
     await request(server())
@@ -161,24 +222,50 @@ describe('Вход по билету POSik', () => {
     await exchange(ticket({ mid }, {}, posTicketKey(TICKET_SECRET, secret))).expect(401)
   })
 
-  it('человека с такой почтой в заведении нет — понятный 403, сотрудник не заводится', async () => {
-    const stranger = `nobody-${randomUUID().slice(0, 8)}@kefir.example`
-    const response = await exchange(ticket({ email: stranger })).expect(403)
+  it('связка переезжает: сотрудник отключён — привязка к другому снимает старую', async () => {
+    const pass = await linkTokenFor(ticket({ sub: 'pos-user-2' }))
+    await link(pass, managerEmail, PASSWORD).expect(200)
+    expect(await posUserOf(managerId)).toBe('pos-user-2')
 
-    expect((response.body as { error: { code: string } }).error.code).toBe('POS_TICKET_NO_STAFF')
-    expect(await prisma.staff.count({ where: { email: stranger } })).toBe(0)
+    await prisma.staff.update({ where: { id: managerId }, data: { isActive: false } })
+    const email = `second-${randomUUID().slice(0, 8)}@kefir.example`
+    const secondId = await addStaff(tenantId, 'MANAGER', email, PASSWORD)
+    const again = await linkTokenFor(ticket({ sub: 'pos-user-2' }))
+    await link(again, email, PASSWORD).expect(200)
+
+    expect(await posUserOf(secondId)).toBe('pos-user-2')
+    expect(await posUserOf(managerId)).toBeNull()
+    await prisma.staff.update({ where: { id: managerId }, data: { isActive: true } })
   })
 
-  it('почта владельца другого заведения лояльности билетом этой точки не открывается', async () => {
-    await exchange(ticket({ email: otherEmail })).expect(403)
+  it('владелец снимает связку в «Команде» — следующий билет снова просит пароль', async () => {
+    const owner = signAccessToken({ tenantId, actorId: ownerId, role: 'OWNER' }, SECRET, 600)
+    const response = await request(server())
+      .delete(`/v1/admin/staff/${ownerId}/pos-link`)
+      .set('Authorization', `Bearer ${owner}`)
+      .expect(200)
+    expect((response.body as { posLinkedAt: string | null }).posLinkedAt).toBeNull()
+    await linkTokenFor(ticket())
   })
 
-  it('уволенный сотрудник по билету не входит', async () => {
-    const email = `fired-${randomUUID().slice(0, 8)}@kefir.example`
-    await prisma.staff.create({
-      data: { tenantId, role: 'MANAGER', displayName: 'Уволенный', email, isActive: false },
-    })
-    await exchange(ticket({ email })).expect(403)
+  it('менеджер связку не снимает — только владелец', async () => {
+    const manager = signAccessToken({ tenantId, actorId: managerId, role: 'MANAGER' }, SECRET, 600)
+    await request(server())
+      .delete(`/v1/admin/staff/${ownerId}/pos-link`)
+      .set('Authorization', `Bearer ${manager}`)
+      .expect(403)
+  })
+
+  it('связку чужого заведения снять нельзя — 404', async () => {
+    const other = signAccessToken(
+      { tenantId: otherTenantId, actorId: otherOwnerId, role: 'OWNER' },
+      SECRET,
+      600,
+    )
+    await request(server())
+      .delete(`/v1/admin/staff/${ownerId}/pos-link`)
+      .set('Authorization', `Bearer ${other}`)
+      .expect(404)
   })
 
   it('тело с лишним полем отвергается целиком', async () => {

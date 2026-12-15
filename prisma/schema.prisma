@@ -404,6 +404,14 @@ model Staff {
   /// Владелец 19.11.2026: «Автоматически», а не сопоставлять людей руками.
   posStaffRef String?
 
+  /// Человек POSitive (`user.id` из билета POSik), которому разрешён вход в бэк-офис
+  /// ЭТОГО заведения без пароля (15.12.2026). Ставится только входом по паролю
+  /// после кнопки в POSik, снимается владельцем в «Команде». Сопоставление билета —
+  /// только по этому полю, не по почте: почта в POSitive и в лояльности у владельца
+  /// разная, а в POSitive её может поменять управляющий.
+  posUserId       String?
+  posUserLinkedAt DateTime?
+
   isActive   Boolean   @default(true)
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime?
@@ -413,6 +421,7 @@ model Staff {
   sessions Session[]
 
   @@unique([tenantId, posStaffRef])
+  @@unique([tenantId, posUserId])
   @@index([tenantId, role])
 }
 

@@ -19,6 +19,7 @@ import {
   RefreshInput,
   StaffEmailLoginInput,
   StaffPinLoginInput,
+  StaffPosLinkInput,
   StaffPosTicketLoginInput,
 } from '@positive/contracts'
 import type { AuthTokens } from '@positive/contracts'
@@ -123,6 +124,47 @@ export class AuthController {
       ip,
       userAgent: userAgent?.slice(0, 300) ?? null,
     })
+  }
+
+  @Post('staff/pos-link')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Связать человека POSitive с сотрудником заведения — один раз, паролем',
+    description:
+      'Пропуск — из отказа POS_TICKET_LINK_REQUIRED входа по билету. Дальше вход из POSik без пароля.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Пропуск просрочен или подделан, почта или пароль не подошли',
+  })
+  @ApiForbiddenResponse({ description: 'Почта — сотрудник другого заведения лояльности' })
+  @ApiBadRequestResponse({ description: 'Тело не по схеме' })
+  async staffPosLink(
+    @Body() body: unknown,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string | undefined,
+  ): Promise<AuthTokens> {
+    const parsed = StaffPosLinkInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: parsed.error.issues[0]?.message ?? 'Некорректный запрос',
+          // Только имена полей: значения содержат пароль.
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.authService.staffPosLink(
+      parsed.data.linkToken,
+      parsed.data.email,
+      parsed.data.password,
+      {
+        ip,
+        userAgent: userAgent?.slice(0, 300) ?? null,
+      },
+    )
   }
 
   @Post('refresh')
