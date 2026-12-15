@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
-import type { Channel } from '@positive/contracts'
+import { encodeTelegramStart } from '@positive/contracts'
 
 import { useAuth } from '../../../shared/auth/auth-context'
 import { GUEST_URL } from '../../../shared/config/env'
 import { fill } from '../../../shared/format/fill'
 import { useT } from '../../../shared/i18n'
-import { useChannels, useCreateChannel, useUpdateChannel } from '../channel-hooks'
+import {
+  useChannels,
+  useChannelTelegramBot,
+  useCreateChannel,
+  useUpdateChannel,
+} from '../channel-hooks'
 
 /**
  * Блок «Источники трафика» в настройках. docs/03, раздел 9 · docs/11, У7.
@@ -15,6 +20,11 @@ import { useChannels, useCreateChannel, useUpdateChannel } from '../channel-hook
  * одной кнопкой и печатает QR-кодом на табличке или ставит в профиль Instagram.
  * Код в ссылке выдаёт сервер.
  *
+ * ВТОРАЯ ССЫЛКА — ДЛЯ TELEGRAM. Приложения гостя нет в магазинах, поэтому основной
+ * вход — мини-приложение бота (решение владельца 15.12.2026). Ссылка
+ * `t.me/<бот>?startapp=…` открывает карту прямо в Telegram с тем же заведением и
+ * источником. Бот не настроен — второй строки нет, нерабочую ссылку не печатаем.
+ *
  * ВЫКЛЮЧИТЬ, А НЕ УДАЛИТЬ. Выключенный источник остаётся в списке и в отчёте —
  * его прошлые гости никуда не делись, — но новых гостей по ссылке не принимает.
  */
@@ -22,15 +32,73 @@ import { useChannels, useCreateChannel, useUpdateChannel } from '../channel-hook
 const channelLink = (tenantId: string, code: string): string =>
   `${GUEST_URL}/?venue=${encodeURIComponent(tenantId)}&src=${encodeURIComponent(code)}`
 
+const telegramLink = (bot: string, tenantId: string, code: string): string =>
+  `https://t.me/${bot}?startapp=${encodeTelegramStart({ kind: 'channel', tenantId, code })}`
+
+interface LinkRowProps {
+  readonly id: string
+  readonly label: string
+  readonly value: string
+}
+
+function LinkRow({ id, label, value }: LinkRowProps): ReactElement {
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+    } catch {
+      // Браузер не дал доступ к буферу — ссылка остаётся в поле, её можно выделить.
+      setCopied(false)
+    }
+  }
+
+  return (
+    <>
+      <label className="visually-hidden" htmlFor={id}>
+        {label}
+      </label>
+      <div className="channel-list__link">
+        <input
+          id={id}
+          className="field__input"
+          type="text"
+          readOnly
+          value={value}
+          onFocus={(event) => {
+            event.target.select()
+          }}
+        />
+        <button
+          className="button"
+          type="button"
+          onClick={() => {
+            void copy()
+          }}
+        >
+          {t('channelSettings.copy')}
+        </button>
+        {copied ? (
+          <span className="row-actions__ok" role="status">
+            {t('channelSettings.copied')}
+          </span>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
 export function ChannelSettingsSection(): ReactElement {
   const t = useT()
   const tenantId = useAuth().session?.subject.tenantId ?? ''
   const channels = useChannels()
   const create = useCreateChannel()
   const update = useUpdateChannel()
+  const bot = useChannelTelegramBot().data?.botUsername ?? null
 
   const [name, setName] = useState('')
-  const [copied, setCopied] = useState<string | null>(null)
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
@@ -47,16 +115,6 @@ export function ChannelSettingsSection(): ReactElement {
         },
       },
     )
-  }
-
-  const copy = async (channel: Channel): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(channelLink(tenantId, channel.code))
-      setCopied(channel.id)
-    } catch {
-      // Браузер не дал доступ к буферу — ссылка остаётся в поле, её можно выделить.
-      setCopied(null)
-    }
   }
 
   return (
@@ -79,8 +137,6 @@ export function ChannelSettingsSection(): ReactElement {
       ) : (
         <ul className="channel-list">
           {channels.data.map((channel) => {
-            const inputId = `channel-link-${channel.id}`
-
             return (
               <li
                 key={channel.id}
@@ -106,35 +162,18 @@ export function ChannelSettingsSection(): ReactElement {
                     {t(channel.isActive ? 'channelSettings.disable' : 'channelSettings.enable')}
                   </button>
                 </div>
-                <label className="visually-hidden" htmlFor={inputId}>
-                  {fill(t('channelSettings.link'), { name: channel.name })}
-                </label>
-                <div className="channel-list__link">
-                  <input
-                    id={inputId}
-                    className="field__input"
-                    type="text"
-                    readOnly
-                    value={channelLink(tenantId, channel.code)}
-                    onFocus={(event) => {
-                      event.target.select()
-                    }}
+                <LinkRow
+                  id={`channel-link-${channel.id}`}
+                  label={fill(t('channelSettings.link'), { name: channel.name })}
+                  value={channelLink(tenantId, channel.code)}
+                />
+                {bot === null ? null : (
+                  <LinkRow
+                    id={`channel-tg-${channel.id}`}
+                    label={fill(t('channelSettings.telegramLink'), { name: channel.name })}
+                    value={telegramLink(bot, tenantId, channel.code)}
                   />
-                  <button
-                    className="button"
-                    type="button"
-                    onClick={() => {
-                      void copy(channel)
-                    }}
-                  >
-                    {t('channelSettings.copy')}
-                  </button>
-                  {copied === channel.id ? (
-                    <span className="row-actions__ok" role="status">
-                      {t('channelSettings.copied')}
-                    </span>
-                  ) : null}
-                </div>
+                )}
               </li>
             )
           })}

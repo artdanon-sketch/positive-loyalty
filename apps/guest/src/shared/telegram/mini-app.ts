@@ -19,6 +19,7 @@
 
 interface TelegramWebApp {
   readonly initData?: string
+  readonly initDataUnsafe?: { readonly start_param?: unknown }
   readonly colorScheme?: string
   ready?: () => void
   expand?: () => void
@@ -44,6 +45,24 @@ export function telegramInitData(): string | null {
   const data = webApp()?.initData
 
   return typeof data === 'string' && data.length > 0 ? data : null
+}
+
+/**
+ * Параметр ссылки `t.me/<бот>?startapp=<параметр>`, с которой открыли карту.
+ *
+ * Клиент кладёт его в два места: в `initDataUnsafe.start_param` и в адрес страницы
+ * как `tgWebAppStartParam`. Старые клиенты заполняют только адрес, поэтому читаем оба.
+ * Значение непроверенное — разбирает его `decodeTelegramStart`.
+ */
+export function telegramStartParam(location: Location = window.location): string | null {
+  const fromApp = webApp()?.initDataUnsafe?.start_param
+  if (typeof fromApp === 'string' && fromApp.length > 0) {
+    return fromApp
+  }
+
+  const fromUrl = new URLSearchParams(location.search).get('tgWebAppStartParam')
+
+  return fromUrl !== null && fromUrl.length > 0 ? fromUrl : null
 }
 
 /** Открыто ли приложение внутри Telegram — хоть со входом, хоть без. */

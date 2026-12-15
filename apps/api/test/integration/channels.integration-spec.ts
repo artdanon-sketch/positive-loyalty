@@ -190,6 +190,21 @@ describe('Источники: справочник', () => {
   })
 })
 
+describe('Источники: ссылка внутри Telegram', () => {
+  it('без бота имени нет — бэк-офис не печатает нерабочую ссылку; кассиру маршрут закрыт', async () => {
+    const owner = await request(server())
+      .get('/v1/admin/channels/telegram')
+      .set('Authorization', bearer(ownerToken))
+    expect(owner.status).toBe(200)
+    expect(owner.body).toEqual({ botUsername: null })
+
+    const cashier = await request(server())
+      .get('/v1/admin/channels/telegram')
+      .set('Authorization', bearer(cashierToken))
+    expect(cashier.status).toBe(403)
+  })
+})
+
 describe('Источники: вступление по ссылке', () => {
   it('НОВЫЙ ГОСТЬ ПО ССЫЛКЕ ТАБЛИЧКИ СТАНОВИТСЯ ГОСТЕМ С ЭТИМ ИСТОЧНИКОМ', async () => {
     const response = await join(newcomerId, tenantId, table.code.toLowerCase())
