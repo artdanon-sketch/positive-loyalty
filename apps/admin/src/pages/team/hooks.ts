@@ -80,3 +80,16 @@ export function useResetStaffPin(): UseMutationResult<
     },
   })
 }
+
+/** Снять связку с POSik: следующий вход из POSik снова попросит пароль. */
+export function useUnlinkStaffPos(): UseMutationResult<StaffMember, Error, string> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id) => authFetch<StaffMember>(`/admin/staff/${id}/pos-link`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: KEY })
+    },
+  })
+}

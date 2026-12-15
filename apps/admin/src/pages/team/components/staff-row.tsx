@@ -5,7 +5,7 @@ import type { StaffMember } from '@positive/contracts'
 import { formatDateTime } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
-import { useResetStaffPin, useUpdateStaff } from '../hooks'
+import { useResetStaffPin, useUnlinkStaffPos, useUpdateStaff } from '../hooks'
 
 /**
  * Строка сотрудника с действиями.
@@ -31,6 +31,7 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
   const t = useT()
   const update = useUpdateStaff()
   const resetPin = useResetStaffPin()
+  const unlinkPos = useUnlinkStaffPos()
 
   const [confirmingOff, setConfirmingOff] = useState(false)
   const [pinOpen, setPinOpen] = useState(false)
@@ -38,7 +39,7 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
 
   const device = member.devices.find((item) => item.isActive) ?? member.devices[0] ?? null
   const isOwner = member.role === 'OWNER'
-  const busy = update.isPending || resetPin.isPending
+  const busy = update.isPending || resetPin.isPending || unlinkPos.isPending
 
   const status = !member.isActive
     ? { key: 'team.status.off' as const, tone: 'chip--muted' }
@@ -64,13 +65,29 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
     )
   }
 
-  const error = update.error ?? resetPin.error
+  const error = update.error ?? resetPin.error ?? unlinkPos.error
 
   return (
     <tr className={member.isActive ? undefined : 'data-table__row--muted'}>
       <td>
         <b>{member.displayName}</b>
         {device !== null ? <span className="data-table__sub">{device.label}</span> : null}
+        {/* Связка с POSik — и у владельца: снять её можно с любой строки (15.12.2026) */}
+        {member.posLinkedAt !== null ? (
+          <span className="data-table__sub">
+            {t('team.posLinked')} {formatDateTime(member.posLinkedAt)}{' '}
+            <button
+              className="link-button"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                unlinkPos.mutate(member.id)
+              }}
+            >
+              {t('team.posUnlink')}
+            </button>
+          </span>
+        ) : null}
       </td>
       <td>
         <span className={`chip ${isOwner ? 'chip--neutral' : 'chip--muted'}`}>
