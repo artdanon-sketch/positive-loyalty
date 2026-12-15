@@ -1810,6 +1810,41 @@ describe('«Заказать» и «От соседей»', () => {
     expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=1')).toBe(true)
   })
 
+  it('нажатие «Заказать» берёт билет и открывает сайт с ним; без билета — голый адрес', async () => {
+    let ticketFails = false
+    stubApi({
+      '/v1/guest/wallet': () => json(WALLET_DETAIL),
+      [`/v1/guest/venues/${KATA_ID}/order-ticket`]: () =>
+        ticketFails
+          ? json({ error: { code: 'INTERNAL', message: 'Сбой' } }, 500)
+          : json({ url: 'https://kata.example/order#lt=TICKET' }),
+    })
+    const replace = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace } } as never)
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    fireEvent.click(await screen.findByRole('link', { name: t('order.action') }))
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('https://kata.example/order#lt=TICKET'))
+    expect(
+      fetchCalls().some(
+        ([input, init]) =>
+          pathOf(input) === `/v1/guest/venues/${KATA_ID}/order-ticket` && init?.method === 'POST',
+      ),
+    ).toBe(true)
+
+    ticketFails = true
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: t('order.action') })).toHaveAttribute(
+        'aria-busy',
+        'false',
+      ),
+    )
+    fireEvent.click(screen.getByRole('link', { name: t('order.action') }))
+    await waitFor(() => expect(replace).toHaveBeenLastCalledWith('https://kata.example/order'))
+  })
+
   it('API старше карты (без новых полей) — ни кнопки, ни блока, карта работает', async () => {
     stubApi({ '/v1/guest/wallet': () => json(WALLET_RESPONSE) })
     render(<App />)
