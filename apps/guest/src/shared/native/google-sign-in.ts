@@ -1,3 +1,5 @@
+import { nativePlugin } from './capacitor-bridge'
+
 /**
  * Родной вход Google в приложении «Карта гостя».
  *
@@ -10,26 +12,14 @@
  * а не будет кнопки, которая падает.
  */
 
-interface CapacitorBridge {
-  readonly isPluginAvailable?: (name: string) => boolean
-  readonly Plugins?: Record<string, unknown>
-}
-
 interface GoogleSignInPlugin {
   signIn: (options: { serverClientId: string }) => Promise<{ idToken?: string }>
 }
 
 const PLUGIN = 'GoogleSignIn'
 
-const bridge = (): CapacitorBridge | undefined =>
-  (window as unknown as { Capacitor?: CapacitorBridge }).Capacitor
-
 export function isNativeGoogleAvailable(): boolean {
-  try {
-    return bridge()?.isPluginAvailable?.(PLUGIN) === true
-  } catch {
-    return false
-  }
+  return nativePlugin<GoogleSignInPlugin>(PLUGIN) !== null
 }
 
 /** Почему не получилось. `canceled` — гость сам закрыл окно, сообщать нечего. */
@@ -49,8 +39,8 @@ const reasonOf = (code: unknown): NativeGoogleFailure =>
   code === 'CANCELED' ? 'canceled' : code === 'NO_CREDENTIAL' ? 'no-account' : 'failed'
 
 export async function signInWithNativeGoogle(serverClientId: string): Promise<string> {
-  const plugin = bridge()?.Plugins?.[PLUGIN] as GoogleSignInPlugin | undefined
-  if (plugin === undefined) {
+  const plugin = nativePlugin<GoogleSignInPlugin>(PLUGIN)
+  if (plugin === null) {
     throw new NativeGoogleError('failed', 'Модуль входа Google не найден')
   }
 

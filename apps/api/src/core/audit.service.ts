@@ -117,6 +117,10 @@ export type AuditAction =
   | 'POS_USER_LINKED'
   /** Владелец снял связку сотрудника с POSik в «Команде». */
   | 'POS_USER_UNLINKED'
+  /** Выдан (или перевыдан) ключ сайта для «Заказать» из приложения — `pnpm site:key`. */
+  | 'SITE_KEY_ISSUED'
+  /** Ключ сайта отозван — `pnpm site:key --revoke`. */
+  | 'SITE_KEY_REVOKED'
 
 export interface AuditEntry {
   readonly action: AuditAction
