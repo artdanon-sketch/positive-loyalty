@@ -248,7 +248,7 @@ POST /v1/auth/staff/pin
 
 Это и есть «владелец через POSitive POS» из таблицы выше, в простейшем виде: не OAuth, а одноразовый билет. Владелец: «если я захожу через POSik, пароль чтобы не требовался».
 
-1. POSik просит у своего сервера билет (`POST /loyalty/admin-ticket` в API POSitive). Сервер выдаёт его только тому, у кого в этой точке право `settings.venue.edit`, пишет `audit_log` и открывает `https://<бэк-офис>/from-pos#ticket=<билет>`.
+1. POSik просит у своего сервера билет (`POST /loyalty/admin-ticket` в API POSitive). Сервер выдаёт его только владельцу сети POSitive с правом `settings.venue.edit` в этой точке, пишет `audit_log` и открывает `https://<бэк-офис>/from-pos#ticket=<билет>`.
 2. Страница `/from-pos` стирает билет из адреса и сразу меняет его на сессию:
 
 ```http
