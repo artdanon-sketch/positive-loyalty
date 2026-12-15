@@ -267,5 +267,18 @@
   "neighbours.gives": "{venue} has a gift for you",
   "neighbours.code": "Gift code: {code} ↓",
   "neighbours.badge": "{venue} · neighbour gift",
-  "venues.gift": "A gift for you: {title}"
+  "venues.gift": "A gift for you: {title}",
+  "invite.rewardCash": "For each friend — {amount} in cash when they make their first purchase.",
+  "invite.level.1cash": "From every purchase of your friend — {pct} % in cash.",
+  "invite.qrLabel": "Invitation QR code",
+  "invite.qrHint": "Show it to a friend — they scan it and join with your link.",
+  "invite.earnedTitle": "Earned from friends",
+  "invite.earnedRecent": "last 30 days {amount}",
+  "invite.toPay": "to be paid {amount} · paid {paid}",
+  "invite.friends": "My friends",
+  "invite.friendsEmpty": "No one has joined with your link yet.",
+  "invite.friendNoName": "Friend",
+  "invite.friendPurchases": "purchases: {count}",
+  "invite.friendWaiting": "no purchases yet",
+  "invite.friendsMore": "And {count} more friends"
 }

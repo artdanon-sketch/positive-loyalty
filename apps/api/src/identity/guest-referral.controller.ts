@@ -23,6 +23,7 @@ import type {
   AcceptReferralResult,
   GuestReferral,
   GuestReferralDetail,
+  GuestReferralEarnings,
   InvitePreview,
 } from '@positive/contracts'
 
@@ -59,6 +60,16 @@ export class GuestReferralController {
     return detail === '1'
       ? this.referrals.referralDetail(tenantId)
       : this.referrals.referral(tenantId)
+  }
+
+  @Get('earnings')
+  @ApiOperation({ summary: 'Сколько заработано на друзьях, к выплате и список друзей' })
+  @ApiOkResponse({ description: 'Сумма — баллы и деньги вместе; имена друзей сокращены' })
+  @ApiNotFoundResponse({ description: 'Гость ещё не бывал в этом заведении' })
+  async earnings(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+  ): Promise<GuestReferralEarnings> {
+    return this.referrals.earnings(tenantId)
   }
 
   @Post('accept')

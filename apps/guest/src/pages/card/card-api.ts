@@ -12,6 +12,7 @@ import {
   GuestQrToken,
   GuestReferral,
   GuestReferralDetail,
+  GuestReferralEarnings,
   InvitePreview,
   GuestReview,
   GuestReviews,
@@ -94,6 +95,17 @@ export function fetchInvitePreview(tenantId: string, code: string | null): Promi
   return apiRequest(
     `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
     InvitePreview,
+  )
+}
+
+/** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */
+export function fetchReferralEarnings(
+  authGet: AuthGet,
+  tenantId: string,
+): Promise<GuestReferralEarnings> {
+  return authGet(
+    `/guest/venues/${encodeURIComponent(tenantId)}/referral/earnings`,
+    GuestReferralEarnings,
   )
 }
 

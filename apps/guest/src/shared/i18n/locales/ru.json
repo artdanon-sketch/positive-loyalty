@@ -267,5 +267,18 @@
   "neighbours.gives": "{venue} дарит вам",
   "neighbours.code": "Код подарка: {code} ↓",
   "neighbours.badge": "{venue} · подарок соседей",
-  "venues.gift": "Дарит вам: {title}"
+  "venues.gift": "Дарит вам: {title}",
+  "invite.rewardCash": "За каждого друга — {amount} деньгами, когда он впервые что-нибудь купит.",
+  "invite.level.1cash": "С каждой покупки друга — {pct} % деньгами.",
+  "invite.qrLabel": "QR-код приглашения",
+  "invite.qrHint": "Покажите другу — он наведёт камеру и станет гостем по вашей ссылке.",
+  "invite.earnedTitle": "Заработано на друзьях",
+  "invite.earnedRecent": "за 30 дней {amount}",
+  "invite.toPay": "к выплате {amount} · выплачено {paid}",
+  "invite.friends": "Мои друзья",
+  "invite.friendsEmpty": "Пока никто не пришёл по вашей ссылке.",
+  "invite.friendNoName": "Друг",
+  "invite.friendPurchases": "покупок: {count}",
+  "invite.friendWaiting": "ещё не покупал",
+  "invite.friendsMore": "И ещё друзей: {count}"
 }

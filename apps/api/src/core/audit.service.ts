@@ -117,6 +117,10 @@ export type AuditAction =
   | 'POS_USER_LINKED'
   /** Владелец снял связку сотрудника с POSik в «Команде». */
   | 'POS_USER_UNLINKED'
+  /** Награда гостю за друзей переключена: баллами или деньгами. docs/02, раздел 5.6.9. */
+  | 'REFERRAL_REWARD_MODE_CHANGED'
+  /** Заведение отметило «Выплачено» деньги за друзей — с комментарием, как выплатило. */
+  | 'REFERRAL_CASH_PAID'
 
 export interface AuditEntry {
   readonly action: AuditAction
