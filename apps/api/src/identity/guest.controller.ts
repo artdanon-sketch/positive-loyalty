@@ -120,6 +120,8 @@ export class GuestController {
     summary: 'Чем гость может войти',
     description: 'Телефон и привязанные аккаунты (Google, Telegram, LINE) — без номеров и почт.',
   })
+  @ApiOkResponse({ description: 'Способы входа: PHONE, GOOGLE, TELEGRAM, LINE' })
+  @ApiUnauthorizedResponse({ description: 'Нет гостевого токена' })
   async logins(): Promise<GuestLogins> {
     return this.guestService.logins()
   }
@@ -131,6 +133,8 @@ export class GuestController {
       'Сумма оплат баллами во всех заведениях минус отменённые оплаты, в минорных единицах. ' +
       'Скидка заведений в режиме DISCOUNT не входит: в журнале баллов её нет.',
   })
+  @ApiOkResponse({ description: 'Сумма в минорных единицах' })
+  @ApiUnauthorizedResponse({ description: 'Нет гостевого токена' })
   async savings(): Promise<GuestSavings> {
     return this.guestService.savings()
   }

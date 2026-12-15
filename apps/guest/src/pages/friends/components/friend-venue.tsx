@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import type { ReactElement } from 'react'
+import type { DirectoryVenue, WalletMembership } from '@positive/contracts'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { VenueInvite } from '../../card/components/venue-invite'
+import { VenueLogo } from '../../card/components/venue-logo'
+
+export function FriendVenue({
+  membership,
+  venue,
+}: {
+  membership: WalletMembership
+  venue: DirectoryVenue | undefined
+}): ReactElement {
+  const t = useT()
+  const format = useFormat()
+  const [open, setOpen] = useState(false)
+  // Список уже без null: заведения, где приглашение ничего не даёт, сюда не попадают.
+  const reward = membership.inviteReward ?? 0
+
+  return (
+    <section className="friend-venue" aria-label={membership.brandName}>
+      <div className="friend-venue__top">
+        <VenueLogo tenantId={membership.tenantId} name={membership.brandName} />
+        <b className="friend-venue__name">{membership.brandName}</b>
+        <button
+          className="friend-venue__share"
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          {t('friends.share')}
+        </button>
+      </div>
+      <div className="friend-venue__pills">
+        <span className="pill pill--good">
+          {reward > 0
+            ? t('friends.you').replace('{amount}', format.pointsNumber(reward))
+            : t('friends.youPercent')}
+        </span>
+        {venue?.welcome == null ? null : (
+          <span className="pill pill--violet">
+            {t('friends.friend').replace('{amount}', format.pointsNumber(venue.welcome.amount))}
+          </span>
+        )}
+      </div>
+      {open ? (
+        <VenueInvite
+          membership={membership}
+          onClose={() => {
+            setOpen(false)
+          }}
+        />
+      ) : null}
+    </section>
+  )
+}

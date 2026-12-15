@@ -5,7 +5,7 @@ import type { DirectoryVenue, VenueVertical, WalletVoucher } from '@positive/con
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { openExternal } from '../../shared/native/open-external'
-import { useGoBack } from '../../shared/navigation/go-back'
+import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '../../shared/empty-state'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
@@ -131,14 +131,15 @@ function VenueTile({
 }): ReactElement {
   const t = useT()
   const format = useFormat()
-  const goBack = useGoBack()
+  const navigate = useNavigate()
   const join = useJoinFromList()
   const titleId = `venue-tile-${venue.tenantId}`
 
   const openCard = (): void => {
     rememberSelectedVenue(venue.tenantId)
-    // Назад, а не новый переход: иначе «назад» с карты вернул бы в «Заведения».
-    goBack()
+    // На главную с заменой записи: «Заведения» — вкладка, и «назад» с карты не должен
+    // возвращать в неё. Шаг назад по истории отсюда мог увести за пределы приложения.
+    void navigate('/', { replace: true })
   }
 
   const rate = venueRateText(venue, t, format.percent)

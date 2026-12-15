@@ -1797,6 +1797,20 @@ describe('Заведения: вступить из приложения', () =>
     expect(window.localStorage.getItem('positive.guest.venue')).toBe(KATA_ID)
   })
 
+  it('С ВКЛАДКИ «ЗАВЕДЕНИЯ» «ОТКРЫТЬ КАРТУ» ОСТАЁТСЯ В ПРИЛОЖЕНИИ (ревью, находка 1)', async () => {
+    stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
+    render(<App />)
+    await signIn()
+    // Вкладки меняют запись истории (replace): шаг назад отсюда увёл бы за приложение.
+    await goTab('nav.venues')
+
+    const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
+    fireEvent.click(kata.getByRole('button', { name: t('venues.open') }))
+
+    await findCard()
+    expect(window.location.pathname).toBe('/')
+  })
+
   it('НОВЫЙ ГОСТЬ БЕЗ ЗАВЕДЕНИЙ: ПУСТАЯ КАРТА ВЕДЁТ В СПИСОК; ПУСТОЙ СПИСОК — ПОДСКАЗКА', async () => {
     stubApi({
       '/v1/guest/wallet': () => json({ totalPoints: 0, memberships: [], vouchers: [] }),

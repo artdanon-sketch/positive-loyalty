@@ -2,11 +2,19 @@ import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 /**
- * Есть ли в приложении шаг назад. `location.key === 'default'` — экран открыт первым
- * (ссылкой, после перезагрузки): шагать по истории некуда.
+ * Есть ли в приложении шаг назад: номер записи в истории (`idx`, его кладёт React
+ * Router в `history.state`) больше нуля.
+ *
+ * НЕ `location.key !== 'default'`, как было до 16.12.2026: вкладки нижнего меню
+ * переходят с `replace`, и после первого же переключения ключ уже не 'default', а шаг
+ * назад вёл ЗА пределы приложения — «Открыть карту» в «Заведениях» уводило на страницу
+ * до него, кнопка «назад» Telegram закрывала мини-приложение (ревью, находка 1).
  */
 export function useCanGoBack(): boolean {
-  return useLocation().key !== 'default'
+  // location — подписка на смену адреса: без неё хук не пересчитался бы.
+  useLocation()
+  const idx = (window.history.state as { idx?: unknown } | null)?.idx
+  return typeof idx === 'number' && idx > 0
 }
 
 /**

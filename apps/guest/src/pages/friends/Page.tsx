@@ -1,14 +1,10 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import type { DirectoryVenue, WalletMembership } from '@positive/contracts'
 
-import { EmptyState } from '../../shared/empty-state'
-import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
-import { VenueInvite } from '../card/components/venue-invite'
-import { useHistory, useVenueDirectory, useWallet } from '../card/hooks'
-import { OpRow } from '../card/components/op-row'
-import { VenueLogo } from '../card/components/venue-logo'
+import { FriendVenues } from './components/friend-venues'
+import { FriendHistory } from './components/friend-history'
 
 /**
  * «Друзья» — пригласить друга во все заведения с одного экрана (у UDS — «Рекомендации»).
@@ -73,115 +69,5 @@ export function Page(): ReactElement {
 
       {tab === 'venues' ? <FriendVenues /> : <FriendHistory />}
     </main>
-  )
-}
-
-function FriendVenues(): ReactElement {
-  const t = useT()
-  const wallet = useWallet()
-  const directory = useVenueDirectory()
-  const invitable = (wallet.data?.memberships ?? []).filter((m) => m.inviteReward !== null)
-
-  if (wallet.isSuccess && invitable.length === 0) {
-    return (
-      <EmptyState
-        title={t('friends.empty.title')}
-        text={t('friends.empty.text')}
-        action={{ to: '/venues', label: t('cards.empty.action') }}
-      />
-    )
-  }
-
-  return (
-    <ul className="friend-venues">
-      {invitable.map((membership) => (
-        <li key={membership.tenantId}>
-          <FriendVenue
-            membership={membership}
-            venue={directory.data?.items.find((v) => v.tenantId === membership.tenantId)}
-          />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function FriendVenue({
-  membership,
-  venue,
-}: {
-  membership: WalletMembership
-  venue: DirectoryVenue | undefined
-}): ReactElement {
-  const t = useT()
-  const format = useFormat()
-  const [open, setOpen] = useState(false)
-  // Список уже без null: заведения, где приглашение ничего не даёт, сюда не попадают.
-  const reward = membership.inviteReward ?? 0
-
-  return (
-    <section className="friend-venue" aria-label={membership.brandName}>
-      <div className="friend-venue__top">
-        <VenueLogo tenantId={membership.tenantId} name={membership.brandName} />
-        <b className="friend-venue__name">{membership.brandName}</b>
-        <button
-          className="friend-venue__share"
-          type="button"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open)
-          }}
-        >
-          {t('friends.share')}
-        </button>
-      </div>
-      <div className="friend-venue__pills">
-        <span className="pill pill--good">
-          {reward > 0
-            ? t('friends.you').replace('{amount}', format.pointsNumber(reward))
-            : t('friends.youPercent')}
-        </span>
-        {venue?.welcome == null ? null : (
-          <span className="pill pill--violet">
-            {t('friends.friend').replace('{amount}', format.pointsNumber(venue.welcome.amount))}
-          </span>
-        )}
-      </div>
-      {open ? (
-        <VenueInvite
-          membership={membership}
-          onClose={() => {
-            setOpen(false)
-          }}
-        />
-      ) : null}
-    </section>
-  )
-}
-
-/** Записи за друзей — фильтр сервера FRIENDS, последние двадцать. */
-function FriendHistory(): ReactElement {
-  const t = useT()
-  const history = useHistory(0, { group: 'FRIENDS' })
-  const items = history.data?.items ?? []
-
-  if (history.isPending) {
-    return (
-      <p className="history__hint" role="status">
-        {t('history.loading')}
-      </p>
-    )
-  }
-
-  if (items.length === 0) {
-    return <p className="history__hint">{t('friends.history.empty')}</p>
-  }
-
-  return (
-    <ul className="ops__list">
-      {items.map((entry) => (
-        <OpRow key={entry.id} entry={entry} detail="date" />
-      ))}
-    </ul>
   )
 }

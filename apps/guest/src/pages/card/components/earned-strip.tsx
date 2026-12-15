@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import type { GuestHistoryEntry, GuestHistoryKind } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
@@ -8,19 +9,38 @@ import { VenueLogo } from './venue-logo'
 
 /**
  * «Начислили» — последние начисления лентой карточек (у UDS — «Начислили бонусы»).
- * Берём первую страницу истории и оставляем плюсы: гость открывает приложение после
+ * Берём первую страницу истории и оставляем заработанное (EARNED_KINDS): гость открывает приложение после
  * покупки и хочет увидеть «+N», не листая историю. Пусто — блока нет.
  *
  * Лента делит запрос с экраном «История» (тот же ключ кэша без фильтра).
  */
 const SHOWN = 6
 
+/**
+ * Что считается «начислили»: покупка и подарки баллами. Не плюсы вообще: «баллы
+ * вернулись» после сорванной оплаты и отмены списаний — не заработок (ревью, находка 5).
+ * Старый API без `kind` — только начисления с покупки.
+ */
+const EARNED_KINDS: ReadonlySet<GuestHistoryKind> = new Set([
+  'PURCHASE',
+  'WELCOME',
+  'REFERRAL_FRIEND',
+  'REFERRAL_SHARE',
+  'BIRTHDAY',
+  'BROADCAST_GIFT',
+  'GIFT',
+])
+
+const isEarned = (entry: GuestHistoryEntry): boolean =>
+  entry.points > 0 &&
+  (entry.kind === undefined ? entry.type === 'EARN' : EARNED_KINDS.has(entry.kind))
+
 export function EarnedStrip(): ReactElement | null {
   const t = useT()
   const format = useFormat()
   const locale = useLocale()
   const history = useHistory(0)
-  const earned = (history.data?.items ?? []).filter((entry) => entry.points > 0).slice(0, SHOWN)
+  const earned = (history.data?.items ?? []).filter(isEarned).slice(0, SHOWN)
 
   if (earned.length === 0) {
     return null

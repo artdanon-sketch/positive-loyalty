@@ -48,6 +48,11 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
 
   return (
     <div className="qr">
+      {/* Источник матрицы: не показывается и не читается вслух. Рендерится всегда — и при
+          запасном квадратном QR: следующий код снова попробует нарисоваться точками. */}
+      <div ref={source} hidden aria-hidden="true">
+        <QRCodeSVG value={value} level={level} marginSize={0} />
+      </div>
       {cells === 'square' ? (
         <QRCodeSVG
           value={value}
@@ -59,14 +64,8 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
           role="img"
           aria-label={label}
         />
-      ) : (
-        <>
-          {/* Источник матрицы: не показывается и не читается вслух. */}
-          <div ref={source} hidden aria-hidden="true">
-            <QRCodeSVG value={value} level={level} marginSize={0} />
-          </div>
-          {cells === null ? null : <QrDots cells={cells} label={label} />}
-        </>
+      ) : cells === null ? null : (
+        <QrDots cells={cells} label={label} />
       )}
     </div>
   )
