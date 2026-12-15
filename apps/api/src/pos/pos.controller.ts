@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger'
 import {
   cardCodeFromPhone,
+  GuestCardCode,
   CommitInput,
   PosGrantCode,
   PosGuestGrantsQuery,
@@ -141,12 +142,14 @@ export class PosController {
 
     const { token, phone, code } = parsed.data
 
-    if (token !== undefined) {
+    // Шесть цифр из QR гостевого приложения — код карты, а не подписанный токен.
+    if (token !== undefined && !GuestCardCode.safeParse(token).success) {
       return this.posService.findGuestByQrToken(token)
     }
 
     // Касса POSitive шлёт код карты как «телефон» (+482173) — см. cardCodeFromPhone.
-    const cardCode = code ?? (phone === undefined ? null : cardCodeFromPhone(phone))
+    const cardCode = token ?? code ?? (phone === undefined ? null : cardCodeFromPhone(phone))
+
     if (cardCode !== null) {
       return this.posService.findGuestByCardCode(cardCode)
     }

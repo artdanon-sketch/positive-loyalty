@@ -112,7 +112,9 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const seen = useRef(total)
   useEffect(() => {
     if (seen.current !== undefined && total !== undefined && seen.current !== total) {
-      void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
+      // Только первые страницы (offset 0): новая запись встаёт сверху, старые страницы
+      // не меняются, а перечитывать каждую загруженную — k запросов на каждое изменение.
+      void queryClient.invalidateQueries({ queryKey: [...HISTORY_QUERY_KEY, 0] })
       void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
     }
     seen.current = total
@@ -125,13 +127,13 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
  * Токен для кассы. Обновляется за полминуты до истечения: показать кассиру
  * просроченный код — значит заставить гостя тыкать «обновить» у стойки.
  */
-export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
+export function useQrToken(enabled = true): UseQueryResult<GuestQrToken, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: QR_QUERY_KEY,
     queryFn: () => fetchQrToken(authGet),
-    enabled: session !== null,
+    enabled: enabled && session !== null,
     refetchInterval: (query) => {
       const ttl = query.state.data?.expiresIn
       return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
@@ -389,13 +391,13 @@ export function useSaveProfile(): UseMutationResult<GuestMe, Error, UpdateGuestP
 }
 
 /** Список заведений, в которые можно вступить из приложения (docs/02, раздел 2.4). */
-export function useVenueDirectory(): UseQueryResult<GuestVenueDirectory, Error> {
+export function useVenueDirectory(enabled = true): UseQueryResult<GuestVenueDirectory, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: DIRECTORY_QUERY_KEY,
     queryFn: () => fetchVenueDirectory(authGet),
-    enabled: session !== null,
+    enabled: enabled && session !== null,
     staleTime: 60_000,
   })
 }

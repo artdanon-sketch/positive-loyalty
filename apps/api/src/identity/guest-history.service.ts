@@ -60,12 +60,19 @@ const kindOfRow = (row: HistoryRow): GuestHistoryKind =>
   )
 
 /**
- * Покупка — запись с суммой чека или оплата баллами; отмена покупки — по отменяемой
- * записи. Сгорание — EXPIRE и его отмена. Награды — всё остальное.
+ * Группы фильтра — по тем же правилам, что `historyKind` (history-kind.ts), а не по своим:
+ * «Покупки» — PURCHASE, POINTS_PAYMENT, REFUND и их отмены (EARN, REDEEM не за подарок,
+ * ADJUST с чеком); «Сгорели» — EXPIRE; «Друзья» — записи приглашений; «Награды» — остальное,
+ * включая подарок за баллы. Проверяет интеграционный тест «group: …».
+ *
+ * coalesce: у записи без отменяемой o.* — NULL, и «o.type = …» дал бы NULL, а NOT NULL
+ * выкинул бы из «Наград» всё подряд (поймано интеграционным тестом).
  */
-// coalesce: у записи без отменяемой o.* — NULL, и «o.type = …» дал бы NULL, а NOT NULL
-// выкинул бы из «Наград» всё подряд (поймано интеграционным тестом).
-const IS_PURCHASE = Prisma.sql`coalesce(l."basisAmount" IS NOT NULL OR l.type = 'REDEEM' OR o."basisAmount" IS NOT NULL OR o.type = 'REDEEM', false)`
+const isPurchaseRow = (alias: 'l' | 'o'): Prisma.Sql =>
+  Prisma.sql`(${Prisma.raw(alias)}.type = 'EARN'
+    OR (${Prisma.raw(alias)}.type = 'REDEEM' AND ${Prisma.raw(alias)}."refType" IS DISTINCT FROM 'catalog_item')
+    OR (${Prisma.raw(alias)}.type = 'ADJUST' AND ${Prisma.raw(alias)}."refType" = 'receipt'))`
+const IS_PURCHASE = Prisma.sql`coalesce(${isPurchaseRow('l')} OR (l.type = 'REVERSAL' AND ${isPurchaseRow('o')}), false)`
 const IS_EXPIRED = Prisma.sql`coalesce(l.type = 'EXPIRE' OR o.type = 'EXPIRE', false)`
 const IS_FRIENDS = Prisma.sql`coalesce(l."refType" = 'referral' OR o."refType" = 'referral', false)`
 

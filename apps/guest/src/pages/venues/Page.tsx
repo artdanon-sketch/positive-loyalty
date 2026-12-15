@@ -6,6 +6,7 @@ import type { DirectoryVenue, VenueVertical, WalletVoucher } from '@positive/con
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { openExternal } from '../../shared/native/open-external'
 import { useGoBack } from '../../shared/navigation/go-back'
+import { EmptyState } from '../../shared/empty-state'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
 import { fetchWallet } from '../card/card-api'
@@ -18,7 +19,7 @@ import {
   WALLET_QUERY_KEY,
 } from '../card/hooks'
 import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
-import { filterVenues, mapUrl, VERTICAL_LABEL, VERTICALS } from './venue-filter'
+import { filterVenues, mapUrl, venueRateText, VERTICAL_LABEL, VERTICALS } from './venue-filter'
 
 /**
  * «Заведения» — вступить в программу из приложения. docs/02, раздел 2.4.
@@ -74,27 +75,17 @@ export function Page(): ReactElement {
 
       {present.length > 1 ? (
         <div className="chips" role="group" aria-label={t('venues.categories')}>
-          <button
-            className={`chip${vertical === null ? ' chip--on' : ''}`}
-            type="button"
-            aria-pressed={vertical === null}
-            onClick={() => {
-              setVertical(null)
-            }}
-          >
-            {t('venues.category.all')}
-          </button>
-          {present.map((value) => (
+          {[null, ...present].map((value) => (
             <button
-              key={value}
-              className={`chip${vertical === value ? ' chip--on' : ''}`}
+              key={value ?? 'all'}
+              className="chip"
               type="button"
               aria-pressed={vertical === value}
               onClick={() => {
                 setVertical(value)
               }}
             >
-              {t(VERTICAL_LABEL[value])}
+              {t(value === null ? 'venues.category.all' : VERTICAL_LABEL[value])}
             </button>
           ))}
         </div>
@@ -112,10 +103,7 @@ export function Page(): ReactElement {
           }}
         />
       ) : items.length === 0 ? (
-        <section className="card__state">
-          <h2 className="card__stateTitle">{t('venues.empty.title')}</h2>
-          <p className="card__stateHint">{t('venues.empty.text')}</p>
-        </section>
+        <EmptyState title={t('venues.empty.title')} text={t('venues.empty.text')} />
       ) : shown.length === 0 ? (
         <p className="card__stateHint">{t('venues.nothingFound')}</p>
       ) : (
@@ -153,9 +141,7 @@ function VenueTile({
     goBack()
   }
 
-  const rate = t(
-    venue.mode === 'DISCOUNT' ? 'venues.rate.discount' : 'venues.rate.cashback',
-  ).replace('{rate}', format.percent(venue.earnRate))
+  const rate = venueRateText(venue, t, format.percent)
 
   return (
     <section

@@ -3,8 +3,8 @@ import type { FormEvent, ReactElement } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useT } from '../../shared/i18n/i18n-context'
-import { rememberInviteLink } from '../../shared/invite/pending-invite'
-import { useGoBack } from '../../shared/navigation/go-back'
+import { rememberInvite } from '../../shared/invite/pending-invite'
+import { ScreenHead } from '../../shared/navigation/screen-head'
 import { rememberSelectedVenue, useClaimInvite, useVenueDirectory } from '../card/hooks'
 import { classifyScan, getDetector } from './scanner-support'
 
@@ -27,7 +27,6 @@ const SCAN_INTERVAL_MS = 150
 
 export function Page(): ReactElement {
   const t = useT()
-  const goBack = useGoBack()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [manual, setManual] = useState(params.get('manual') === '1' || getDetector() === undefined)
@@ -35,8 +34,9 @@ export function Page(): ReactElement {
   const [error, setError] = useState<string | null>(null)
 
   const handle = (raw: string): void => {
-    const result = classifyScan(raw, rememberInviteLink)
+    const result = classifyScan(raw)
     if (result.kind === 'link') {
+      rememberInvite(result.invite)
       void navigate('/', { replace: true })
     } else if (result.kind === 'code') {
       setCode(result.code)
@@ -50,22 +50,7 @@ export function Page(): ReactElement {
 
   return (
     <main className={`scan${manual ? ' scan--manual' : ''}`}>
-      <header className="scan__head">
-        <button className="scan__back" type="button" aria-label={t('screen.back')} onClick={goBack}>
-          ←
-        </button>
-        <h1 className="scan__title">{t('scan.title')}</h1>
-      </header>
-
-      {manual ? null : (
-        <Camera
-          onFound={handle}
-          onFail={() => {
-            setManual(true)
-            setError(t('scan.denied'))
-          }}
-        />
-      )}
+      <ScreenHead title={t('scan.title')} back />
 
       {manual ? (
         <ManualEntry
@@ -79,15 +64,24 @@ export function Page(): ReactElement {
           }}
         />
       ) : (
-        <button
-          className="scan__manual"
-          type="button"
-          onClick={() => {
-            setManual(true)
-          }}
-        >
-          {t('scan.manual')}
-        </button>
+        <>
+          <Camera
+            onFound={handle}
+            onFail={() => {
+              setManual(true)
+              setError(t('scan.denied'))
+            }}
+          />
+          <button
+            className="scan__manual"
+            type="button"
+            onClick={() => {
+              setManual(true)
+            }}
+          >
+            {t('scan.manual')}
+          </button>
+        </>
       )}
     </main>
   )
@@ -140,10 +134,14 @@ function Camera({
         element.srcObject = stream
         await element.play()
         const detector = new Detector({ formats: ['qr_code'] })
+        // Один кадр за раз: на слабом Android detect дольше интервала, и без флага
+        // распознавания копились бы в очередь и грели телефон.
+        let busy = false
         timer = window.setInterval(() => {
-          if (element.readyState < 2) {
+          if (busy || element.readyState < 2) {
             return
           }
+          busy = true
           detector
             .detect(element)
             .then((found) => {
@@ -156,6 +154,9 @@ function Camera({
             })
             .catch(() => {
               // Неудачный кадр — не повод гасить камеру: следующий будет чётче.
+            })
+            .finally(() => {
+              busy = false
             })
         }, SCAN_INTERVAL_MS)
       } catch {
@@ -190,11 +191,12 @@ function ManualEntry({
   onDone: (tenantId: string) => void
 }): ReactElement {
   const t = useT()
-  const directory = useVenueDirectory()
   const claim = useClaimInvite()
   const [value, setValue] = useState(initialCode ?? '')
   const [tenantId, setTenantId] = useState('')
-  const parsed = classifyScan(value, () => false)
+  const parsed = classifyScan(value)
+  // Список заведений нужен, только когда введён код: ссылка сама знает заведение.
+  const directory = useVenueDirectory(parsed.kind === 'code')
   const venues = directory.data?.items ?? []
 
   const submit = (event: FormEvent): void => {

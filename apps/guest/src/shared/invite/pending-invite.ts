@@ -48,6 +48,17 @@ const PendingInviteSchema = z
 
 export type PendingInvite = z.infer<typeof PendingInviteSchema>
 
+/** Ссылка заведения (`src`) или друга (`ref`) из параметров адреса; null — не наша. */
+const inviteFromParams = (params: URLSearchParams): PendingInvite | null => {
+  const ref = params.get('ref')
+  const invite = PendingInviteSchema.safeParse({
+    kind: ref === null ? 'channel' : 'referral',
+    tenantId: params.get('venue'),
+    code: ref ?? params.get('src'),
+  })
+  return invite.success ? invite.data : null
+}
+
 const TELEGRAM_SEEN_KEY = 'positive.guest.telegram-start'
 
 /**
@@ -85,16 +96,10 @@ export const captureInvite = (
     return
   }
 
-  const ref = params.get('ref')
-  const invite = PendingInviteSchema.safeParse({
-    kind: ref === null ? 'channel' : 'referral',
-    tenantId: params.get('venue'),
-    code: ref ?? params.get('src'),
-  })
-
   // Битую ссылку не запоминаем: принять её нельзя, а объяснять гостю нечего.
-  if (invite.success) {
-    remember(invite.data)
+  const invite = inviteFromParams(params)
+  if (invite !== null) {
+    remember(invite)
   }
 
   params.delete('venue')
@@ -112,30 +117,18 @@ export const captureInvite = (
 /**
  * Ссылка заведения или приглашения, прочитанная сканером приложения или вставленная
  * руками: тот же разбор, что у адреса при открытии (`?venue=…&src=…` или `&ref=…`).
- * Запомненное подхватывает карта — ответ «вы вступили» показывает `InviteClaim`.
- * false — это не наша ссылка: сканеру нечего сказать, кроме «не узнали код».
+ * null — это не наша ссылка. Запомнить — `rememberInvite`; карта подхватит его сама
+ * и скажет «вы вступили» (`InviteClaim`).
  */
-export const rememberInviteLink = (raw: string): boolean => {
-  let params: URLSearchParams
+export const inviteFromLink = (raw: string): PendingInvite | null => {
   try {
-    params = new URL(raw.trim(), window.location.origin).searchParams
+    return inviteFromParams(new URL(raw.trim(), window.location.origin).searchParams)
   } catch {
-    return false
+    return null
   }
-
-  const ref = params.get('ref')
-  const invite = PendingInviteSchema.safeParse({
-    kind: ref === null ? 'channel' : 'referral',
-    tenantId: params.get('venue'),
-    code: ref ?? params.get('src'),
-  })
-
-  if (!invite.success) {
-    return false
-  }
-  remember(invite.data)
-  return true
 }
+
+export const rememberInvite = remember
 
 export const readInvite = (): PendingInvite | null => {
   try {

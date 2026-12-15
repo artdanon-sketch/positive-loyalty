@@ -11,7 +11,12 @@ export function byDay(
   const days = new Map<string, GuestHistoryEntry[]>()
   for (const item of items) {
     const day = dayOf(item.at)
-    days.set(day, [...(days.get(day) ?? []), item])
+    const list = days.get(day)
+    if (list === undefined) {
+      days.set(day, [item])
+    } else {
+      list.push(item)
+    }
   }
   return [...days]
 }

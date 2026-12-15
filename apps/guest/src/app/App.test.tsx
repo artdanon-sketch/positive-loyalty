@@ -209,7 +209,7 @@ const openFromProfile = async (label: TranslationKey): Promise<void> => {
 
 /** Колокольчик главной — экран «Уведомления»: новости, ответы, подарки. */
 const openNotifications = async (): Promise<void> => {
-  fireEvent.click(await screen.findByRole('link', { name: new RegExp(t('notifications.open')) }))
+  fireEvent.click(await screen.findByRole('link', { name: new RegExp(t('notifications.title')) }))
   await screen.findByRole('heading', { name: t('notifications.title') })
 }
 
@@ -470,13 +470,17 @@ describe('Гостевое приложение', () => {
     await signIn()
 
     // Код не выдаётся каждому, кто открыл карту: только по кнопке (ревью круга 1, О1).
+    // Подписанный токен — тоже нет: он запасной, на случай если цифры не пришли.
     const button = await findCard()
     await waitFor(() => {
-      expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/qr-token'))).toBe(
+      expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/wallet'))).toBe(
         true,
       )
     })
     expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/card-code'))).toBe(
+      false,
+    )
+    expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/qr-token'))).toBe(
       false,
     )
 

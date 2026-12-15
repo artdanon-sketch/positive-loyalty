@@ -59,6 +59,10 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
     }).filter(([, value]) => value !== null),
   )
 
+/** Вид заведения из функции базы; незнакомое или пустое — «другое». */
+const VERTICAL_OR_OTHER = VenueVertical.catch('OTHER')
+const parseVertical = (value: unknown): VenueVertical => VERTICAL_OR_OTHER.parse(value)
+
 @Injectable()
 export class GuestVenuesService {
   private readonly logger = new Logger(GuestVenuesService.name)
@@ -82,7 +86,7 @@ export class GuestVenuesService {
                 ? {
                     ...venue,
                     orderUrl: orderUrlFrom(row.ordering),
-                    vertical: VenueVertical.catch('OTHER').parse(row.vertical ?? 'OTHER'),
+                    vertical: parseVertical(row.vertical),
                   }
                 : venue,
             ]

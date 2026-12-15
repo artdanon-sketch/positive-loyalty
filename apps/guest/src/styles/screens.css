@@ -43,7 +43,7 @@
     background var(--dur-press);
 }
 
-.tabbar__icon {
+.tabbar__tab .icon {
   width: 24px;
   height: 24px;
 }
@@ -53,7 +53,7 @@
   color: var(--tx);
 }
 
-.tabbar__tab--on .tabbar__icon {
+.tabbar__tab--on .tabbar__tab .icon {
   color: var(--mint);
 }
 
@@ -130,6 +130,34 @@
   font-weight: 800;
   line-height: 18px;
   text-align: center;
+}
+
+/* ── Логотип-буква заведения (VenueLogo): строки, ленты, «Друзья» ─────────── */
+
+.venue-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tone);
+  color: var(--venue-ink);
+  font-weight: 800;
+}
+
+.venue-logo--sm {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.venue-logo--lg {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  font-size: 22px;
 }
 
 /* ── Главная: плитки, ленты, «сэкономили» ─────────────────────────────────── */
@@ -284,19 +312,6 @@
   text-decoration: none;
 }
 
-.new-venue__logo {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  background: var(--tone);
-  color: var(--venue-ink);
-  font-size: 22px;
-  font-weight: 800;
-}
-
 .new-venue__text {
   display: flex;
   flex-direction: column;
@@ -373,6 +388,13 @@
   font: inherit;
 }
 
+.search:focus-visible,
+.field__input:focus-visible {
+  border-color: var(--mint);
+  outline: 2px solid color-mix(in srgb, var(--mint) 35%, transparent);
+  outline-offset: 0;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -406,7 +428,7 @@
   font-weight: 650;
 }
 
-.chip--on {
+.chip[aria-pressed='true'] {
   border-color: transparent;
   background: var(--tx);
   color: var(--bg);
@@ -670,25 +692,6 @@
   border-top: 1px solid var(--line);
 }
 
-.op__logo {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--tone);
-  color: var(--venue-ink);
-  font-weight: 800;
-}
-
-.op__logo--sm {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  font-size: 12px;
-}
-
 .op__main {
   display: flex;
   flex: 1;
@@ -846,7 +849,7 @@
   font-size: 22px;
 }
 
-.look {
+.profile-look {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -856,7 +859,7 @@
   background: var(--surf);
 }
 
-.look__row {
+.profile-look__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -892,28 +895,6 @@
   margin: 0 auto;
   padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   gap: 18px;
-}
-
-.scan__head {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.scan__back {
-  width: var(--hit-target);
-  height: var(--hit-target);
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--surf) 70%, transparent);
-  font-size: 22px;
-}
-
-.scan__title {
-  font-size: 20px;
-  font-weight: 800;
 }
 
 .scan__camera {

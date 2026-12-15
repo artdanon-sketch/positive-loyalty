@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { EmptyState } from '../../shared/empty-state'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { CardError } from '../card/components/card-error'
 import { rememberSelectedVenue, useWallet } from '../card/hooks'
@@ -33,7 +34,7 @@ export function Page(): ReactElement {
 
   return (
     <main className="card screen">
-      <ScreenHead title={t('cards.title')} />
+      <ScreenHead title={t('nav.cards')} />
 
       {memberships.length >= SEARCH_FROM ? (
         <input
@@ -56,13 +57,11 @@ export function Page(): ReactElement {
           }}
         />
       ) : wallet.isSuccess && memberships.length === 0 ? (
-        <section className="card__state">
-          <h2 className="card__stateTitle">{t('cards.empty.title')}</h2>
-          <p className="card__stateHint">{t('cards.empty.text')}</p>
-          <Link className="row-button" to="/venues">
-            {t('cards.empty.action')}
-          </Link>
-        </section>
+        <EmptyState
+          title={t('cards.empty.title')}
+          text={t('cards.empty.text')}
+          action={{ to: '/venues', label: t('cards.empty.action') }}
+        />
       ) : (
         <ul className="tiles">
           {shown.map((membership) => (

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactElement } from 'react'
 
 import { useT } from '../../shared/i18n/i18n-context'
+import { EmptyState } from '../../shared/empty-state'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { markBellSeen } from '../../shared/notifications/bell-seen'
 import { ReviewReplies } from '../card/components/review-replies'
@@ -24,9 +25,12 @@ export function Page(): ReactElement {
   const empty =
     news.isSuccess && news.data.items.length === 0 && wallet.isSuccess && vouchers.length === 0
 
+  // Прочитано то, что показали: новости пришли — запоминаем самую свежую.
   useEffect(() => {
-    markBellSeen()
-  }, [])
+    if (news.data !== undefined) {
+      markBellSeen(news.data.items)
+    }
+  }, [news.data])
 
   return (
     <main className="card screen">
@@ -35,10 +39,7 @@ export function Page(): ReactElement {
       <VenueNews />
       <ReviewReplies />
       {empty ? (
-        <section className="card__state">
-          <h2 className="card__stateTitle">{t('notifications.empty.title')}</h2>
-          <p className="card__stateHint">{t('notifications.empty.text')}</p>
-        </section>
+        <EmptyState title={t('notifications.empty.title')} text={t('notifications.empty.text')} />
       ) : null}
     </main>
   )

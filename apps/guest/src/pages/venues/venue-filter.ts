@@ -42,3 +42,14 @@ export const mapUrl = (venue: DirectoryVenue): string =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
     `${venue.brandName} ${venue.address ?? ''}`.trim(),
   )}`
+
+/** Ставка заведения словами: «5% баллами с каждой покупки» или «Скидка 7% сразу на чек». */
+export const venueRateText = (
+  venue: Pick<DirectoryVenue, 'mode' | 'earnRate'>,
+  t: (key: TranslationKey) => string,
+  percent: (value: number) => string,
+): string =>
+  t(venue.mode === 'DISCOUNT' ? 'venues.rate.discount' : 'venues.rate.cashback').replace(
+    '{rate}',
+    percent(venue.earnRate),
+  )

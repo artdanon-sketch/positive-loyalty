@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
 import { historyLabel, signedPoints } from '../history-labels'
 import { useHistory } from '../hooks'
-import { nameInitial, toneStyle, venueTone } from '../venue-tone'
+import { VenueLogo } from './venue-logo'
 
 /**
  * «Начислили» — последние начисления лентой карточек (у UDS — «Начислили бонусы»).
@@ -40,13 +40,7 @@ export function EarnedStrip(): ReactElement | null {
         {earned.map((entry) => (
           <li className="earned" key={entry.id}>
             <span className="earned__venue">
-              <span
-                className="op__logo op__logo--sm"
-                style={toneStyle(venueTone(entry.tenantId))}
-                aria-hidden="true"
-              >
-                {nameInitial(entry.venue)}
-              </span>
+              <VenueLogo tenantId={entry.tenantId} name={entry.venue} size="sm" />
               <b>{entry.venue}</b>
             </span>
             <span className="earned__label">{historyLabel(entry, t)}</span>

@@ -46,9 +46,9 @@ export const GuestHistoryKind = z.enum([
 export type GuestHistoryKind = z.infer<typeof GuestHistoryKind>
 
 /**
- * Группы фильтра истории. PURCHASES — всё, что связано с чеком: начисление с покупки,
- * оплата баллами и их отмены. EXPIRED — сгоревшие баллы. REWARDS — остальное:
- * приветственные, за друзей, день рождения, подарки, ручные начисления. FRIENDS — часть
+ * Группы фильтра истории — по `kind` (history-kind.ts в API). PURCHASES — покупка,
+ * оплата баллами, возврат и их отмены. EXPIRED — сгоревшие баллы. REWARDS — остальное:
+ * приветственные, за друзей, день рождения, подарки (и за баллы), ручные правки. FRIENDS — часть
  * наград: только записи приглашений (refType `referral`) — вкладка «История» в «Друзьях».
  */
 export const GuestHistoryGroup = z.enum(['REWARDS', 'PURCHASES', 'EXPIRED', 'FRIENDS'])

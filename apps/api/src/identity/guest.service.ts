@@ -481,8 +481,8 @@ export class GuestService {
   }
 
   /**
-   * Оплаты баллами (REDEEM, amount < 0) за вычетом их отмен (REVERSAL записи REDEEM,
-   * amount > 0). Под RLS гостя: чужие записи запрос не увидит, даже если ошибиться в where.
+   * Оплаты баллами по чеку (REDEEM не за подарок — POINTS_PAYMENT в history-kind.ts) за
+   * вычетом их отмен. Подарок за баллы сюда не входит: это обмен, а не скидка с чека. Под RLS гостя: чужие записи запрос не увидит, даже если ошибиться в where.
    */
   async savings(): Promise<GuestSavings> {
     const guestId = currentGuestId()
@@ -494,7 +494,10 @@ export class GuestService {
         FROM "LedgerEntry" l
         LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
         WHERE l."guestId" = ${guestId}
-          AND (l.type = 'REDEEM' OR (l.type = 'REVERSAL' AND o.type = 'REDEEM'))
+          AND (
+            (l.type = 'REDEEM' AND l."refType" IS DISTINCT FROM 'catalog_item')
+            OR (l.type = 'REVERSAL' AND o.type = 'REDEEM' AND o."refType" IS DISTINCT FROM 'catalog_item')
+          )
       `,
     )
 

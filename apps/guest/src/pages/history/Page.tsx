@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import type { GuestHistoryEntry, GuestHistoryGroup } from '@positive/contracts'
+import type { GuestHistoryGroup } from '@positive/contracts'
 import { GUEST_HISTORY_PAGE } from '@positive/contracts'
 
 import type { TranslationKey } from '../../shared/i18n/dictionaries'
-import { useFormat, useLocale, useT } from '../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import type { HistoryFilter } from '../card/card-api'
-import { historyLabel, historyTone, signedPoints } from '../card/history-labels'
+import { OpRow } from '../card/components/op-row'
 import { useHistory, useWallet } from '../card/hooks'
-import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
 import { byDay } from './by-day'
 
 /**
@@ -67,7 +66,7 @@ export function Page(): ReactElement {
         {GROUPS.map(({ value, label }) => (
           <button
             key={label}
-            className={`chip${group === value ? ' chip--on' : ''}`}
+            className="chip"
             type="button"
             aria-pressed={group === value}
             onClick={() => {
@@ -148,29 +147,5 @@ function HistoryChunk({
         </button>
       ) : null}
     </>
-  )
-}
-
-function OpRow({ entry }: { entry: GuestHistoryEntry }): ReactElement {
-  const t = useT()
-  const format = useFormat()
-  const locale = useLocale()
-
-  return (
-    <li className="op">
-      <span className="op__logo" style={toneStyle(venueTone(entry.tenantId))} aria-hidden="true">
-        {nameInitial(entry.venue)}
-      </span>
-      <span className="op__main">
-        <b className="op__venue">{entry.venue}</b>
-        <span className="op__label">
-          {historyLabel(entry, t)}
-          {entry.basisAmount === null ? '' : ` · ${format.baht(entry.basisAmount)}`}
-        </span>
-      </span>
-      <b className={`op__points history__points--${historyTone(entry)}`} data-numeric="">
-        {signedPoints(entry.points, locale)}
-      </b>
-    </li>
   )
 }

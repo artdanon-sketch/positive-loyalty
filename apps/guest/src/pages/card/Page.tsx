@@ -85,8 +85,12 @@ export function Page(): ReactElement {
 
           {/* День рождения и оценка визита — ниже карты и плиток: вопрос задаётся один
               раз и не должен отодвигать код для кассы. Без заведений спрашивать не о чем. */}
-          {memberships.length > 0 ? <BirthdayPrompt /> : null}
-          {memberships.length > 0 ? <ReviewPrompt /> : null}
+          {memberships.length > 0 ? (
+            <>
+              <BirthdayPrompt />
+              <ReviewPrompt />
+            </>
+          ) : null}
           <PromoList />
           <NewVenuesStrip />
           <SavingsCard hideZero />

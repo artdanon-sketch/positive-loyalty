@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 
+import { CardsIcon, ScanIcon } from '../../../shared/icons'
 import { useT } from '../../../shared/i18n/i18n-context'
-import { ScanGlyph } from './card-header'
 
 /**
  * Плитки под картой: «Мои карты», «Подарки», «Сканер» (у UDS — карусель «Мой QR-код ·
@@ -17,25 +17,7 @@ export function HomeTiles({ cards, gifts }: { cards: number; gifts: number }): R
     <nav className="home-tiles" aria-label={t('home.tiles')}>
       <Link className="home-tile" to="/cards">
         <span className="home-tile__art" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <rect
-              x="3"
-              y="6"
-              width="15"
-              height="11"
-              rx="2.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-            <path
-              d="M7 3.5h11.5A2.5 2.5 0 0 1 21 6v8.5M6.5 13.5h4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          </svg>
+          <CardsIcon />
         </span>
         <span className="home-tile__label">{t('nav.cards')}</span>
         <span className="home-tile__count" data-numeric="">
@@ -53,7 +35,7 @@ export function HomeTiles({ cards, gifts }: { cards: number; gifts: number }): R
       </Link>
       <Link className="home-tile" to="/scan">
         <span className="home-tile__art home-tile__art--scan" aria-hidden="true">
-          <ScanGlyph />
+          <ScanIcon />
         </span>
         <span className="home-tile__label">{t('scan.title')}</span>
       </Link>

@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement } from 'react'
 
 import { useT } from '../i18n/i18n-context'
 import { useGoBack } from './go-back'
@@ -11,11 +11,9 @@ import { useGoBack } from './go-back'
 export function ScreenHead({
   title,
   back = false,
-  children,
 }: {
   title: string
   back?: boolean
-  children?: ReactNode
 }): ReactElement {
   const t = useT()
   const goBack = useGoBack()
@@ -42,7 +40,6 @@ export function ScreenHead({
         </button>
       ) : null}
       <h1 className="screen-head__title">{title}</h1>
-      {children === undefined ? null : <div className="screen-head__side">{children}</div>}
     </header>
   )
 }

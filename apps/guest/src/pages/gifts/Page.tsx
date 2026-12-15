@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
-import { Link } from 'react-router-dom'
 
 import { useT } from '../../shared/i18n/i18n-context'
+import { EmptyState } from '../../shared/empty-state'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { PromoList } from '../card/components/promo-list'
 import { VoucherList } from '../card/components/voucher-list'
@@ -22,13 +22,11 @@ export function Page(): ReactElement {
       {vouchers.length > 0 ? (
         <VoucherList vouchers={vouchers} />
       ) : wallet.isSuccess ? (
-        <section className="card__state">
-          <h2 className="card__stateTitle">{t('gifts.empty.title')}</h2>
-          <p className="card__stateHint">{t('gifts.empty.text')}</p>
-          <Link className="row-button" to="/venues">
-            {t('gifts.empty.action')}
-          </Link>
-        </section>
+        <EmptyState
+          title={t('gifts.empty.title')}
+          text={t('gifts.empty.text')}
+          action={{ to: '/venues', label: t('gifts.empty.action') }}
+        />
       ) : null}
       <PromoList />
     </main>

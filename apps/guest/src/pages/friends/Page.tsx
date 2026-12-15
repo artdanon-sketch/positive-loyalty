@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { DirectoryVenue, WalletMembership } from '@positive/contracts'
-import { Link } from 'react-router-dom'
 
-import { useFormat, useLocale, useT } from '../../shared/i18n/i18n-context'
+import { EmptyState } from '../../shared/empty-state'
+import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { VenueInvite } from '../card/components/venue-invite'
 import { useHistory, useVenueDirectory, useWallet } from '../card/hooks'
-import { historyLabel, signedPoints } from '../card/history-labels'
-import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
+import { OpRow } from '../card/components/op-row'
+import { VenueLogo } from '../card/components/venue-logo'
 
 /**
  * «Друзья» — пригласить друга во все заведения с одного экрана (у UDS — «Рекомендации»).
@@ -28,41 +28,33 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
  *
  * «ИСТОРИЯ» — начисления за друзей: та же лента истории с фильтром сервера FRIENDS.
  */
+const STEPS = ['friends.step.share', 'friends.step.join', 'friends.step.buy'] as const
+
 export function Page(): ReactElement {
   const t = useT()
   const [tab, setTab] = useState<'venues' | 'history'>('venues')
 
   return (
     <main className="card screen">
-      <ScreenHead title={t('friendsTab.title')} />
+      <ScreenHead title={t('nav.friends')} />
 
       <section className="friends-hero" aria-labelledby="friends-how">
         <h2 className="friends-hero__title" id="friends-how">
           {t('friends.hero.title')}
         </h2>
         <ol className="friends-hero__steps">
-          <li>
-            <span className="friends-hero__num" aria-hidden="true">
-              1
-            </span>
-            {t('friends.step.share')}
-          </li>
-          <li>
-            <span className="friends-hero__num" aria-hidden="true">
-              2
-            </span>
-            {t('friends.step.join')}
-          </li>
-          <li>
-            <span className="friends-hero__num" aria-hidden="true">
-              3
-            </span>
-            {t('friends.step.buy')}
-          </li>
+          {STEPS.map((key, index) => (
+            <li key={key}>
+              <span className="friends-hero__num" aria-hidden="true">
+                {index + 1}
+              </span>
+              {t(key)}
+            </li>
+          ))}
         </ol>
       </section>
 
-      <div className="tabs" role="tablist" aria-label={t('friendsTab.title')}>
+      <div className="tabs" role="tablist" aria-label={t('nav.friends')}>
         {(['venues', 'history'] as const).map((value) => (
           <button
             key={value}
@@ -92,13 +84,11 @@ function FriendVenues(): ReactElement {
 
   if (wallet.isSuccess && invitable.length === 0) {
     return (
-      <section className="card__state">
-        <h2 className="card__stateTitle">{t('friends.empty.title')}</h2>
-        <p className="card__stateHint">{t('friends.empty.text')}</p>
-        <Link className="row-button" to="/venues">
-          {t('cards.empty.action')}
-        </Link>
-      </section>
+      <EmptyState
+        title={t('friends.empty.title')}
+        text={t('friends.empty.text')}
+        action={{ to: '/venues', label: t('cards.empty.action') }}
+      />
     )
   }
 
@@ -126,18 +116,13 @@ function FriendVenue({
   const t = useT()
   const format = useFormat()
   const [open, setOpen] = useState(false)
-  const you = membership.inviteReward ?? 0
+  // Список уже без null: заведения, где приглашение ничего не даёт, сюда не попадают.
+  const reward = membership.inviteReward ?? 0
 
   return (
     <section className="friend-venue" aria-label={membership.brandName}>
       <div className="friend-venue__top">
-        <span
-          className="op__logo"
-          style={toneStyle(venueTone(membership.tenantId))}
-          aria-hidden="true"
-        >
-          {nameInitial(membership.brandName)}
-        </span>
+        <VenueLogo tenantId={membership.tenantId} name={membership.brandName} />
         <b className="friend-venue__name">{membership.brandName}</b>
         <button
           className="friend-venue__share"
@@ -151,13 +136,11 @@ function FriendVenue({
         </button>
       </div>
       <div className="friend-venue__pills">
-        {you > 0 ? (
-          <span className="pill pill--good">
-            {t('friends.you').replace('{amount}', format.pointsNumber(you))}
-          </span>
-        ) : (
-          <span className="pill pill--good">{t('friends.youPercent')}</span>
-        )}
+        <span className="pill pill--good">
+          {reward > 0
+            ? t('friends.you').replace('{amount}', format.pointsNumber(reward))
+            : t('friends.youPercent')}
+        </span>
         {venue?.welcome == null ? null : (
           <span className="pill pill--violet">
             {t('friends.friend').replace('{amount}', format.pointsNumber(venue.welcome.amount))}
@@ -179,8 +162,6 @@ function FriendVenue({
 /** Записи за друзей — фильтр сервера FRIENDS, последние двадцать. */
 function FriendHistory(): ReactElement {
   const t = useT()
-  const format = useFormat()
-  const locale = useLocale()
   const history = useHistory(0, { group: 'FRIENDS' })
   const items = history.data?.items ?? []
 
@@ -199,22 +180,7 @@ function FriendHistory(): ReactElement {
   return (
     <ul className="ops__list">
       {items.map((entry) => (
-        <li className="op" key={entry.id}>
-          <span
-            className="op__logo"
-            style={toneStyle(venueTone(entry.tenantId))}
-            aria-hidden="true"
-          >
-            {nameInitial(entry.venue)}
-          </span>
-          <span className="op__main">
-            <b className="op__venue">{entry.venue}</b>
-            <span className="op__label">{`${historyLabel(entry, t)} · ${format.date(entry.at)}`}</span>
-          </span>
-          <b className="op__points" data-numeric="">
-            {signedPoints(entry.points, locale)}
-          </b>
-        </li>
+        <OpRow key={entry.id} entry={entry} detail="date" />
       ))}
     </ul>
   )

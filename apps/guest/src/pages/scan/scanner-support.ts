@@ -1,5 +1,8 @@
 import { HumanCode } from '@positive/contracts'
 
+import { inviteFromLink } from '../../shared/invite/pending-invite'
+import type { PendingInvite } from '../../shared/invite/pending-invite'
+
 /**
  * Штатный `BarcodeDetector` браузера — тот же выбор, что у сканера кассы бэк-офиса
  * (apps/admin/src/pages/pos/components/scanner-support.ts): без библиотеки в 60–200 КБ.
@@ -17,17 +20,18 @@ export const getDetector = (): BarcodeDetectorConstructor | undefined =>
   (globalThis as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector
 
 /**
- * Что делать с прочитанным: ссылка заведения или приглашения — вступить (карта
- * подхватит), восемь букв и цифр — код приглашения, который нужно привязать к
- * заведению. Остальное — не наш код.
+ * Что прочитали: ссылка заведения или приглашения — вступить (карта подхватит),
+ * восемь букв и цифр — код приглашения, который нужно привязать к заведению.
+ * Остальное — не наш код. Без побочных эффектов: запоминает вызывающий.
  */
-export type ScanResult = { kind: 'link' } | { kind: 'code'; code: string } | { kind: 'unknown' }
+export type ScanResult =
+  { kind: 'link'; invite: PendingInvite } | { kind: 'code'; code: string } | { kind: 'unknown' }
 
-export function classifyScan(raw: string, rememberLink: (raw: string) => boolean): ScanResult {
-  const value = raw.trim()
-  if (rememberLink(value)) {
-    return { kind: 'link' }
+export function classifyScan(raw: string): ScanResult {
+  const invite = inviteFromLink(raw)
+  if (invite !== null) {
+    return { kind: 'link', invite }
   }
-  const code = HumanCode.safeParse(value.replace(/[\s-]/g, ''))
+  const code = HumanCode.safeParse(raw.trim().replace(/[\s-]/g, ''))
   return code.success ? { kind: 'code', code: code.data } : { kind: 'unknown' }
 }

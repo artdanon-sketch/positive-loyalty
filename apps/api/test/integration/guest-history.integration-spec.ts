@@ -382,6 +382,31 @@ describe('Фильтр истории и «сэкономили» (экраны 
       own.scope,
     )
 
+    // Начисление без суммы чека — всё равно покупка (PURCHASE), подарок за баллы — награда.
+    await ledger.earn(
+      {
+        membershipId: own.membershipId,
+        amount: 9,
+        idempotencyKey: idempotencyKey('group-buy-nobasis'),
+        ...staff,
+      },
+      own.scope,
+    )
+    const item = await prisma.catalogItem.create({
+      data: { tenantId: own.tenantId, name: 'Кофе', pointsPrice: 40 },
+    })
+    await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 40,
+        idempotencyKey: idempotencyKey('group-gift'),
+        refType: 'catalog_item',
+        refId: item.id,
+        ...staff,
+      },
+      own.scope,
+    )
+
     const points = async (group: string): Promise<number[]> =>
       (
         (
@@ -394,8 +419,8 @@ describe('Фильтр истории и «сэкономили» (экраны 
         .map((item) => item.points)
         .sort((a, b) => a - b)
 
-    expect(await points('PURCHASES')).toEqual([-300, -100, 100, 400])
-    expect(await points('REWARDS')).toEqual([70, 500])
+    expect(await points('PURCHASES')).toEqual([-300, -100, 9, 100, 400])
+    expect(await points('REWARDS')).toEqual([-40, 70, 500])
     expect(await points('FRIENDS')).toEqual([70])
     expect(await points('EXPIRED')).toEqual([])
 
@@ -405,7 +430,7 @@ describe('Фильтр истории и «сэкономили» (экраны 
       .set('Authorization', `Bearer ${ownToken}`)
       .expect(400)
 
-    // 300 + 100 − 100 отменённых = 300.
+    // 300 + 100 − 100 отменённых = 300; подарок за баллы (40) — обмен, не экономия.
     const savings = await request(server())
       .get('/v1/guest/savings')
       .set('Authorization', `Bearer ${ownToken}`)

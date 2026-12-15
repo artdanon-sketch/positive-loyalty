@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement } from 'react'
 import type { GuestLoginMethod } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
@@ -49,7 +49,7 @@ export function Page(): ReactElement {
 
   return (
     <main className="card screen">
-      <ScreenHead title={t('profile.screen')} />
+      <ScreenHead title={t('nav.profile')} />
 
       <section className="me-head">
         <span className="me-head__avatar" aria-hidden="true">
@@ -84,26 +84,19 @@ export function Page(): ReactElement {
       <nav className="menu" aria-label={t('profile.menu')}>
         <MenuLink to="/scan?manual=1" icon="🎟" label={t('profile.promo')} />
         <MenuLink to="/messages" icon="💬" label={t('profile.messages')} />
-        <MenuRow icon="🧾" label={t('profile.orders')}>
-          <span className="menu__soon">{t('profile.soon')}</span>
-        </MenuRow>
-        <MenuLink
-          to="/gifts"
-          icon="🎁"
-          label={t('profile.gifts')}
-          badge={gifts > 0 ? String(gifts) : undefined}
-        />
+        <MenuLink to={null} icon="🧾" label={t('profile.orders')} soon={t('profile.soon')} />
+        <MenuLink to="/gifts" icon="🎁" label={t('profile.gifts')} count={gifts} />
         <MenuLink to="/history" icon="🕘" label={t('profile.history')} />
         <MenuLink to="/messages" icon="❔" label={t('profile.feedback')} />
       </nav>
 
       <ProfileCard />
 
-      <section className="look" aria-labelledby="look-title">
+      <section className="profile-look" aria-labelledby="look-title">
         <h2 className="card__sectionTitle" id="look-title">
           {t('profile.look')}
         </h2>
-        <div className="look__row">
+        <div className="profile-look__row">
           <CardLanguage />
           <ThemeToggle />
         </div>
@@ -140,51 +133,48 @@ export function Page(): ReactElement {
   )
 }
 
+/**
+ * Строка меню профиля. `to: null` — раздел ещё не готов («Мои заказы»): строка видна,
+ * но не ведёт в пустой экран, справа — пометка `soon`.
+ */
 function MenuLink({
   to,
   icon,
   label,
-  badge,
+  count = 0,
+  soon,
 }: {
-  to: string
+  to: string | null
   icon: string
   label: string
-  badge?: string | undefined
+  count?: number
+  soon?: string
 }): ReactElement {
-  return (
-    <Link className="menu__row" to={to}>
+  const body = (
+    <>
       <span className="menu__icon" aria-hidden="true">
         {icon}
       </span>
       <span className="menu__label">{label}</span>
-      {badge === undefined ? null : (
+      {count > 0 ? (
         <span className="menu__badge" data-numeric="">
-          {badge}
+          {count}
         </span>
-      )}
+      ) : null}
+      {soon === undefined ? null : <span className="menu__soon">{soon}</span>}
+    </>
+  )
+
+  return to === null ? (
+    <div className="menu__row menu__row--off" aria-disabled="true">
+      {body}
+    </div>
+  ) : (
+    <Link className="menu__row" to={to}>
+      {body}
       <span className="menu__chevron" aria-hidden="true">
         ›
       </span>
     </Link>
-  )
-}
-
-function MenuRow({
-  icon,
-  label,
-  children,
-}: {
-  icon: string
-  label: string
-  children: ReactNode
-}): ReactElement {
-  return (
-    <div className="menu__row menu__row--off" aria-disabled="true">
-      <span className="menu__icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="menu__label">{label}</span>
-      {children}
-    </div>
   )
 }

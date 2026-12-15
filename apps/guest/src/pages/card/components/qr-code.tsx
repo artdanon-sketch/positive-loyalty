@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { memo, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { FINDER, cellsFromPath, inFinder } from './qr-cells'
 
@@ -29,29 +29,60 @@ import { FINDER, cellsFromPath, inFinder } from './qr-cells'
 
 export function QrCode({ value, label }: { value: string; label: string }): ReactElement {
   const source = useRef<HTMLDivElement>(null)
-  const [cells, setCells] = useState<boolean[][] | null>(null)
+  // null — матрица ещё не прочитана; 'square' — прочитать не вышло, рисуем как библиотека.
+  const [cells, setCells] = useState<boolean[][] | 'square' | null>(null)
   const short = /^\d{1,17}$/.test(value)
+  const level = short ? 'H' : 'M'
 
   useLayoutEffect(() => {
     const svg = source.current?.querySelector('svg')
     const paths = svg?.querySelectorAll('path')
     const ink = paths?.[paths.length - 1]?.getAttribute('d')
     const size = Number(svg?.getAttribute('viewBox')?.split(' ')[2])
-    setCells(ink === undefined || ink === null || !(size > 0) ? null : cellsFromPath(ink, size))
+    const parsed = ink == null || !(size > 0) ? null : cellsFromPath(ink, size)
+    // Ни одного модуля вне «глаз» — формат пути библиотеки сменился (обновление
+    // qrcode.react). Тогда честный квадратный QR, а не три глаза без данных.
+    const readable = parsed?.some((row, y) => row.some((dark, x) => dark && !inFinder(x, y, size)))
+    setCells(readable === true && parsed !== null ? parsed : 'square')
   }, [value])
 
   return (
     <div className="qr">
-      {/* Источник матрицы: не показывается и не читается вслух. */}
-      <div ref={source} hidden aria-hidden="true">
-        <QRCodeSVG value={value} level={short ? 'H' : 'M'} marginSize={0} />
-      </div>
-      {cells === null ? null : <QrDots cells={cells} label={label} />}
+      {cells === 'square' ? (
+        <QRCodeSVG
+          value={value}
+          size={220}
+          level={level}
+          bgColor="#FFFFFF"
+          fgColor="#0A0E14"
+          marginSize={2}
+          role="img"
+          aria-label={label}
+        />
+      ) : (
+        <>
+          {/* Источник матрицы: не показывается и не читается вслух. */}
+          <div ref={source} hidden aria-hidden="true">
+            <QRCodeSVG value={value} level={level} marginSize={0} />
+          </div>
+          {cells === null ? null : <QrDots cells={cells} label={label} />}
+        </>
+      )}
     </div>
   )
 }
 
-function QrDots({ cells, label }: { cells: boolean[][]; label: string }): ReactElement {
+/**
+ * Рисунок точками. memo: лист кода перерисовывается от опроса цифр каждые 20 с,
+ * а сотни кружков пересобирать незачем, пока матрица та же.
+ */
+const QrDots = memo(function QrDots({
+  cells,
+  label,
+}: {
+  cells: boolean[][]
+  label: string
+}): ReactElement {
   const size = cells.length
   const margin = 2
   const eyes = [
@@ -99,4 +130,4 @@ function QrDots({ cells, label }: { cells: boolean[][]; label: string }): ReactE
       ))}
     </svg>
   )
-}
+})

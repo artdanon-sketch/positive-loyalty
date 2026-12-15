@@ -18,7 +18,6 @@ import type {
   RedeemRewardResult,
   SaleKind,
 } from '@positive/contracts'
-import { GuestCardCode } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
 
@@ -116,14 +115,10 @@ export function useFindGuest(): UseMutationResult<
 
   return useMutation({
     mutationFn: ({ token, phone }) => {
-      // Шесть цифр в QR — код карты: гостевое приложение с v… кладёт в QR его,
-      // а не токен (код короче — точек в QR втрое меньше, владелец 16.12.2026).
       const query =
         token === undefined
           ? `phone=${encodeURIComponent(phone ?? '')}`
-          : GuestCardCode.safeParse(token.trim()).success
-            ? `code=${token.trim()}`
-            : `token=${encodeURIComponent(token)}`
+          : `token=${encodeURIComponent(token)}`
 
       return authFetch<PosGuest>(`/pos/guest?${query}`)
     },
