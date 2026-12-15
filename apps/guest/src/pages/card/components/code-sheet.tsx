@@ -17,9 +17,11 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * QR-ТОКЕН ГРУЗИТСЯ ВМЕСТЕ С КАРТОЙ, ещё до нажатия: лист должен
  * открыться с готовым кодом, гость стоит у стойки.
  *
- * ШЕСТЬ ЦИФР — ОТДЕЛЬНЫМ НАЖАТИЕМ В ЛИСТЕ («Нет сканера? Показать цифры»), как
- * решили в ревью круга 1 (О1): код короткий, и чем меньше живых кодов, тем
- * бесполезнее перебор. QR показывают куда чаще, чем диктуют цифры.
+ * ШЕСТЬ ЦИФР — СРАЗУ ПОД QR. Владелец 15.12.2026: «под кюаром всегда должны быть
+ * цифры чтобы не нажимать на кнопку нет сканера». Прежнее решение ревью круга 1
+ * (О1 — цифры отдельным нажатием, чтобы живых кодов было меньше) отменено им же:
+ * у кассы без сканера лишнее нажатие стоит дороже. Код по-прежнему живёт в памяти
+ * API, гаснет после «Найти» на кассе и обновляется сам (CARD_CODE_REFRESH_MS).
  *
  * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
  * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
@@ -68,8 +70,7 @@ function Sheet({
   onClose: () => void
 }): ReactElement {
   const t = useT()
-  const [digits, setDigits] = useState(false)
-  const code = useCardCode(digits)
+  const code = useCardCode(true)
   const done = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -128,17 +129,7 @@ function Sheet({
           )}
         </div>
 
-        {!digits ? (
-          <button
-            className="sheet__reveal"
-            type="button"
-            onClick={() => {
-              setDigits(true)
-            }}
-          >
-            {t('code.showDigits')}
-          </button>
-        ) : code.isError ? (
+        {code.isError ? (
           // Цифры не пришли — QR всё равно работает; говорим тихо, без тревоги.
           <p className="sheet__hint">{t('card.qr.error')}</p>
         ) : code.data === undefined ? (

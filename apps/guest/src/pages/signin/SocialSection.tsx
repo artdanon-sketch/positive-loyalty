@@ -33,9 +33,15 @@ interface Props {
   /** Токен от Google. Проверяет его сервер, не мы. */
   readonly onGoogleToken: (idToken: string) => void
   readonly disabled: boolean
+  /** Поля телефона над кнопками нет — разделителю «или» нечего разделять. */
+  readonly alone?: boolean
 }
 
-export function SocialSection({ onGoogleToken, disabled }: Props): ReactElement | null {
+export function SocialSection({
+  onGoogleToken,
+  disabled,
+  alone = false,
+}: Props): ReactElement | null {
   const t = useT()
   const [logins, setLogins] = useState<ServerLogins | null>(null)
 
@@ -75,9 +81,11 @@ export function SocialSection({ onGoogleToken, disabled }: Props): ReactElement 
 
   return (
     <>
-      <div className="signin__divider">
-        <span>{t('signin.or')}</span>
-      </div>
+      {alone ? null : (
+        <div className="signin__divider">
+          <span>{t('signin.or')}</span>
+        </div>
+      )}
 
       {google && native ? (
         <NativeGoogleButton clientId={clientId} onToken={onGoogleToken} disabled={disabled} />

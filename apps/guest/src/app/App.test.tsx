@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { resetServerLoginsCache } from '../shared/api/server-logins'
 import { dictionaries } from '../shared/i18n/dictionaries'
 import { App } from './App'
 
@@ -103,6 +104,15 @@ const WALLET_RESPONSE = {
 /** Кошелёк без подарков — обычное состояние: партнёрств у заведения может не быть. */
 const WALLET_WITHOUT_VOUCHERS = { ...WALLET_RESPONSE, vouchers: [] }
 
+const HEALTH_WITH_PHONE = {
+  status: 'ok',
+  service: 'api',
+  version: '0.0.0',
+  uptimeSeconds: 1,
+  timestamp: '2026-12-15T07:00:00.000Z',
+  logins: { google: false, telegram: false, phone: true },
+}
+
 const QR_RESPONSE = { token: 'guest-qr-token', expiresIn: 300 }
 
 /** Профиль: день рождения уже указан — вопроса на карте нет, остальные тесты его не видят. */
@@ -132,6 +142,8 @@ const stubApi = (overrides: Record<string, (init?: RequestInit) => Response> = {
         }
       }
 
+      // Сервер стенда: код приходит в ответе, вход по телефону включён.
+      if (path === '/health') return Promise.resolve(json(HEALTH_WITH_PHONE))
       if (path.startsWith('/v1/auth/otp/request')) return Promise.resolve(json(OTP_RESPONSE))
       if (path.startsWith('/v1/auth/otp/verify')) return Promise.resolve(json(AUTH_RESPONSE))
       if (path.startsWith('/v1/guest/wallet')) return Promise.resolve(json(WALLET_RESPONSE))
@@ -179,6 +191,7 @@ const openCode = async (): Promise<ReturnType<typeof within>> => {
 }
 
 beforeEach(() => {
+  resetServerLoginsCache()
   build.installed = null
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
@@ -197,6 +210,19 @@ describe('Гостевое приложение', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: t('signin.title') }),
     ).toBeInTheDocument()
+  })
+
+  it('БОЕВОЙ СЕРВЕР БЕЗ SMS — ПОЛЯ ТЕЛЕФОНА НЕТ, ТОЛЬКО TELEGRAM (владелец 15.12.2026)', async () => {
+    stubApi({
+      '/health': () =>
+        json({ ...HEALTH_WITH_PHONE, logins: { google: false, telegram: true, phone: false } }),
+    })
+    render(<App />)
+
+    expect(await screen.findByText(t('signin.hint.social'))).toBeInTheDocument()
+    expect(screen.queryByLabelText(t('signin.phone'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('signin.getCode') })).not.toBeInTheDocument()
+    expect(screen.queryByText(t('signin.or'))).not.toBeInTheDocument()
   })
 
   it('без ключа Google не показывает ни кнопку, ни разделитель', async () => {
@@ -387,7 +413,7 @@ describe('Гостевое приложение', () => {
     expect(panel.queryByText(/^Заработано на друзьях/)).toBeNull()
   })
 
-  it('лист «код для кассы»: QR и шесть цифр — только по кнопке; закрывается «Готово» и Escape (вид A+C)', async () => {
+  it('лист «код для кассы»: QR и шесть цифр сразу, но только после «Показать код»; закрывается «Готово» и Escape (вид A+C)', async () => {
     stubApi({
       '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),
     })
@@ -407,11 +433,8 @@ describe('Гостевое приложение', () => {
     )
 
     const sheet = await openCode()
-    // И в листе цифры — только отдельным нажатием: QR показывают чаще, чем диктуют.
-    expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/card-code'))).toBe(
-      false,
-    )
-    fireEvent.click(sheet.getByRole('button', { name: t('code.showDigits') }))
+    // В листе цифры сразу под QR, без кнопки «Нет сканера» (владелец 15.12.2026).
+    expect(sheet.queryByRole('button', { name: /сканер|scanner/i })).not.toBeInTheDocument()
     // По три цифры: так кассир не сбивается, набирая код на слух.
     expect(await sheet.findByLabelText(t('card.qr.code'))).toHaveTextContent('482 173')
     expect(sheet.getByText(t('code.timer').replace('{min}', '5'))).toBeInTheDocument()
