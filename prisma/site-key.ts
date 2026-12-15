@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import type { AuditService as AuditServiceType } from '../apps/api/src/core/audit.service.ts'
+import type { PrismaService } from '../apps/api/src/core/prisma.service.ts'
+
 import { loadApiRuntime } from './api-runtime.ts'
 
 /**
@@ -44,18 +47,23 @@ if (venues.length === 0) {
   die(USAGE)
 }
 
-const SECRETS_MODULE = new URL('../apps/api/dist/identity/order-ticket.js', import.meta.url)
+const DIST = new URL('../apps/api/dist/', import.meta.url)
+const SITE_KEY_MODULE = new URL('integrations/site-key.js', DIST)
+const HASH_MODULE = new URL('common/crypto/hash-secret.js', DIST)
+const AUDIT_MODULE = new URL('core/audit.service.js', DIST)
 
-if (!existsSync(fileURLToPath(SECRETS_MODULE))) {
+if (![SITE_KEY_MODULE, HASH_MODULE, AUDIT_MODULE].every((m) => existsSync(fileURLToPath(m)))) {
   die('API не собран. Запускай через «pnpm site:key …» — он собирает сам.')
 }
 
-interface SecretsModule {
-  readonly newSiteKey: () => string
+/** Те же функции, что у API: второй реализации ключа и хеша быть не должно. */
+const { newSiteKey } = (await import(SITE_KEY_MODULE.href)) as { readonly newSiteKey: () => string }
+const { hashSecret } = (await import(HASH_MODULE.href)) as {
   readonly hashSecret: (secret: string) => string
 }
-
-const secrets = (await import(SECRETS_MODULE.href)) as SecretsModule
+const { AuditService } = (await import(AUDIT_MODULE.href)) as {
+  readonly AuditService: new (prisma: PrismaService) => AuditServiceType
+}
 
 const runtime = await loadApiRuntime()
 const { prisma } = runtime
@@ -79,31 +87,33 @@ try {
       )
     }
 
-    const [match] = matches
+    const match = matches[0]
     if (match !== undefined && !found.some((f) => f.id === match.id)) {
       found.push(match)
     }
   }
 
-  const key = secrets.newSiteKey()
+  const key = newSiteKey()
+  const keyHash = hashSecret(key)
   const tenantIds = found.map((f) => f.id)
 
   // Ключ и след в аудите — одной транзакцией: выданный без следа ключ недопустим.
   await prisma.$transaction(async (tx) => {
     const row = await tx.siteKey.upsert({
       where: { name: site },
-      update: { keyHash: secrets.hashSecret(key), tenantIds, revokedAt: null },
-      create: { id: randomUUID(), name: site, keyHash: secrets.hashSecret(key), tenantIds },
+      update: { keyHash, tenantIds, revokedAt: null },
+      create: { id: randomUUID(), name: site, keyHash, tenantIds },
       select: { id: true },
     })
 
-    await tx.$executeRaw`
-      INSERT INTO "AuditLog" ("id", "actorType", "action", "entityType", "entityId", "newValue")
-      VALUES (
-        gen_random_uuid(), 'SYSTEM'::"AuditActorType", 'SITE_KEY_ISSUED', 'SiteKey', ${row.id},
-        ${JSON.stringify({ site, tenantIds })}::jsonb
-      )
-    `
+    // AuditService пишет сырым INSERT — транзакционному клиенту этого хватает.
+    await new AuditService(tx as unknown as PrismaService).writeOrThrow({
+      action: 'SITE_KEY_ISSUED',
+      actorType: 'SYSTEM',
+      entityType: 'SiteKey',
+      entityId: row.id,
+      newValue: { site, tenantIds },
+    })
   })
 
   say('')

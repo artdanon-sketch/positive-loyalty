@@ -9,7 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../../src/app.module'
 import { signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
-import { hashSecret, newSiteKey } from '../../src/identity/order-ticket'
+import { hashSecret } from '../../src/common/crypto/hash-secret'
+import { newSiteKey } from '../../src/integrations/site-key'
 
 import { createMembershipFixture, type MembershipFixture } from './ledger-test-context'
 

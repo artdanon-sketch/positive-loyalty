@@ -21,7 +21,7 @@ CREATE TABLE "OrderTicket" (
   "createdAt"  TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX "OrderTicket_tenantId_guestId_idx" ON "OrderTicket"("tenantId", "guestId");
+-- Обмен ищет по ticketHash (UNIQUE); expiresAt — под будущую чистку старых билетов.
 CREATE INDEX "OrderTicket_expiresAt_idx" ON "OrderTicket"("expiresAt");
 
 ALTER TABLE "OrderTicket" ENABLE ROW LEVEL SECURITY;

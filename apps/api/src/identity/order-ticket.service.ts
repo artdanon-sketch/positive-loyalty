@@ -2,10 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { ORDER_TICKET_TTL_SECONDS, orderUrlFrom, ProgramConfig } from '@positive/contracts'
 import type { OrderTicketIssued } from '@positive/contracts'
 
+import { hashSecret } from '../common/crypto/hash-secret'
 import { PrismaService } from '../core/prisma.service'
 
 import { currentGuestId } from './current-guest'
-import { hashSecret, newOrderTicket, withOrderTicket } from './order-ticket'
+import { newOrderTicket, withOrderTicket } from './order-ticket'
 
 /**
  * Билет «Заказать»: адрес сайта заведения, по которому сайт узнаёт гостя.
@@ -26,13 +27,17 @@ export class OrderTicketService {
     const ticket = newOrderTicket()
 
     const url = await this.prisma.forGuest(guestId, async (tx) => {
-      const membership = await tx.membership.findUnique({
-        where: { guestId_tenantId: { guestId, tenantId } },
-        select: { tenant: { select: { settings: true } } },
+      // Заведение — только то, где гость участник: иначе билет выдать некому.
+      const tenant = await tx.tenant.findFirst({
+        where: { id: tenantId, memberships: { some: { guestId } } },
+        select: { settings: true },
       })
-      const program = ProgramConfig.safeParse(membership?.tenant.settings ?? {})
-      const orderUrl =
-        membership === null ? null : orderUrlFrom(program.success ? program.data.ordering : null)
+      if (tenant === null) {
+        return null
+      }
+
+      const program = ProgramConfig.safeParse(tenant.settings ?? {})
+      const orderUrl = orderUrlFrom(program.success ? program.data.ordering : null)
 
       if (orderUrl === null) {
         return null

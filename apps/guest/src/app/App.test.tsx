@@ -1826,7 +1826,9 @@ describe('«Заказать» и «От соседей»', () => {
     await findCard()
 
     fireEvent.click(await screen.findByRole('link', { name: t('order.action') }))
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('https://kata.example/order#lt=TICKET'))
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('https://kata.example/order#lt=TICKET'),
+    )
     expect(
       fetchCalls().some(
         ([input, init]) =>

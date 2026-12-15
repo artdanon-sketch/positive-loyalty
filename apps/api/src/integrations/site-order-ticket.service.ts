@@ -2,7 +2,9 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common'
 import type { RedeemedOrderTicket } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
-import { hashSecret, siteKeyFrom } from '../identity/order-ticket'
+
+import { siteKeyFrom } from './site-key'
+import { hashSecret } from '../common/crypto/hash-secret'
 
 interface RedeemRow {
   membershipId: string

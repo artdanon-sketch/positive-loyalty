@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { hashSecret, newOrderTicket, newSiteKey, siteKeyFrom, withOrderTicket } from './order-ticket'
+import { hashSecret } from '../common/crypto/hash-secret'
+import { newSiteKey, siteKeyFrom } from '../integrations/site-key'
+
+import { newOrderTicket, withOrderTicket } from './order-ticket'
 
 describe('секреты «Заказать» из приложения', () => {
   it('билет — 32 случайных байта base64url, каждый раз новый', () => {
@@ -29,6 +32,7 @@ describe('секреты «Заказать» из приложения', () => 
     expect(siteKeyFrom(undefined)).toBeNull()
     expect(siteKeyFrom(key)).toBeNull()
     expect(siteKeyFrom(`Basic ${key}`)).toBeNull()
+    expect(siteKeyFrom(`bearer  ${key}`)).toBe(key)
     expect(siteKeyFrom(`Bearer ${key}x`)).toBeNull()
     expect(siteKeyFrom('Bearer plsk_short')).toBeNull()
   })
