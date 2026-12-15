@@ -1,15 +1,18 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common'
+import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common'
 import type { AuthTokens, Role } from '@positive/contracts'
 import jwt from 'jsonwebtoken'
 
 import { getEnv } from '../common/config/env'
 import { signAccessToken } from '../common/tenant/access-token'
 import type { Prisma } from '../generated/prisma/client'
+import { AuditService } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+import { isUniqueViolation } from '../core/random-code'
 
 import { hashPin, verifyPin } from './pin'
+import { PosTicketError, peekMerchant, posTicketKey, verifyPosTicket } from './pos-ticket'
 
 /**
  * Вход сотрудников и обновление сессий.
@@ -48,13 +51,22 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
 const maskDevice = (deviceId: string): string =>
   deviceId.length <= 4 ? '…' : `…${deviceId.slice(-4)}`
 
+/** Откуда пришёл обмен билета — в аудит. */
+export interface RequestMeta {
+  readonly ip: string | null
+  readonly userAgent: string | null
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name)
   /** Ленивый холостой хеш для выравнивания времени отказа. */
   private dummyHash: Promise<string> | null = null
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   private get secret(): string {
     const secret = getEnv().accessTokenSecret
@@ -270,6 +282,128 @@ export class AuthService {
   }
 
   /**
+   * Вход из POSik по одноразовому билету — без пароля (15.12.2026, `pos-ticket.ts`).
+   *
+   * Заведение — по связке кассы из билета, человек — по почте ВНУТРИ этого
+   * заведения. Почта из другого заведения лояльности не подходит, даже если
+   * она та же: билет выписан для конкретной точки кассы.
+   *
+   * Отказы подписи, срока и повтора — тот же безликий 401, что у пароля.
+   * «Нет такого сотрудника» — внятный 403: билет уже доказал, что его выписал
+   * сервер POSitive тому, кто вошёл в POSik, и человеку нужно знать, что делать.
+   * Сотрудника сами НЕ заводим: тихо созданный владелец — это доступ ко всем
+   * деньгам заведения, выданный без его ведома.
+   */
+  async staffPosTicketLogin(ticket: string, meta: RequestMeta): Promise<AuthTokens> {
+    const ticketSecret = getEnv().posTicketSecret
+    if (ticketSecret.length === 0) {
+      throw this.rejected('вход по билету выключен: POS_LOYALTY_TICKET_SECRET не задан')
+    }
+
+    const merchantId = peekMerchant(ticket)
+    if (merchantId === null) {
+      throw this.rejected('билет без связки кассы')
+    }
+
+    // Через функцию SECURITY DEFINER, как у вебхуков кассы: политика RLS на
+    // PosLink требует объявленного заведения, а его-то мы и ищем. Отдаёт только
+    // действующую связку.
+    const links = await this.prisma.$queryRaw<Array<{ tenantId: string; webhookSecret: string }>>`
+      SELECT * FROM pos_link_for_merchant(${merchantId}::text)
+    `
+    const link = links[0]
+    if (link === undefined) {
+      throw this.rejected('связка кассы не найдена или отозвана', { merchantId })
+    }
+
+    let claims
+    try {
+      claims = verifyPosTicket(ticket, posTicketKey(ticketSecret, link.webhookSecret))
+    } catch (error) {
+      throw this.rejected('билет не прошёл проверку', {
+        merchantId,
+        reason: error instanceof PosTicketError ? error.message : 'неизвестно',
+      })
+    }
+
+    const { tenantId } = link
+    const staff = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.staff.findFirst({
+        where: { tenantId, isActive: true, email: { equals: claims.email, mode: 'insensitive' } },
+      }),
+    )
+
+    if (staff === null) {
+      await this.audit.write({
+        action: 'POS_TICKET_REJECTED',
+        actorType: 'SYSTEM',
+        tenantId,
+        entityType: 'PosLink',
+        entityId: merchantId,
+        newValue: {
+          reason: 'NO_STAFF',
+          posUserId: claims.posUserId,
+          posVenueId: claims.posVenueId,
+        },
+        ...meta,
+      })
+      this.logger.warn(
+        `Билет POSik: в заведении ${tenantId} нет активного сотрудника с почтой из билета`,
+      )
+      throw new ForbiddenException({
+        error: {
+          code: 'POS_TICKET_NO_STAFF',
+          message:
+            `В лояльности нет сотрудника с почтой ${claims.email}. ` +
+            'Владелец добавляет его в разделе «Команда» — или войдите по почте и паролю.',
+        },
+      })
+    }
+
+    let tokens: AuthTokens
+    try {
+      tokens = await this.prisma.forTenant(tenantId, async (tx) => {
+        await tx.staff.update({ where: { id: staff.id }, data: { lastSeenAt: new Date() } })
+
+        return this.issueTokens(tx, {
+          tenantId,
+          staffId: staff.id,
+          displayName: staff.displayName,
+          role: staff.role,
+          deviceId: null,
+          familyId: randomUUID(),
+          parentId: null,
+          // jti — id первой сессии: повторный обмен упрётся в первичный ключ.
+          sessionId: claims.jti,
+        })
+      })
+    } catch (error) {
+      // Единственная уникальная вставка этой транзакции — сессия с id = jti (`staff.update` ключей не трогает).
+      if (isUniqueViolation(error)) {
+        throw this.rejected('билет уже использован', { merchantId, jti: claims.jti })
+      }
+      throw error
+    }
+
+    await this.audit.write({
+      action: 'POS_TICKET_SIGNED_IN',
+      actorType: staff.role === 'PLATFORM_ADMIN' ? 'SYSTEM' : staff.role,
+      actorId: staff.id,
+      tenantId,
+      entityType: 'Session',
+      entityId: claims.jti,
+      newValue: {
+        posUserId: claims.posUserId,
+        posVenueId: claims.posVenueId,
+        posMerchantId: merchantId,
+      },
+      ...meta,
+    })
+
+    return tokens
+  }
+
+  /**
    * Холостой прогон scrypt, чтобы отказ по несуществующей почте занимал
    * столько же, сколько настоящая проверка. Хеш считается один раз и от
    * случайного значения — совпасть с ним нельзя.
@@ -416,9 +550,16 @@ export class AuthService {
       deviceId: string | null
       familyId: string
       parentId: string | null
+      /**
+       * Задаёт только вход по билету POSik: id сессии = jti билета, и НА ЭТОМ держится защита от повтора —
+       * второй обмен падает на первичном ключе `Session`. Отдельной таблицы использованных билетов нет
+       * сознательно (миграция ради того, что уже даёт первичный ключ). Сессии не удаляются, а отзываются,
+       * так что строка переживает минуту жизни билета с запасом.
+       */
+      sessionId?: string
     },
   ): Promise<AuthTokens> {
-    const sessionId = randomUUID()
+    const sessionId = input.sessionId ?? randomUUID()
     // 32 байта случайности внутри подписанного токена: даже при утечке секрета
     // подобрать конкретную сессию по хешу невозможно.
     const nonce = randomBytes(32).toString('base64url')

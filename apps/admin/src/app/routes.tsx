@@ -10,6 +10,7 @@ import { OverviewPage } from '../pages/overview/Page'
 import { PartnerPage } from '../pages/partner/Page'
 import { PartnersPage } from '../pages/partners/Page'
 import { PosPage } from '../pages/pos/Page'
+import { PosSignInPage } from '../pages/pos-sign-in/Page'
 import { ReportsPage } from '../pages/reports/Page'
 import { ReviewsPage } from '../pages/reviews/Page'
 import { CatalogPage } from '../pages/catalog/Page'
@@ -78,6 +79,7 @@ export function AppRoutes(): ReactElement {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/from-pos" element={<PosSignInPage />} />
       <Route
         element={
           <RequireAuth>

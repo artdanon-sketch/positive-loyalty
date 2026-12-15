@@ -54,6 +54,22 @@ export const StaffEmailLoginInput = z
 
 export type StaffEmailLoginInput = z.infer<typeof StaffEmailLoginInput>
 
+/**
+ * Вход из POSik по одноразовому билету — без пароля (15.12.2026).
+ *
+ * Билет выписывает сервер POSitive тому, кто уже вошёл в POSik и имеет там
+ * право на лояльность. Живёт минуту, гасится первым обменом. Заведение и
+ * человек определяются по билету, а не по телу запроса — как почта у входа
+ * по паролю. Подробности: `apps/api/src/auth/pos-ticket.ts`.
+ */
+export const StaffPosTicketLoginInput = z
+  .object({
+    ticket: z.string().min(32).max(4096),
+  })
+  .strict()
+
+export type StaffPosTicketLoginInput = z.infer<typeof StaffPosTicketLoginInput>
+
 export const RefreshInput = z
   .object({
     refreshToken: z.string().min(32).max(512),

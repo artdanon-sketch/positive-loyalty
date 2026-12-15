@@ -1,6 +1,26 @@
-import { BadRequestException, Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common'
-import { ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger'
-import { RefreshInput, StaffEmailLoginInput, StaffPinLoginInput } from '@positive/contracts'
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Ip,
+  Headers,
+  Post,
+} from '@nestjs/common'
+import {
+  ApiBadRequestResponse,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger'
+import {
+  RefreshInput,
+  StaffEmailLoginInput,
+  StaffPinLoginInput,
+  StaffPosTicketLoginInput,
+} from '@positive/contracts'
 import type { AuthTokens } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
@@ -69,6 +89,40 @@ export class AuthController {
     }
 
     return this.authService.staffEmailLogin(parsed.data.email, parsed.data.password)
+  }
+
+  @Post('staff/pos-ticket')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Вход владельца и менеджера из POSik — по одноразовому билету, без пароля',
+    description:
+      'Билет выписывает сервер POSitive, живёт минуту, гасится первым обменом. Заведение — ' +
+      'по связке кассы из билета, человек — по почте внутри этого заведения.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Билет подделан, просрочен, уже использован или вход выключен',
+  })
+  @ApiForbiddenResponse({
+    description: 'Билет настоящий, но сотрудника с этой почтой в заведении нет',
+  })
+  @ApiBadRequestResponse({ description: 'Тело не по схеме: нет билета или лишние поля' })
+  async staffPosTicket(
+    @Body() body: unknown,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string | undefined,
+  ): Promise<AuthTokens> {
+    const parsed = StaffPosTicketLoginInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
+      })
+    }
+
+    return this.authService.staffPosTicketLogin(parsed.data.ticket, {
+      ip,
+      userAgent: userAgent?.slice(0, 300) ?? null,
+    })
   }
 
   @Post('refresh')
