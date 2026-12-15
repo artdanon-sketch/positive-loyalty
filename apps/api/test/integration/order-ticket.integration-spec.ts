@@ -182,12 +182,11 @@ describe('Обмен билета сайтом', () => {
       data: { revokedAt: new Date() },
     })
 
-    const answers = await Promise.all([
-      redeem(ticket, null),
-      redeem(ticket, newSiteKey()),
-      redeem(ticket, revoked),
-      redeem(ticket, 'not-a-key'),
-    ])
+    // По одному: четыре одновременных отказа ловили ECONNRESET на CI (15.12.2026).
+    const answers: request.Response[] = []
+    for (const key of [null, newSiteKey(), revoked, 'not-a-key']) {
+      answers.push(await redeem(ticket, key))
+    }
     expect(answers.map((r) => r.status)).toEqual([401, 401, 401, 401])
     expect(new Set(answers.map((r) => JSON.stringify(r.body))).size).toBe(1)
     await redeem(ticket).expect(200)
