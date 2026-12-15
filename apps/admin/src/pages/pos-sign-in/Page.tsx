@@ -59,9 +59,8 @@ export function PosSignInPage(): ReactElement {
         void navigate('/', { replace: true })
       })
       .catch((cause: unknown) => {
-        const pass = cause instanceof ApiError ? cause.details['linkToken'] : undefined
-        if (cause instanceof ApiError && typeof pass === 'string') {
-          setLinkToken(pass)
+        if (cause instanceof ApiError && typeof cause.details['linkToken'] === 'string') {
+          setLinkToken(cause.details['linkToken'])
           return
         }
         setError(t(cause instanceof ApiError ? 'posSignIn.expired' : 'login.error.network'))

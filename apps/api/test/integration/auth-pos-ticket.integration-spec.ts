@@ -52,7 +52,6 @@ const ticket = (
   jwt.sign(
     {
       sub: 'pos-user-1',
-      email: 'pos-email@pos.example',
       mid: merchantId,
       vid: 'pos-venue-1',
       ...claims,
@@ -173,6 +172,8 @@ describe('Вход по билету POSik: привязка паролем, д�
     const linked = await link(pass, ownerEmail, PASSWORD).expect(200)
     expect((linked.body as { subject: { staffId: string } }).subject.staffId).toBe(ownerId)
     expect(await posUserOf(ownerId)).toBe('pos-user-1')
+    // Пропуск одноразовый, как и билет: второй раз — отказ.
+    await link(pass, ownerEmail, PASSWORD).expect(401)
 
     const jti = randomUUID()
     const response = await exchange(ticket({}, { jwtid: jti })).expect(200)

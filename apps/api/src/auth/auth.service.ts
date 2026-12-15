@@ -7,7 +7,7 @@ import jwt from 'jsonwebtoken'
 import { getEnv } from '../common/config/env'
 import { signAccessToken } from '../common/tenant/access-token'
 import type { Prisma } from '../generated/prisma/client'
-import { AuditService } from '../core/audit.service'
+import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 
@@ -57,6 +57,10 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
  */
 const maskDevice = (deviceId: string): string =>
   deviceId.length <= 4 ? '…' : `…${deviceId.slice(-4)}`
+
+/** Роль сотрудника — субъект аудита; у админа платформы своего субъекта в AuditActorType нет. */
+const actorTypeOf = (role: string): AuditActorType =>
+  role === 'OWNER' || role === 'MANAGER' || role === 'CASHIER' ? role : 'SYSTEM'
 
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
@@ -237,22 +241,35 @@ export class AuthService {
   async staffEmailLogin(email: string, password: string): Promise<AuthTokens> {
     const { tenantId, staff } = await this.checkPassword(email, password)
 
-    return this.prisma.forTenant(tenantId, async (tx) => {
-      await tx.staff.update({
-        where: { id: staff.id },
-        data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: new Date() },
-      })
+    return this.prisma.forTenant(tenantId, (tx) => this.passwordSession(tx, tenantId, staff))
+  }
 
-      return this.issueTokens(tx, {
-        tenantId,
-        staffId: staff.id,
-        displayName: staff.displayName,
-        role: staff.role,
-        // Вход по почте не привязан к устройству: сессия без deviceId.
-        deviceId: null,
-        familyId: randomUUID(),
-        parentId: null,
-      })
+  /**
+   * Сессия после верного пароля: счётчик неудач сброшен, `lastSeenAt` — сейчас.
+   * `extra` — что ещё записать сотруднику в той же строке (связка с POSik).
+   */
+  private async passwordSession(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    staff: { id: string; displayName: string; role: Role },
+    extra: Prisma.StaffUpdateInput = {},
+    sessionId?: string,
+  ): Promise<AuthTokens> {
+    await tx.staff.update({
+      where: { id: staff.id },
+      data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: new Date(), ...extra },
+    })
+
+    return this.issueTokens(tx, {
+      tenantId,
+      staffId: staff.id,
+      displayName: staff.displayName,
+      role: staff.role,
+      // Вход по почте не привязан к устройству: сессия без deviceId.
+      deviceId: null,
+      familyId: randomUUID(),
+      parentId: null,
+      sessionId,
     })
   }
 
@@ -359,6 +376,7 @@ export class AuthService {
               tenantId,
               posUserId: claims.posUserId,
               posVenueId: claims.posVenueId,
+              jti: claims.jti,
             }),
           },
         },
@@ -392,7 +410,7 @@ export class AuthService {
 
     await this.audit.write({
       action: 'POS_TICKET_SIGNED_IN',
-      actorType: staff.role === 'PLATFORM_ADMIN' ? 'SYSTEM' : staff.role,
+      actorType: actorTypeOf(staff.role),
       actorId: staff.id,
       tenantId,
       entityType: 'Session',
@@ -446,48 +464,43 @@ export class AuthService {
       })
     }
 
-    const { tokens, replaced } = await this.prisma.forTenant(tenantId, async (tx) => {
-      // Одна связка на заведение: у прежнего сотрудника снимаем ДО записи — иначе UNIQUE.
-      const previous = await tx.staff.findFirst({
-        where: { tenantId, posUserId: claims.posUserId, id: { not: staff.id } },
-        select: { id: true },
-      })
-      if (previous !== null) {
-        await tx.staff.update({
-          where: { id: previous.id },
-          data: { posUserId: null, posUserLinkedAt: null },
+    const linked = await this.prisma
+      .forTenant(tenantId, async (tx) => {
+        // Одна связка на заведение: у прежнего сотрудника снимаем ДО записи — иначе UNIQUE.
+        const previous = await tx.staff.findFirst({
+          where: { tenantId, posUserId: claims.posUserId, id: { not: staff.id } },
+          select: { id: true },
         })
-      }
+        if (previous !== null) {
+          await tx.staff.update({
+            where: { id: previous.id },
+            data: { posUserId: null, posUserLinkedAt: null },
+          })
+        }
 
-      const now = new Date()
-      await tx.staff.update({
-        where: { id: staff.id },
-        data: {
-          posUserId: claims.posUserId,
-          posUserLinkedAt: now,
-          pinFailedAttempts: 0,
-          pinLockedUntil: null,
-          lastSeenAt: now,
-        },
+        return {
+          replaced: previous?.id ?? null,
+          // id сессии = jti билета: пропуск одноразовый, как и сам билет.
+          tokens: await this.passwordSession(
+            tx,
+            tenantId,
+            staff,
+            { posUserId: claims.posUserId, posUserLinkedAt: new Date() },
+            claims.jti,
+          ),
+        }
       })
-
-      return {
-        replaced: previous?.id ?? null,
-        tokens: await this.issueTokens(tx, {
-          tenantId,
-          staffId: staff.id,
-          displayName: staff.displayName,
-          role: staff.role,
-          deviceId: null,
-          familyId: randomUUID(),
-          parentId: null,
-        }),
-      }
-    })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) {
+          throw this.rejected('пропуск на привязку уже использован', { jti: claims.jti })
+        }
+        throw error
+      })
+    const { tokens, replaced } = linked
 
     await this.audit.write({
       action: 'POS_USER_LINKED',
-      actorType: staff.role === 'PLATFORM_ADMIN' ? 'SYSTEM' : staff.role,
+      actorType: actorTypeOf(staff.role),
       actorId: staff.id,
       tenantId,
       entityType: 'Staff',
