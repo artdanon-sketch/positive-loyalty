@@ -170,6 +170,19 @@ const EnvSchema = z
      */
     POS_TILL_REDEEMS_CODES: z.enum(['0', '1']).optional(),
 
+    /**
+     * Общий секрет с сервером POSitive для входа из POSik без пароля (15.12.2026).
+     *
+     * НАСТОЯЩИЙ СЕКРЕТ: вместе с ключом связки кассы он подписывает билет, по
+     * которому выдаётся сессия владельца. Ключ подписи билета выводится из ОБОИХ
+     * (`posTicketKey`): одного этого секрета мало — нужен ещё ключ связки
+     * конкретного заведения, а одного ключа связки мало — нужен этот секрет.
+     * Та же переменная с тем же значением стоит у API POSitive.
+     *
+     * Пусто — вход по билету выключен целиком, обычный вход по паролю работает.
+     */
+    POS_LOYALTY_TICKET_SECRET: z.string().min(32).optional(),
+
     VAPID_PUBLIC_KEY: z.string().min(40).optional(),
     VAPID_PRIVATE_KEY: z.string().min(20).optional(),
     VAPID_SUBJECT: z
@@ -193,6 +206,7 @@ const EnvSchema = z
     guestAppUrl: raw.GUEST_APP_URL?.trim() ?? '',
     publicApiUrl: raw.PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '',
     posTillRedeemsCodes: raw.POS_TILL_REDEEMS_CODES === '1',
+    posTicketSecret: raw.POS_LOYALTY_TICKET_SECRET?.trim() ?? '',
     vapidPublicKey: raw.VAPID_PUBLIC_KEY?.trim() ?? '',
     vapidPrivateKey: raw.VAPID_PRIVATE_KEY?.trim() ?? '',
     vapidSubject: raw.VAPID_SUBJECT?.trim() ?? '',

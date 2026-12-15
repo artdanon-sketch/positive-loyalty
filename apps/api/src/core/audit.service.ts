@@ -111,6 +111,10 @@ export type AuditAction =
   | 'VENUE_BOT_CHANGED'
   /** Касса нашла гостя по шести цифрам с карты — перебор кодов должен быть виден. */
   | 'GUEST_FOUND_BY_CARD_CODE'
+  /** Владелец или менеджер вошёл в бэк-офис из POSik по билету, без пароля. */
+  | 'POS_TICKET_SIGNED_IN'
+  /** Билет POSik настоящий, но человека с его почтой в заведении нет. */
+  | 'POS_TICKET_REJECTED'
 
 export interface AuditEntry {
   readonly action: AuditAction

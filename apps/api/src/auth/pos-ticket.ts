@@ -1,0 +1,119 @@
+import { createHmac } from 'node:crypto'
+
+import jwt from 'jsonwebtoken'
+
+/**
+ * Билет входа из POSik (15.12.2026).
+ *
+ * Владелец: «в POSik есть переход в бэк-офис лояльности и опять требует пароль —
+ * давай если я захожу через POSik, пароль чтобы не требовался».
+ *
+ * Сервер POSitive выписывает JWT (HS256) на минуту тому, кто вошёл в POSik и
+ * имеет там право на лояльность. Мы меняем его на обычную сессию того же
+ * человека — по почте, внутри заведения, связанного с этой точкой кассы
+ * (`PosLink`). Сам билет живёт в адресе только до первого обмена.
+ *
+ * КЛЮЧ ПОДПИСИ — ИЗ ДВУХ СЕКРЕТОВ. `HMAC(POS_LOYALTY_TICKET_SECRET, ключ связки)`.
+ *  • Только общий секрет — и владелец аккаунта POSitive, вписавший в свою точку
+ *    ЧУЖОЙ идентификатор связки (он не секрет), получил бы билет в чужое
+ *    заведение лояльности под своей почтой. Почту в POSitive никто не
+ *    подтверждает, так что «своя» почта может оказаться почтой чужого владельца.
+ *  • Только ключ связки — и любой, кто его видел (его показывают владельцу при
+ *    подключении кассы), выписывал бы себе вход владельца без сервера POSitive.
+ *
+ * Повтор ловит база, а не память процесса: `jti` становится id первой сессии
+ * (`AuthService.staffPosTicketLogin`), второй обмен падает на первичном ключе —
+ * при любом числе процессов API.
+ */
+
+export const POS_TICKET_ISSUER = 'positive-pos'
+export const POS_TICKET_AUDIENCE = 'positive-loyalty-admin'
+/** Дольше минуты билет не живёт, что бы ни написал выписавший. */
+export const POS_TICKET_MAX_AGE_SECONDS = 60
+/** Часы двух серверов расходятся; больше пяти секунд — уже не расхождение. */
+const CLOCK_TOLERANCE_SECONDS = 5
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface PosTicketClaims {
+  /** Человек в POSitive (`user.id`). Для аудита: сопоставление — по почте. */
+  readonly posUserId: string
+  readonly email: string
+  /** Идентификатор связки — `PosLink.posMerchantId`. */
+  readonly merchantId: string
+  /** Точка POSitive, из которой нажали кнопку. Для аудита. */
+  readonly posVenueId: string
+  readonly jti: string
+}
+
+/** Отказ с причиной для лога. Наружу причина не уходит — там один 401. */
+export class PosTicketError extends Error {}
+
+/** Ключ подписи билета конкретной связки. Тот же расчёт у POSitive (`loyalty-ticket.ts`). */
+export const posTicketKey = (ticketSecret: string, linkSecret: string): string =>
+  createHmac('sha256', ticketSecret).update(`pos-admin-ticket:${linkSecret}`).digest('hex')
+
+/**
+ * Идентификатор связки из билета БЕЗ проверки подписи — чтобы найти ключ связки.
+ * Ничему больше из непроверенного билета верить нельзя.
+ */
+export const peekMerchant = (ticket: string): string | null => {
+  const payload = jwt.decode(ticket, { json: true })
+  const mid: unknown = payload?.['mid']
+  return typeof mid === 'string' && mid.length > 0 && mid.length <= 128 ? mid : null
+}
+
+const str = (raw: Record<string, unknown>, key: string): string => {
+  const value = raw[key]
+  if (typeof value !== 'string' || value.length === 0 || value.length > 320) {
+    throw new PosTicketError(`в билете нет поля ${key}`)
+  }
+  return value
+}
+
+/** Подпись, издатель, адресат, срок и форма полей. Повтор проверяет база. */
+export const verifyPosTicket = (ticket: string, key: string, now = Date.now()): PosTicketClaims => {
+  let raw: Record<string, unknown>
+  try {
+    const payload = jwt.verify(ticket, key, {
+      algorithms: ['HS256'],
+      issuer: POS_TICKET_ISSUER,
+      audience: POS_TICKET_AUDIENCE,
+      clockTimestamp: Math.floor(now / 1000),
+      clockTolerance: CLOCK_TOLERANCE_SECONDS,
+      maxAge: POS_TICKET_MAX_AGE_SECONDS,
+    })
+    if (typeof payload !== 'object') {
+      throw new Error('нагрузка не объект')
+    }
+    raw = payload
+  } catch (error) {
+    throw new PosTicketError(
+      `подпись или срок: ${error instanceof Error ? error.message : 'неизвестно'}`,
+    )
+  }
+
+  // Срок ставит выписавший; длиннее минуты не принимаем даже с верной подписью.
+  const iat = raw['iat']
+  const exp = raw['exp']
+  if (
+    typeof iat !== 'number' ||
+    typeof exp !== 'number' ||
+    exp - iat > POS_TICKET_MAX_AGE_SECONDS
+  ) {
+    throw new PosTicketError('срок билета длиннее минуты или не указан')
+  }
+
+  const jti = str(raw, 'jti')
+  if (!UUID.test(jti)) {
+    throw new PosTicketError('jti не uuid')
+  }
+
+  return {
+    posUserId: str(raw, 'sub'),
+    email: str(raw, 'email').trim().toLowerCase(),
+    merchantId: str(raw, 'mid'),
+    posVenueId: str(raw, 'vid'),
+    jti: jti.toLowerCase(),
+  }
+}
