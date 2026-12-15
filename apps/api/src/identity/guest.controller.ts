@@ -101,10 +101,11 @@ export class GuestController {
     summary: 'Кошелёк: баллы во всех заведениях',
     description:
       'detail=1 добавляет адрес «Заказать» заведения (orderUrl) и пометку подарка соседа ' +
-      '(partner). Без него — прежний ответ: строгая схема старых сборок этих полей не знает.',
+      '(partner). detail=2 сверх того — обещанные приветственные (welcomePending): сборки ' +
+      'с detail=1 его не знают. Без detail — прежний ответ: строгая схема старых сборок.',
   })
   async wallet(@Query('detail') detail?: string): Promise<GuestWallet> {
-    return this.guestService.wallet(detail === '1')
+    return this.guestService.wallet(detail === '2' ? 2 : detail === '1' ? 1 : 0)
   }
 
   @Get('qr-token')

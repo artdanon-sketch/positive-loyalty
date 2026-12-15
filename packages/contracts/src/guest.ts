@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { GuestLocale } from './guest-profile.js'
+import { WelcomeOffer } from './welcome-offer.js'
 
 /**
  * Гостевой контур: вход по коду и кошелёк.
@@ -213,6 +214,13 @@ export const WalletMembership = z
      * Только в ответе `?detail=1`, как `orderUrl`.
      */
     venueBot: z.boolean().optional(),
+    /**
+     * Приветственные баллы, которые гость ещё получит: «за первую покупку» или «при первом
+     * визите», а их не было. Карта пишет «🎁 ฿50 баллами за первую покупку» вместо пустоты —
+     * владелец 15.12.2026: «если я вступил в систему лояльности — где мой стартовый бонус?».
+     * null — ждать нечего. Только в ответе `?detail=1`, как `orderUrl`.
+     */
+    welcomePending: WelcomeOffer.nullable().optional(),
   })
   .strict()
 

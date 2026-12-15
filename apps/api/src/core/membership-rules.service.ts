@@ -8,6 +8,7 @@ import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
 import { REFERRAL_REWARD_KEY_PREFIX, referralRewardKey } from './referral-shares'
 import { checkRates, needsReferrals, resolveTier } from './tiers'
+import { welcomeAwaiting } from './welcome-offer'
 import type { CheckRates } from './tiers'
 
 /**
@@ -225,15 +226,9 @@ export class MembershipRulesService {
     config: ProgramConfig,
     moment: WelcomeMoment,
   ): Promise<number> {
-    const bonus = config.welcomeBonus
+    const offer = welcomeAwaiting(config.welcomeBonus, membership)
 
-    if (
-      !bonus.enabled ||
-      bonus.amount <= 0 ||
-      bonus.trigger !== TRIGGER[moment] ||
-      membership.isControlGroup ||
-      membership.visitsTotal > 0
-    ) {
+    if (offer === null || offer.trigger !== TRIGGER[moment]) {
       return 0
     }
 
@@ -244,7 +239,7 @@ export class MembershipRulesService {
       readGiftAttempts(tx, tenantId, welcomeKey(membership.id)),
     )
 
-    return active === null ? bonus.amount : 0
+    return active === null ? offer.amount : 0
   }
 
   async grantWelcome(

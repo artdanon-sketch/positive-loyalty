@@ -76,7 +76,14 @@ beforeAll(async () => {
   // В «Кафе» уже лежат чужие ключи: сохранение адреса не должно их стереть.
   await prisma.tenant.update({
     where: { id: cafeId },
-    data: { settings: { baseEarnRate: 4, directory: { listed: true } } },
+    data: {
+      settings: {
+        baseEarnRate: 4,
+        directory: { listed: true },
+        // Приветственные за первую покупку: гость ещё не покупал — карта их обещает.
+        welcomeBonus: { enabled: true, amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+      },
+    },
   })
   await prisma.tenant.update({
     where: { id: strangerId },
@@ -190,6 +197,14 @@ describe('приложение гостя', () => {
     expect(cafe?.orderUrl).toBe('https://kefir.asia/menu')
     // Своего бота у «Кафе» нет — карта сразу пишет «Пока недоступно».
     expect(cafe?.venueBot).toBe(false)
+    // detail=1 обещания не знает: его строгая схема у APK 141; оно — только с detail=2.
+    expect(cafe !== undefined && 'welcomePending' in cafe).toBe(false)
+    const level2 = GuestWallet.parse((await wallet('/v1/guest/wallet?detail=2')).body)
+    // Покупок не было — «฿50 начислим после первой покупки» (владелец 15.12.2026).
+    expect(level2.memberships.find((item) => item.tenantId === cafeId)?.welcomePending).toEqual({
+      amount: 5_000,
+      trigger: 'ON_FIRST_PURCHASE',
+    })
 
     // Подарок лежит в заведении, где гость НЕ участник: прежде кошелёк падал 500.
     const gift = body.vouchers.find((item) => item.tenantId === neighbourId)
@@ -207,9 +222,11 @@ describe('приложение гостя', () => {
       vouchers: Record<string, unknown>[]
     }
 
-    expect(body.memberships.every((item) => !('orderUrl' in item) && !('venueBot' in item))).toBe(
-      true,
-    )
+    expect(
+      body.memberships.every(
+        (item) => !('orderUrl' in item) && !('venueBot' in item) && !('welcomePending' in item),
+      ),
+    ).toBe(true)
     expect(body.vouchers.length).toBeGreaterThan(0)
     expect(body.vouchers.every((item) => !('partner' in item))).toBe(true)
   })
