@@ -15,9 +15,11 @@ import { FINDER, cellsFromPath, inFinder } from './qr-cells'
  * не пришли — показываем его, плотнее, но рабочим.
  *
  * РИСУНОК СВОЙ, МАТРИЦА — БИБЛИОТЕКИ. Кодирование (Рид — Соломон, маски) делает
- * `qrcode.react`; мы читаем его невидимый SVG и перерисовываем модули кружками,
- * а три угловых «глаза» — скруглёнными квадратами. Глаза сплошные: по ним камера
- * находит код, их форму сканеры прощают, а пропуски — нет.
+ * `qrcode.react`; мы читаем его невидимый SVG и перерисовываем модули кружками.
+ * Три угловых «глаза» — ОСТРЫЕ квадраты, не скруглённые: по ним сканер находит код.
+ * Проверено декодером на стенде 16.12.2026 (OpenCV, снимок 390 px ×2): со скруглением
+ * 1,8 модуля код не читался вовсе, 0,5 — через раз, острые — во всех пробах, включая
+ * размытие и уменьшение до 110 px. Не скруглять снова без такой же проверки.
  *
  * Цвета — токены `--qr-ink` / `--qr-paper`, а не тема: сканеру нужен контраст,
  * тёмная тема дала бы серый на сером. Белая подложка — «тихая зона».
@@ -27,7 +29,16 @@ import { FINDER, cellsFromPath, inFinder } from './qr-cells'
  * H раздул бы его ещё на две версии.
  */
 
-export function QrCode({ value, label }: { value: string; label: string }): ReactElement {
+export function QrCode({
+  value,
+  label,
+  size = 220,
+}: {
+  value: string
+  label: string
+  /** Сторона в пикселях; 220 — лист кода. Меньше — QR в карточке (PR #192, блогеры). */
+  size?: number
+}): ReactElement {
   const source = useRef<HTMLDivElement>(null)
   // null — матрица ещё не прочитана; 'square' — прочитать не вышло, рисуем как библиотека.
   const [cells, setCells] = useState<boolean[][] | 'square' | null>(null)
@@ -42,8 +53,9 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
     const parsed = ink == null || !(size > 0) ? null : cellsFromPath(ink, size)
     // Ни одного модуля вне «глаз» — формат пути библиотеки сменился (обновление
     // qrcode.react). Тогда честный квадратный QR, а не три глаза без данных.
-    const readable = parsed?.some((row, y) => row.some((dark, x) => dark && !inFinder(x, y, size)))
-    setCells(readable === true && parsed !== null ? parsed : 'square')
+    const readable =
+      parsed?.some((row, y) => row.some((dark, x) => dark && !inFinder(x, y, size))) === true
+    setCells(readable && parsed !== null ? parsed : 'square')
   }, [value])
 
   return (
@@ -56,7 +68,7 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
       {cells === 'square' ? (
         <QRCodeSVG
           value={value}
-          size={220}
+          size={size}
           level={level}
           bgColor="#FFFFFF"
           fgColor="#0A0E14"
@@ -65,7 +77,7 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
           aria-label={label}
         />
       ) : cells === null ? null : (
-        <QrDots cells={cells} label={label} />
+        <QrDots cells={cells} label={label} pixels={size} />
       )}
     </div>
   )
@@ -78,9 +90,11 @@ export function QrCode({ value, label }: { value: string; label: string }): Reac
 const QrDots = memo(function QrDots({
   cells,
   label,
+  pixels,
 }: {
   cells: boolean[][]
   label: string
+  pixels: number
 }): ReactElement {
   const size = cells.length
   const margin = 2
@@ -97,6 +111,8 @@ const QrDots = memo(function QrDots({
       role="img"
       aria-label={label}
       data-modules={size}
+      width={pixels}
+      height={pixels}
     >
       <rect
         x={-margin}
@@ -119,12 +135,12 @@ const QrDots = memo(function QrDots({
             y={y + 0.5}
             width={6}
             height={6}
-            rx={1.8}
+
             fill="none"
             stroke="var(--qr-ink)"
             strokeWidth={1}
           />
-          <rect x={x + 2} y={y + 2} width={3} height={3} rx={0.9} />
+          <rect x={x + 2} y={y + 2} width={3} height={3} />
         </g>
       ))}
     </svg>

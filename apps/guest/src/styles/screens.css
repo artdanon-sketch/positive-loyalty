@@ -983,8 +983,6 @@
 
 .qr__svg {
   display: block;
-  width: 220px;
-  height: 220px;
   fill: var(--qr-ink);
 }
 
