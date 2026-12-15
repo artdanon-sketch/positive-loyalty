@@ -1,8 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import type {
   GuestCardCodeResult,
+  GuestLoginMethod,
+  GuestLogins,
   GuestMe,
   GuestQrToken,
+  GuestSavings,
   GuestWallet,
   WalletVoucher,
   WelcomeBonus,
@@ -92,6 +95,23 @@ export class GuestService {
       phoneMasked: maskPhone(guest.phoneE164),
       birthday: guest.birthday === null ? null : guest.birthday.toISOString().slice(0, 10),
     }
+  }
+
+  /** Способы входа: телефон, если он есть, и привязанные аккаунты — без самих адресов. */
+  async logins(): Promise<GuestLogins> {
+    const guestId = currentGuestId()
+    const [guest, identities] = await this.prisma.forGuest(guestId, async (tx) =>
+      Promise.all([
+        tx.guest.findFirst({ where: { id: guestId }, select: { phoneE164: true } }),
+        tx.guestIdentity.findMany({ where: { guestId }, select: { provider: true } }),
+      ]),
+    )
+    const methods = new Set<GuestLoginMethod>(guest?.phoneE164 == null ? [] : ['PHONE'])
+    for (const { provider } of identities) {
+      methods.add(provider)
+    }
+
+    return { methods: [...methods] }
   }
 
   /**
@@ -458,6 +478,27 @@ export class GuestService {
       token: signGuestQrToken({ guestId }, getEnv().accessTokenSecret, QR_TTL_SECONDS),
       expiresIn: QR_TTL_SECONDS,
     }
+  }
+
+  /**
+   * Оплаты баллами (REDEEM, amount < 0) за вычетом их отмен (REVERSAL записи REDEEM,
+   * amount > 0). Под RLS гостя: чужие записи запрос не увидит, даже если ошибиться в where.
+   */
+  async savings(): Promise<GuestSavings> {
+    const guestId = currentGuestId()
+    const rows = await this.prisma.forGuest(
+      guestId,
+      async (tx) =>
+        tx.$queryRaw<{ saved: bigint | null }[]>`
+        SELECT -sum(l.amount) AS saved
+        FROM "LedgerEntry" l
+        LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
+        WHERE l."guestId" = ${guestId}
+          AND (l.type = 'REDEEM' OR (l.type = 'REVERSAL' AND o.type = 'REDEEM'))
+      `,
+    )
+
+    return { saved: Math.max(0, Number(rows[0]?.saved ?? 0)) }
   }
 
   /** Код карты на срок QR; пока карта открыта и спрашивает, код тот же. */

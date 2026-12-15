@@ -247,6 +247,21 @@ describe('Список для гостя', () => {
     })
   })
 
+  it('detail=1 — вид заведения для категорий; без detail ответ прежний (строгая схема старых APK)', async () => {
+    const detailed = await request(server())
+      .get('/v1/guest/venues?detail=1')
+      .set('Authorization', guest(newcomerId))
+      .expect(200)
+    const venue = GuestVenueDirectory.parse(detailed.body).items.find(
+      (item) => item.tenantId === listedId,
+    )
+    expect(venue?.vertical).toBe('RESTAURANT')
+
+    const plain = await directory(newcomerId).expect(200)
+    const first = (plain.body as { items: Array<Record<string, unknown>> }).items[0]
+    expect(first).not.toHaveProperty('vertical')
+  })
+
   it('НЕРАЗБОРЧИВЫЕ НАСТРОЙКИ — НЕТ В СПИСКЕ И НЕ ВСТУПИТЬ: ОДНО ПРАВИЛО', async () => {
     expect(await venueIn(newcomerId, brokenId)).toBeUndefined()
 
@@ -359,6 +374,8 @@ describe('Функция базы guest_venue_directory()', () => {
       'mode',
       // Настройка заказа: режим и адрес сайта (миграция 20261215180000).
       'ordering',
+      // Вид заведения для категорий приложения (миграция 20261216200000).
+      'vertical',
       'welcomeBonus',
     ])
     // Паритет с кассой: функция выбирает тот же статус, что earnedTier для новичка.

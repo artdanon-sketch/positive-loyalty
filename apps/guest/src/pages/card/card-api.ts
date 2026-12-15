@@ -6,6 +6,7 @@ import {
   GuestMessages,
   GuestCatalog,
   GuestHistory,
+  GuestLogins,
   GuestNews,
   GuestNewsSeen,
   GuestCardCodeResult,
@@ -15,6 +16,7 @@ import {
   InvitePreview,
   GuestReview,
   GuestReviews,
+  GuestSavings,
   GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
@@ -23,6 +25,7 @@ import {
 import type {
   CreateGuestMessageInput,
   CreateReviewInput,
+  GuestHistoryGroup,
   GuestNewsSeenInput,
   UpdateGuestProfileInput,
 } from '@positive/contracts'
@@ -187,8 +190,25 @@ export function saveProfile(authPut: AuthPut, input: UpdateGuestProfileInput): P
 /** API ответил, что `detail` не знает, — дальше не спрашиваем до перезагрузки. */
 let historyDetailUnsupported = false
 
-export async function fetchHistory(authGet: AuthGet, offset: number): Promise<GuestHistory> {
-  const path = `/guest/history?offset=${String(offset)}`
+/** Фильтр экрана «История операций»: заведение и группа. Пусто — вся история. */
+export interface HistoryFilter {
+  readonly tenantId?: string
+  readonly group?: GuestHistoryGroup
+}
+
+export async function fetchHistory(
+  authGet: AuthGet,
+  offset: number,
+  filter: HistoryFilter = {},
+): Promise<GuestHistory> {
+  const params = new URLSearchParams({ offset: String(offset) })
+  if (filter.tenantId !== undefined) {
+    params.set('tenantId', filter.tenantId)
+  }
+  if (filter.group !== undefined) {
+    params.set('group', filter.group)
+  }
+  const path = `/guest/history?${params.toString()}`
   if (historyDetailUnsupported) {
     return authGet(path, GuestHistory)
   }
@@ -204,6 +224,16 @@ export async function fetchHistory(authGet: AuthGet, offset: number): Promise<Gu
     }
     throw error
   }
+}
+
+/** Способы входа гостя — «Профиль → Способы входа». */
+export function fetchLogins(authGet: AuthGet): Promise<GuestLogins> {
+  return authGet('/guest/logins', GuestLogins)
+}
+
+/** «Сэкономили за всё время»: оплаты баллами во всех заведениях (docs/02, раздел 2.1). */
+export function fetchSavings(authGet: AuthGet): Promise<GuestSavings> {
+  return authGet('/guest/savings', GuestSavings)
 }
 
 /** Свои жалобы и предложения с ответами заведений (docs/02, раздел 2.10). */

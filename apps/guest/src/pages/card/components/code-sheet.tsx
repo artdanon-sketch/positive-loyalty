@@ -136,12 +136,16 @@ function Sheet({
         <p className="sheet__sub">{t('code.sub')}</p>
 
         <div className="sheet__qr">
-          {qr.isPending ? (
-            <p className="sheet__hint">{t('card.qr.loading')}</p>
-          ) : qr.isError ? (
+          {/* В QR — шесть цифр (втрое меньше точек, см. qr-code.tsx). Цифры не пришли —
+              запасной токен: плотнее, но касса его читает так же. */}
+          {code.data !== undefined ? (
+            <QrCode value={code.data.code} label={t('card.qr.alt')} />
+          ) : code.isError && qr.isSuccess ? (
+            <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+          ) : code.isError && qr.isError ? (
             <p className="sheet__hint sheet__hint--error">{t('card.qr.error')}</p>
           ) : (
-            <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+            <p className="sheet__hint">{t('card.qr.loading')}</p>
           )}
         </div>
 

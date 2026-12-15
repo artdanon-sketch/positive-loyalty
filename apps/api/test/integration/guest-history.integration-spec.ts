@@ -311,3 +311,125 @@ describe('Подписи по смыслу (круг 1, В6)', () => {
     expect(first).not.toHaveProperty('note')
   })
 })
+
+describe('Фильтр истории и «сэкономили» (экраны приложения, 16.12.2026)', () => {
+  it('group: покупки, награды, сгоревшее, друзья — и «сэкономили» за вычетом отменённой оплаты', async () => {
+    const own = await createMembershipFixture(prisma)
+    const ownToken = signGuestToken({ guestId: own.guestId }, SECRET)
+    const staff = { source: 'STAFF_MANUAL' as const, actorType: 'STAFF' as const }
+    const system = { source: 'SYSTEM' as const, actorType: 'SYSTEM' as const }
+
+    // Покупка с чеком, приветственные, награда за друга, две оплаты баллами — одна отменена.
+    await ledger.earn(
+      {
+        membershipId: own.membershipId,
+        amount: 400,
+        basisAmount: 80_000,
+        idempotencyKey: idempotencyKey('group-buy'),
+        ...staff,
+      },
+      own.scope,
+    )
+    await ledger.grant(
+      {
+        membershipId: own.membershipId,
+        amount: 500,
+        idempotencyKey: welcomeKey(own.membershipId),
+        ...system,
+      },
+      own.scope,
+    )
+    await ledger.grant(
+      {
+        membershipId: own.membershipId,
+        amount: 70,
+        idempotencyKey: idempotencyKey('group-friend'),
+        refType: 'referral',
+        refId: own.membershipId,
+        ...system,
+      },
+      own.scope,
+    )
+    await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 300,
+        idempotencyKey: idempotencyKey('group-pay'),
+        refType: 'receipt',
+        refId: 'r-paid',
+        ...staff,
+      },
+      own.scope,
+    )
+    const failed = await ledger.redeem(
+      {
+        membershipId: own.membershipId,
+        amount: 100,
+        idempotencyKey: idempotencyKey('group-pay-failed'),
+        refType: 'receipt',
+        refId: 'r-failed',
+        ...staff,
+      },
+      own.scope,
+    )
+    await ledger.reverse(
+      {
+        entryId: failed.entry.id,
+        idempotencyKey: idempotencyKey('group-pay-void'),
+        reason: 'RECEIPT_VOIDED',
+        ...staff,
+      },
+      own.scope,
+    )
+
+    const points = async (group: string): Promise<number[]> =>
+      (
+        (
+          await request(server())
+            .get(`/v1/guest/history?group=${group}`)
+            .set('Authorization', `Bearer ${ownToken}`)
+            .expect(200)
+        ).body as HistoryBody
+      ).items
+        .map((item) => item.points)
+        .sort((a, b) => a - b)
+
+    expect(await points('PURCHASES')).toEqual([-300, -100, 100, 400])
+    expect(await points('REWARDS')).toEqual([70, 500])
+    expect(await points('FRIENDS')).toEqual([70])
+    expect(await points('EXPIRED')).toEqual([])
+
+    // Неизвестная группа — 400, а не вся история молча.
+    await request(server())
+      .get('/v1/guest/history?group=ALL')
+      .set('Authorization', `Bearer ${ownToken}`)
+      .expect(400)
+
+    // 300 + 100 − 100 отменённых = 300.
+    const savings = await request(server())
+      .get('/v1/guest/savings')
+      .set('Authorization', `Bearer ${ownToken}`)
+      .expect(200)
+    expect(savings.body).toEqual({ saved: 300 })
+
+    // Чужие оплаты в «сэкономили» не попадают.
+    const strangerSavings = await request(server())
+      .get('/v1/guest/savings')
+      .set('Authorization', `Bearer ${signGuestToken({ guestId: stranger.guestId }, SECRET)}`)
+      .expect(200)
+    expect(strangerSavings.body).toEqual({ saved: 0 })
+  })
+
+  it('способы входа: телефон есть — PHONE; без токена — 401', async () => {
+    const response = await request(server())
+      .get('/v1/guest/logins')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+    const methods = (response.body as { methods: string[] }).methods
+
+    expect(Array.isArray(methods)).toBe(true)
+    expect(methods.every((m) => ['PHONE', 'GOOGLE', 'TELEGRAM', 'LINE'].includes(m))).toBe(true)
+
+    await request(server()).get('/v1/guest/logins').expect(401)
+  })
+})

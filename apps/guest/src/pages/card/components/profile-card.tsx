@@ -117,9 +117,10 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
 /** Аватар в шапке ведёт сюда (`#profile`) — и раскрывает «О себе». */
 const PROFILE_HASH = '#profile'
 
-export function ProfileCard(): ReactElement {
+export function ProfileCard({ initiallyOpen = false }: { initiallyOpen?: boolean }): ReactElement {
   const t = useT()
-  const [open, setOpen] = useState(() => window.location.hash === PROFILE_HASH)
+  // На экране «Профиль» — раскрыта сразу: гость пришёл именно за этим.
+  const [open, setOpen] = useState(() => initiallyOpen || window.location.hash === PROFILE_HASH)
   const me = useMe()
 
   useEffect(() => {

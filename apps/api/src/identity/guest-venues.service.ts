@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { orderUrlFrom, ProgramConfig, Tier } from '@positive/contracts'
+import { orderUrlFrom, ProgramConfig, Tier, VenueVertical } from '@positive/contracts'
 import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -45,6 +45,8 @@ interface DirectoryRow {
   readonly joined: boolean
   /** Настройка заказа (ключ `ordering`); null — ключа нет. Миграция 20261215180000. */
   readonly ordering?: unknown
+  /** Вид заведения (Tenant.vertical). Миграция 20261216200000. */
+  readonly vertical?: string | null
 }
 
 /** Ключи со значением null функция отдаёт, когда в настройках их нет: тогда — умолчание. */
@@ -75,7 +77,15 @@ export class GuestVenuesService {
 
         return venue === null
           ? []
-          : [detail ? { ...venue, orderUrl: orderUrlFrom(row.ordering) } : venue]
+          : [
+              detail
+                ? {
+                    ...venue,
+                    orderUrl: orderUrlFrom(row.ordering),
+                    vertical: VenueVertical.catch('OTHER').parse(row.vertical ?? 'OTHER'),
+                  }
+                : venue,
+            ]
       }),
     }
   }

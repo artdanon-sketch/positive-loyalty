@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetServerLoginsCache } from '../shared/api/server-logins'
 import { dictionaries } from '../shared/i18n/dictionaries'
+import type { TranslationKey } from '../shared/i18n/dictionaries'
 import { App } from './App'
 
 /**
@@ -158,6 +159,9 @@ const stubApi = (overrides: Record<string, (init?: RequestInit) => Response> = {
         return Promise.resolve(json({ pending: [], items: [] }))
       }
       if (path.startsWith('/v1/guest/qr-token')) return Promise.resolve(json(QR_RESPONSE))
+      if (path.startsWith('/v1/guest/card-code')) {
+        return Promise.resolve(json({ code: '482173', expiresIn: 300 }))
+      }
 
       return Promise.resolve(
         json({ error: { code: 'NOT_FOUND', message: `нет обработчика для ${path}` } }, 404),
@@ -188,6 +192,25 @@ const openCode = async (): Promise<ReturnType<typeof within>> => {
   const sheet = within(await screen.findByRole('dialog', { name: t('code.title') }))
   await sheet.findByRole('img', { name: t('card.qr.alt') })
   return sheet
+}
+
+/** Вкладка нижнего меню (с 16.12.2026 приложение — пять экранов, а не одна лента). */
+const goTab = async (label: TranslationKey): Promise<void> => {
+  const nav = within(await screen.findByRole('navigation', { name: t('nav.title') }))
+  fireEvent.click(nav.getByRole('link', { name: t(label) }))
+}
+
+/** Строка меню «Профиля»: сообщения, подарки, история… */
+const openFromProfile = async (label: TranslationKey): Promise<void> => {
+  await goTab('nav.profile')
+  const menu = within(await screen.findByRole('navigation', { name: t('profile.menu') }))
+  fireEvent.click(menu.getAllByRole('link', { name: new RegExp(t(label)) })[0] as HTMLElement)
+}
+
+/** Колокольчик главной — экран «Уведомления»: новости, ответы, подарки. */
+const openNotifications = async (): Promise<void> => {
+  fireEvent.click(await screen.findByRole('link', { name: new RegExp(t('notifications.open')) }))
+  await screen.findByRole('heading', { name: t('notifications.title') })
 }
 
 beforeEach(() => {
@@ -371,7 +394,7 @@ describe('Гостевое приложение', () => {
     expect(screen.getByText(t('card.hello'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('card.profileOpen') })).toHaveAttribute(
       'href',
-      '#profile',
+      '/profile',
     )
   })
 
@@ -458,6 +481,8 @@ describe('Гостевое приложение', () => {
     )
 
     const sheet = await openCode()
+    // В QR — шесть цифр, а не токен: сетка 21×21 вместо 57×57 (владелец 16.12.2026).
+    expect(sheet.getByRole('img', { name: t('card.qr.alt') })).toHaveAttribute('data-modules', '21')
     // В листе цифры сразу под QR, без кнопки «Нет сканера» (владелец 15.12.2026).
     expect(sheet.queryByRole('button', { name: /сканер|scanner/i })).not.toBeInTheDocument()
     // По три цифры: так кассир не сбивается, набирая код на слух.
@@ -604,9 +629,12 @@ describe('Гостевое приложение', () => {
     render(<App />)
     await signIn()
 
-    fireEvent.click(await screen.findByRole('button', { name: t('history.show') }))
+    await openFromProfile('profile.history')
 
-    expect(await screen.findByText(t('history.kind.earn'))).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: t('history.title') })).toBeInTheDocument()
+    expect((await screen.findAllByText(new RegExp(t('history.kind.earn')))).length).toBeGreaterThan(
+      0,
+    )
   })
 
   it('код подсказывается на экране, пока нет SMS-провайдера', async () => {
@@ -661,8 +689,12 @@ describe('Гостевое приложение', () => {
 
     // Под картой Kata — плитка-напоминание со ссылкой на раздел подарков (вид A+C).
     const tile = await screen.findByRole('link', { name: /Ролл Филадельфия в подарок/ })
-    expect(tile).toHaveAttribute('href', '#card-vouchers-title')
+    expect(tile).toHaveAttribute('href', '/gifts')
     expect(within(tile).getByText('KATA-200-9K2P')).toBeInTheDocument()
+
+    // Сами подарки — на своём экране (плитка ведёт туда).
+    fireEvent.click(tile)
+    await screen.findByRole('heading', { name: t('gifts.title') })
 
     // Смотрим ИМЕННО в раздел подарков: то же заведение есть и на карте,
     // и проверка без границы прошла бы по чужой строке.
@@ -683,6 +715,7 @@ describe('Гостевое приложение', () => {
     render(<App />)
 
     await signIn()
+    await openFromProfile('profile.gifts')
 
     expect(await screen.findByText('SABAI-1DAY')).toBeInTheDocument()
     expect(screen.getByText(t('card.vouchers.noTitle'))).toBeInTheDocument()
@@ -1092,6 +1125,7 @@ describe('Оценка визита', () => {
     render(<App />)
 
     await signIn()
+    await openNotifications()
 
     const replies = within(await screen.findByRole('region', { name: t('review.replies') }))
     expect(replies.getByText(REVIEWED.reply)).toBeInTheDocument()
@@ -1208,6 +1242,7 @@ describe('Новости заведений', () => {
     render(<App />)
 
     await signIn()
+    await openNotifications()
 
     const section = within(await screen.findByRole('region', { name: t('news.title') }))
     expect(section.getByText('Новость 5')).toBeInTheDocument()
@@ -1229,6 +1264,7 @@ describe('Новости заведений', () => {
     render(<App />)
 
     await signIn()
+    await openNotifications()
 
     const section = within(await screen.findByRole('region', { name: t('news.title') }))
     const seen = (): string[][] =>
@@ -1289,6 +1325,7 @@ describe('Написать заведению', () => {
     render(<App />)
 
     await signIn()
+    await openFromProfile('profile.messages')
 
     const section = within(await screen.findByRole('region', { name: t('message.title') }))
     fireEvent.click(section.getByRole('button', { name: t('message.open') }))
@@ -1326,6 +1363,7 @@ describe('Написать заведению', () => {
     render(<App />)
 
     await signIn()
+    await openFromProfile('profile.messages')
 
     const section = within(await screen.findByRole('region', { name: t('message.title') }))
     expect(await section.findByText('Починили, извините')).toBeInTheDocument()
@@ -1412,6 +1450,7 @@ describe('Карта на телефоне', () => {
     await findCard()
 
     const { prompt } = offerInstall()
+    await goTab('nav.profile')
 
     const section = within(await screen.findByRole('region', { name: t('install.title') }))
     fireEvent.click(section.getByRole('button', { name: t('install.action') }))
@@ -1481,7 +1520,7 @@ describe('Язык карты (круг 3, Б1)', () => {
     expect(JSON.parse(verify?.[1]?.body as string)).toMatchObject({ locale: 'th' })
   })
 
-  it('В ШАПКЕ КАРТЫ: ЯЗЫК МЕНЯЕТ ЭКРАН И ФОРМАТ ЧИСЕЛ И СОХРАНЯЕТСЯ В ПРОФИЛЬ', async () => {
+  it('«ОФОРМЛЕНИЕ» В ПРОФИЛЕ: ЯЗЫК МЕНЯЕТ ЭКРАН И ФОРМАТ ЧИСЕЛ И СОХРАНЯЕТСЯ В ПРОФИЛЬ', async () => {
     stubApi({
       '/v1/guest/me': (init) =>
         json(
@@ -1493,8 +1532,10 @@ describe('Язык карты (круг 3, Б1)', () => {
     render(<App />)
     await signIn()
     await findCard()
+    await goTab('nav.profile')
 
-    fireEvent.click(screen.getByRole('radio', { name: 'EN' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'EN' }))
+    fireEvent.click(await screen.findByRole('link', { name: en('nav.home') }))
 
     expect(await screen.findByText(en('code.open'))).toBeVisible()
     // Числа — в формате языка: «301.75 points = ฿301.75», а не «301,75 ฿».
@@ -1520,12 +1561,14 @@ describe('Язык карты (круг 3, Б1)', () => {
     })
     render(<App />)
     await signIn()
+    await goTab('nav.profile')
 
     fireEvent.click(await screen.findByRole('button', { name: t('profile.show') }))
     fireEvent.change(await screen.findByRole('combobox', { name: t('profile.language') }), {
       target: { value: 'th' },
     })
     fireEvent.click(screen.getByRole('button', { name: t('profile.save') }))
+    fireEvent.click(await screen.findByRole('link', { name: th('nav.home') }))
 
     expect(await screen.findByText(th('code.open'))).toBeVisible()
     expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
@@ -1985,5 +2028,94 @@ describe('Сообщения от заведения: своего бота не
 
     expect(await screen.findByRole('button', { name: t('venueBot.connect') })).toBeEnabled()
     expect(screen.queryByRole('button', { name: unavailable() })).not.toBeInTheDocument()
+  })
+})
+
+describe('Пять экранов, как у UDS (владелец 16.12.2026)', () => {
+  it('НИЖНЕЕ МЕНЮ: ГЛАВНАЯ · ЗАВЕДЕНИЯ · МОИ КАРТЫ · ДРУЗЬЯ · ПРОФИЛЬ', async () => {
+    stubApi()
+    render(<App />)
+    await signIn()
+
+    const nav = within(await screen.findByRole('navigation', { name: t('nav.title') }))
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      t('nav.home'),
+      t('nav.venues'),
+      t('nav.cards'),
+      t('nav.friends'),
+      t('nav.profile'),
+    ])
+    expect(nav.getByRole('link', { name: t('nav.home') })).toHaveAttribute('aria-current', 'page')
+
+    // «Мои карты» — плитки с балансом; нажал — главная на этом заведении.
+    await goTab('nav.cards')
+    fireEvent.click(await screen.findByRole('button', { name: /Sabai Thai Massage/ }))
+    expect(await screen.findByRole('region', { name: 'Sabai Thai Massage' })).toBeInTheDocument()
+  })
+
+  it('ЦИФРЫ НЕ ПРИШЛИ — В QR ЗАПАСНОЙ ТОКЕН: ПЛОТНЕЕ, НО КАССА ЕГО ЧИТАЕТ', async () => {
+    stubApi({
+      '/v1/guest/card-code': () => json({ error: { code: 'X', message: 'нет' } }, 500),
+      // Токен длиной с настоящий JWT (~180 знаков): короткий уместился бы в 21×21.
+      '/v1/guest/qr-token': () => json({ token: `eyJ.${'x'.repeat(170)}.sig`, expiresIn: 300 }),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await findCard())
+    const sheet = within(await screen.findByRole('dialog', { name: t('code.title') }))
+    const qr = await sheet.findByRole('img', { name: t('card.qr.alt') }, { timeout: 8000 })
+    expect(Number(qr.getAttribute('data-modules'))).toBeGreaterThan(21)
+  }, 15_000)
+
+  it('ИСТОРИЯ: ФИЛЬТР «ПОКУПКИ» СПРАШИВАЕТ СЕРВЕР, А НЕ ПРЯЧЕТ СТРОКИ НА ТЕЛЕФОНЕ', async () => {
+    stubApi({ '/v1/guest/history': () => json({ items: [], hasMore: false }) })
+    render(<App />)
+    await signIn()
+    await openFromProfile('profile.history')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('history.filter.purchases') }))
+
+    await waitFor(() => {
+      expect(
+        fetchCalls().some(([input]) =>
+          pathOf(input).includes('/guest/history?offset=0&group=PURCHASES'),
+        ),
+      ).toBe(true)
+    })
+    expect(await screen.findByText(t('history.emptyFilter'))).toBeInTheDocument()
+  })
+
+  it('СКАНЕР БЕЗ КАМЕРЫ — СРАЗУ РУЧНОЙ ВВОД; ССЫЛКА ДРУГА ПРИНИМАЕТСЯ НА ГЛАВНОЙ', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/referral/accept`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', joined: true }),
+    })
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('link', { name: t('scan.open') }))
+    fireEvent.change(await screen.findByLabelText(t('scan.manualLabel')), {
+      target: { value: `https://card.example/?venue=${KATA_ID}&ref=${INVITE_CODE}` },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('scan.submit') }))
+
+    expect(
+      await screen.findByText(t('invite.claim.joined').replace('{venue}', 'Kata Beach Kitchen')),
+    ).toBeInTheDocument()
+  })
+
+  it('ЧУЖОЙ КОД В СКАНЕРЕ — ГОСТЬ ВИДИТ «НЕ НАШ КОД», А НЕ ТИШИНУ', async () => {
+    stubApi()
+    render(<App />)
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('link', { name: t('scan.open') }))
+    fireEvent.change(await screen.findByLabelText(t('scan.manualLabel')), {
+      target: { value: 'WIFI:S:guest;;' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('scan.submit') }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('scan.unknown'))
   })
 })

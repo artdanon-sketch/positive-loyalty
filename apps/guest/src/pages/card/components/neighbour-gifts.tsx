@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import type { WalletVoucher } from '@positive/contracts'
 
 import { useT } from '../../../shared/i18n/i18n-context'
@@ -53,9 +54,9 @@ export function NeighbourGifts({
                 ))}
               </ol>
             ) : null}
-            <a className="neighbours__code" href="#card-vouchers-title">
+            <Link className="neighbours__code" to="/gifts">
               {t('neighbours.code').replace('{code}', gift.code)}
-            </a>
+            </Link>
           </li>
         ))}
       </ul>

@@ -37,5 +37,11 @@
 
     <!-- Permissions -->
 
+    <!-- Камера — сканеру приложения: QR заведения на столе, ссылка друга, промокод
+         (экран «Сканер», 16.12.2026). Без разрешения getUserMedia в вебвью отказывает
+         молча. Камера НЕ обязательна: без неё сканер сразу открывает ручной ввод. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

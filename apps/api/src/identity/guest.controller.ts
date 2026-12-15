@@ -17,7 +17,14 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
 import { GuestBirthdayInput, UpdateGuestProfileInput } from '@positive/contracts'
-import type { GuestCardCodeResult, GuestMe, GuestQrToken, GuestWallet } from '@positive/contracts'
+import type {
+  GuestCardCodeResult,
+  GuestLogins,
+  GuestMe,
+  GuestQrToken,
+  GuestSavings,
+  GuestWallet,
+} from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -106,6 +113,26 @@ export class GuestController {
   })
   async wallet(@Query('detail') detail?: string): Promise<GuestWallet> {
     return this.guestService.wallet(detail === '2' ? 2 : detail === '1' ? 1 : 0)
+  }
+
+  @Get('logins')
+  @ApiOperation({
+    summary: 'Чем гость может войти',
+    description: 'Телефон и привязанные аккаунты (Google, Telegram, LINE) — без номеров и почт.',
+  })
+  async logins(): Promise<GuestLogins> {
+    return this.guestService.logins()
+  }
+
+  @Get('savings')
+  @ApiOperation({
+    summary: 'Сколько гость сэкономил баллами за всё время',
+    description:
+      'Сумма оплат баллами во всех заведениях минус отменённые оплаты, в минорных единицах. ' +
+      'Скидка заведений в режиме DISCOUNT не входит: в журнале баллов её нет.',
+  })
+  async savings(): Promise<GuestSavings> {
+    return this.guestService.savings()
   }
 
   @Get('qr-token')

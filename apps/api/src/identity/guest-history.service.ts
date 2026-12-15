@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import type {
   GuestHistory,
+  GuestHistoryGroup,
   GuestHistoryKind,
   GuestHistoryQuery,
   LedgerRefType,
@@ -58,6 +59,31 @@ const kindOfRow = (row: HistoryRow): GuestHistoryKind =>
         },
   )
 
+/**
+ * Покупка — запись с суммой чека или оплата баллами; отмена покупки — по отменяемой
+ * записи. Сгорание — EXPIRE и его отмена. Награды — всё остальное.
+ */
+// coalesce: у записи без отменяемой o.* — NULL, и «o.type = …» дал бы NULL, а NOT NULL
+// выкинул бы из «Наград» всё подряд (поймано интеграционным тестом).
+const IS_PURCHASE = Prisma.sql`coalesce(l."basisAmount" IS NOT NULL OR l.type = 'REDEEM' OR o."basisAmount" IS NOT NULL OR o.type = 'REDEEM', false)`
+const IS_EXPIRED = Prisma.sql`coalesce(l.type = 'EXPIRE' OR o.type = 'EXPIRE', false)`
+const IS_FRIENDS = Prisma.sql`coalesce(l."refType" = 'referral' OR o."refType" = 'referral', false)`
+
+function groupFilter(group: GuestHistoryGroup | undefined): Prisma.Sql {
+  switch (group) {
+    case 'PURCHASES':
+      return Prisma.sql`AND ${IS_PURCHASE}`
+    case 'EXPIRED':
+      return Prisma.sql`AND ${IS_EXPIRED}`
+    case 'FRIENDS':
+      return Prisma.sql`AND ${IS_FRIENDS}`
+    case 'REWARDS':
+      return Prisma.sql`AND NOT ${IS_PURCHASE} AND NOT ${IS_EXPIRED}`
+    default:
+      return Prisma.empty
+  }
+}
+
 @Injectable()
 export class GuestHistoryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -66,6 +92,7 @@ export class GuestHistoryService {
     const guestId = currentGuestId()
     const byTenant =
       query.tenantId === undefined ? Prisma.empty : Prisma.sql`AND l."tenantId" = ${query.tenantId}`
+    const byGroup = groupFilter(query.group)
 
     // Сырой запрос — ради порядка: «дата операции, а где её нет — дата записи»
     // через Prisma не выразить. Раньше стояло «occurredAt по убыванию, пустые
@@ -94,7 +121,7 @@ export class GuestHistoryService {
         JOIN "Tenant" t ON t.id = l."tenantId"
         LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
         LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
-        WHERE l."guestId" = ${guestId} ${byTenant}
+        WHERE l."guestId" = ${guestId} ${byTenant} ${byGroup}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
         OFFSET ${query.offset}
         LIMIT ${query.limit + 1}

@@ -109,6 +109,34 @@ export const captureInvite = (
   )
 }
 
+/**
+ * Ссылка заведения или приглашения, прочитанная сканером приложения или вставленная
+ * руками: тот же разбор, что у адреса при открытии (`?venue=…&src=…` или `&ref=…`).
+ * Запомненное подхватывает карта — ответ «вы вступили» показывает `InviteClaim`.
+ * false — это не наша ссылка: сканеру нечего сказать, кроме «не узнали код».
+ */
+export const rememberInviteLink = (raw: string): boolean => {
+  let params: URLSearchParams
+  try {
+    params = new URL(raw.trim(), window.location.origin).searchParams
+  } catch {
+    return false
+  }
+
+  const ref = params.get('ref')
+  const invite = PendingInviteSchema.safeParse({
+    kind: ref === null ? 'channel' : 'referral',
+    tenantId: params.get('venue'),
+    code: ref ?? params.get('src'),
+  })
+
+  if (!invite.success) {
+    return false
+  }
+  remember(invite.data)
+  return true
+}
+
 export const readInvite = (): PendingInvite | null => {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
