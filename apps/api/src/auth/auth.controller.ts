@@ -9,6 +9,7 @@ import {
   Post,
 } from '@nestjs/common'
 import {
+  ApiBadRequestResponse,
   ApiForbiddenResponse,
   ApiOperation,
   ApiTags,
@@ -104,6 +105,7 @@ export class AuthController {
   @ApiForbiddenResponse({
     description: 'Билет настоящий, но сотрудника с этой почтой в заведении нет',
   })
+  @ApiBadRequestResponse({ description: 'Тело не по схеме: нет билета или лишние поля' })
   async staffPosTicket(
     @Body() body: unknown,
     @Ip() ip: string,

@@ -31,7 +31,8 @@ export function PosSignInPage(): ReactElement {
 
   useEffect(() => {
     if (window.location.hash !== '') {
-      window.history.replaceState(null, '', window.location.pathname)
+      // Состояние записи — React Router-а (idx, key): затирать его нельзя, только адрес.
+      window.history.replaceState(window.history.state, '', window.location.pathname)
     }
   }, [])
 
