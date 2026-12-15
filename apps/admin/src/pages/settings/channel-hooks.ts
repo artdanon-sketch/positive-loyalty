@@ -20,6 +20,17 @@ export function useChannels(): UseQueryResult<Channel[], Error> {
   })
 }
 
+/** Имя бота для ссылки внутри Telegram; null — бот не настроен. Меняется редко. */
+export function useChannelTelegramBot(): UseQueryResult<{ botUsername: string | null }, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: [...CHANNELS_KEY, 'telegram'],
+    queryFn: () => authFetch<{ botUsername: string | null }>('/admin/channels/telegram'),
+    staleTime: 60 * 60 * 1000,
+  })
+}
+
 export function useCreateChannel(): UseMutationResult<Channel, Error, CreateChannelInput> {
   const { authFetch } = useAuth()
   const queryClient = useQueryClient()

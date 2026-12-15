@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Logger,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -23,6 +24,7 @@ import { CreateChannelInput, UpdateChannelInput } from '@positive/contracts'
 import type { Channel } from '@positive/contracts'
 
 import { Roles } from '../common/tenant/roles.decorator'
+import { TelegramBotService } from '../identity/telegram-bot.service'
 import { ChannelsService } from './channels.service'
 
 /**
@@ -48,13 +50,44 @@ const invalid = (
 @Controller('admin/channels')
 @Roles('MANAGER', 'OWNER')
 export class ChannelsController {
-  constructor(private readonly channels: ChannelsService) {}
+  private readonly logger = new Logger(ChannelsController.name)
+
+  constructor(
+    private readonly channels: ChannelsService,
+    private readonly bot: TelegramBotService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Источники трафика заведения' })
   @ApiOkResponse({ description: 'Включённые сверху, в порядке заведения' })
   async list(): Promise<Channel[]> {
     return this.channels.list()
+  }
+
+  /**
+   * Имя бота для второй ссылки источника — `t.me/<бот>?startapp=…`, которая
+   * открывает карту внутри Telegram. Приложения гостя нет в магазинах, и
+   * мини-приложение — основной вход (решение владельца 15.12.2026).
+   *
+   * null — бот не настроен или Telegram сейчас не ответил: бэк-офис показывает
+   * одну обычную ссылку и не печатает на табличке нерабочую.
+   */
+  @Get('telegram')
+  @ApiOperation({ summary: 'Бот для ссылок источников внутри Telegram' })
+  @ApiOkResponse({ description: '{ botUsername } — или null, если бота нет' })
+  async telegram(): Promise<{ botUsername: string | null }> {
+    if (!this.bot.enabled) {
+      return { botUsername: null }
+    }
+
+    try {
+      return { botUsername: await this.bot.username() }
+    } catch (error) {
+      this.logger.warn(
+        `Имя бота не получено: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+      return { botUsername: null }
+    }
   }
 
   @Post()

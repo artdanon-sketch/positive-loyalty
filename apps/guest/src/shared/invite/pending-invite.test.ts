@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { captureInvite, clearInvite, readInvite } from './pending-invite'
 
@@ -69,6 +69,49 @@ describe('Ссылка в заведение, открытая до входа',
     expect(readInvite()).toBeNull()
 
     window.localStorage.setItem('positive.guest.invite', JSON.stringify({ tenantId: VENUE }))
+    expect(readInvite()).toBeNull()
+  })
+})
+
+describe('Ссылка в заведение внутри Telegram', () => {
+  const PARAM = `${VENUE}_src_TBR2K7QX`
+
+  const openInTelegram = (startParam: string | undefined, search = ''): void => {
+    ;(window as unknown as { Telegram?: unknown }).Telegram = {
+      WebApp: { initDataUnsafe: startParam === undefined ? {} : { start_param: startParam } },
+    }
+    window.history.replaceState(null, '', `/${search}`)
+  }
+
+  afterEach(() => {
+    delete (window as unknown as { Telegram?: unknown }).Telegram
+    window.localStorage.clear()
+  })
+
+  it('ТАБЛИЧКА t.me/<бот>?startapp=… ЗАПОМИНАЕТСЯ КАК ИСТОЧНИК ЗАВЕДЕНИЯ', () => {
+    openInTelegram(PARAM)
+    captureInvite()
+    expect(readInvite()).toEqual({ kind: 'channel', tenantId: VENUE, code: 'TBR2K7QX' })
+  })
+
+  it('старый клиент кладёт параметр только в адрес — читается и оттуда', () => {
+    openInTelegram(undefined, `?tgWebAppStartParam=${VENUE}_ref_7KQ2MX4P`)
+    captureInvite()
+    expect(readInvite()).toEqual({ kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' })
+  })
+
+  it('тот же параметр второй раз не принимается — гостю не показывают «вы уже гость» при каждом открытии', () => {
+    openInTelegram(PARAM)
+    captureInvite()
+    clearInvite()
+
+    captureInvite()
+    expect(readInvite()).toBeNull()
+  })
+
+  it('чужой параметр не запоминается', () => {
+    openInTelegram('promo2026')
+    captureInvite()
     expect(readInvite()).toBeNull()
   })
 })
