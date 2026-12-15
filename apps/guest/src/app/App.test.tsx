@@ -1998,3 +1998,99 @@ describe('Сообщения от заведения: своего бота не
     expect(screen.queryByRole('button', { name: unavailable() })).not.toBeInTheDocument()
   })
 })
+
+describe('Партнёр-блогер', () => {
+  const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAAAA'
+
+  it('ПРИГЛАШЕНИЕ БЛОГЕРУ, ОТКРЫТОЕ ДО ВХОДА, ПРИВЯЗЫВАЕТ ЕГО ПОСЛЕ ВХОДА И ПОКАЗЫВАЕТ ПРОМОКОД', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&partner=${TOKEN.toLowerCase()}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/partner/claim`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', promoCode: 'ANNA10' }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(
+      await screen.findByText(
+        t('invite.claim.partner')
+          .replace('{venue}', 'Kata Beach Kitchen')
+          .replace('{code}', 'ANNA10'),
+      ),
+    ).toBeInTheDocument()
+    const claim = fetchCalls().find(([input]) => pathOf(input).endsWith('/partner/claim'))
+    expect(JSON.parse(claim?.[1]?.body as string)).toEqual({ token: TOKEN })
+    expect(window.location.search).toBe('')
+  })
+
+  it('использованное приглашение — гость узнаёт, что просить новое', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&partner=${TOKEN}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/partner/claim`]: () =>
+        json({ error: { code: 'CLAIM_NOT_FOUND', message: 'нет' } }, 404),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(await screen.findByText(t('invite.claim.partnerNotFound'))).toBeInTheDocument()
+  })
+
+  it('«Я ПАРТНЁР» — ТОЛЬКО ГДЕ ГОСТЬ БЛОГЕР: ПРОМОКОД, К ВЫПЛАТЕ, ГОСТИ И ССЫЛКА', async () => {
+    const [kata, sabai] = WALLET_RESPONSE.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({ ...WALLET_RESPONSE, memberships: [{ ...kata, partner: true }, sabai] }),
+      [`/v1/guest/venues/${KATA_ID}/partner`]: () =>
+        json({
+          tenantId: KATA_ID,
+          name: 'Анна',
+          promoCode: 'ANNA10',
+          isActive: true,
+          joinUrl: `https://card.example/?venue=${KATA_ID}&src=G94WGKXX`,
+          pct: 12.5,
+          firstOrderFixed: 0,
+          months: 3,
+          payout: 'money',
+          holdDays: 7,
+          totals: {
+            guests: 12,
+            orders: 30,
+            revenue: 4_500_000,
+            accrued: 450_000,
+            paid: 200_000,
+            due: 150_000,
+            holding: 100_000,
+          },
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    const code = await screen.findByText(t('partner.code').replace('{code}', 'ANNA10'))
+    const block = code.closest('section') as HTMLElement
+    expect(block).toHaveAccessibleName(t('partner.title'))
+    expect(
+      within(block).getByText(
+        t('partner.stats').replace('{guests}', '12').replace('{orders}', '30'),
+      ),
+    ).toBeInTheDocument()
+    expect(within(block).getByLabelText(t('partner.link'))).toHaveValue(
+      `https://card.example/?venue=${KATA_ID}&src=G94WGKXX`,
+    )
+    expect(within(block).getByText(/12\.5/)).toBeInTheDocument()
+  })
+
+  it('не блогер — запроса «Я партнёр» нет', async () => {
+    stubApi()
+    render(<App />)
+
+    await signIn()
+    await screen.findAllByText('Kata Beach Kitchen')
+
+    expect(screen.queryByRole('region', { name: t('partner.title') })).toBeNull()
+    expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/partner'))).toBe(false)
+  })
+})

@@ -55,6 +55,8 @@ const NAV_GROUPS: ReadonlyArray<readonly NavItem[]> = [
     // Смотреть партнёрства может и менеджер; договариваться — только владелец,
     // и кнопок у менеджера на экранах нет.
     { to: '/partners', label: 'nav.partners', icon: 'partners' },
+    // Блогеры приходят из POSik; здесь — их гости, деньги и «Выплачено».
+    { to: '/bloggers', label: 'nav.bloggers', icon: 'bloggers' },
   ],
   [
     { to: '/team', label: 'nav.team', icon: 'team', ownerOnly: true },

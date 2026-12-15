@@ -938,6 +938,46 @@ POST /v1/guest/venues/{tenantId}/bot/invite
   не оставляет за собой хвост действующих ссылок.
 - У заведения без своего бота — `NOT_FOUND`, и кнопка на карте исчезает.
 
+### 2.15 Я партнёр — блогер видит свои цифры (16.12.2026)
+
+Блогера заводит POSitive (раздел 3.11). Блогер открывает одноразовое приглашение `claimUrl`
+вида `/?venue={заведение}&partner={токен}`; карта запоминает его до входа, как ссылку
+источника, и после входа привязывает:
+
+```http
+POST /v1/guest/venues/{tenantId}/partner/claim
+Authorization: Bearer <гость>
+
+{ "token": "AAAAAAAAAAAAAAAAAAAAAAAA" }
+```
+
+```json
+200 { "tenantId": "uuid", "brandName": "Kefir", "promoCode": "ANNA10" }
+```
+
+Не участник заведения — становится участником (без источника и пригласившего).
+`404 CLAIM_NOT_FOUND` — приглашения нет или его уже открыли; `409 ALREADY_PARTNER` — гость
+уже блогер этого заведения с другим промокодом.
+
+В кошельке (`?detail=1`) у такого участия `partner: true` — тогда карта показывает раздел
+«Я партнёр»:
+
+```http
+GET /v1/guest/venues/{tenantId}/partner
+```
+
+```json
+200 {
+  "tenantId": "uuid", "name": "Анна", "promoCode": "ANNA10", "isActive": true,
+  "joinUrl": "https://card…/?venue=…&src=G94WGKXX",
+  "pct": 10, "firstOrderFixed": 0, "months": 3, "payout": "money", "holdDays": 7,
+  "totals": { "guests": 12, "orders": 30, "revenue": 4500000, "accrued": 450000,
+              "paid": 200000, "due": 150000, "holding": 100000 }
+}
+```
+
+`404 PARTNER_NOT_FOUND` — гость не блогер этого заведения.
+
 ## 3. POS API — самое горячее место
 
 Отдельный неймспейс `/v1/pos/*`. Авторизация — токен сотрудника либо сервисный токен кассы.
@@ -1761,6 +1801,83 @@ X-Positive-Timestamp: 1755500000
   отчёты «кто привёл». Владелец 19.11.2026 на «как связать кассиров»: «Автоматически».
   Имя догоняет при следующем чеке. От входа по PIN поле не слушается — человек уже в токене.
 - Без `cashier` операция, как раньше, без `actorId`: доплата за неё никому.
+
+### 3.11 Партнёры-блогеры — POSitive ↔ Loyalty (16.12.2026)
+
+Контракт v1 от 15.12.2026 с ответами на замечания 16.12.2026. Транспорт — подписанные запросы
+связки (`POS_LINK`), как `grants/*`; владельцу тоже можно. Деньги — минорные целые. Процент в
+проводе — с одной десятой (12.5), хранится в сотых (1250).
+
+**Один чек — одно начисление.** Ключ чека — UUID POSitive до первого «:» (в `transactions/commit`
+бывает `<uuid>:<n>` и `<uuid>:g<гость>[:<n>]`). Пришёл первым commit гостя источника блогера —
+начисление с его суммы; пришла потом продажа по промокоду — она заменяет (у неё сумма всего чека
+деньгами). Пришла первой продажа — commit ничего не добавляет. Чек отменён целиком и проведён снова
+(`<uuid>:1`) — новая попытка.
+
+**Кто привёл первым — навсегда**, одно правило с «Приведи друга»: гость по ссылке блогера — его;
+по приглашению друга — `other_partner`; ни того ни другого — гость первого блогера, чей код ввёл.
+
+#### 1. Завести или обновить — `PUT /v1/pos/partners/{promoCode}`
+
+```json
+{ "name": "Анна", "phone": "+66812345678",
+  "reward": { "pct": 10, "firstOrderFixed": 0, "months": 3, "cap": null, "payout": "money" },
+  "holdDays": 7, "isActive": true }
+```
+
+Всё, кроме `name`, необязательно; по умолчанию 10 % · 3 месяца · без потолка · деньгами · 7 дней.
+`cap` — потолок начисления **за одного гостя**. `isActive:false` — источник выключается, новые
+гости не привязываются, привязанные считаются до конца `months`. Телефон не хранится — только
+SHA-256 с солью заведения; участник с этим номером привязывается сразу.
+
+```json
+200 { "partnerId": "uuid", "channelCode": "G94WGKXX",
+      "joinUrl": "https://card…/?venue=…&src=G94WGKXX",
+      "tgUrl": "https://t.me/<бот>?startapp=<заведение>_src_G94WGKXX",
+      "claimUrl": "https://card…/?venue=…&partner=AAAAAAAAAAAAAAAAAAAAAAAA" }
+```
+
+`claimUrl` — только в ответе, который его выпустил (первый PUT непривязанного блогера); повтор
+его не повторяет. `tgUrl: null` — бот не настроен. `409 phone_taken_by_partner`, `400 VALIDATION_FAILED`.
+
+#### 2. Продажа по коду — `POST /v1/pos/partners/sales`
+
+```json
+{ "promoCode": "ANNA10", "receiptId": "uuid", "phone": "+66…", "paidMoney": 125000,
+  "paidAt": "2026-12-15T15:31:00Z", "membershipId": null }
+```
+
+```json
+200 { "status": "credited", "accrued": 12500 }
+```
+
+`status`: `credited | self | other_partner | expired | inactive | unknown_code`. Повтор того же
+чека возвращает первый ответ. Без телефона и участия — анонимная продажа: в счёт блогера, но не в
+число гостей. Фикс `firstOrderFixed` — за первый засчитанный заказ гостя.
+
+#### 3. Возврат — `POST /v1/pos/partners/sales/{receiptId}/refund`
+
+```json
+{ "refundedMoney": 50000 }
+```
+
+```json
+200 { "accrued": 7500, "reversed": 5000 }
+```
+
+Накопленно: снимается соразмерно, повтор той же суммы — `reversed: 0`. Уже выплаченное уводит
+«к выплате» в минус. `404 SALE_NOT_FOUND` — продажи по чеку не было. Отмена и частичный возврат
+чека на кассе Loyalty (`transactions/:id/void|refund`) снимают так же, но только начисление,
+пришедшее из commit.
+
+#### 4. Сводка для POSik — `GET /v1/pos/partners/{promoCode}`
+
+```json
+200 { "guests": 12, "orders": 30, "revenue": 4500000, "accrued": 450000, "paid": 200000,
+      "due": 150000, "holding": 100000, "joinUrl": "…", "tgUrl": "…" }
+```
+
+`due` — выдержка прошла; `holding` — ещё нет. `404 PARTNER_NOT_FOUND`.
 
 ## 4. Вебхуки от POSitive POS
 
@@ -3987,6 +4104,38 @@ DELETE /v1/admin/bot
 
 **Чего здесь пока нет:** входа в карту через бота заведения, кнопки «Моя карта» у него,
 переезда опроса в воркер (при десятках заведений это станет обязательным).
+
+### 5.6.11 Блогеры-партнёры — отчёт и «Выплачено» (16.12.2026)
+
+Блогеров заводит POSitive (раздел 3.11), здесь — цифры и выплата. Смотрят владелец и менеджер,
+отмечает выплату владелец.
+
+```http
+GET /v1/admin/partners
+```
+
+```json
+200 { "items": [ { "id": "uuid", "name": "Анна", "promoCode": "ANNA10", "isActive": true,
+  "linked": false, "pct": 10, "firstOrderFixed": 0, "months": 3, "cap": null, "payout": "money",
+  "holdDays": 7, "totals": { "guests": 12, "orders": 30, "revenue": 4500000, "accrued": 450000,
+  "paid": 200000, "due": 150000, "holding": 100000 } } ] }
+```
+
+```http
+POST /v1/admin/partners/{partnerId}/payouts
+Idempotency-Key: <один на нажатие>
+
+{ "amount": 150000, "comment": "переводом на KBank" }
+```
+
+```json
+201 { "entryId": "uuid", "due": 0, "replayed": false }
+```
+
+Не больше, чем к выплате (`409 INSUFFICIENT_PARTNER_DUE`); повтор с тем же ключом — та же выплата
+(`replayed: true`), с другой суммой — `409 IDEMPOTENCY_KEY_REUSED`. Блогеру баллами — те же деньги
+ложатся баллами на его карту; не открыл приглашение — `409 PARTNER_NOT_LINKED`. Без ключа —
+`400 IDEMPOTENCY_KEY_REQUIRED`. Аудит: `PARTNER_SAVED`, `PARTNER_CLAIMED`, `PARTNER_PAID`.
 
 ## 6. Админка платформы
 

@@ -11,6 +11,7 @@ import { MembershipRulesService } from './membership-rules.service'
 import { OfferGrantService } from './offer-grant.service'
 import { PointsExpiryService } from './points-expiry.service'
 import { PointsExpirySweeper } from './points-expiry.sweeper'
+import { PartnerService } from './partner.service'
 import { PrismaService } from './prisma.service'
 import { ReferralCashService } from './referral-cash.service'
 import { ReferralEarningsService } from './referral-earnings.service'
@@ -57,8 +58,10 @@ import { ReferralSharesService } from './referral-shares.service'
     ReferralEarningsService,
     BirthdayService,
     GuestCardCodeService,
+    PartnerService,
   ],
   exports: [
+    PartnerService,
     PrismaService,
     LedgerService,
     LedgerEventsService,

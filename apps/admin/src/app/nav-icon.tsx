@@ -17,6 +17,7 @@ export type NavIconName =
   | 'reviews'
   | 'offers'
   | 'partners'
+  | 'bloggers'
   | 'team'
   | 'pos'
   | 'saleKinds'
@@ -36,6 +37,8 @@ const PATHS: Readonly<Record<NavIconName, string>> = {
     'M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1 1 0 0 1 0 1.4l-7.8 7.8a1 1 0 0 1-1.4 0ZM8 8h.01',
   partners:
     'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  // Рупор: блогер говорит о заведении своим подписчикам.
+  bloggers: 'M4 10v4h3l6 4V6L7 10ZM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11',
   team: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8 17c.6-1.7 2.1-2.7 4-2.7s3.4 1 4 2.7',
   pos: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h2.5v2.5H14ZM17.5 17.5H20V20h-2.5ZM14 19h1.5M19 14h1',
   saleKinds: 'M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z',

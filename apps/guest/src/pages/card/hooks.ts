@@ -12,6 +12,7 @@ import type {
   GuestNews,
   GuestNewsSeen,
   GuestNewsSeenInput,
+  GuestPartner,
   UpdateGuestProfileInput,
   GuestCardCodeResult,
   GuestQrToken,
@@ -32,12 +33,14 @@ import type { PendingInvite } from '../../shared/invite/pending-invite'
 import { useSession } from '../../shared/session/session-context'
 import {
   acceptReferral,
+  claimPartner,
   claimPromo,
   createMessage,
   createReview,
   fetchMe,
   fetchMessages,
   fetchGuestCatalog,
+  fetchGuestPartner,
   fetchHistory,
   fetchNews,
   fetchPromos,
@@ -190,23 +193,44 @@ export function useReferralEarnings(
   })
 }
 
+/** «Я партнёр» — только когда кошелёк сказал, что гость здесь блогер. */
+export function useGuestPartner(
+  tenantId: string,
+  enabled: boolean,
+): UseQueryResult<GuestPartner, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'partner', tenantId],
+    queryFn: () => fetchGuestPartner(authGet, tenantId),
+    enabled: enabled && session !== null,
+  })
+}
+
+/** Ответ на ссылку; у приглашения блогера — ещё его промокод. */
+export type ClaimOutcome = (AcceptReferralResult | JoinVenueResult) & {
+  readonly promoCode?: string
+}
+
 /**
- * Принять ссылку, открытую до входа: приглашение друга или ссылку источника.
- * Ответы у обоих одного вида. После — кошелёк перечитывается: в нём новое заведение.
+ * Принять ссылку, открытую до входа: приглашение друга, ссылку источника или
+ * приглашение блогеру. После — кошелёк перечитывается: в нём новое заведение.
  */
-export function useClaimInvite(): UseMutationResult<
-  AcceptReferralResult | JoinVenueResult,
-  Error,
-  PendingInvite
-> {
+export function useClaimInvite(): UseMutationResult<ClaimOutcome, Error, PendingInvite> {
   const { authPost } = useSession()
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (invite) =>
-      invite.kind === 'channel'
+    mutationFn: async (invite): Promise<ClaimOutcome> => {
+      if (invite.kind === 'partner') {
+        const claimed = await claimPartner(authPost, invite.tenantId, invite.code)
+        return { ...claimed, joined: true }
+      }
+
+      return invite.kind === 'channel'
         ? joinVenue(authPost, invite.tenantId, invite.code)
-        : acceptReferral(authPost, invite.tenantId, invite.code),
+        : acceptReferral(authPost, invite.tenantId, invite.code)
+    },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
     },

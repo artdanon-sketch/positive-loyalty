@@ -121,6 +121,12 @@ export type AuditAction =
   | 'REFERRAL_REWARD_MODE_CHANGED'
   /** Заведение отметило «Выплачено» деньги за друзей — с комментарием, как выплатило. */
   | 'REFERRAL_CASH_PAID'
+  /** POSitive завёл или обновил блогера-партнёра. docs/02, раздел 3.11. */
+  | 'PARTNER_SAVED'
+  /** Блогер открыл одноразовое приглашение — его участие привязано к партнёру. */
+  | 'PARTNER_CLAIMED'
+  /** Заведение отметило «Выплачено» блогеру. */
+  | 'PARTNER_PAID'
 
 export interface AuditEntry {
   readonly action: AuditAction

@@ -17,7 +17,8 @@ export function InviteBanner(): ReactElement | null {
   const t = useT()
   const format = useFormat()
   const [invite] = useState(readInvite)
-  const preview = useInvitePreview(invite)
+  // Приглашение блогеру — не «вас зовут в гости»: плашки нет.
+  const preview = useInvitePreview(invite?.kind === 'partner' ? null : invite)
 
   if (!preview.isSuccess) {
     return null

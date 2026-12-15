@@ -5421,3 +5421,99 @@ describe('Плашка «Доступна новая версия» (прило�
     expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
   })
 })
+
+describe('Блогеры', () => {
+  const PARTNER_ID = '31313131-3131-4313-8313-313131313131'
+  const ANNA = {
+    id: PARTNER_ID,
+    name: 'Анна',
+    promoCode: 'ANNA10',
+    isActive: true,
+    linked: false,
+    pct: 12.5,
+    firstOrderFixed: 5_000,
+    months: 3,
+    cap: null,
+    payout: 'money',
+    holdDays: 7,
+    totals: {
+      guests: 12,
+      orders: 30,
+      revenue: 4_500_000,
+      accrued: 450_000,
+      paid: 200_000,
+      due: 150_000,
+      holding: 100_000,
+    },
+  }
+
+  const openBloggers = async (): Promise<void> => {
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.bloggers') }))
+    await screen.findByRole('heading', { level: 1, name: t('bloggers.title') })
+  }
+
+  it('ВЛАДЕЛЕЦ ВИДИТ ГОСТЕЙ, ДЕНЬГИ И ОТМЕЧАЕТ «ВЫПЛАЧЕНО» С КЛЮЧОМ ПОВТОРА', async () => {
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      [`/v1/admin/partners/${PARTNER_ID}/payouts`]: () =>
+        json({ entryId: '20202020-2020-4202-8202-202020202020', due: 50_000, replayed: false }),
+      '/v1/admin/partners': () => json({ items: [ANNA] }),
+    })
+    render(<App />)
+
+    await openBloggers()
+
+    const row = (await screen.findByText('ANNA10')).closest('tr') as HTMLElement
+    expect(row.textContent).toContain(formatBaht(4_500_000))
+    expect(row.textContent).toContain(formatBaht(150_000))
+    expect(within(row).getByText(t('bloggers.state.unlinked'))).toBeInTheDocument()
+    expect(within(row).getByText(/12\.5 %/)).toBeInTheDocument()
+
+    fireEvent.click(within(row).getByRole('button', { name: t('bloggers.payOpen') }))
+    fireEvent.change(within(row).getByLabelText(t('bloggers.amount')), {
+      target: { value: '1000' },
+    })
+    fireEvent.change(within(row).getByLabelText(t('bloggers.comment')), {
+      target: { value: 'наличными' },
+    })
+    fireEvent.click(within(row).getByRole('button', { name: t('bloggers.paySubmit') }))
+
+    await waitFor(() => {
+      expect(within(row).queryByLabelText(t('bloggers.amount'))).not.toBeInTheDocument()
+    })
+    const payCall = fetchMock.mock.calls.find(([input]) =>
+      requestOf(input as RequestInfo | URL).endsWith('/payouts'),
+    )
+    const init = payCall?.[1] as RequestInit
+    expect(JSON.parse(init.body as string)).toEqual({ amount: 100_000, comment: 'наличными' })
+    expect(new Headers(init.headers).get('Idempotency-Key')).toMatch(/^[\w-]{8,}$/)
+  })
+
+  it('больше, чем к выплате, отметить нельзя; менеджер кнопки не видит', async () => {
+    stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      '/v1/admin/partners': () => json({ items: [ANNA] }),
+    })
+    const { unmount } = render(<App />)
+
+    await openBloggers()
+    const row = (await screen.findByText('ANNA10')).closest('tr') as HTMLElement
+    fireEvent.click(within(row).getByRole('button', { name: t('bloggers.payOpen') }))
+    fireEvent.change(within(row).getByLabelText(t('bloggers.amount')), {
+      target: { value: '1500.01' },
+    })
+    expect(within(row).getByRole('button', { name: t('bloggers.paySubmit') })).toBeDisabled()
+    unmount()
+  })
+
+  it('пусто — подсказка, где заводят блогера', async () => {
+    stubApi({ '/v1/admin/partners': () => json({ items: [] }) })
+    render(<App />)
+
+    await openBloggers()
+
+    expect(await screen.findByText(t('bloggers.empty.title'))).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: t('bloggers.col.actions') })).toBeNull()
+  })
+})

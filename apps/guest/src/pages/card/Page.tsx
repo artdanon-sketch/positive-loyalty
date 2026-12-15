@@ -23,6 +23,7 @@ import { EmptyVenueCard, VenueCard } from './components/venue-card'
 import { VenueMessage } from './components/venue-message'
 import { VenueNews } from './components/venue-news'
 import { VenuePerks } from './components/venue-perks'
+import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
 import { VoucherList } from './components/voucher-list'
 import { forgetSelectedVenue, useSelectedVenue, useWallet } from './hooks'
@@ -80,6 +81,7 @@ export function Page(): ReactElement {
               <div className="card__venueExtras" key={selected.tenantId}>
                 <NeighbourGifts tenantId={selected.tenantId} vouchers={wallet.data.vouchers} />
                 <VenuePerks membership={selected} vouchers={wallet.data.vouchers} />
+                {selected.partner === true ? <VenuePartner tenantId={selected.tenantId} /> : null}
                 <RewardsList membership={selected} />
                 <VenueBotInviteButton tenantId={selected.tenantId} available={selected.venueBot} />
               </div>

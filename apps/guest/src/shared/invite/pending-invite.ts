@@ -1,4 +1,4 @@
-import { decodeTelegramStart, HumanCode } from '@positive/contracts'
+import { decodeTelegramStart, HumanCode, PartnerClaimInput } from '@positive/contracts'
 import { z } from 'zod'
 
 import { telegramStartParam } from '../telegram/mini-app'
@@ -22,6 +22,9 @@ import { telegramStartParam } from '../telegram/mini-app'
  * ПРИГЛАШЕНИЕ ДРУГА ВАЖНЕЕ ИСТОЧНИКА. Если в ссылке оба кода, берётся приглашение:
  * друг — конкретный человек, которому положены баллы, а табличка — лишь канал.
  *
+ * Четвёртый вид — одноразовое приглашение блогеру `/?venue={заведение}&partner={токен}`
+ * (docs/02, раздел 2.15): открыл и вошёл — его участие становится участием партнёра.
+ *
  * Из адреса параметры убираются сразу: перезагрузка страницы не должна
  * отправлять ссылку второй раз, а скопированная из строки ссылка на карту —
  * тащить за собой чужой код.
@@ -37,14 +40,23 @@ const remember = (invite: PendingInvite): void => {
   }
 }
 
-const PendingInviteSchema = z
-  .object({
-    /** Запомненное до появления источников — приглашение друга. */
-    kind: z.enum(['referral', 'channel']).default('referral'),
-    tenantId: z.uuid(),
-    code: HumanCode,
-  })
-  .strict()
+const PendingInviteSchema = z.union([
+  z
+    .object({
+      /** Запомненное до появления источников — приглашение друга. */
+      kind: z.enum(['referral', 'channel']).default('referral'),
+      tenantId: z.uuid(),
+      code: HumanCode,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('partner'),
+      tenantId: z.uuid(),
+      code: PartnerClaimInput.shape.token,
+    })
+    .strict(),
+])
 
 export type PendingInvite = z.infer<typeof PendingInviteSchema>
 
@@ -80,17 +92,22 @@ export const captureInvite = (
 ): void => {
   const params = new URLSearchParams(location.search)
 
-  if (!params.has('venue') && !params.has('ref') && !params.has('src')) {
+  if (!params.has('venue') && !params.has('ref') && !params.has('src') && !params.has('partner')) {
     captureTelegramStart(location)
     return
   }
 
   const ref = params.get('ref')
-  const invite = PendingInviteSchema.safeParse({
-    kind: ref === null ? 'channel' : 'referral',
-    tenantId: params.get('venue'),
-    code: ref ?? params.get('src'),
-  })
+  const partner = params.get('partner')
+  const invite = PendingInviteSchema.safeParse(
+    partner === null
+      ? {
+          kind: ref === null ? 'channel' : 'referral',
+          tenantId: params.get('venue'),
+          code: ref ?? params.get('src'),
+        }
+      : { kind: 'partner', tenantId: params.get('venue'), code: partner },
+  )
 
   // Битую ссылку не запоминаем: принять её нельзя, а объяснять гостю нечего.
   if (invite.success) {
@@ -100,6 +117,7 @@ export const captureInvite = (
   params.delete('venue')
   params.delete('ref')
   params.delete('src')
+  params.delete('partner')
   const search = params.toString()
 
   history.replaceState(
