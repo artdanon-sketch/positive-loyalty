@@ -3942,6 +3942,170 @@ a.login__submit {
   align-self: flex-start;
 }
 
+/* ── Планшет кассира: вход по имени и PIN, подключение из «Команды» ───────── */
+
+.tablet-code {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tablet-login {
+  width: min(880px, 100%);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 20px 28px;
+  align-items: start;
+}
+
+.tablet-login__head,
+.tablet-login__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--tx-2);
+}
+
+.tablet-login__head b {
+  font-size: 20px;
+  color: var(--tx);
+}
+
+.tablet-login__people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.tablet-login__person {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tablet-login__person--on {
+  border-color: var(--mint);
+}
+
+.tablet-login__face {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--grad);
+  color: var(--on-grad);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.tablet-login__pin {
+  display: grid;
+  gap: 10px;
+}
+
+.tablet-login__input {
+  font-size: 28px;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.tablet-login__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tablet-login__key {
+  min-height: 60px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 23px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tablet-login__key--go {
+  border: 0;
+  background: var(--grad);
+  color: var(--on-grad);
+  font-size: 17px;
+}
+
+.tablet-login__key--go:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tablets {
+  margin-bottom: 20px;
+}
+
+.tablets__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.tablets__row > a {
+  text-decoration: none;
+}
+
+.tablets__row > .field {
+  flex: 1 1 240px;
+}
+
+.tablets__invite {
+  align-items: center;
+}
+
+.tablets__invite p {
+  margin: 0 0 8px;
+}
+
+.tablets__code {
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.tablets__list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tablets__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.tablets__list li .data-table__sub {
+  flex: 1 1 160px;
+}
+
 /* «Как вас видит гость» — логотип, фото и цвет шапки приложения (settings/brand-settings.tsx). */
 .brand {
   display: flex;
@@ -4049,6 +4213,36 @@ a.login__submit {
   border-radius: 10px;
   background: none;
   cursor: pointer;
+}
+
+/* Фото награды: в форме и в списке — с той же обрезкой, что увидит гость. */
+.catalog-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.catalog-photo__image {
+  width: 132px;
+  height: 84px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.catalog-photo__image--small {
+  width: 56px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.catalog-photo__image--small + .review-card__title {
+  margin: 0 auto 0 12px;
+}
+
+/* «Изменить» прокручивает к форме — шапка страницы не должна закрыть её заголовок. */
+form[aria-labelledby='catalog-form'] {
+  scroll-margin-top: 84px;
 }
 
 /* Ссылка-кнопка выглядит кнопкой, а не подчёркнутой ссылкой внутри кнопки. */
@@ -4184,34 +4378,4 @@ a.button:not(.button--primary) {
 
 .special-stats {
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
-}
-
-/* Фото награды: в форме и в списке — с той же обрезкой, что увидит гость. */
-.catalog-photo {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-3);
-}
-
-.catalog-photo__image {
-  width: 132px;
-  height: 84px;
-  border-radius: 14px;
-  object-fit: cover;
-}
-
-.catalog-photo__image--small {
-  width: 56px;
-  height: 40px;
-  border-radius: 10px;
-}
-
-.catalog-photo__image--small + .review-card__title {
-  margin: 0 auto 0 12px;
-}
-
-/* «Изменить» прокручивает к форме — шапка страницы не должна закрыть её заголовок. */
-form[aria-labelledby='catalog-form'] {
-  scroll-margin-top: 84px;
 }

@@ -19,6 +19,7 @@ import { SaleKindsPage } from '../pages/sale-kinds/Page'
 import { BloggersPage } from '../pages/bloggers/Page'
 import { SecurityPage } from '../pages/security/Page'
 import { SettingsPage } from '../pages/settings/Page'
+import { TabletPage } from '../pages/tablet/Page'
 import { TeamPage } from '../pages/team/Page'
 import { isCashierApp } from '../shared/config/product'
 import { useAuth } from '../shared/auth/auth-context'
@@ -82,6 +83,7 @@ export function AppRoutes(): ReactElement {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/from-pos" element={<PosSignInPage />} />
+      <Route path="/tablet" element={<TabletPage />} />
       <Route
         element={
           <RequireAuth>

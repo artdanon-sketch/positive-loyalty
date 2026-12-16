@@ -1,20 +1,24 @@
 import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
+import { isCashierApp } from '../../shared/config/product'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n'
+import { readTabletKey, writeTabletKey } from '../../shared/tablet/tablet-key'
 import { ThemeToggle } from '../../shared/ui/theme-toggle'
+import { TabletLogin } from './components/tablet-login'
 
 /**
  * Вход в бэк-офис. Два разных человека — два разных входа (docs/02, раздел 1.3):
  *
  *   • ВЛАДЕЛЕЦ И МЕНЕДЖЕР — с ноутбука или телефона, по почте и паролю. Привычно
  *     и восстановимо: почта — это личность, пароль — подтверждение.
- *   • КАССИР — за планшетом, по коду устройства и PIN. Код зашит в планшет один
- *     раз, кассир вводит только PIN; личного логина у стойки набирать некому.
+ *   • КАССИР — за планшетом. Подключённый владельцем планшет показывает имена и
+ *     просит только PIN (docs/02, раздел 1.4.4); код устройства остаётся тем, кто
+ *     входил по нему раньше.
  *
  * Раньше экран был один на всех и говорил на языке кассы. Владелец за ноутбуком
  * читал «код устройства» как загадку — поэтому по умолчанию открыт его вход,
@@ -28,7 +32,9 @@ export function LoginPage(): ReactElement {
   const auth = useAuth()
   const navigate = useNavigate()
 
-  const [mode, setMode] = useState<Mode>('owner')
+  const [mode, setMode] = useState<Mode>(isCashierApp() ? 'staff' : 'owner')
+  // На подключённом планшете — имена и PIN, пока человек сам не попросит другой вход.
+  const [tabletKey, setTabletKey] = useState(readTabletKey)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [deviceId, setDeviceId] = useState('')
@@ -38,7 +44,25 @@ export function LoginPage(): ReactElement {
 
   // Живая сессия на /login — сразу в кабинет, а не второй вход поверх первого.
   if (auth.session !== null) {
-    return <Navigate to="/" replace />
+    // С планшета — всегда на экран кассы: менеджер вошёл пробить чек, а не за отчётом.
+    return <Navigate to={tabletKey === null ? '/' : '/pos'} replace />
+  }
+
+  if (tabletKey !== null) {
+    return (
+      <div className="login">
+        <TabletLogin
+          tabletKey={tabletKey}
+          onOther={() => {
+            setTabletKey(null)
+          }}
+          onReconnect={() => {
+            writeTabletKey(null)
+            void navigate('/tablet')
+          }}
+        />
+      </div>
+    )
   }
 
   const onSubmit = (event: FormEvent): void => {
@@ -149,6 +173,10 @@ export function LoginPage(): ReactElement {
           </>
         ) : (
           <>
+            <p className="login__hint">{t('login.tablet.hint')}</p>
+            <Link className="button login__submit" to="/tablet">
+              {t('login.tablet.connect')}
+            </Link>
             <div className="login__field">
               <label className="login__label" htmlFor="login-device">
                 {t('login.device')}
