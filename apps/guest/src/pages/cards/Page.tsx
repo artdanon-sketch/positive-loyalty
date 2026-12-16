@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { useT } from '../../shared/i18n/i18n-context'
 import { EmptyState } from '../../shared/empty-state'
 import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useWallet } from '../card/hooks'
 import { CardTile } from './components/card-tile'
@@ -22,6 +23,7 @@ const SEARCH_FROM = 7
 export function Page(): ReactElement {
   const t = useT()
   const wallet = useWallet()
+  const trouble = useTrouble(wallet)
   const [query, setQuery] = useState('')
   const memberships = wallet.data?.memberships ?? []
   const needle = query.trim().toLocaleLowerCase()
@@ -47,9 +49,9 @@ export function Page(): ReactElement {
         />
       ) : null}
 
-      {wallet.isError && wallet.data === undefined ? (
+      {trouble !== null ? (
         <Trouble
-          error={wallet.error}
+          error={trouble}
           onRetry={() => {
             void wallet.refetch()
           }}

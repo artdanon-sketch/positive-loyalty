@@ -34,7 +34,7 @@ import type {
 } from '@positive/contracts'
 
 import type { PendingInvite } from '../../shared/invite/pending-invite'
-import { keepCode, keepWallet } from '../../shared/errors/last-card'
+import { lastCardKeeper } from '../../shared/errors/last-card'
 import { useSession } from '../../shared/session/session-context'
 import {
   acceptReferral,
@@ -111,8 +111,9 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const wallet = useQuery({
     queryKey: WALLET_QUERY_KEY,
     queryFn: async () => {
+      const keep = lastCardKeeper()
       const fresh = await fetchWallet(authGet)
-      keepWallet(fresh)
+      keep.wallet(fresh)
       return fresh
     },
     enabled: session !== null,
@@ -168,8 +169,9 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
   return useQuery({
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: async () => {
+      const keep = lastCardKeeper()
       const fresh = await fetchCardCode(authGet)
-      keepCode(fresh.code, fresh.expiresIn)
+      keep.code(fresh.code, fresh.expiresIn)
       return fresh
     },
     enabled: enabled && session !== null,

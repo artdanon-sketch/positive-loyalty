@@ -13,7 +13,13 @@ function createQueryClient(): QueryClient {
         retry: 1,
         staleTime: 30_000,
         refetchOnWindowFocus: false,
+        // По умолчанию без сети запрос «ждёт» и ошибки не даёт: гость видел бы вечную
+        // загрузку вместо «связь потерялась».
+        networkMode: 'always',
+        refetchOnReconnect: true,
       },
+      // Отложенное действие выполнилось бы потом само, когда гость о нём уже забыл.
+      mutations: { networkMode: 'always' },
     },
   })
 }

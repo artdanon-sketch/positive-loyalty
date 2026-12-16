@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 
 import { ApiError } from '../api/api-client'
 import { useLocale, useT } from '../i18n/i18n-context'
-import { failureOf, failureRef, isSignIn } from './failure'
+import { failureOf, failureRef, isSignIn, reportFailure } from './failure'
 
 const TEXT = {
   offline: 'trouble.offline.line',
@@ -43,6 +43,7 @@ export function useErrorText(): (error: unknown) => string {
         return t('trouble.signin.line')
       }
 
+      reportFailure(error)
       const ref = failureRef(error)
       const text = t(TEXT[failureOf(error)])
 

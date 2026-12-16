@@ -1253,6 +1253,8 @@
 .sheet__panel .signin__hint,
 .sheet__panel .signin__back {
   color: var(--qr-ink);
+}
+
 /* ── Экран ошибки: ПОСик, что случилось, что сделать (16.12.2026) ─────────── */
 .trouble {
   display: flex;

@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Logger, Post } from '@nestjs/common'
+import { Body, Controller, HttpCode, Ip, Logger, Post } from '@nestjs/common'
 import { ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { ClientErrorInput } from '@positive/contracts'
 import { createZodDto } from 'nestjs-zod'
@@ -9,6 +9,8 @@ class ClientErrorDto extends createZodDto(ClientErrorInput) {}
 
 /** Больше не пишем: сломанная сборка на тысяче телефонов не должна топить журнал. */
 const PER_MINUTE = 60
+/** С одного адреса: один шутник не займёт всё и не спрячет настоящие ошибки. */
+const PER_ADDRESS = 10
 const MINUTE_MS = 60_000
 
 /**
@@ -24,23 +26,34 @@ export class ClientErrorsController {
   private readonly logger = new Logger('ClientError')
   private windowStart = 0
   private written = 0
+  private dropped = 0
+  private readonly byAddress = new Map<string, number>()
 
   @Post()
   @HttpCode(204)
   @ApiOperation({ summary: 'Ошибка приложения — в журнал сервера' })
-  @ApiNoContentResponse({ description: 'Принято (или отброшено: больше 60 в минуту)' })
-  report(@Body() body: ClientErrorDto): void {
-    this.write(body)
+  @ApiNoContentResponse({ description: 'Принято (или отброшено: больше 10 в минуту с адреса)' })
+  report(@Body() body: ClientErrorDto, @Ip() address: string): void {
+    this.write(body, address)
   }
 
-  write(input: ClientErrorInput, now = Date.now()): boolean {
+  write(input: ClientErrorInput, address: string, now = Date.now()): boolean {
     if (now - this.windowStart >= MINUTE_MS) {
+      if (this.dropped > 0) {
+        this.logger.warn(`Отброшено за минуту: ${String(this.dropped)}`)
+      }
       this.windowStart = now
       this.written = 0
+      this.dropped = 0
+      this.byAddress.clear()
     }
-    if (this.written >= PER_MINUTE) {
+
+    const own = this.byAddress.get(address) ?? 0
+    if (own >= PER_ADDRESS || this.written >= PER_MINUTE) {
+      this.dropped += 1
       return false
     }
+    this.byAddress.set(address, own + 1)
     this.written += 1
     // JSON одной строкой: перевод строки в тексте не подделает чужую запись журнала.
     this.logger.warn(JSON.stringify(input))

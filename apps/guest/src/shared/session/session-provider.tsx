@@ -10,8 +10,9 @@ import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
 
 import { ApiError, apiRequest, isStaleApiRejection } from '../api/api-client'
-import { forgetLastCard } from '../errors/last-card'
+import { forgetLastCard, setLastCardOwner } from '../errors/last-card'
 import { useLocale } from '../i18n/i18n-context'
+import { storedLoginIsForeign } from '../telegram/telegram-owner'
 import { SessionContext } from './session-context'
 import type { GuestSession, SessionContextValue, SessionStatus } from './session-context'
 
@@ -101,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     const next: GuestSession = { accessToken: tokens.accessToken, guest: tokens.guest }
     writeStoredRefresh(tokens.refreshToken)
     sessionRef.current = next
+    setLastCardOwner(tokens.guest.id)
     setSession(next)
     setStatus('ready')
     return next
@@ -125,10 +127,15 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       return running
     }
 
-    if (readStoredRefresh() === null) {
-      // Ронять состояние синхронно нельзя: путь вызывается из эффекта
-      // монтирования, а синхронный setState в эффекте каскадит рендеры.
-      return Promise.resolve(null)
+    if (readStoredRefresh() === null || storedLoginIsForeign()) {
+      // Входа нет или он чужой: соседняя вкладка могла выйти, а телефон — быть на двоих. Без
+      // смены состояния экран «связь потерялась» повторял бы попытки вечно. Не синхронно:
+      // путь вызывается из эффекта монтирования, а setState в эффекте каскадит рендеры.
+      return Promise.resolve().then(() => {
+        clearSession()
+        setStatus('ready')
+        return null
+      })
     }
 
     const attempt = (async (): Promise<GuestSession | null> => {

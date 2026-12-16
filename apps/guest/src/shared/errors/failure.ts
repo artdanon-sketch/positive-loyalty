@@ -38,30 +38,46 @@ const describe = (error: unknown): string =>
 /** Без 0/O и 1/I: номер диктуют вслух. */
 const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 
-/** Одна и та же беда — один номер и одна строка в журнале, сколько бы раз ни повторяли. */
-const refs = new Map<string, string>()
+const detailOf = (error: unknown): string => describe(error).slice(0, 600)
 
 /**
- * Короткий номер ошибки, который гость может назвать; сама ошибка уходит в журнал сервера.
- * Обрыв связи и истёкший вход не пишем: ломаться там нечему.
+ * Короткий номер, который гость может назвать. СЧИТАЕТСЯ ИЗ САМОЙ ОШИБКИ (FNV-1a), а не
+ * случайный: после перезагрузки страницы та же беда узнаётся по номеру, и «обновить»
+ * предлагается один раз; у всех гостей с одной поломкой номер один.
+ *
+ * null — обрыв связи и истёкший вход: ломаться там нечему.
  */
-export function failureRef(error: unknown, crash = false): string | null {
+export function failureRef(error: unknown): string | null {
   const failure = failureOf(error)
   if (failure === 'offline' || failure === 'session') {
     return null
   }
 
-  const detail = describe(error).slice(0, 600)
-  const known = refs.get(detail)
-  if (known !== undefined) {
-    return known
+  let hash = 0x811c9dc5
+  for (const letter of detailOf(error)) {
+    hash = Math.imul(hash ^ (letter.codePointAt(0) ?? 0), 0x01000193)
   }
 
-  const ref = Array.from(
+  return Array.from(
     { length: 4 },
-    () => LETTERS[Math.floor(Math.random() * LETTERS.length)],
+    (_, place) => LETTERS[(hash >>> (place * 5)) % LETTERS.length],
   ).join('')
-  refs.set(detail, ref)
+}
+
+const RESEND_MS = 60_000
+const RESENDS = 5
+
+/** Уже отправленное или ждущее отправки: одна беда — одна строка в журнале. */
+const reported = new Set<string>()
+
+/** Подробности — в журнал сервера. Сервер лежит — ещё несколько попыток, раз в минуту. */
+export function reportFailure(error: unknown, crash = false): void {
+  const failure = failureOf(error)
+  const ref = failureRef(error)
+  if (ref === null || failure === 'offline' || failure === 'session' || reported.has(ref)) {
+    return
+  }
+  reported.add(ref)
 
   const body: ClientErrorInput = {
     ref,
@@ -69,15 +85,22 @@ export function failureRef(error: unknown, crash = false): string | null {
     kind: crash ? 'crash' : failure,
     build: installedBuild(),
     screen: window.location.pathname.slice(0, 120),
-    detail,
+    detail: detailOf(error),
   }
-  // Журнал недоступен — гостю от этого ни хуже, ни лучше.
-  void fetch(`${getApiUrl()}/client-errors`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    keepalive: true,
-  }).catch(() => undefined)
 
-  return ref
+  const send = async (left: number): Promise<void> => {
+    const sent = await fetch(`${getApiUrl()}/client-errors`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true,
+    }).then(
+      (response) => response.status < 500,
+      () => false,
+    )
+    if (!sent && left > 0) {
+      window.setTimeout(() => void send(left - 1), RESEND_MS)
+    }
+  }
+  void send(RESENDS)
 }

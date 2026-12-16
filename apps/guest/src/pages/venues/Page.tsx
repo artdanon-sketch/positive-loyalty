@@ -9,6 +9,7 @@ import { openExternal } from '../../shared/native/open-external'
 import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '../../shared/empty-state'
 import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
 import { fetchWallet } from '../card/card-api'
@@ -39,6 +40,7 @@ import { filterVenues, mapUrl, venueRateText, VERTICAL_LABEL, VERTICALS } from '
 export function Page(): ReactElement {
   const t = useT()
   const directory = useVenueDirectory()
+  const trouble = useTrouble(directory)
   // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
   // Обычно он уже в кэше карты; нет (открыли список ссылкой) — загрузим один раз.
   // Без своего опроса (staleTime: Infinity): тяжёлый кошелёк опрашивает карта.
@@ -92,17 +94,17 @@ export function Page(): ReactElement {
         </div>
       ) : null}
 
-      {directory.isPending ? (
-        <p className="card__stateHint" role="status">
-          {t('venues.loading')}
-        </p>
-      ) : directory.isError && directory.data === undefined ? (
+      {trouble !== null ? (
         <Trouble
-          error={directory.error}
+          error={trouble}
           onRetry={() => {
             void directory.refetch()
           }}
         />
+      ) : directory.isPending ? (
+        <p className="card__stateHint" role="status">
+          {t('venues.loading')}
+        </p>
       ) : items.length === 0 ? (
         <EmptyState title={t('venues.empty.title')} text={t('venues.empty.text')} />
       ) : shown.length === 0 ? (

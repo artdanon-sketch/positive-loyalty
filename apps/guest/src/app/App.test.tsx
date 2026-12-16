@@ -595,6 +595,7 @@ describe('Гостевое приложение', () => {
     window.localStorage.setItem(
       'positive.guest.lastCard',
       JSON.stringify({
+        owner: AUTH_RESPONSE.guest.id,
         at: Date.now() - 60_000,
         venues: [{ name: 'Kefir', points: 24_000 }],
         code: { value: '482173', until: Date.now() + 60_000 },
@@ -714,6 +715,59 @@ describe('Гостевое приложение', () => {
       detail: 'GET /guest/wallet 500 INTERNAL',
     })
   })
+
+  it('СЕРВЕР ЛЕЖИТ: ПОВТОР НЕ МИГАЕТ ЗАСТАВКОЙ, А ОЖИЛ — КАРТА ОТКРЫВАЕТСЯ', async () => {
+    let down = true
+    stubApi({
+      '/v1/guest/wallet': () =>
+        down ? json({ error: { code: 'INTERNAL', message: 'x' } }, 500) : json(WALLET_RESPONSE),
+    })
+    render(<App />)
+    await signIn()
+
+    const trouble = await screen.findByRole('alert', {}, { timeout: 5_000 })
+    fireEvent.click(within(trouble).getByRole('button', { name: t('trouble.server.action') }))
+    await waitFor(() => {
+      const asked = fetchCalls().filter(([input]) => pathOf(input).startsWith('/v1/guest/wallet'))
+      expect(asked.length).toBeGreaterThan(2)
+    })
+    // Тот же экран, а не новый: иначе паузы между попытками начинались бы заново.
+    expect(trouble).toBeInTheDocument()
+
+    down = false
+    expect(
+      await screen.findByRole('region', { name: 'Kata Beach Kitchen' }, { timeout: 9_000 }),
+    ).toBeInTheDocument()
+  }, 20_000)
+
+  it('СВЯЗЬ ПРОПАЛА ПОСРЕДИ РАБОТЫ — «СВЯЗЬ ПОТЕРЯЛАСЬ», А НЕ ВЕЧНАЯ ЗАГРУЗКА', async () => {
+    stubApi()
+    const base = fetch
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    await goTab('nav.venues')
+    expect(
+      await screen.findByRole('heading', { name: t('trouble.offline.title') }, { timeout: 5_000 }),
+    ).toBeVisible()
+    // Баланс — тот, что только что был на карте.
+    expect(screen.getByText(/301,75/)).toBeVisible()
+
+    vi.restoreAllMocks()
+    vi.stubGlobal('fetch', base)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+  }, 15_000)
 
   it('НОВОЕ ПОЛЕ В ОТВЕТЕ СЕРВЕРА КАРТУ НЕ РОНЯЕТ (сбой 16.12.2026)', async () => {
     const [kata, ...rest] = WALLET_RESPONSE.memberships

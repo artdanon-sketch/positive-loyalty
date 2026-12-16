@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { useFormat, useT } from '../i18n/i18n-context'
 import { useSession } from '../session/session-context'
 import { useAppUpdate } from '../update/use-app-update'
-import { failureOf, failureRef, type Failure } from './failure'
+import { failureOf, failureRef, reportFailure, type Failure } from './failure'
 import { readLastCard } from './last-card'
 import offline from './posik-offline.svg?inline'
 import other from './posik-other.svg?inline'
@@ -59,12 +59,15 @@ export function Trouble({
   const { signOut } = useSession()
   const app = useAppUpdate()
   const failure = failureOf(error)
-  const ref = failureRef(error, crash)
+  const ref = failureRef(error)
   const [reloaded] = useState(() => reloadedFor(ref))
   const trouble = troubleOf(failure, app.update !== null, app.installed === null && !reloaded)
   const waits = trouble === 'offline' || trouble === 'server'
 
   useAutoRetry(waits, onRetry)
+  useEffect(() => {
+    reportFailure(error, crash)
+  }, [error, crash])
 
   return (
     <section className={`trouble trouble--${trouble}`} role="alert">
@@ -146,11 +149,15 @@ function useAutoRetry(active: boolean, onRetry: () => void): void {
     let timer = 0
     const next = (): void => {
       const pause = RETRY_S[Math.min(attempt, RETRY_S.length - 1)] ?? 30
-      timer = window.setTimeout(() => {
-        attempt += 1
-        retry.current()
-        next()
-      }, pause * 1_000)
+      timer = window.setTimeout(
+        () => {
+          attempt += 1
+          retry.current()
+          next()
+          // Разброс — чтобы телефоны всего зала не били по серверу в одну секунду.
+        },
+        pause * (800 + Math.random() * 400),
+      )
     }
     const now = (): void => {
       retry.current()

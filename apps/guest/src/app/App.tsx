@@ -14,14 +14,20 @@ export function App() {
     captureInvite()
   }, [])
 
-  useReportReady()
-
   return (
     <AppProviders>
       <UpdateBanner />
       <ErrorBoundary>
         <AppRoutes />
+        <ReportReady />
       </ErrorBoundary>
     </AppProviders>
   )
+}
+
+/** Рядом с экранами, а не выше: упали они — упал и отчёт, и оболочка вернёт прежнюю сборку. */
+function ReportReady(): null {
+  useReportReady()
+
+  return null
 }

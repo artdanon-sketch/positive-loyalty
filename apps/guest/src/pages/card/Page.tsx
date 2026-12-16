@@ -19,6 +19,7 @@ import { VenuePerks } from './components/venue-perks'
 import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
 import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useWallet } from './hooks'
 
@@ -42,6 +43,7 @@ import { useSelectedVenue, useWallet } from './hooks'
  */
 export function Page(): ReactElement {
   const wallet = useWallet()
+  const trouble = useTrouble(wallet)
   const memberships = wallet.data?.memberships ?? []
   const [selected, select] = useSelectedVenue(memberships)
 
@@ -52,15 +54,15 @@ export function Page(): ReactElement {
       <InviteClaim onPartner={select} />
       <ActiveOrder />
 
-      {wallet.isPending ? (
-        <CardLoading />
-      ) : wallet.isError && wallet.data === undefined ? (
+      {trouble !== null ? (
         <Trouble
-          error={wallet.error}
+          error={trouble}
           onRetry={() => {
             void wallet.refetch()
           }}
         />
+      ) : wallet.data === undefined ? (
+        <CardLoading />
       ) : (
         <>
           <div className="card__first">
