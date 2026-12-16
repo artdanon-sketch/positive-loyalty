@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { inviteLink } from '../../../shared/invite/invite-link'
 import { useReferral } from '../hooks'
 
 /**
@@ -17,9 +18,6 @@ import { useReferral } from '../hooks'
 
 /** Подписи процента по кругам: друг, его друзья, третий круг. */
 const LEVEL_KEYS = ['invite.level.1', 'invite.level.2', 'invite.level.3'] as const
-
-const inviteLink = (tenantId: string, code: string): string =>
-  `${window.location.origin}/?venue=${encodeURIComponent(tenantId)}&ref=${encodeURIComponent(code)}`
 
 /**
  * Раскрытое приглашение: ссылка, код, условия и счётчики. Открывается плиткой
