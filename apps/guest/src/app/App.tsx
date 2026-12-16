@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 
 import { captureInvite } from '../shared/invite/pending-invite'
+import { ErrorBoundary } from '../shared/errors/error-boundary'
 import { UpdateBanner } from '../shared/update/update-banner'
 import { useReportReady } from '../shared/update/use-report-ready'
 import { AppProviders } from './providers/app-providers'
@@ -13,12 +14,20 @@ export function App() {
     captureInvite()
   }, [])
 
-  useReportReady()
-
   return (
     <AppProviders>
       <UpdateBanner />
-      <AppRoutes />
+      <ErrorBoundary>
+        <AppRoutes />
+        <ReportReady />
+      </ErrorBoundary>
     </AppProviders>
   )
+}
+
+/** Рядом с экранами, а не выше: упали они — упал и отчёт, и оболочка вернёт прежнюю сборку. */
+function ReportReady(): null {
+  useReportReady()
+
+  return null
 }

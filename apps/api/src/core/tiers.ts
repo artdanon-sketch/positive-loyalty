@@ -74,6 +74,18 @@ export const earnedTier = (tiers: readonly Tier[], facts: TierFacts): Tier | nul
   return highest
 }
 
+const NEWCOMER: TierFacts = {
+  tierId: null,
+  tierManual: false,
+  spentTotal: 0,
+  visitsTotal: 0,
+  referrals: 0,
+}
+
+/** Ставка, с которой начинает новый гость: входной статус, а нет его — базовая. */
+export const entryEarnRate = (config: Pick<ProgramConfig, 'tiers' | 'baseEarnRate'>): number =>
+  earnedTier(config.tiers, NEWCOMER)?.earnRate ?? config.baseEarnRate
+
 /** Статус, по которому гость живёт сейчас. */
 export const resolveTier = (tiers: readonly Tier[], facts: TierFacts): Tier | null => {
   const stored = facts.tierId === null ? undefined : tiers.find((tier) => tier.id === facts.tierId)

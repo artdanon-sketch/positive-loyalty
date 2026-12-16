@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react'
+import { Trouble } from '../../../shared/errors/trouble'
+import { useTrouble } from '../../../shared/errors/use-trouble'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import type { HistoryFilter } from '../../card/card-api'
 import { OpRow } from '../../card/components/op-row'
@@ -19,18 +21,22 @@ export function HistoryChunk({
   const t = useT()
   const format = useFormat()
   const history = useHistory(offset, filter)
+  const trouble = useTrouble(history)
 
-  if (history.isPending) {
+  if (trouble !== null) {
+    return (
+      <Trouble
+        error={trouble}
+        onRetry={() => {
+          void history.refetch()
+        }}
+      />
+    )
+  }
+  if (history.data === undefined) {
     return (
       <p className="history__hint" role="status">
         {t('history.loading')}
-      </p>
-    )
-  }
-  if (history.isError) {
-    return (
-      <p className="history__hint history__hint--error" role="alert">
-        {history.error.message}
       </p>
     )
   }

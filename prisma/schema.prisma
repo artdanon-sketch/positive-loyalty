@@ -150,6 +150,7 @@ model Tenant {
   saleKinds              SaleKind[]
   catalogItems           CatalogItem[]
   venueBot               VenueBot?
+  brand                  TenantBrand?
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
@@ -1485,6 +1486,25 @@ model VenueBot {
 
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+/// Лицо заведения в приложении гостя: логотип, фото и цвет шапки. docs/02, раздел 5.6.14.
+/// Отдельно от Tenant.settings: их строгая схема, встретив незнакомый ключ после отката
+/// сервера, остановила бы кассу. ⚠ Байты (`logo`, `cover`) в общих выборках не читать.
+model TenantBrand {
+  tenantId  String   @id
+  color     String?
+  logo      Bytes?
+  logoType  String?
+  logoHash  String?
+  /// CLEAR | BLEND | TILE — см. миграцию 20261217140000.
+  logoEdge  String?
+  cover     Bytes?
+  coverType String?
+  coverHash String?
+  updatedAt DateTime @default(now()) @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }

@@ -16,11 +16,16 @@ export interface GuestSession {
   readonly guest: GuestProfile
 }
 
-export type SessionStatus = 'restoring' | 'ready'
+/** `failed` — вход был, но войти не вышло: `failure` говорит почему. */
+export type SessionStatus = 'restoring' | 'ready' | 'failed'
 
 export interface SessionContextValue {
   readonly status: SessionStatus
   readonly session: GuestSession | null
+  /** Почему `failed`: нет связи, сервер не ответил или вход истёк (ApiError 401). */
+  readonly failure: unknown
+  /** Войти по сохранённому входу ещё раз. */
+  readonly restore: () => void
   /** Шаг 1 входа: попросить код. Возвращает requestId и, вне production, сам код. */
   readonly requestCode: (phone: string) => Promise<{ requestId: string; devCode?: string }>
   /** Шаг 2: подтвердить код и получить сессию. */

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n'
 import { useTenantProfile } from '../profile-hooks'
+import { BrandSettingsSection } from './brand-settings'
 import { ProfileForm } from './profile-form'
 
 /**
@@ -39,7 +40,10 @@ export function ProfileSettingsSection(): ReactElement {
           </button>
         </div>
       ) : (
-        <ProfileForm initial={profile.data} />
+        <>
+          <BrandSettingsSection name={profile.data.brandName} />
+          <ProfileForm initial={profile.data} />
+        </>
       )}
     </section>
   )

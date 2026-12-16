@@ -1147,33 +1147,262 @@
   white-space: nowrap;
 }
 
-/* Выбор «чем открыть карту» по ссылке друга или табличке (pages/signin/open-choice.tsx).
-   Кнопка Telegram — фирменная, остальные способы спокойнее: равные, но не спорят. */
-.open-choice {
+/* ── Первый экран (pages/signin) ─────────────────────────────────────────────
+   Сначала лицо заведения и подарок, потом одна кнопка. Высота — ровно экран: на маленьком
+   телефоне первой сжимается шапка, а кнопка остаётся под пальцем. */
+.gate {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+
+.gate__top {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.gate__face {
+  height: clamp(150px, 37dvh, 330px);
+  border-radius: 0 0 44px 44px;
+}
+
+.gate__face--empty {
+  background: var(--surf);
+}
+
+.gate__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: clamp(120px, 29dvh, 260px);
+}
+
+.gate__tile {
+  width: clamp(84px, 27vw, 116px);
+  height: clamp(84px, 27vw, 116px);
+  margin: 0 -8px;
+  border: 5px solid var(--bg);
+  border-radius: 34px;
+}
+
+/* Средняя — выше и поверх, соседние выглядывают из-за неё. */
+.gate__tile:nth-child(2) {
+  z-index: 1;
+  margin-bottom: 14px;
+}
+
+.gate__tile .venue-face__name {
+  padding: 0 8px;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+
+.gate__tile .venue-face__logo {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  border-radius: 0;
+}
+
+.gate__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(14px, 3dvh, 28px) 24px 0;
+  text-align: center;
+}
+
+.gate__gift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 168px;
+}
+
+.gate__title {
+  margin: 0 0 10px;
+  font-size: clamp(27px, 8.6vw, 35px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.gate__lead {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: clamp(17px, 5.2vw, 21px);
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.gate__big {
+  margin: 2px 0 8px;
+  font-size: clamp(56px, 21vw, 88px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.gate__sub {
+  max-width: 30ch;
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 16px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.gate__ways {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  width: 100%;
+  margin-top: clamp(16px, 3dvh, 24px);
 }
 
-.open-choice .signin__telegram {
+.gate__ways--waiting {
+  min-height: 190px;
+}
+
+.gate__main {
+  gap: 10px;
+  min-height: 60px;
   text-decoration: none;
 }
 
-.open-choice__way {
+.gate__glyph {
+  width: 24px;
+  height: 24px;
+}
+
+.gate__note {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.gate__more {
   display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* Владелец 16.12.2026: «с чуть более заметной ссылкой на приложение» — кнопка с рамкой,
+   но спокойнее главной. */
+.gate__way {
+  display: flex;
+  flex: 1 1 140px;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  min-height: 56px;
-  padding: 0 22px;
-  border: 1px solid var(--line);
+  min-height: 50px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line-2);
   border-radius: 16px;
   background: var(--surf);
   color: var(--tx);
   font: inherit;
+  font-size: 15px;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
+}
+
+.signin__phone {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 6px;
+  text-align: start;
+}
+
+.gate__foot {
+  display: flex;
+  justify-content: center;
+  padding: 18px 20px max(18px, env(safe-area-inset-bottom));
+}
+
+/* ── Лицо заведения (shared/venue/venue-face.tsx) ─────────────────────────── */
+.venue-face {
+  position: relative;
+  display: grid;
+  /* Ряд ровно по шапке: иначе картинка растягивает его своим ростом и уезжает вниз. */
+  grid-template-rows: 100%;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background: var(--tone);
+  color: var(--qr-paper);
+}
+
+.venue-face[data-ink='dark'] {
+  color: var(--qr-ink);
+}
+
+.venue-face__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.venue-face__name {
+  max-width: 100%;
+  padding: 0 18px;
+  overflow-wrap: anywhere;
+  font-size: clamp(28px, 9vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.venue-face__logo {
+  width: 78%;
+  height: 82%;
+  object-fit: contain;
+}
+
+/* Ровный фон логотипа растворяется в шапке того же цвета: прямоугольника не видно. */
+.venue-face__logo--blend {
+  width: auto;
+  max-width: 78%;
+  mask-image:
+    linear-gradient(to right, transparent, black 5%, black 95%, transparent),
+    linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+  /* Chrome до 120 знает только приставку; без пересечения края просто не растворятся. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.venue-face__logo--tile {
+  width: auto;
+  max-width: 70%;
+  height: 66%;
+  border-radius: 24px;
+}
+
+.venue-face__logo--corner {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  width: auto;
+  max-width: 40%;
+  height: 64px;
+  border-radius: 16px;
+  mask-image: none;
 }
 
 .logins__link {
@@ -1253,4 +1482,138 @@
 .sheet__panel .signin__hint,
 .sheet__panel .signin__back {
   color: var(--qr-ink);
+}
+
+/* ── Экран ошибки: ПОСик, что случилось, что сделать (16.12.2026) ─────────── */
+.trouble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 20px;
+  text-align: center;
+}
+
+.trouble__picture {
+  width: min(74vw, 280px);
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.trouble__title {
+  margin: 0;
+  font-size: clamp(24px, 7.6vw, 30px);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.trouble__text {
+  max-width: 330px;
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 16px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.trouble__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 330px;
+  min-height: 56px;
+  margin-top: 10px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--tx);
+  color: var(--bg);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.trouble__action:disabled {
+  opacity: 0.7;
+}
+
+.trouble__wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.trouble__dots {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line-2);
+  border-top-color: var(--tx-2);
+  border-radius: 50%;
+  animation: trouble-spin 1s linear infinite;
+}
+
+@keyframes trouble-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trouble__dots {
+    animation: none;
+  }
+}
+
+.trouble__ref {
+  margin-top: 6px;
+  color: var(--tx-3);
+  font-size: 12px;
+}
+
+/* Экран сам предлагает обновить — плашка сверху говорила бы то же самое второй раз. */
+:root:has(.trouble--update) .update-banner {
+  display: none;
+}
+
+.last-card {
+  width: 100%;
+  max-width: 330px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surf);
+}
+
+.last-card small {
+  color: var(--tx-2);
+  font-size: 12.5px;
+}
+
+.last-card__list {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.last-card__list li,
+.last-card__code {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 15.5px;
+}
+
+.last-card__code b {
+  font-family: var(--font-mono);
+  font-size: 20px;
 }

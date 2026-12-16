@@ -19,6 +19,7 @@ import { GuestLoginsController } from './guest-logins.controller'
 import { GuestMessagesController } from './guest-messages.controller'
 import { GuestMessagesService } from './guest-messages.service'
 import { TelegramApiFactory } from './telegram-api.factory'
+import { VenueBrandController } from './venue-brand.controller'
 import { VenueBotLinkController } from './venue-bot-link.controller'
 import { VenueBotLinkService } from './venue-bot-link.service'
 import { VenueBotUpdatesService } from './venue-bot-updates.service'
@@ -62,6 +63,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestInvitePreviewController,
     GuestJoinController,
     GuestVenuesController,
+    VenueBrandController,
     GuestReviewsController,
     VenueBotLinkController,
     GuestCatalogController,

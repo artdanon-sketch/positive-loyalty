@@ -1,16 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactElement } from 'react'
 
-import { shouldOfferUpdate, type WebReleaseResponse } from '@positive/contracts'
+import { shouldOfferUpdate } from '@positive/contracts'
 
 import { useT } from '../i18n/i18n-context'
-import { findUpdate, getDismissedBuild, installedBuild, setDismissedBuild } from './app-update'
-import { installWebRelease } from './live-update'
-
-/** Чаще незачем: сборки выходят раз в дни, а сервер и так держит ответ 10 минут. */
-const EVERY_MS = 3 * 60 * 60_000
-/** Возврат в приложение спрашивает не чаще раза в час: переключаются туда-сюда постоянно. */
-const MIN_GAP_MS = 60 * 60_000
+import { getDismissedBuild, setDismissedBuild } from './app-update'
+import { useAppUpdate } from './use-app-update'
 
 /**
  * «Доступна новая версия · Обновить» — только в приложении для Android.
@@ -26,35 +20,20 @@ const MIN_GAP_MS = 60 * 60_000
  */
 export function UpdateBanner(): ReactElement | null {
   const t = useT()
-  const [installed] = useState(installedBuild)
+  const { installed, update, progress, install } = useAppUpdate()
   const [dismissed, setDismissed] = useState(getDismissedBuild)
-  const [progress, setProgress] = useState<'idle' | 'loading' | 'failed'>('idle')
 
-  // Опрос — средствами TanStack Query: при запуске, при возврате в приложение
-  // (не чаще раза в час — staleTime) и раз в три часа. Таймер в фоне не идёт.
-  const { data: update } = useQuery({
-    queryKey: ['app-release'],
-    queryFn: () => (installed === null ? null : findUpdate(installed)),
-    enabled: installed !== null,
-    staleTime: MIN_GAP_MS,
-    refetchInterval: EVERY_MS,
-    refetchOnWindowFocus: true,
-  })
-
-  if (installed === null || !update || !shouldOfferUpdate(installed, update.build, dismissed)) {
+  if (
+    installed === null ||
+    update === null ||
+    !shouldOfferUpdate(installed, update.build, dismissed)
+  ) {
     return null
   }
 
   const later = (): void => {
     setDismissedBuild(update.build)
     setDismissed(update.build)
-  }
-
-  const install = (release: WebReleaseResponse): void => {
-    setProgress('loading')
-    installWebRelease(release).catch(() => {
-      setProgress('failed')
-    })
   }
 
   return (
@@ -77,9 +56,7 @@ export function UpdateBanner(): ReactElement | null {
           className="update-banner__action"
           disabled={progress === 'loading'}
           type="button"
-          onClick={() => {
-            install(update.release)
-          }}
+          onClick={install}
         >
           {t(progress === 'loading' ? 'update.loading' : 'update.action')}
         </button>
