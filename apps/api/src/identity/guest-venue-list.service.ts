@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { OfferSchedule } from '@positive/contracts'
 import type { DirectoryVenue, ListedVenue, VenueList } from '@positive/contracts'
 
@@ -36,6 +36,8 @@ interface Member {
  */
 @Injectable()
 export class GuestVenueListService {
+  private readonly logger = new Logger(GuestVenueListService.name)
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly venues: GuestVenuesService,
@@ -80,18 +82,24 @@ export class GuestVenueListService {
         earnRate: member?.isControlGroup === true ? 0 : venue.earnRate,
         brand: toVenueBrand(brand),
         points: member?.pointsBalance ?? null,
-        rating: await this.ratings.of(venue.tenantId),
-        offer: await this.offerNow(
-          venue.tenantId,
-          guestId,
-          member,
-          own.guest?.mode ?? 'RESIDENT',
-          now,
+        rating: await this.orNull(this.ratings.of(venue.tenantId)),
+        offer: await this.orNull(
+          this.offerNow(venue.tenantId, guestId, member, own.guest?.mode ?? 'RESIDENT', now),
         ),
       })
     }
 
     return { items: listed }
+  }
+
+  /** Рейтинг и акция — украшения: без них заведение всё равно видно, и вступить можно. */
+  private async orNull<T>(value: Promise<T>): Promise<T | null> {
+    try {
+      return await value
+    } catch (error) {
+      this.logger.error('Список заведений: рейтинг или акция не прочитались', error)
+      return null
+    }
   }
 
   private async offerNow(

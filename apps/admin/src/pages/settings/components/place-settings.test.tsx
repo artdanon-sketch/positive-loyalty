@@ -9,7 +9,7 @@ import { PlaceSettings } from './place-settings'
 /** Категория и точка на карте. Хуки подменены; сервер — в guest-venue-list.integration-spec. */
 
 const state = vi.hoisted(() => ({
-  place: { category: null, point: null } as VenuePlace,
+  place: { category: null, point: null },
   save: vi.fn(),
 }))
 

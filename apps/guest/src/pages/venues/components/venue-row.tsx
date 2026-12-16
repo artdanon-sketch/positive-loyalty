@@ -1,12 +1,16 @@
+import { useEffect } from 'react'
 import type { ReactElement } from 'react'
 import type { ListedVenue, WalletVoucher } from '@positive/contracts'
 
 import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
 import { TagIcon } from '../../../shared/icons'
+import { useSheet } from '../../../shared/sheet/use-sheet'
 import { OrderLink } from '../../card/components/order-link'
+import { useJoinFromList } from '../../card/hooks'
 import { distanceText, offerTitle, venueRateText } from '../venue-filter'
 import { KIND_LABEL, kindOf } from '../venue-kind'
 
+import { JoinSheet } from './join-sheet'
 import { KindIcon } from './kind-icon'
 import { VenueThumb } from './venue-thumb'
 
@@ -19,25 +23,44 @@ export function VenueRow({
   venue,
   gifts,
   meters,
-  onOpen,
+  onCard,
 }: {
   venue: ListedVenue
   gifts: readonly WalletVoucher[]
   meters: number | null
-  onOpen: () => void
+  /** Открыть карту этого заведения. */
+  onCard: () => void
 }): ReactElement {
   const t = useT()
   const format = useFormat()
   const locale = useLocale()
   const mine = venue.points !== null
   const titleId = `place-${venue.tenantId}`
+  const { open: sheetOpen, show, close, trigger } = useSheet(`join:${venue.tenantId}`)
+  // Запрос живёт в строке, а не в листе: гость закрыл лист, пока вступал, — он всё равно
+  // участник, и карта всё равно откроется.
+  const join = useJoinFromList()
+  const joined = join.isSuccess
+
+  // Сначала закрыть лист (он — шаг в истории), потом уйти на карту: иначе «назад» с неё
+  // возвращало бы сюда.
+  useEffect(() => {
+    if (joined && sheetOpen) {
+      close()
+    } else if (joined) {
+      onCard()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- только вступление и закрытие листа
+  }, [joined, sheetOpen])
+
+  const open = mine ? onCard : show
 
   return (
     <section className="place" aria-labelledby={titleId}>
       <VenueThumb distance={meters === null ? null : distanceText(meters, locale)} venue={venue} />
       <div className="place__text">
         <h3 className="place__title">
-          <button className="place__open" id={titleId} type="button" onClick={onOpen}>
+          <button ref={trigger} className="place__open" id={titleId} type="button" onClick={open}>
             {venue.brandName}
           </button>
           {mine ? <span className="place__mine">✓ {t('venues.mine.mark')}</span> : null}
@@ -61,11 +84,18 @@ export function VenueRow({
           <b className="place__points">{format.points(venue.points)}</b>
         ) : null}
         {!mine ? (
-          <button className="place__join" type="button" onClick={onOpen}>
+          <button
+            aria-label={`${t('venues.join')}: ${venue.brandName}`}
+            className="place__join"
+            disabled={join.isPending}
+            type="button"
+            onClick={open}
+          >
             {t('venues.join')}
           </button>
         ) : venue.orderUrl === null ? null : (
           <OrderLink
+            about={venue.brandName}
             label={t('venues.order')}
             small
             url={venue.orderUrl}
@@ -97,6 +127,7 @@ export function VenueRow({
           )}
         </div>
       )}
+      {sheetOpen && !mine ? <JoinSheet join={join} venue={venue} onClose={close} /> : null}
     </section>
   )
 }

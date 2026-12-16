@@ -6,24 +6,23 @@ import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { openExternal } from '../../../shared/native/open-external'
 import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { OrderLink } from '../../card/components/order-link'
-import { useJoinFromList } from '../../card/hooks'
+import type { useJoinFromList } from '../../card/hooks'
 import { mapUrl, venueRateText } from '../venue-filter'
 import { KIND_LABEL, kindOf } from '../venue-kind'
 
 /** Новое заведение: что даёт, где оно и «Вступить». Про телефон и имя — до кнопки. */
 export function JoinSheet({
   venue,
+  join,
   onClose,
-  onJoined,
 }: {
   venue: ListedVenue
+  join: ReturnType<typeof useJoinFromList>
   onClose: () => void
-  onJoined: () => void
 }): ReactElement {
   const t = useT()
   const format = useFormat()
   const errorText = useErrorText()
-  const join = useJoinFromList()
 
   return (
     <BottomSheet
@@ -71,7 +70,7 @@ export function JoinSheet({
         disabled={join.isPending}
         type="button"
         onClick={() => {
-          join.mutate(venue.tenantId, { onSuccess: onJoined })
+          join.mutate(venue.tenantId)
         }}
       >
         {join.isPending ? t('venues.joining') : t('venues.join')}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { MapPoint } from '@positive/contracts'
 
 import { isNativeApp } from '../../shared/config/platform'
@@ -7,7 +7,13 @@ import { isNativeApp } from '../../shared/config/platform'
  * Где гость — только в памяти открытой страницы: ни в хранилище, ни в запрос, ни в журнал
  * точка не попадает. Вне хука — чтобы «Рядом со мной» пережило уход на соседнюю вкладку.
  */
-let known: MapPoint | null = null
+let known: { readonly point: MapPoint; readonly until: number } | null = null
+
+/** Дольше не верим: утром в Камале, днём в Раваи — а расстояния остались бы утренними. */
+const KNOWN_MS = 15 * 60_000
+
+const fresh = (): MapPoint | null =>
+  known !== null && Date.now() < known.until ? known.point : null
 
 /**
  * Умеет ли эта площадка «рядом». В APK — пока нет: старые оболочки не спрашивают разрешения у
@@ -26,14 +32,25 @@ export function useNear(): {
   readonly ask: () => void
   readonly off: () => void
 } {
-  const [point, setPoint] = useState(known)
+  const [point, setPoint] = useState(fresh)
   const [asking, setAsking] = useState(false)
   const [problem, setProblem] = useState<NearProblem | null>(null)
 
   const put = (next: MapPoint | null): void => {
-    known = next
+    known = next === null ? null : { point: next, until: Date.now() + KNOWN_MS }
     setPoint(next)
   }
+
+  // Вернулся в приложение позже — точка устарела, и «Рядом со мной» выключается само.
+  useEffect(() => {
+    const check = (): void => {
+      setPoint(fresh())
+    }
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
 
   return {
     point,

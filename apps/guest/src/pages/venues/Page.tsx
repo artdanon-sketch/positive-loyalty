@@ -12,10 +12,10 @@ import { PinIcon, SearchIcon, TagIcon } from '../../shared/icons'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
 import { BottomSheet } from '../../shared/sheet/bottom-sheet'
+import { useSheet } from '../../shared/sheet/use-sheet'
 import { fetchWallet } from '../card/card-api'
 import { rememberSelectedVenue, useVenueList, WALLET_QUERY_KEY } from '../card/hooks'
 
-import { JoinSheet } from './components/join-sheet'
 import { KindIcon } from './components/kind-icon'
 import { VenueRow } from './components/venue-row'
 import { alreadyAllowed, canLocate, useNear } from './use-near'
@@ -51,8 +51,12 @@ export function Page(): ReactElement {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<VenueKind | null>(null)
   const [offers, setOffers] = useState(false)
-  const [explain, setExplain] = useState(false)
-  const [joining, setJoining] = useState<ListedVenue | null>(null)
+  const {
+    open: explaining,
+    show: explain,
+    close: closeExplain,
+    trigger: nearButton,
+  } = useSheet('near')
   const near = useNear()
 
   const items = list.data?.items ?? []
@@ -60,8 +64,12 @@ export function Page(): ReactElement {
   const hasOffers = items.some((item) => item.offer !== null)
   const locatable = canLocate() && items.some((item) => item.point !== null)
   const from = locatable ? near.point : null
-  // Акция кончилась, пока вкладка открыта, — кнопки фильтра нет, значит, и фильтра нет.
-  const shown = filterVenues(items, { query, kind, offers: offers && hasOffers })
+  // Список обновился, и отбирать стало нечего — кнопки фильтра нет, значит, и фильтра нет.
+  const shown = filterVenues(items, {
+    query,
+    kind: kinds.length > 1 && kind !== null && kinds.includes(kind) ? kind : null,
+    offers: offers && hasOffers,
+  })
   const groups: readonly { title: string | null; venues: readonly ListedVenue[] }[] =
     from !== null
       ? [{ title: null, venues: byDistance(shown, from) }]
@@ -83,7 +91,7 @@ export function Page(): ReactElement {
     } else if (await alreadyAllowed()) {
       near.ask()
     } else {
-      setExplain(true)
+      explain()
     }
   }
 
@@ -128,6 +136,7 @@ export function Page(): ReactElement {
         <div className="places__modes">
           {locatable ? (
             <button
+              ref={nearButton}
               aria-busy={near.asking}
               aria-pressed={from !== null}
               className="places__mode"
@@ -195,12 +204,8 @@ export function Page(): ReactElement {
                       gifts={vouchers.filter((voucher) => voucher.tenantId === venue.tenantId)}
                       meters={distanceTo(venue, from)}
                       venue={venue}
-                      onOpen={() => {
-                        if (venue.points === null) {
-                          setJoining(venue)
-                        } else {
-                          openCard(venue.tenantId)
-                        }
+                      onCard={() => {
+                        openCard(venue.tenantId)
                       }}
                     />
                   </li>
@@ -211,20 +216,18 @@ export function Page(): ReactElement {
         )
       )}
 
-      {explain ? (
+      {explaining ? (
         <BottomSheet
           close={t('venues.notNow')}
           sub={t('venues.near.why')}
           title={t('venues.near.title')}
-          onClose={() => {
-            setExplain(false)
-          }}
+          onClose={closeExplain}
         >
           <button
             className="sheet__done"
             type="button"
             onClick={() => {
-              setExplain(false)
+              closeExplain()
               near.ask()
             }}
           >
@@ -232,17 +235,6 @@ export function Page(): ReactElement {
           </button>
         </BottomSheet>
       ) : null}
-      {joining === null ? null : (
-        <JoinSheet
-          venue={joining}
-          onClose={() => {
-            setJoining(null)
-          }}
-          onJoined={() => {
-            openCard(joining.tenantId)
-          }}
-        />
-      )}
     </main>
   )
 }

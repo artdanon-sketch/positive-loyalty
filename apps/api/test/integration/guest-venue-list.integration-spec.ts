@@ -187,6 +187,50 @@ describe('Список', () => {
     expect((await listFor(me.guestId))?.offer).toBeNull()
   })
 
+  it('КОНТРОЛЬНОЙ ГРУППЕ — НИ СТАВКИ, НИ АКЦИЙ: КАССА ИХ НЕ ДАСТ', async () => {
+    const offer = await launch({})
+    await prisma.forTenant(venue, (tx) =>
+      tx.membership.update({ where: { id: me.membershipId }, data: { isControlGroup: true } }),
+    )
+    expect(await listFor(me.guestId)).toMatchObject({ earnRate: 0, offer: null })
+    expect((await listFor(newcomer.guestId))?.offer).not.toBeNull()
+
+    await prisma.forTenant(venue, async (tx) => {
+      await tx.membership.update({
+        where: { id: me.membershipId },
+        data: { isControlGroup: false },
+      })
+      await tx.offer.update({ where: { id: offer }, data: { status: 'ENDED' } })
+    })
+  })
+
+  it('ЧУЖОЕ НЕ ПРОТЕКАЕТ: МЕСТО, АКЦИЯ И БАЛЛЫ ОДНОГО ЗАВЕДЕНИЯ — НЕ У СОСЕДНЕГО', async () => {
+    const neighbour = await createTenant(prisma)
+    await prisma.forTenant(neighbour, (tx) =>
+      tx.tenant.update({
+        where: { id: neighbour },
+        data: { settings: { baseEarnRate: 3, directory: { listed: true } }, status: 'ACTIVE' },
+      }),
+    )
+    const offer = await launch({})
+    await request(server())
+      .put('/v1/admin/settings/brand/place')
+      .set('Authorization', owner())
+      .send({ category: 'SUSHI', point: IZBA })
+      .expect(200)
+
+    const response = await request(server())
+      .get('/v1/guest/venue-list')
+      .set('Authorization', `Bearer ${signGuestToken({ guestId: me.guestId }, SECRET)}`)
+      .expect(200)
+    const item = VenueList.parse(response.body).items.find((one) => one.tenantId === neighbour)
+    expect(item).toMatchObject({ category: null, point: null, offer: null, points: null })
+
+    await prisma.forTenant(venue, (tx) =>
+      tx.offer.update({ where: { id: offer }, data: { status: 'ENDED' } }),
+    )
+  })
+
   it('без входа — отказ', async () => {
     await request(server()).get('/v1/guest/venue-list').expect(401)
   })

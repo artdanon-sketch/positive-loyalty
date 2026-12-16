@@ -627,8 +627,11 @@ export function useVenueList(): UseQueryResult<VenueList, Error> {
     queryKey: [...DIRECTORY_QUERY_KEY, 'list'],
     queryFn: () => fetchVenueList(authGet),
     enabled: session !== null,
-    // Акция «до 11:00» кончается сама: вернулся на вкладку через минуту — спросим заново.
+    // Акция «до 11:00» кончается сама, а вкладку держат открытой и возвращаются к ней
+    // наутро: спрашиваем при возврате и раз в пять минут.
     staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5 * 60_000,
   })
 }
 

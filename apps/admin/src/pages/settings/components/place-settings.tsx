@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { parseMapPoint, VenueCategory } from '@positive/contracts'
 import type { MapPoint, VenuePlace } from '@positive/contracts'
 
@@ -87,10 +87,10 @@ function PlaceForm({ place }: { place: VenuePlace }): ReactElement {
           }
         }}
       >
-        <label className="brand__text" htmlFor="place-point">
+        <PointLabel point={place.point}>
           <b>{t('place.point')}</b>
           <small className="field__hint">{t('place.pointHint')}</small>
-        </label>
+        </PointLabel>
         {place.point !== null ? (
           <span className="place-point">
             <a href={mapUrl(place.point)} rel="noreferrer" target="_blank">
@@ -138,5 +138,22 @@ function PlaceForm({ place }: { place: VenuePlace }): ReactElement {
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** Точка задана — поля ввода нет, и подписи не на что указывать. */
+function PointLabel({
+  point,
+  children,
+}: {
+  point: MapPoint | null
+  children: ReactNode
+}): ReactElement {
+  return point === null ? (
+    <label className="brand__text" htmlFor="place-point">
+      {children}
+    </label>
+  ) : (
+    <span className="brand__text">{children}</span>
   )
 }
