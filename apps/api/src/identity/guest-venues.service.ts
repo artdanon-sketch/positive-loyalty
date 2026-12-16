@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { orderUrlFrom, ProgramConfig, Tier } from '@positive/contracts'
+import { orderUrlFrom, ProgramConfig, Tier, VenueVertical } from '@positive/contracts'
 import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -45,6 +45,8 @@ interface DirectoryRow {
   readonly joined: boolean
   /** Настройка заказа (ключ `ordering`); null — ключа нет. Миграция 20261215180000. */
   readonly ordering?: unknown
+  /** Вид заведения (Tenant.vertical). Миграция 20261216200000. */
+  readonly vertical?: string | null
 }
 
 /** Ключи со значением null функция отдаёт, когда в настройках их нет: тогда — умолчание. */
@@ -57,13 +59,17 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
     }).filter(([, value]) => value !== null),
   )
 
+/** Вид заведения из функции базы; незнакомое или пустое — «другое». */
+const VERTICAL_OR_OTHER = VenueVertical.catch('OTHER')
+const parseVertical = (value: unknown): VenueVertical => VERTICAL_OR_OTHER.parse(value)
+
 @Injectable()
 export class GuestVenuesService {
   private readonly logger = new Logger(GuestVenuesService.name)
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(detail = false): Promise<GuestVenueDirectory> {
+  async list(detail: 0 | 1 | 2 = 0): Promise<GuestVenueDirectory> {
     const rows = await this.prisma.forGuest(
       currentGuestId(),
       async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
@@ -75,7 +81,14 @@ export class GuestVenuesService {
 
         return venue === null
           ? []
-          : [detail ? { ...venue, orderUrl: orderUrlFrom(row.ordering) } : venue]
+          : [
+              {
+                ...venue,
+                ...(detail >= 1 ? { orderUrl: orderUrlFrom(row.ordering) } : {}),
+                // Только с 2: строгая схема сборок с detail=1 (APK 151) вида не знает.
+                ...(detail === 2 ? { vertical: parseVertical(row.vertical) } : {}),
+              },
+            ]
       }),
     }
   }

@@ -7,6 +7,7 @@ import { getEnv } from '../config/env'
 import { PrismaService } from '../../core/prisma.service'
 
 import { readBearerToken, verifyAccessToken, verifyGuestToken } from './access-token'
+import { liveOwnerAccess } from './owner-access'
 import { TenantContext } from './tenant-context'
 import { AccessTokenInvalidError } from './tenant.errors'
 
@@ -125,7 +126,11 @@ export class TenantContextMiddleware implements NestMiddleware {
         let live: { role: string } | null
 
         try {
-          live = await this.liveStaff(staffClaims.tenantId, staffClaims.actorId)
+          live = await this.liveStaff(
+            staffClaims.tenantId,
+            staffClaims.actorId,
+            staffClaims.posOwnerId ?? null,
+          )
         } catch (error) {
           // База не ответила. Не пропускаем по подписи «на всякий случай»:
           // это ровно та ситуация, в которой отключённый сотрудник прошёл бы.
@@ -149,6 +154,7 @@ export class TenantContextMiddleware implements NestMiddleware {
           tenantId: staffClaims.tenantId,
           actorId: staffClaims.actorId,
           role,
+          posOwnerId: staffClaims.posOwnerId ?? null,
           guestId: null,
           requestId,
         },
@@ -179,11 +185,25 @@ export class TenantContextMiddleware implements NestMiddleware {
     }
   }
 
-  /** Живой сотрудник заведения или `null`, если его нет или он отключён. */
-  private async liveStaff(tenantId: string, staffId: string): Promise<{ role: string } | null> {
+  /**
+   * Живой сотрудник заведения или `null`, если его нет или он отключён.
+   *
+   * Вошёл владелец сети — жив обязан быть и его доступ: строка владельца общая, и
+   * отозвать человека, не запирая заведение, можно только здесь.
+   */
+  private async liveStaff(
+    tenantId: string,
+    staffId: string,
+    posOwnerId: string | null,
+  ): Promise<{ role: string } | null> {
     return this.prisma.forTenant(tenantId, async (tx) =>
       tx.staff.findFirst({
-        where: { id: staffId, tenantId, isActive: true },
+        where: {
+          id: staffId,
+          tenantId,
+          isActive: true,
+          ...(posOwnerId === null ? {} : { posOwnerAccesses: liveOwnerAccess(posOwnerId) }),
+        },
         select: { role: true },
       }),
     )

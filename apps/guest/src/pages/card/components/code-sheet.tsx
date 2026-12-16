@@ -1,7 +1,5 @@
 import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
-import type { UseQueryResult } from '@tanstack/react-query'
-import type { GuestQrToken } from '@positive/contracts'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
@@ -18,8 +16,8 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * «Показать код на кассе» — кнопка под картой и лист снизу (вид A+C, 12.12.2026):
  * крупный QR для сканера, а для кассы без сканера — шесть цифр.
  *
- * QR-ТОКЕН ГРУЗИТСЯ ВМЕСТЕ С КАРТОЙ, ещё до нажатия: лист должен
- * открыться с готовым кодом, гость стоит у стойки.
+ * В QR — ШЕСТЬ ЦИФР КОДА КАРТЫ (16.12.2026, qr-code.tsx): они же под QR. Подписанный
+ * токен запрашивается, только если цифры не пришли, — запасной QR.
  *
  * ШЕСТЬ ЦИФР — СРАЗУ ПОД QR. Владелец 15.12.2026: «под кюаром всегда должны быть
  * цифры чтобы не нажимать на кнопку нет сканера». Прежнее решение ревью круга 1
@@ -41,9 +39,6 @@ export function CodeSheet(): ReactElement {
   const open = (location.state as { sheet?: unknown } | null)?.sheet === CODE_SHEET
   const trigger = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(open)
-  // Один наблюдатель на карту и лист: токен обновляется по таймеру и к нажатию
-  // уже готов; второй наблюдатель в листе перезапрашивал бы его при открытии.
-  const qr = useQrToken()
   // Стабильная ссылка: опрос кошелька перерисовывает страницу, и новая функция
   // заново ставила бы фокус на «Готово» посреди чтения кода.
   const close = useGoBack()
@@ -73,20 +68,17 @@ export function CodeSheet(): ReactElement {
           <span className="code-button__hint">{t('code.openHint')}</span>
         </span>
       </button>
-      {open ? <Sheet qr={qr} onClose={close} /> : null}
+      {open ? <Sheet onClose={close} /> : null}
     </>
   )
 }
 
-function Sheet({
-  qr,
-  onClose,
-}: {
-  qr: UseQueryResult<GuestQrToken, Error>
-  onClose: () => void
-}): ReactElement {
+function Sheet({ onClose }: { onClose: () => void }): ReactElement {
   const t = useT()
   const code = useCardCode(true)
+  // Токен — только запасной: цифры не пришли. Раньше он грузился с картой и
+  // обновлялся каждые четыре с половиной минуты ради QR, которого теперь нет.
+  const qr = useQrToken(code.isError)
   const done = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -136,12 +128,16 @@ function Sheet({
         <p className="sheet__sub">{t('code.sub')}</p>
 
         <div className="sheet__qr">
-          {qr.isPending ? (
-            <p className="sheet__hint">{t('card.qr.loading')}</p>
-          ) : qr.isError ? (
+          {/* В QR — шесть цифр (втрое меньше точек, см. qr-code.tsx). Цифры не пришли —
+              запасной токен: плотнее, но касса его читает так же. */}
+          {code.data !== undefined ? (
+            <QrCode value={code.data.code} label={t('card.qr.alt')} />
+          ) : code.isError && qr.isSuccess ? (
+            <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+          ) : code.isError && qr.isError ? (
             <p className="sheet__hint sheet__hint--error">{t('card.qr.error')}</p>
           ) : (
-            <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+            <p className="sheet__hint">{t('card.qr.loading')}</p>
           )}
         </div>
 

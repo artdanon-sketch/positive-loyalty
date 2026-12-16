@@ -9,6 +9,7 @@ import type { TranslationKey } from '../shared/i18n'
 import { ThemeToggle } from '../shared/ui/theme-toggle'
 import { GlobalSearch } from './global-search'
 import { NavIcon } from './nav-icon'
+import { VenueSwitcher } from './venue-switcher'
 import type { NavIconName } from './nav-icon'
 
 /**
@@ -184,6 +185,7 @@ export function AppShell(): ReactElement {
 
       <aside className="app-sidebar" id="app-sidebar">
         {brand}
+        {isOwner ? <VenueSwitcher /> : null}
 
         <nav className="app-nav" aria-label={t('nav.label')}>
           {NAV_GROUPS.map((group, index) => (

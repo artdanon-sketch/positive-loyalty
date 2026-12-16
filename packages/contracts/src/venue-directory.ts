@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { VenueVertical } from './partnership.js'
 import { ProgramMode } from './tenant.js'
 import { WelcomeOffer } from './welcome-offer.js'
 
@@ -33,6 +34,12 @@ export const DirectoryVenue = z
      * Только в ответе `?detail=1`: строгая схема старых сборок приложения поля не знает.
      */
     orderUrl: z.string().nullable().optional(),
+    /**
+     * Вид заведения — фильтр категорий в «Заведениях». Только в ответе `?detail=2`:
+     * APK 151 уже просит `detail=1` и разбирает его строгой схемой без этого поля.
+     * `.catch`: вид, которого эта сборка не знает, — «другое».
+     */
+    vertical: VenueVertical.catch('OTHER').optional(),
   })
   .strict()
 

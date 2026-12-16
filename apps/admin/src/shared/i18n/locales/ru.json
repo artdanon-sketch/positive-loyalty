@@ -1,6 +1,8 @@
 {
   "app.brand": "POSitive Loyalty",
   "app.section": "Бэк-офис заведения",
+  "venues.label": "Заведение",
+  "venues.error": "Не удалось перейти. Попробуйте ещё раз.",
   "app.skipToContent": "Перейти к содержимому",
   "theme.toggle.label": "Переключить тему",
   "theme.dark": "Тёмная",
@@ -298,6 +300,7 @@
   "team.action.enable": "Включить",
   "team.owner.noActions": "владельца меняют не здесь",
   "team.posLinked": "Вход из POSik без пароля · с",
+  "team.posUnlinkConfirm": "Вход из POSik закроется сразу. Вернуть его можно только почтой и паролем.",
   "team.posUnlink": "Отвязать",
   "nav.settings": "Настройки",
   "settings.title": "Настройки программы",

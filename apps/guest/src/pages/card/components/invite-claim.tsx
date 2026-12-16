@@ -26,7 +26,12 @@ const ERRORS: Partial<Record<string, TranslationKey>> = {
   ALREADY_PARTNER: 'invite.claim.alreadyPartner',
 }
 
-export function InviteClaim(): ReactElement | null {
+export function InviteClaim({
+  onPartner,
+}: {
+  /** Гость стал блогером: карта открывается на этом заведении — «Я партнёр» там. */
+  onPartner: (tenantId: string) => void
+}): ReactElement | null {
   const t = useT()
   const [invite] = useState(readInvite)
   const [dismissed, setDismissed] = useState(false)
@@ -45,8 +50,14 @@ export function InviteClaim(): ReactElement | null {
 
     started.current = true
     clearInvite()
-    mutate(invite)
-  }, [invite, mutate])
+    mutate(invite, {
+      onSuccess: (claimed) => {
+        if (claimed.promoCode !== undefined) {
+          onPartner(claimed.tenantId)
+        }
+      },
+    })
+  }, [invite, mutate, onPartner])
 
   if (invite === null || dismissed || isIdle) {
     return null

@@ -42,12 +42,13 @@ export class GuestVenuesController {
     description:
       'Название, адрес, ставка входного статуса, приветственный подарок и «уже участник». ' +
       'Ни выручки, ни числа гостей. detail=1 добавляет адрес «Заказать» (orderUrl): без него — ' +
-      'прежний ответ, строгая схема старых сборок этого поля не знает.',
+      'прежний ответ, строгая схема старых сборок этого поля не знает. detail=2 сверх того — ' +
+      'вид заведения (vertical): сборки с detail=1 его не знают.',
   })
   @ApiOkResponse({ description: 'Список; пустой — ни одно заведение показ не включило' })
   @ApiUnauthorizedResponse({ description: 'Гость не вошёл' })
   async list(@Query('detail') detail?: string): Promise<GuestVenueDirectory> {
-    return this.venues.list(detail === '1')
+    return this.venues.list(detail === '2' ? 2 : detail === '1' ? 1 : 0)
   }
 
   @Post(':venueId/order-ticket')

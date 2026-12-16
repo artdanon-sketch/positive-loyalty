@@ -1221,23 +1221,6 @@ output {
   background: var(--surf);
 }
 
-.history__toggle {
-  justify-self: start;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surf-2);
-  color: var(--tx);
-  font-size: 13.5px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.history__toggle:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 .history__hint {
   margin: 0;
   font-size: 13.5px;
@@ -1246,49 +1229,6 @@ output {
 
 .history__hint--error {
   color: var(--bad);
-}
-
-.history__list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.history__item {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.history__item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.history__main,
-.history__side {
-  display: grid;
-  gap: 2px;
-}
-
-.history__side {
-  text-align: right;
-}
-
-.history__kind {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.history__venue,
-.history__at {
-  font-size: 12.5px;
-  color: var(--tx-3);
 }
 
 .history__points {
@@ -1303,11 +1243,6 @@ output {
 
 .history__points--down {
   color: var(--tx);
-}
-
-.history__pager {
-  display: flex;
-  gap: 8px;
 }
 
 /* «О себе»: два поля, и оба подписаны — анкеты здесь нет. */
@@ -1496,26 +1431,6 @@ output {
   gap: 6px;
 }
 
-.card__head .lang {
-  padding: 3px;
-  border-radius: var(--r-pill);
-}
-
-.card__head .lang__option {
-  min-width: 34px;
-  height: 32px;
-  padding: 0 7px;
-  border-radius: var(--r-pill);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.card__head .theme-toggle {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-
 .card__avatar {
   display: grid;
   flex: none;
@@ -1532,15 +1447,6 @@ output {
 .card__avatar svg {
   width: 20px;
   height: 20px;
-}
-
-.card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
 }
 
 /* Переключатель заведений: чип с балансом, выбранный — контрастной плашкой. */
@@ -1790,30 +1696,6 @@ output {
 }
 
 /* Экран «Заведения». Карточка — та же карта заведения, только без баланса. */
-.venues__head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.venues__back {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--hit-target);
-  margin-bottom: 4px;
-  color: var(--tx-2);
-  font-size: 14px;
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.venues__title {
-  margin: 0;
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
 
 .venues__subtitle {
   margin: 0;
@@ -2347,7 +2229,7 @@ output {
   opacity: 0.6;
 }
 
-/* Подпись к выбору фона в подвале: квадраты без слов непонятны. */
+/* Подпись к выбору фона в «Профиле → Оформление»: квадраты без слов непонятны. */
 .card__look {
   display: flex;
   align-items: center;

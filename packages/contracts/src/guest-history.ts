@@ -45,6 +45,16 @@ export const GuestHistoryKind = z.enum([
 
 export type GuestHistoryKind = z.infer<typeof GuestHistoryKind>
 
+/**
+ * Группы фильтра истории — по `kind` (history-kind.ts в API). PURCHASES — покупка,
+ * оплата баллами, возврат и их отмены. EXPIRED — сгоревшие баллы. REWARDS — остальное:
+ * приветственные, за друзей, день рождения, подарки (и за баллы), ручные правки. FRIENDS — часть
+ * наград: только записи приглашений (refType `referral`) — вкладка «История» в «Друзьях».
+ */
+export const GuestHistoryGroup = z.enum(['REWARDS', 'PURCHASES', 'EXPIRED', 'FRIENDS'])
+
+export type GuestHistoryGroup = z.infer<typeof GuestHistoryGroup>
+
 /** Сколько записей отдаём за раз. Дальше — «показать ещё». */
 export const GUEST_HISTORY_PAGE = 20
 
@@ -95,6 +105,12 @@ export const GuestHistoryQuery = z
     tenantId: z.uuid().optional(),
     /** `1` — добавить в записи `kind` и `note`. См. пояснение у полей. */
     detail: z.literal('1').optional(),
+    /**
+     * Фильтр экрана «История операций»: награды, покупки или сгоревшее.
+     * Фильтрует сервер, а не приложение: иначе страница из двадцати записей
+     * могла прийти пустой при «есть ещё», и гость решил бы, что истории нет.
+     */
+    group: GuestHistoryGroup.optional(),
   })
   .strict()
 

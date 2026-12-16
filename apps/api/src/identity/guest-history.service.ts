@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import type {
   GuestHistory,
+  GuestHistoryGroup,
   GuestHistoryKind,
   GuestHistoryQuery,
   LedgerRefType,
@@ -58,6 +59,38 @@ const kindOfRow = (row: HistoryRow): GuestHistoryKind =>
         },
   )
 
+/**
+ * Группы фильтра — по тем же правилам, что `historyKind` (history-kind.ts), а не по своим:
+ * «Покупки» — PURCHASE, POINTS_PAYMENT, REFUND и их отмены (EARN, REDEEM не за подарок,
+ * ADJUST с чеком); «Сгорели» — EXPIRE; «Друзья» — записи приглашений; «Награды» — остальное,
+ * включая подарок за баллы. Проверяет интеграционный тест «group: …».
+ *
+ * coalesce: у записи без отменяемой o.* — NULL, и «o.type = …» дал бы NULL, а NOT NULL
+ * выкинул бы из «Наград» всё подряд (поймано интеграционным тестом).
+ */
+const isPurchaseRow = (alias: 'l' | 'o'): Prisma.Sql =>
+  Prisma.sql`(${Prisma.raw(alias)}.type = 'EARN'
+    OR (${Prisma.raw(alias)}.type = 'REDEEM' AND ${Prisma.raw(alias)}."refType" IS DISTINCT FROM 'catalog_item')
+    OR (${Prisma.raw(alias)}.type = 'ADJUST' AND ${Prisma.raw(alias)}."refType" = 'receipt'))`
+const IS_PURCHASE = Prisma.sql`coalesce(${isPurchaseRow('l')} OR (l.type = 'REVERSAL' AND ${isPurchaseRow('o')}), false)`
+const IS_EXPIRED = Prisma.sql`coalesce(l.type = 'EXPIRE' OR o.type = 'EXPIRE', false)`
+const IS_FRIENDS = Prisma.sql`coalesce(l."refType" = 'referral' OR o."refType" = 'referral', false)`
+
+function groupFilter(group: GuestHistoryGroup | undefined): Prisma.Sql {
+  switch (group) {
+    case 'PURCHASES':
+      return Prisma.sql`AND ${IS_PURCHASE}`
+    case 'EXPIRED':
+      return Prisma.sql`AND ${IS_EXPIRED}`
+    case 'FRIENDS':
+      return Prisma.sql`AND ${IS_FRIENDS}`
+    case 'REWARDS':
+      return Prisma.sql`AND NOT ${IS_PURCHASE} AND NOT ${IS_EXPIRED}`
+    default:
+      return Prisma.empty
+  }
+}
+
 @Injectable()
 export class GuestHistoryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -66,6 +99,7 @@ export class GuestHistoryService {
     const guestId = currentGuestId()
     const byTenant =
       query.tenantId === undefined ? Prisma.empty : Prisma.sql`AND l."tenantId" = ${query.tenantId}`
+    const byGroup = groupFilter(query.group)
 
     // Сырой запрос — ради порядка: «дата операции, а где её нет — дата записи»
     // через Prisma не выразить. Раньше стояло «occurredAt по убыванию, пустые
@@ -94,7 +128,7 @@ export class GuestHistoryService {
         JOIN "Tenant" t ON t.id = l."tenantId"
         LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
         LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
-        WHERE l."guestId" = ${guestId} ${byTenant}
+        WHERE l."guestId" = ${guestId} ${byTenant} ${byGroup}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
         OFFSET ${query.offset}
         LIMIT ${query.limit + 1}

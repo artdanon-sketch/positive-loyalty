@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 
 import '@positive/ui/tokens.css'
 import './styles/global.css'
+import './styles/screens.css'
 import { App } from './app/App'
 import { registerServiceWorker } from './shared/install/service-worker'
 

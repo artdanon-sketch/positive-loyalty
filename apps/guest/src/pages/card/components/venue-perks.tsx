@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import type { WalletMembership, WalletVoucher } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
@@ -166,7 +167,7 @@ function VoucherTile({ vouchers }: { vouchers: readonly WalletVoucher[] }): Reac
   }
 
   return (
-    <a className="perk perk--voucher" href="#card-vouchers-title">
+    <Link className="perk perk--voucher" to="/gifts">
       <span className="perk__title">
         <span aria-hidden="true">🎁 </span>
         {first.title ?? t('card.vouchers.noTitle')}
@@ -178,6 +179,6 @@ function VoucherTile({ vouchers }: { vouchers: readonly WalletVoucher[] }): Reac
           ? ` · ${t('voucherTile.more').replace('{n}', String(vouchers.length - 1))}`
           : ''}
       </span>
-    </a>
+    </Link>
   )
 }

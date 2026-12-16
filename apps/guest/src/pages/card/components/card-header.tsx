@@ -1,54 +1,70 @@
+import { useMemo } from 'react'
 import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { ThemeToggle } from '../../../shared/theme/theme-toggle'
-import { useMe } from '../hooks'
+import { BellIcon, PersonIcon, ScanIcon } from '../../../shared/icons'
+import { freshCount } from '../../../shared/notifications/bell-seen'
+import { useGuestNews, useMe } from '../hooks'
 import { nameInitial } from '../venue-tone'
-import { CardLanguage } from './card-language'
 
 /**
- * Шапка карты (вид A+C): приветствие по имени, язык, тема, аватар.
+ * Шапка главной (вид A+C): аватар и приветствие по имени, колокольчик и сканер.
  *
- * Имени нет — вместо приветствия марка POSitive: «Сабайди, гость» звучит как
- * анкета. Аватар ведёт в «О себе» — там имя и язык.
+ * Как в приложениях, к которым гость привык (UDS, владелец 16.12.2026): слева «кто я»,
+ * справа «что нового» и «навести камеру». Язык и тема уехали в «Профиль → Оформление»:
+ * меняют их раз в жизни, а колокольчик и сканер нужны каждый день.
  *
- * Скин и «Выйти» уехали в низ карты: на 390 px рядом с языком и темой им
- * места нет, а нужны они реже, чем раз в месяц.
+ * Имени нет — вместо приветствия марка POSitive: «Сабайди, гость» звучит как анкета.
+ * Колокольчик считает новости, вышедшие после последнего открытия «Уведомлений» (bell-seen.ts).
  */
 export function CardHeader(): ReactElement {
   const t = useT()
   const me = useMe()
+  const news = useGuestNews()
   const name = me.data?.displayName?.trim() ?? ''
+  const items = news.data?.items
+  const fresh = useMemo(() => freshCount(items ?? []), [items])
 
   return (
     <header className="card__head">
-      {name === '' ? (
-        <div className="card__brand">
-          <span className="card__mark" aria-hidden="true" />
-          <span className="card__brandName">{t('card.brand')}</span>
-        </div>
-      ) : (
-        <p className="card__hello">
-          <span className="card__helloWord">{t('card.hello')}</span>
-          <b className="card__helloName">{name}</b>
-        </p>
-      )}
+      <Link className="card__who" to="/profile" aria-label={t('card.profileOpen')}>
+        <span className="card__avatar" aria-hidden="true">
+          {name === '' ? <PersonIcon /> : nameInitial(name)}
+        </span>
+        {name === '' ? (
+          <span className="card__brand">
+            <span className="card__mark" aria-hidden="true" />
+            <span className="card__brandName">{t('card.brand')}</span>
+          </span>
+        ) : (
+          <span className="card__hello">
+            <span className="card__helloWord">{t('card.hello')}</span>
+            <b className="card__helloName">{name}</b>
+          </span>
+        )}
+      </Link>
       <div className="card__headSide">
-        <CardLanguage />
-        <ThemeToggle />
-        <a className="card__avatar" href="#profile" aria-label={t('card.profileOpen')}>
-          {name === '' ? <PersonGlyph /> : nameInitial(name)}
-        </a>
+        <Link
+          className="head-button"
+          to="/notifications"
+          aria-label={
+            fresh > 0
+              ? t('notifications.openCount').replace('{n}', String(fresh))
+              : t('notifications.title')
+          }
+        >
+          <BellIcon />
+          {fresh > 0 ? (
+            <span className="head-button__badge" aria-hidden="true" data-numeric="">
+              {fresh > 9 ? '9+' : fresh}
+            </span>
+          ) : null}
+        </Link>
+        <Link className="head-button" to="/scan" aria-label={t('scan.open')}>
+          <ScanIcon />
+        </Link>
       </div>
     </header>
-  )
-}
-
-function PersonGlyph(): ReactElement {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" fill="none" stroke="currentColor" strokeWidth="2" />
-    </svg>
   )
 }
