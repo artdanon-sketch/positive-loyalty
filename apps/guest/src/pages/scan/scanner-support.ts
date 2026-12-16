@@ -1,5 +1,6 @@
 import { HumanCode } from '@positive/contracts'
 
+import { publicCardUrl } from '../../shared/config/public-url'
 import { inviteFromLink } from '../../shared/invite/pending-invite'
 import type { PendingInvite } from '../../shared/invite/pending-invite'
 
@@ -22,16 +23,36 @@ export const getDetector = (): BarcodeDetectorConstructor | undefined =>
 /**
  * Что прочитали: ссылка заведения или приглашения — вступить (карта подхватит),
  * восемь букв и цифр — код приглашения, который нужно привязать к заведению.
+ * `own` — QR «Открыть на другом телефоне»: ссылка на саму карту, которая здесь уже открыта.
  * Остальное — не наш код. Без побочных эффектов: запоминает вызывающий.
  */
 export type ScanResult =
-  { kind: 'link'; invite: PendingInvite } | { kind: 'code'; code: string } | { kind: 'unknown' }
+  | { kind: 'link'; invite: PendingInvite }
+  | { kind: 'code'; code: string }
+  | { kind: 'own' }
+  | { kind: 'unknown' }
 
 export function classifyScan(raw: string): ScanResult {
   const invite = inviteFromLink(raw)
   if (invite !== null) {
     return { kind: 'link', invite }
   }
+  if (isCardLink(raw)) {
+    return { kind: 'own' }
+  }
   const code = HumanCode.safeParse(raw.trim().replace(/[\s-]/g, ''))
   return code.success ? { kind: 'code', code: code.data } : { kind: 'unknown' }
+}
+
+const isCardLink = (raw: string): boolean => {
+  try {
+    const url = new URL(raw.trim())
+
+    return (
+      (url.hostname === 't.me' && url.searchParams.get('startapp') === '') ||
+      (url.origin === publicCardUrl() && url.pathname === '/' && url.search === '')
+    )
+  } catch {
+    return false
+  }
 }

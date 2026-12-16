@@ -16,6 +16,19 @@ describe('Сканер: что прочитали', () => {
     expect(classifyScan(' k7mx p2qa ')).toEqual({ kind: 'code', code: 'K7MXP2QA' })
   })
 
+  it('QR друга из «Показать QR» — то же приглашение', () => {
+    expect(classifyScan(`https://t.me/positive_bot?startapp=${VENUE}_ref_7KQ2MX4P`)).toEqual({
+      kind: 'link',
+      invite: { kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' },
+    })
+  })
+
+  it('QR «Открыть на другом телефоне» — узнаём свой, а не «код не наш»', () => {
+    expect(classifyScan('https://t.me/positive_bot?startapp')).toEqual({ kind: 'own' })
+    expect(classifyScan(`${window.location.origin}/`)).toEqual({ kind: 'own' })
+    expect(classifyScan('https://t.me/durov')).toEqual({ kind: 'unknown' })
+  })
+
   it('чужой QR — «не наш код», а не молчание', () => {
     expect(classifyScan('WIFI:S:guest;;')).toEqual({ kind: 'unknown' })
     expect(classifyScan('K7MXP2Q0')).toEqual({ kind: 'unknown' })

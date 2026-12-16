@@ -53,7 +53,7 @@ export function Page(): ReactElement {
       setError(null)
     } else {
       setManual(true)
-      setError(t('scan.unknown'))
+      setError(t(result.kind === 'own' ? 'scan.own' : 'scan.unknown'))
     }
   }
 

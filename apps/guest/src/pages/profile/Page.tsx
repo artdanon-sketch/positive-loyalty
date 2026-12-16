@@ -24,6 +24,7 @@ import { releaseNativeDevice } from '../../shared/push/native-push'
 import { SavingsCard } from './savings-card'
 import { LinkLogins } from './components/link-logins'
 import { MenuLink } from './components/menu-link'
+import { OtherPhone } from './components/other-phone'
 
 /**
  * «Профиль» — всё о себе и всё, что нужно реже, чем раз в визит (у UDS — пятая вкладка).
@@ -97,6 +98,7 @@ export function Page(): ReactElement {
         ) : null}
         <MenuLink to="/gifts" icon="🎁" label={t('profile.gifts')} count={gifts} />
         <MenuLink to="/history" icon="🕘" label={t('profile.history')} />
+        <OtherPhone methods={logins.data?.methods} />
         <MenuLink to="/messages" icon="❔" label={t('profile.feedback')} />
       </nav>
 
