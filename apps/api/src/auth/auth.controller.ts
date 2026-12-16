@@ -113,7 +113,11 @@ export class AuthController {
       })
     }
 
-    return this.authService.staffPosTicketLogin(parsed.data.ticket, requestMeta(ip, userAgent))
+    return this.authService.staffPosTicketLogin(
+      parsed.data.ticket,
+      parsed.data.others,
+      requestMeta(ip, userAgent),
+    )
   }
 
   @Post('staff/pos-link')
@@ -185,7 +189,7 @@ const withPasswordInvalid = (
   })
 
 /** IP и браузер — в аудит входа из POSik; строку браузера режем, она бывает огромной. */
-const requestMeta = (ip: string, userAgent: string | undefined): RequestMeta => ({
+export const requestMeta = (ip: string, userAgent: string | undefined): RequestMeta => ({
   ip,
   userAgent: userAgent?.slice(0, 300) ?? null,
 })

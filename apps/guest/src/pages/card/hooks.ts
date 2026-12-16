@@ -368,6 +368,13 @@ export function useOrders(offset = 0): UseQueryResult<GuestOrders, Error> {
   })
 }
 
+/**
+ * Есть ли у гостя хоть один заказ. Заказы присылает сайт заведения, и пока он этого не
+ * делает, «Мои заказы» говорили бы «заказов нет» тому, кто только что заказал, — поэтому
+ * до первого заказа раздел не показываем и новостей о заказах не обещаем.
+ */
+export const useHasOrders = (): boolean => (useOrders().data?.items.length ?? 0) > 0
+
 /** Заказы в работе — для главной и значка в профиле. Ошибка или старый API — пусто. */
 export const useActiveOrders = (): GuestOrderView[] =>
   useOrders().data?.items.filter(isActiveOrder) ?? []

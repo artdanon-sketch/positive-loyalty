@@ -150,6 +150,7 @@ model Tenant {
   orderTickets           OrderTicket[]
   guestOrders            GuestOrder[]
   guestOrderNotices      GuestOrderNotice[]
+  posOwnerAccesses       PosOwnerAccess[]
   posQueueItems          PosQueueItem[]
   offers                 Offer[]
   offerGrants            OfferGrant[]
@@ -413,9 +414,9 @@ model Staff {
 
   /// Человек POSitive (`user.id` из билета POSik), которому разрешён вход в бэк-офис
   /// ЭТОГО заведения без пароля (15.12.2026). Ставится только входом по паролю
-  /// после кнопки в POSik, снимается владельцем в «Команде». Сопоставление билета —
-  /// только по этому полю, не по почте: почта в POSitive и в лояльности у владельца
-  /// разная, а в POSitive её может поменять управляющий.
+  /// после кнопки в POSik, снимается в «Команде». По почте не сопоставляем: в POSitive
+  /// её может поменять управляющий. Владельцы сети здесь НЕ живут — у них
+  /// `PosOwnerAccess`: их бывает несколько на одну строку владельца.
   posUserId       String?
   posUserLinkedAt DateTime?
 
@@ -426,6 +427,8 @@ model Staff {
   tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   devices  StaffDevice[]
   sessions Session[]
+
+  posOwnerAccesses PosOwnerAccess[]
 
   @@unique([tenantId, posStaffRef])
   @@unique([tenantId, posUserId])
@@ -491,11 +494,40 @@ model Session {
   /// TOKEN_ROTATED | TOKEN_REUSED | LOGOUT | DEVICE_REVOKED | STAFF_DISABLED
   revokedReason String?
 
+  /// Каким владельцем сети POSitive открыта сессия (`PosOwnerAccess.posUserId`).
+  /// NULL — вход по паролю или PIN: переключателя заведений у такой сессии нет.
+  posOwnerId String?
+
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   staff  Staff? @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([tenantId, familyId])
   @@index([staffId, issuedAt])
+}
+
+/// Владелец сети POSitive, которому открыт бэк-офис этого заведения (16.12.2026).
+///
+/// Ставится и продлевается подписанным билетом POSik (`own`), живёт 30 дней: сняли
+/// человека с владельцев в POSitive — билетов больше нет, и доступ кончается сам.
+/// Отозванный в «Команде» билетом не возвращается, только входом по паролю.
+/// По этим же строкам работает переключатель заведений (`owner_network_venues`).
+model PosOwnerAccess {
+  id        String    @id @default(uuid())
+  tenantId  String
+  /// Человек в POSitive (`user.id`).
+  posUserId String
+  /// Чьими глазами он работает здесь — владелец заведения.
+  staffId   String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staff  Staff  @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, posUserId])
+  @@index([posUserId])
+  @@index([staffId])
 }
 
 /// Предрасчёт кассы: что произойдёт, если чек провести.

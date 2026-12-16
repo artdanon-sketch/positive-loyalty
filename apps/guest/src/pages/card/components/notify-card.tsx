@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { isNativeApp } from '../../../shared/config/platform'
 import { useT } from '../../../shared/i18n/i18n-context'
 import { useNativePush } from '../../../shared/push/use-native-push'
+import { useHasOrders } from '../hooks'
 import { usePush } from '../../../shared/push/use-push'
 import type { PushControls } from '../../../shared/push/use-push'
 
@@ -27,6 +28,7 @@ const NativeNotify = (): ReactElement | null => <NotifyView push={useNativePush(
 
 function NotifyView({ push }: { push: PushControls }): ReactElement | null {
   const t = useT()
+  const hasOrders = useHasOrders()
 
   if (push.state.kind === 'hidden') {
     return null
@@ -55,7 +57,7 @@ function NotifyView({ push }: { push: PushControls }): ReactElement | null {
       ) : (
         <>
           <p className="install__hint">
-            {t('notify.hint')} {t('notify.ordersHint')}
+            {hasOrders ? `${t('notify.hint')} ${t('notify.ordersHint')}` : t('notify.hint')}
           </p>
           <button
             className="install__button"

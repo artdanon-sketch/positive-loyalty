@@ -11,7 +11,14 @@ import { CardLanguage } from '../card/components/card-language'
 import { InstallCard } from '../card/components/install-card'
 import { NotifyCard } from '../card/components/notify-card'
 import { ProfileCard } from '../card/components/profile-card'
-import { forgetSelectedVenue, useLogins, useMe, useActiveOrders, useWallet } from '../card/hooks'
+import {
+  forgetSelectedVenue,
+  useLogins,
+  useMe,
+  useActiveOrders,
+  useHasOrders,
+  useWallet,
+} from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
 import { releaseNativeDevice } from '../../shared/push/native-push'
 import { SavingsCard } from './savings-card'
@@ -42,6 +49,7 @@ export function Page(): ReactElement {
   const wallet = useWallet()
   const name = me.data?.displayName?.trim() ?? ''
   const gifts = wallet.data?.vouchers.length ?? 0
+  const hasOrders = useHasOrders()
   const activeOrders = useActiveOrders().length
   const build = installedBuild()
 
@@ -82,7 +90,9 @@ export function Page(): ReactElement {
       <nav className="menu" aria-label={t('profile.menu')}>
         <MenuLink to="/scan?manual=1" icon="🎟" label={t('profile.promo')} />
         <MenuLink to="/messages" icon="💬" label={t('profile.messages')} />
-        <MenuLink to="/orders" icon="🧾" label={t('profile.orders')} count={activeOrders} />
+        {hasOrders ? (
+          <MenuLink to="/orders" icon="🧾" label={t('profile.orders')} count={activeOrders} />
+        ) : null}
         <MenuLink to="/gifts" icon="🎁" label={t('profile.gifts')} count={gifts} />
         <MenuLink to="/history" icon="🕘" label={t('profile.history')} />
         <MenuLink to="/messages" icon="❔" label={t('profile.feedback')} />

@@ -65,10 +65,25 @@ export type StaffEmailLoginInput = z.infer<typeof StaffEmailLoginInput>
 export const StaffPosTicketLoginInput = z
   .object({
     ticket: z.string().min(32).max(4096),
+    /** Билеты остальных заведений того же владельца сети: каждый подписан своим ключом связки. */
+    others: z.array(z.string().min(32).max(4096)).max(50).default([]),
   })
   .strict()
 
 export type StaffPosTicketLoginInput = z.infer<typeof StaffPosTicketLoginInput>
+
+/** Заведение владельца сети в переключателе бэк-офиса. */
+export const OwnerVenue = z.object({ tenantId: z.string(), brandName: z.string() }).strict()
+
+export type OwnerVenue = z.infer<typeof OwnerVenue>
+
+/**
+ * Перейти в другое СВОЁ заведение. `tenantId` здесь — просьба, а не доступ:
+ * сервер ищет его среди заведений человека из токена и иначе отвечает 404.
+ */
+export const SwitchVenueInput = z.object({ tenantId: z.string().min(1).max(64) }).strict()
+
+export type SwitchVenueInput = z.infer<typeof SwitchVenueInput>
 
 /**
  * Привязка к POSik: пропуск из отказа `POS_TICKET_LINK_REQUIRED` плюс почта и

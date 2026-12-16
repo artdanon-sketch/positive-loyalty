@@ -1996,6 +1996,20 @@ describe('«Заказать» и «От соседей»', () => {
     )
   })
 
+  it.each([
+    ['заказов не было — строки нет', [], 0],
+    ['заказ пришёл — строка есть', [DONE_ORDER], 1],
+  ])('«Мои заказы» в профиле: %s', async (_name, items, rows) => {
+    stubApi({ '/v1/guest/orders?offset=0': () => json({ items, hasMore: false }) })
+    render(<App />)
+    await signIn()
+    await goTab('nav.profile')
+    await screen.findByRole('link', { name: new RegExp(t('profile.history')) })
+    expect(screen.queryAllByRole('link', { name: new RegExp(t('profile.orders')) })).toHaveLength(
+      rows,
+    )
+  })
+
   it('«Мои заказы»: сервер новее приложения — незнакомый статус и лишнее поле список не роняют', async () => {
     stubApi({
       '/v1/guest/orders?offset=0': () =>
