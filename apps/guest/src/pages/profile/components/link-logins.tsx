@@ -29,8 +29,11 @@ import { TelegramButton } from '../../signin/TelegramButton'
  */
 export function LinkLogins({
   methods,
+  telegramOnly = false,
 }: {
   readonly methods: readonly GuestLoginMethod[]
+  /** На листе «Открыть на другом телефоне»: там нужен именно Telegram. */
+  readonly telegramOnly?: boolean
 }): ReactElement | null {
   const t = useT()
   const { authPost } = useSession()
@@ -45,7 +48,11 @@ export function LinkLogins({
   const [refusals, setRefusals] = useState(0)
 
   const telegram = server.data?.telegram === true && !methods.includes('TELEGRAM')
-  const google = server.data?.google === true && googleWorksHere() && !methods.includes('GOOGLE')
+  const google =
+    !telegramOnly &&
+    server.data?.google === true &&
+    googleWorksHere() &&
+    !methods.includes('GOOGLE')
 
   if (!telegram && !google) {
     return null
@@ -90,7 +97,7 @@ export function LinkLogins({
 
   return (
     <div className="logins__link">
-      <p className="logins__hint">{t('profile.link.hint')}</p>
+      {telegramOnly ? null : <p className="logins__hint">{t('profile.link.hint')}</p>}
       {refusal === null ? null : (
         <p className="signin__error" role="alert">
           {refusal}

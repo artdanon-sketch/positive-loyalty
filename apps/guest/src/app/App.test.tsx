@@ -1521,6 +1521,77 @@ describe('Карта внутри Telegram', () => {
   })
 })
 
+describe('QR для другого телефона', () => {
+  const bot = { '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }) }
+  const logins = (...methods: string[]) => ({ '/v1/guest/logins': () => json({ methods }) })
+
+  it('ДРУЗЬЯ: QR ЗАВЕДЕНИЯ — ДЛЯ TELEGRAM, ПЕРЕКЛЮЧАЕТСЯ НА БРАУЗЕР', async () => {
+    stubApi({
+      ...bot,
+      [`/v1/guest/venues/${KATA_ID}/referral`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          enabled: true,
+          code: INVITE_CODE,
+          reward: 5_000,
+          limit: 10,
+          levels: [0, 0, 0],
+          invited: 0,
+          rewarded: 0,
+          earned: 0,
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await goTab('nav.friends')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('friends.qr') }))
+
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(await sheet.findByRole('img', { name: t('phoneQr.altTelegram') })).toBeVisible()
+    expect(sheet.getByText(t('phoneQr.telegramHint'))).toBeVisible()
+
+    fireEvent.click(sheet.getByRole('button', { name: t('phoneQr.toBrowser') }))
+    expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
+  })
+
+  it('ПРОФИЛЬ: TELEGRAM НЕ ПОДКЛЮЧЁН — СНАЧАЛА ПОДКЛЮЧИТЬ, ИНАЧЕ ТАМ БУДЕТ ВТОРАЯ КАРТА', async () => {
+    stubApi({
+      ...bot,
+      ...logins('GOOGLE'),
+      '/health': () =>
+        json({ ...HEALTH_WITH_PHONE, logins: { google: false, telegram: true, phone: true } }),
+    })
+    render(<App />)
+    await signIn()
+    await goTab('nav.profile')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('phoneQr.open') }))
+
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(await sheet.findByText(t('phoneQr.linkFirst'))).toBeVisible()
+    expect(await sheet.findByRole('button', { name: t('profile.link.telegram') })).toBeVisible()
+    expect(sheet.queryByRole('img')).not.toBeInTheDocument()
+
+    // Telegram нет вовсе — QR для браузера всё равно доступен.
+    fireEvent.click(sheet.getByRole('button', { name: t('phoneQr.toBrowser') }))
+    expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
+  })
+
+  it('профиль: Telegram подключён — сразу QR', async () => {
+    stubApi({ ...bot, ...logins('GOOGLE', 'TELEGRAM') })
+    render(<App />)
+    await signIn()
+    await goTab('nav.profile')
+
+    fireEvent.click(await screen.findByRole('button', { name: t('phoneQr.open') }))
+
+    const sheet = within(await screen.findByRole('dialog'))
+    expect(await sheet.findByRole('img', { name: t('phoneQr.altTelegram') })).toBeVisible()
+  })
+})
+
 describe('Чем открыть карту', () => {
   const PHONE =
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36'

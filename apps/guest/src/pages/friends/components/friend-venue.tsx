@@ -6,6 +6,7 @@ import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { VenueInvite } from '../../card/components/venue-invite'
 import { VenueLogo } from '../../card/components/venue-logo'
 import { useReferralEarnings } from '../../card/hooks'
+import { VenueQr } from './venue-qr'
 
 export function FriendVenue({
   membership,
@@ -27,16 +28,6 @@ export function FriendVenue({
       <div className="friend-venue__top">
         <VenueLogo tenantId={membership.tenantId} name={membership.brandName} />
         <b className="friend-venue__name">{membership.brandName}</b>
-        <button
-          className="friend-venue__share"
-          type="button"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open)
-          }}
-        >
-          {t('friends.share')}
-        </button>
       </div>
       <div className="friend-venue__pills">
         <span className="pill pill--good">
@@ -52,6 +43,19 @@ export function FriendVenue({
             {t('friends.friend').replace('{amount}', format.pointsNumber(venue.welcome.amount))}
           </span>
         )}
+      </div>
+      <div className="friend-venue__actions">
+        <button
+          className="friend-venue__share"
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open)
+          }}
+        >
+          {t('friends.share')}
+        </button>
+        <VenueQr membership={membership} />
       </div>
       {open ? (
         <VenueInvite

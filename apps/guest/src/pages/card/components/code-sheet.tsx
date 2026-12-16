@@ -1,9 +1,8 @@
-import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { useGoBack } from '../../../shared/navigation/go-back'
+import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
+import { useSheet } from '../../../shared/sheet/use-sheet'
 import { useCardCode, useQrToken } from '../hooks'
 import { QrCode } from './qr-code'
 
@@ -24,32 +23,10 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * (О1 — цифры отдельным нажатием, чтобы живых кодов было меньше) отменено им же:
  * у кассы без сканера лишнее нажатие стоит дороже. Код по-прежнему живёт в памяти
  * API, гаснет после «Найти» на кассе и обновляется сам (CARD_CODE_REFRESH_MS).
- *
- * ЛИСТ — ШАГ В ИСТОРИИ (`location.state.sheet`): системное «назад» Android, жест и
- * кнопка браузера закрывают лист, а не приложение (владелец 15.12.2026). «Готово» и
- * Escape тоже идут назад — иначе в истории осталась бы лишняя запись с открытым листом.
- *
- * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
- * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
  */
 export function CodeSheet(): ReactElement {
   const t = useT()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const open = (location.state as { sheet?: unknown } | null)?.sheet === CODE_SHEET
-  const trigger = useRef<HTMLButtonElement>(null)
-  const wasOpen = useRef(open)
-  // Стабильная ссылка: опрос кошелька перерисовывает страницу, и новая функция
-  // заново ставила бы фокус на «Готово» посреди чтения кода.
-  const close = useGoBack()
-
-  // Фокус — на кнопку, когда лист закрылся любым путём, включая системное «назад».
-  useEffect(() => {
-    if (wasOpen.current && !open) {
-      trigger.current?.focus()
-    }
-    wasOpen.current = open
-  }, [open])
+  const { open, show, close, trigger } = useSheet(CODE_SHEET)
 
   return (
     <>
@@ -58,9 +35,7 @@ export function CodeSheet(): ReactElement {
         className="code-button"
         type="button"
         aria-haspopup="dialog"
-        onClick={() => {
-          void navigate('.', { state: { sheet: CODE_SHEET } })
-        }}
+        onClick={show}
       >
         <QrGlyph />
         <span className="code-button__text">
@@ -79,111 +54,43 @@ function Sheet({ onClose }: { onClose: () => void }): ReactElement {
   // Токен — только запасной: цифры не пришли. Раньше он грузился с картой и
   // обновлялся каждые четыре с половиной минуты ради QR, которого теперь нет.
   const qr = useQrToken(code.isError)
-  const done = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-
-  // Фокус — на «Готово»: читалка экрана сразу внутри листа. Escape закрывает,
-  // Tab по кругу внутри листа, страница под затемнением не прокручивается.
-  useEffect(() => {
-    done.current?.focus()
-    const scroll = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        onClose()
-        return
-      }
-      if (event.key === 'Tab' && panel.current !== null) {
-        trapTab(event, panel.current)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = scroll
-    }
-  }, [onClose])
 
   return (
-    <div
-      className="sheet"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose()
-        }
-      }}
-    >
-      <div
-        ref={panel}
-        className="sheet__panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="code-title"
-      >
-        <span className="sheet__grab" aria-hidden="true" />
-        <h2 className="sheet__title" id="code-title">
-          {t('code.title')}
-        </h2>
-        <p className="sheet__sub">{t('code.sub')}</p>
-
-        <div className="sheet__qr">
-          {/* В QR — шесть цифр (втрое меньше точек, см. qr-code.tsx). Цифры не пришли —
+    <BottomSheet title={t('code.title')} sub={t('code.sub')} onClose={onClose}>
+      <div className="sheet__qr">
+        {/* В QR — шесть цифр (втрое меньше точек, см. qr-code.tsx). Цифры не пришли —
               запасной токен: плотнее, но касса его читает так же. */}
-          {code.data !== undefined ? (
-            <QrCode value={code.data.code} label={t('card.qr.alt')} />
-          ) : code.isError && qr.isSuccess ? (
-            <QrCode value={qr.data.token} label={t('card.qr.alt')} />
-          ) : code.isError && qr.isError ? (
-            <p className="sheet__hint sheet__hint--error">{t('card.qr.error')}</p>
-          ) : (
-            <p className="sheet__hint">{t('card.qr.loading')}</p>
-          )}
-        </div>
-
-        {code.isError ? (
-          // Цифры не пришли — QR всё равно работает; говорим тихо, без тревоги.
-          <p className="sheet__hint">{t('card.qr.error')}</p>
-        ) : code.data === undefined ? (
-          <p className="sheet__hint">{t('card.qr.loading')}</p>
+        {code.data !== undefined ? (
+          <QrCode value={code.data.code} label={t('card.qr.alt')} />
+        ) : code.isError && qr.isSuccess ? (
+          <QrCode value={qr.data.token} label={t('card.qr.alt')} />
+        ) : code.isError && qr.isError ? (
+          <p className="sheet__hint sheet__hint--error">{t('card.qr.error')}</p>
         ) : (
-          <>
-            <b className="sheet__digits" aria-label={t('card.qr.code')} data-numeric="">
-              {formatCardCode(code.data.code)}
-            </b>
-            <p className="sheet__hint">
-              {t('code.timer').replace(
-                '{min}',
-                String(Math.max(1, Math.ceil(code.data.expiresIn / 60))),
-              )}
-            </p>
-          </>
+          <p className="sheet__hint">{t('card.qr.loading')}</p>
         )}
-
-        <button ref={done} className="sheet__done" type="button" onClick={onClose}>
-          {t('code.done')}
-        </button>
       </div>
-    </div>
-  )
-}
 
-/** Tab с последнего элемента листа — на первый, Shift+Tab с первого — на последний. */
-function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
-  const focusable = [...panel.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]')]
-  const first = focusable[0]
-  const last = focusable.at(-1)
-  if (first === undefined || last === undefined) {
-    return
-  }
-  const active = document.activeElement
-  if (event.shiftKey ? active === first || !panel.contains(active) : active === last) {
-    event.preventDefault()
-    ;(event.shiftKey ? last : first).focus()
-  } else if (!panel.contains(active)) {
-    event.preventDefault()
-    first.focus()
-  }
+      {code.isError ? (
+        // Цифры не пришли — QR всё равно работает; говорим тихо, без тревоги.
+        <p className="sheet__hint">{t('card.qr.error')}</p>
+      ) : code.data === undefined ? (
+        <p className="sheet__hint">{t('card.qr.loading')}</p>
+      ) : (
+        <>
+          <b className="sheet__digits" aria-label={t('card.qr.code')} data-numeric="">
+            {formatCardCode(code.data.code)}
+          </b>
+          <p className="sheet__hint">
+            {t('code.timer').replace(
+              '{min}',
+              String(Math.max(1, Math.ceil(code.data.expiresIn / 60))),
+            )}
+          </p>
+        </>
+      )}
+    </BottomSheet>
+  )
 }
 
 /** Значок QR на кнопке: рисунок, не код — сканер его не прочтёт. */

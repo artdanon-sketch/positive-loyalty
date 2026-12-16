@@ -33,17 +33,23 @@ export function QrCode({
   value,
   label,
   size = 220,
+  light = false,
 }: {
   value: string
   label: string
   /** Сторона в пикселях; 220 — лист кода. Меньше — QR в карточке (PR #192, блогеры). */
   size?: number
+  /**
+   * Ссылка на экране телефона: запас коррекции меньше, зато точек меньше и они крупнее.
+   * Не для кассы — там блики и пальцы на стекле, и запас нужен.
+   */
+  light?: boolean
 }): ReactElement {
   const source = useRef<HTMLDivElement>(null)
   // null — матрица ещё не прочитана; 'square' — прочитать не вышло, рисуем как библиотека.
   const [cells, setCells] = useState<boolean[][] | 'square' | null>(null)
   const short = /^\d{1,17}$/.test(value)
-  const level = short ? 'H' : 'M'
+  const level = short ? 'H' : light ? 'L' : 'M'
 
   useLayoutEffect(() => {
     const svg = source.current?.querySelector('svg')
@@ -56,7 +62,7 @@ export function QrCode({
     const readable =
       parsed?.some((row, y) => row.some((dark, x) => dark && !inFinder(x, y, size))) === true
     setCells(readable && parsed !== null ? parsed : 'square')
-  }, [value])
+  }, [value, level])
 
   return (
     <div className="qr">

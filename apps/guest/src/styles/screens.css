@@ -1201,3 +1201,56 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Свой ряд: рядом с названием две кнопки закрывали его на узком экране. */
+.friend-venue__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* «Показать QR» — рядом с «Поделиться», но тише: главное действие одно. */
+.friend-venue__qr {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--tx);
+  font-weight: 750;
+}
+
+.menu__row--button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Переключатель «Telegram ↔ браузер» на листе: бумага листа белая в обеих темах. */
+.sheet__switch {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--qr-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Подключение Telegram прямо на белом листе: серые подписи тёмной темы на нём не видны. */
+.sheet__panel .logins__link {
+  width: 100%;
+  margin: 14px 0 4px;
+}
+
+.sheet__panel .signin__hint,
+.sheet__panel .signin__back {
+  color: var(--qr-ink);
+}

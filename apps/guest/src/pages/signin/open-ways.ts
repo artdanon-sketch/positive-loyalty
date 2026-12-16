@@ -1,10 +1,12 @@
-import { AppReleaseResponse, encodeTelegramStart, TelegramBotName } from '@positive/contracts'
+import { AppReleaseResponse } from '@positive/contracts'
 import { useQuery } from '@tanstack/react-query'
 
 import { apiRequest } from '../../shared/api/api-client'
 import { isNativeApp } from '../../shared/config/platform'
+import { telegramLink } from '../../shared/invite/invite-link'
 import type { PendingInvite } from '../../shared/invite/pending-invite'
 import { insideTelegram } from '../../shared/telegram/mini-app'
+import { fetchTelegramBot } from '../../shared/telegram/use-telegram-bot'
 
 /** Пакет и схема — как в AndroidManifest.xml приложения гостя. */
 const APP_PACKAGE = 'app.positive.loyalty.guest'
@@ -18,9 +20,6 @@ export interface OpenWays {
   readonly telegramUrl: string | null
   readonly android: { readonly openUrl: string; readonly apkUrl: string } | null
 }
-
-export const telegramOpenUrl = (bot: string, invite: VenueLink): string =>
-  `https://t.me/${bot}?startapp=${encodeTelegramStart(invite)}`
 
 /**
  * Приложение с тем же приглашением. Chrome открывает установленное приложение, а нет его —
@@ -48,13 +47,12 @@ const findWays = async (invite: VenueLink): Promise<OpenWays> => {
   // Приложение — только для Android: в магазинах его нет, на iPhone ставить нечего.
   const android = /android/i.test(navigator.userAgent)
   const [bot, apk] = await Promise.all([
-    quietly(apiRequest('/auth/social/telegram/bot', TelegramBotName)),
+    fetchTelegramBot(),
     android ? quietly(apiRequest('/app-releases/guest', AppReleaseResponse)) : null,
   ])
 
   return {
-    telegramUrl:
-      bot === null || bot.botUsername === null ? null : telegramOpenUrl(bot.botUsername, invite),
+    telegramUrl: bot === null ? null : telegramLink(bot, invite),
     android:
       apk === null ? null : { openUrl: androidOpenUrl(apk.apkUrl, invite), apkUrl: apk.apkUrl },
   }

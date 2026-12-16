@@ -1,0 +1,103 @@
+import { useEffect, useRef } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+
+import { useT } from '../i18n/i18n-context'
+
+/**
+ * Лист снизу: код для кассы, QR для другого телефона.
+ *
+ * ЛИСТ — ШАГ В ИСТОРИИ (`location.state.sheet`): системное «назад» Android, жест и
+ * кнопка браузера закрывают лист, а не приложение (владелец 15.12.2026). «Готово» и
+ * Escape тоже идут назад — иначе в истории осталась бы лишняя запись с открытым листом.
+ *
+ * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
+ * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
+ */
+
+export function BottomSheet({
+  title,
+  sub,
+  onClose,
+  children,
+}: {
+  title: string
+  sub: string
+  onClose: () => void
+  children: ReactNode
+}): ReactElement {
+  const t = useT()
+  const done = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+
+  // Фокус — на «Готово»: читалка экрана сразу внутри листа. Escape закрывает,
+  // Tab по кругу внутри листа, страница под затемнением не прокручивается.
+  useEffect(() => {
+    done.current?.focus()
+    const scroll = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (event.key === 'Tab' && panel.current !== null) {
+        trapTab(event, panel.current)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = scroll
+    }
+  }, [onClose])
+
+  return (
+    <div
+      className="sheet"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose()
+        }
+      }}
+    >
+      <div
+        ref={panel}
+        className="sheet__panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sheet-title"
+      >
+        <span className="sheet__grab" aria-hidden="true" />
+        <h2 className="sheet__title" id="sheet-title">
+          {title}
+        </h2>
+        <p className="sheet__sub">{sub}</p>
+
+        {children}
+
+        <button ref={done} className="sheet__done" type="button" onClick={onClose}>
+          {t('code.done')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Tab с последнего элемента листа — на первый, Shift+Tab с первого — на последний. */
+function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
+  const focusable = [...panel.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]')]
+  const first = focusable[0]
+  const last = focusable.at(-1)
+  if (first === undefined || last === undefined) {
+    return
+  }
+  const active = document.activeElement
+  if (event.shiftKey ? active === first || !panel.contains(active) : active === last) {
+    event.preventDefault()
+    ;(event.shiftKey ? last : first).focus()
+  } else if (!panel.contains(active)) {
+    event.preventDefault()
+    first.focus()
+  }
+}

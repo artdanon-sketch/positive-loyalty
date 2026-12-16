@@ -434,5 +434,18 @@
   "profile.link.taken": "This account already has its own card with points. Two cards can't be combined yet — message us.",
   "profile.link.switch": "Your points are on the card of that account, and this card is empty. Sign out and sign in that way to see it.",
   "profile.link.failed": "Couldn't connect. Please try again.",
-  "scan.camera": "Scan with the camera"
+  "scan.camera": "Scan with the camera",
+  "friends.qr": "Show QR",
+  "friends.qrTitle": "Invite to {venue}",
+  "phoneQr.open": "Open on another phone",
+  "phoneQr.sub": "For another phone, not for the cashier",
+  "phoneQr.telegramHint": "Point another phone's camera at it — Telegram will open",
+  "phoneQr.toBrowser": "No Telegram? Open in the browser",
+  "phoneQr.toTelegram": "Open in Telegram",
+  "phoneQr.inviteBrowserHint": "Point another phone's camera at it — a page with your invitation will open",
+  "phoneQr.ownBrowserHint": "Point the camera and sign in the same way as here to see this card",
+  "phoneQr.linkFirst": "Connect Telegram first — otherwise a new, empty card will open on the other phone",
+  "phoneQr.altTelegram": "QR for another phone's camera, opens Telegram",
+  "phoneQr.altBrowser": "QR for another phone's camera, opens the browser",
+  "scan.own": "This QR is for another phone — your card is already open here."
 }
