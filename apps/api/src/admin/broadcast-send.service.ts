@@ -188,7 +188,7 @@ export class BroadcastSendService {
     }
 
     const pending = await this.prisma.forTenant(tenantId, async (tx) =>
-      this.batch(tx, tenantId, broadcastId, now),
+      this.batch(tx, tenantId, broadcastId),
     )
 
     if (pending.length === 0) {
@@ -263,7 +263,6 @@ export class BroadcastSendService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     broadcastId: string,
-    now: Date,
   ): Promise<
     Array<{ id: string; guestId: string; chatId: string | null; venueChatId: string | null }>
   > {
@@ -274,7 +273,7 @@ export class BroadcastSendService {
         tenantId,
         broadcastId,
         delivery: 'PENDING',
-        claimedAt: { lt: new Date(now.getTime() - ABANDONED_MS) },
+        claimedAt: { lt: new Date(Date.now() - ABANDONED_MS) },
       },
       data: { delivery: 'FAILED', error: 'Сервер перезапустился во время отправки' },
     })
@@ -286,10 +285,12 @@ export class BroadcastSendService {
       take: BATCH,
       select: { id: true },
     })
-    // Условие повторено в UPDATE: соседний процесс мог взять тех же строкой раньше.
+    // Условие повторено в UPDATE: соседний процесс мог взять тех же мигом раньше.
     const rows = await tx.broadcastRecipient.updateManyAndReturn({
       where: { ...free, id: { in: next.map((row) => row.id) } },
-      data: { claimedAt: now },
+      // Настоящее «сейчас», а не начало прохода: при медленном канале порция берётся через
+      // минуты после него, и соседний процесс счёл бы её брошенной.
+      data: { claimedAt: new Date() },
       select: { id: true, guestId: true },
     })
 
