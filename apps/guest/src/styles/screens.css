@@ -2457,8 +2457,9 @@ a.savings {
 .place {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 10px;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
@@ -2474,8 +2475,8 @@ a.savings {
   display: grid;
   flex: none;
   place-items: center;
-  width: 84px;
-  height: 84px;
+  width: 78px;
+  height: 78px;
   overflow: hidden;
   border-radius: var(--r-sm-lg);
   background: var(--tone);
@@ -2591,6 +2592,14 @@ a.savings {
 .place__star {
   color: color-mix(in srgb, var(--warn) 62%, var(--tx));
   white-space: nowrap;
+}
+
+/* Акция и подарок — под строкой во всю ширину: рядом с кнопкой они ломались бы на три. */
+.place__extra {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .place__perk {

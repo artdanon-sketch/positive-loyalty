@@ -48,33 +48,13 @@ export function VenueRow({
             {t(KIND_LABEL[kindOf(venue)])}
             {venue.rating === null ? null : (
               <>
-                {' · '}
+                {' '}
                 <b className="place__star">★ {format.decimal(venue.rating.average)}</b>
               </>
             )}
           </span>
         </p>
         <PerkLine venue={venue} />
-        {venue.offer === null ? null : (
-          <p className="place__offer">
-            <TagIcon />
-            <span>
-              {offerTitle(venue.offer.title, locale)}
-              {venue.offer.until === null
-                ? null
-                : ` · ${t('venues.offer.until').replace('{time}', venue.offer.until)}`}
-            </span>
-          </p>
-        )}
-        {gifts[0] === undefined ? null : (
-          <p className="place__gift">
-            <span aria-hidden="true">🎁 </span>
-            {t('venues.gift').replace('{title}', gifts[0].title ?? t('card.vouchers.noTitle'))}
-            {gifts.length > 1
-              ? ` · ${t('voucherTile.more').replace('{n}', String(gifts.length - 1))}`
-              : ''}
-          </p>
-        )}
       </div>
       <div className="place__side">
         {mine && venue.points !== null && venue.points > 0 ? (
@@ -93,6 +73,30 @@ export function VenueRow({
           />
         )}
       </div>
+      {venue.offer === null && gifts.length === 0 ? null : (
+        <div className="place__extra">
+          {venue.offer === null ? null : (
+            <p className="place__offer">
+              <TagIcon />
+              <span>
+                {offerTitle(venue.offer.title, locale)}
+                {venue.offer.until === null
+                  ? null
+                  : ` · ${t('venues.offer.until').replace('{time}', venue.offer.until)}`}
+              </span>
+            </p>
+          )}
+          {gifts[0] === undefined ? null : (
+            <p className="place__gift">
+              <span aria-hidden="true">🎁 </span>
+              {t('venues.gift').replace('{title}', gifts[0].title ?? t('card.vouchers.noTitle'))}
+              {gifts.length > 1
+                ? ` · ${t('voucherTile.more').replace('{n}', String(gifts.length - 1))}`
+                : ''}
+            </p>
+          )}
+        </div>
+      )}
     </section>
   )
 }
