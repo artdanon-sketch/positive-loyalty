@@ -25,6 +25,8 @@ export interface AccessTokenClaims {
   readonly role: string | null
   /** Владелец сети POSitive, вошедший билетом. Нет — обычный вход в одно заведение. */
   readonly posOwnerId?: string | null
+  /** Планшет программы кассира, с которого вошли (`TillTablet`). Нет — другое устройство. */
+  readonly tabletId?: string | null
 }
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -68,6 +70,7 @@ export function verifyAccessToken(token: string, secret: string): AccessTokenCla
     actorId: isNonEmptyString(claims['actorId']) ? claims['actorId'] : null,
     role: isNonEmptyString(claims['role']) ? claims['role'] : null,
     posOwnerId: isNonEmptyString(claims['posOwnerId']) ? claims['posOwnerId'] : null,
+    tabletId: isNonEmptyString(claims['tabletId']) ? claims['tabletId'] : null,
   }
 }
 
