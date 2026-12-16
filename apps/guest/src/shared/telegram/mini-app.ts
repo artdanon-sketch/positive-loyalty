@@ -66,6 +66,23 @@ export function telegramInitData(): string | null {
 }
 
 /**
+ * Кто открыл карту — id из подписанных данных. Только чтобы узнать «тот же ли это человек»:
+ * верить этому значению нельзя, подпись проверяет сервер.
+ */
+export function telegramUserId(): string | null {
+  try {
+    const user: unknown = JSON.parse(
+      new URLSearchParams(telegramInitData() ?? '').get('user') ?? 'null',
+    )
+    const id = user !== null && typeof user === 'object' && 'id' in user ? user.id : null
+
+    return typeof id === 'number' ? String(id) : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Параметр ссылки `t.me/<бот>?startapp=<параметр>`, с которой открыли карту.
  *
  * Клиент кладёт его в два места: в `initDataUnsafe.start_param` и в адрес страницы

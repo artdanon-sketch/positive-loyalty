@@ -12,7 +12,6 @@ import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
 
 import { GuestAuthService } from './guest-auth.service'
-import type { SocialAccount } from './guest-auth.service'
 import { TelegramBotService } from './telegram-bot.service'
 import { verifyTelegramInitData } from './telegram-init-data'
 import type { TelegramMiniAppUser } from './telegram-init-data'
@@ -99,7 +98,11 @@ export const decideClaim = (
 export interface TelegramLoginReply {
   readonly text: string
   readonly approveData: string | null
+  readonly approveLabel: string
 }
+
+const LOGIN_LABEL = 'Это я, войти'
+const LINK_LABEL = 'Подключить мой Telegram'
 
 const EXPIRED_TEXT =
   'Ссылка устарела. Вернитесь в приложение и нажмите «Войти через Telegram» ещё раз.'
@@ -156,8 +159,11 @@ export class TelegramLoginService {
     return true
   }
 
-  /** Начало входа: одноразовая ссылка на бота. */
-  async start(ip: string): Promise<TelegramLoginStartResult> {
+  /**
+   * Начало входа: одноразовая ссылка на бота. С `linkGuestId` — не вход, а привязка
+   * Telegram к карте этого гостя: бот спросит о другом, и забрать ответ входом нельзя.
+   */
+  async start(ip: string, linkGuestId: string | null = null): Promise<TelegramLoginStartResult> {
     if (!this.bot.enabled) {
       throw this.unavailable()
     }
@@ -197,6 +203,7 @@ export class TelegramLoginService {
       data: {
         nonceHash: hashToken(nonce),
         claimSecretHash: hashToken(claimSecret),
+        linkGuestId,
         expiresAt: new Date(Date.now() + LOGIN_TTL_SECONDS * 1_000),
       },
       select: { id: true },
@@ -231,6 +238,7 @@ export class TelegramLoginService {
           'Чтобы войти, откройте приложение и нажмите «Войти через Telegram» — ' +
           'оттуда вы вернётесь сюда по ссылке.',
         approveData: null,
+        approveLabel: LOGIN_LABEL,
       }
     }
 
@@ -254,7 +262,22 @@ export class TelegramLoginService {
     })
 
     if (count === 0) {
-      return { text: EXPIRED_TEXT, approveData: null }
+      return { text: EXPIRED_TEXT, approveData: null, approveLabel: LOGIN_LABEL }
+    }
+
+    const approveData = `${LOGIN_APPROVE_PREFIX}${start.payload}`
+
+    if (await this.isLink(start.payload)) {
+      return {
+        text:
+          'Подключить этот Telegram к карте POSitive, открытой в приложении.\n\n' +
+          'После этого Telegram и приложение открывают одну карту, и баллы на ней общие.\n\n' +
+          'Если «Подключить Telegram» только что нажали вы — подтвердите.\n\n' +
+          'Если ссылку вам прислали — ничего не нажимайте: ваш Telegram привяжут к чужой карте, ' +
+          'и ваши баллы достанутся её хозяину.',
+        approveData,
+        approveLabel: LINK_LABEL,
+      }
     }
 
     return {
@@ -263,7 +286,8 @@ export class TelegramLoginService {
         'Если вход только что начали вы — нажмите «Это я, войти».\n\n' +
         'Если ссылку вам прислали или просят нажать за баллы — ничего не нажимайте: ' +
         'так пытаются войти в вашу карту и потратить ваши баллы.',
-      approveData: `${LOGIN_APPROVE_PREFIX}${start.payload}`,
+      approveData,
+      approveLabel: LOGIN_LABEL,
     }
   }
 
@@ -291,7 +315,18 @@ export class TelegramLoginService {
     // (железное правило 5). Факт события — можно.
     this.logger.log('Вход через Telegram подтверждён гостем')
 
-    return 'Готово. Возвращайтесь в приложение — вы уже вошли.'
+    return (await this.isLink(approval.nonce))
+      ? 'Готово. Возвращайтесь в приложение — Telegram подключён.'
+      : 'Готово. Возвращайтесь в приложение — вы уже вошли.'
+  }
+
+  private async isLink(nonce: string): Promise<boolean> {
+    const request = await this.prisma.telegramLoginRequest.findUnique({
+      where: { nonceHash: hashToken(nonce) },
+      select: { linkGuestId: true },
+    })
+
+    return request !== null && request.linkGuestId !== null
   }
 
   /**
@@ -302,69 +337,23 @@ export class TelegramLoginService {
    * существует ли попытка с таким идентификатором.
    */
   async claim(requestId: string, claimSecret: string): Promise<TelegramClaimResult> {
-    const taken = await this.take(requestId, claimSecret)
+    const request = await this.find(requestId)
 
-    if (typeof taken === 'string') {
-      return { state: taken, session: null }
-    }
+    // Попытку привязки входом не забрать: человек соглашался не на это.
+    const verdict =
+      request !== null && request.linkGuestId !== null
+        ? 'EXPIRED'
+        : decideClaim(request, claimSecret, new Date())
 
-    const session = await this.guestAuth.loginWithTelegram(taken.account, taken.locale)
-
-    return { state: 'READY', session }
-  }
-
-  /**
-   * То же подтверждение, но для вошедшего гостя: не вход, а привязка Telegram к его карте.
-   * Обмен с ботом общий — человек доказывает одно и то же: этот Telegram его.
-   */
-  async claimForLink(
-    guestId: string,
-    requestId: string,
-    claimSecret: string,
-  ): Promise<TelegramLoginState> {
-    const taken = await this.take(requestId, claimSecret)
-
-    if (typeof taken === 'string') {
-      return taken
-    }
-
-    await this.guestAuth.linkIdentity(guestId, 'TELEGRAM', taken.account)
-
-    return 'READY'
-  }
-
-  private async take(
-    requestId: string,
-    claimSecret: string,
-  ): Promise<'PENDING' | 'EXPIRED' | { account: SocialAccount; locale: string }> {
-    if (!this.bot.enabled) {
-      throw this.unavailable()
-    }
-
-    const request = await this.prisma.telegramLoginRequest.findUnique({
-      where: { id: requestId },
-      select: {
-        claimSecretHash: true,
-        telegramUserId: true,
-        displayName: true,
-        locale: true,
-        confirmedAt: true,
-        claimedAt: true,
-        expiresAt: true,
-      },
-    })
-
-    const verdict = decideClaim(request, claimSecret, new Date())
-
-    if (verdict === 'EXPIRED' || verdict === 'PENDING') {
-      return verdict
+    if (verdict !== 'TAKE') {
+      return { state: verdict, session: null }
     }
 
     if (request === null || request.telegramUserId === null) {
       // Недостижимо: «выдавать» получается только при заполненных полях.
       // Проверка нужна компилятору — и она же поймает расхождение, если
       // решение однажды изменят, а это место забудут.
-      return 'EXPIRED'
+      return { state: 'EXPIRED', session: null }
     }
 
     // Забрать сессию можно ровно один раз, и решает это база, а не проверка
@@ -375,18 +364,73 @@ export class TelegramLoginService {
     })
 
     if (taken.count === 0) {
-      return 'EXPIRED'
+      return { state: 'EXPIRED', session: null }
     }
 
-    return {
-      account: {
+    const session = await this.guestAuth.loginWithTelegram(
+      {
         externalId: request.telegramUserId,
         // Почты Telegram не даёт: к карте из Google он привязывается вручную.
         email: null,
         displayName: request.displayName,
       },
-      locale: request.locale ?? 'ru',
+      request.locale ?? 'ru',
+    )
+
+    return { state: 'READY', session }
+  }
+
+  /**
+   * Подтверждение привязки. «Один раз» здесь не нужно: попытка с самого начала принадлежит
+   * одному гостю и одному Telegram, а повтор ничего не меняет. Зато потерянный по дороге
+   * ответ не превращается в «ссылка устарела» при уже подключённом Telegram.
+   */
+  async claimForLink(
+    guestId: string,
+    requestId: string,
+    claimSecret: string,
+  ): Promise<TelegramLoginState> {
+    const request = await this.find(requestId)
+    const verdict =
+      request?.linkGuestId === guestId
+        ? decideClaim({ ...request, claimedAt: null }, claimSecret, new Date())
+        : 'EXPIRED'
+
+    if (verdict !== 'TAKE') {
+      return verdict
     }
+
+    if (request?.telegramUserId == null) {
+      return 'EXPIRED'
+    }
+
+    await this.guestAuth.linkIdentity(guestId, 'TELEGRAM', {
+      externalId: request.telegramUserId,
+      email: null,
+      displayName: request.displayName,
+    })
+
+    return 'READY'
+  }
+
+  private async find(requestId: string) {
+    if (!this.bot.enabled) {
+      throw this.unavailable()
+    }
+
+    return this.prisma.telegramLoginRequest.findUnique({
+      where: { id: requestId },
+      select: {
+        claimSecretHash: true,
+        telegramUserId: true,
+        linkGuestId: true,
+        displayName: true,
+        locale: true,
+        confirmedAt: true,
+        claimedAt: true,
+        expiresAt: true,
+      },
+    })
   }
 
   /**

@@ -36,6 +36,9 @@ export const androidOpenUrl = (apkUrl: string, invite: PendingInvite): string =>
   )
 }
 
+/** Дольше не держим гостя без кнопок входа: не успели узнать способы — обычный вход. */
+const ANSWER_MS = 1_500
+
 const quietly = async <T>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
 
 const findWays = async (invite: PendingInvite): Promise<OpenWays> => {
@@ -65,8 +68,18 @@ export function useOpenWays(invite: PendingInvite | null): {
   const enabled = invite !== null && !isNativeApp() && !insideTelegram()
   const query = useQuery({
     queryKey: ['open-ways', invite],
-    queryFn: () => (invite === null ? null : findWays(invite)),
+    queryFn: () =>
+      invite === null
+        ? null
+        : Promise.race([
+            findWays(invite),
+            new Promise<null>((resolve) => {
+              window.setTimeout(resolve, ANSWER_MS, null)
+            }),
+          ]),
     enabled,
+    // Без сети TanStack Query запрос придержал бы — а с ним и кнопки входа.
+    networkMode: 'always',
     staleTime: Infinity,
   })
   const ways = query.data ?? null

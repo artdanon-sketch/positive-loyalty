@@ -1420,10 +1420,36 @@ describe('Карта внутри Telegram', () => {
 
     try {
       window.localStorage.setItem('positive.guest.refresh', AUTH_RESPONSE.refreshToken)
+      window.localStorage.setItem('positive.guest.telegramUser', '42')
       stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })
       render(<App />)
 
       expect(await findCard()).toBeInTheDocument()
+      expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/telegram/mini-app'))).toBe(
+        false,
+      )
+    } finally {
+      close()
+    }
+  })
+
+  it('ОТКРЫЛ ДРУГОЙ АККАУНТ TELEGRAM — ВХОДИТ ОН, А НЕ ТОТ, КОГО ПОМНИТ СТРАНИЦА', async () => {
+    const close = openInsideTelegram()
+
+    try {
+      window.localStorage.setItem('positive.guest.refresh', AUTH_RESPONSE.refreshToken)
+      window.localStorage.setItem('positive.guest.telegramUser', '7')
+      stubApi({
+        '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE),
+        '/v1/auth/social/telegram/mini-app': () => json(AUTH_RESPONSE),
+      })
+      render(<App />)
+
+      expect(await findCard()).toBeInTheDocument()
+      expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/telegram/mini-app'))).toBe(
+        true,
+      )
+      expect(window.localStorage.getItem('positive.guest.telegramUser')).toBe('42')
     } finally {
       close()
     }

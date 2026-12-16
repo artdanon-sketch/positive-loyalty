@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import type { TelegramLoginState } from '@positive/contracts'
+import type { TelegramLoginStartResult, TelegramLoginState } from '@positive/contracts'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { useSession } from '../../shared/session/session-context'
@@ -42,9 +42,10 @@ type Phase =
 
 interface Props {
   readonly disabled: boolean
-  /** Привязка вместо входа (профиль): тот же обмен с ботом, но ответ забирает другой адрес. */
+  /** Привязка вместо входа (профиль): те же шаги, но бот спрашивает о другом. */
   readonly link?: {
     readonly label: string
+    readonly start: () => Promise<TelegramLoginStartResult>
     readonly poll: (requestId: string, claimSecret: string) => Promise<TelegramLoginState>
   }
 }
@@ -52,7 +53,7 @@ interface Props {
 export function TelegramButton({ disabled, link }: Props): ReactElement {
   const t = useT()
   const session = useSession()
-  const { startTelegramLogin } = session
+  const startTelegramLogin = link?.start ?? session.startTelegramLogin
   const pollTelegramLogin = link?.poll ?? session.pollTelegramLogin
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
 

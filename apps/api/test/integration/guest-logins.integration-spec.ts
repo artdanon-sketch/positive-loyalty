@@ -38,13 +38,18 @@ const newGuest = async (): Promise<string> => {
 }
 
 /** Гость подтвердил в боте: строка ровно такая, какой её оставляет TelegramLoginService. */
-const confirmed = async (telegramUserId: string, at: Date | null = new Date()) => {
+const confirmed = async (
+  telegramUserId: string,
+  linkGuestId: string | null = null,
+  at: Date | null = new Date(),
+) => {
   const claimSecret = randomBytes(24).toString('hex')
   const { id } = await prisma.telegramLoginRequest.create({
     data: {
       nonceHash: sha(randomUUID()),
       claimSecretHash: sha(claimSecret),
       telegramUserId,
+      linkGuestId,
       displayName: 'Из Telegram',
       confirmedAt: at,
       expiresAt: new Date(Date.now() + 60_000),
@@ -58,7 +63,7 @@ const link = async (guestId: string, telegramId: string): Promise<request.Respon
   request(server())
     .post('/v1/guest/logins/telegram')
     .set('Authorization', tokenOf(guestId))
-    .send(await confirmed(telegramId))
+    .send(await confirmed(telegramId, guestId))
 
 const loginWithTelegram = async (telegramId: string): Promise<string> => {
   const response = await request(server())
@@ -119,11 +124,47 @@ describe('Привязка Telegram к карте', () => {
       data: { guestId: other.guestId, provider: 'TELEGRAM', externalId: telegramId },
     })
 
-    const response = await link(await newGuest(), telegramId)
+    const mine = await createMembershipFixture(prisma)
+    const response = await link(mine.guestId, telegramId)
 
     expect(response.status).toBe(409)
     expect((response.body as { error: { code: string } }).error.code).toBe('LOGIN_HAS_OWN_CARD')
+
+    // Пуста как раз текущая карта — подсказываем войти другим способом, складывать нечего.
+    const fromEmpty = await link(await newGuest(), telegramId)
+    expect((fromEmpty.body as { error: { code: string } }).error.code).toBe('CURRENT_CARD_EMPTY')
     expect(await loginWithTelegram(telegramId)).toBe(other.guestId)
+  })
+
+  it('ФИШИНГ: ССЫЛКОЙ НА ВХОД TELEGRAM ЖЕРТВЫ К СВОЕЙ КАРТЕ НЕ ПРИВЯЗАТЬ — И НАОБОРОТ', async () => {
+    const attacker = await newGuest()
+    const send = (body: object) =>
+      request(server())
+        .post('/v1/guest/logins/telegram')
+        .set('Authorization', tokenOf(attacker))
+        .send(body)
+
+    // Жертва подтвердила ВХОД; привязкой это не забрать.
+    expect((await send(await confirmed(freshTelegramId()))).body).toEqual({ state: 'EXPIRED' })
+    // Чужую попытку привязки — тоже.
+    const others = await confirmed(freshTelegramId(), await newGuest())
+    expect((await send(others)).body).toEqual({ state: 'EXPIRED' })
+    // А подтверждение привязки не выдаёт сессию.
+    const claim = await request(server()).post('/v1/auth/social/telegram/claim').send(others)
+    expect(claim.body).toEqual({ state: 'EXPIRED', session: null })
+  })
+
+  it('ответ потерялся по дороге — повтор говорит «готово», а не «ссылка устарела»', async () => {
+    const guestId = await newGuest()
+    const body = await confirmed(freshTelegramId(), guestId)
+    const send = () =>
+      request(server())
+        .post('/v1/guest/logins/telegram')
+        .set('Authorization', tokenOf(guestId))
+        .send(body)
+
+    expect((await send()).body).toEqual({ state: 'READY' })
+    expect((await send()).body).toEqual({ state: 'READY' })
   })
 
   it('второй Telegram к той же карте не привязать', async () => {
@@ -138,7 +179,7 @@ describe('Привязка Telegram к карте', () => {
 
   it('не подтверждено в боте — PENDING, чужой секрет — EXPIRED, без токена — 401', async () => {
     const guestId = await newGuest()
-    const waiting = await confirmed(freshTelegramId(), null)
+    const waiting = await confirmed(freshTelegramId(), guestId, null)
     const send = (body: object) =>
       request(server())
         .post('/v1/guest/logins/telegram')

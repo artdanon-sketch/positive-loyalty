@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { applyTheme, getInitialTheme, type Theme } from '@positive/ui'
+import { applyTheme, getCurrentTheme, type Theme } from '@positive/ui'
 
 import { ThemeContext, type ThemeValue } from '../../shared/theme/theme-context'
 
@@ -8,7 +8,8 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  // Уже применённая: её до отрисовки ставит index.html, а внутри Telegram — telegram-look.ts.
+  const [theme, setTheme] = useState<Theme>(getCurrentTheme)
 
   // Синхронизация DOM с состоянием — без записи в хранилище: предпочтение системы
   // не должно превратиться в осознанный выбор и перестать следовать за настройками

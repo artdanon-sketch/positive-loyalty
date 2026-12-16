@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useSession } from '../session/session-context'
-import { insideTelegram, telegramInitData, telegramReady } from './mini-app'
+import { insideTelegram, telegramInitData, telegramReady, telegramUserId } from './mini-app'
 
 /**
  * Вход без единого нажатия, когда карта открыта внутри Telegram.
@@ -22,6 +22,27 @@ import { insideTelegram, telegramInitData, telegramReady } from './mini-app'
  * ОТКАЗ НЕ ЛОМАЕТ ЭКРАН. Не вышло — показываем вход как всем: кнопки Telegram
  * и Google на месте, карта открывается вторым нажатием, а не первым.
  */
+
+/** Чей вход помним: у двух аккаунтов Telegram на одном телефоне память страницы общая. */
+const USER_KEY = 'positive.guest.telegramUser'
+
+const rememberedUser = (): string | null => {
+  try {
+    return window.localStorage.getItem(USER_KEY)
+  } catch {
+    return null
+  }
+}
+
+const rememberUser = (id: string | null): void => {
+  try {
+    if (id !== null) {
+      window.localStorage.setItem(USER_KEY, id)
+    }
+  } catch {
+    // Нет памяти — в следующий раз просто войдём заново.
+  }
+}
 
 export type TelegramAutoLogin = 'idle' | 'trying' | 'failed'
 
@@ -45,7 +66,7 @@ export function useTelegramAutoLogin(): TelegramAutoLogin {
   useEffect(() => {
     // Сессия восстанавливается из памяти — ждём: гость, заходивший вчера,
     // не должен логиниться заново.
-    if (status === 'restoring' || session !== null || tried.current) {
+    if (status === 'restoring' || tried.current) {
       return
     }
 
@@ -57,7 +78,18 @@ export function useTelegramAutoLogin(): TelegramAutoLogin {
 
     tried.current = true
 
-    signInWithTelegramMiniApp(initData)
+    // Вошёл тот же, кто открыл, — входить не нужно. Другой (второй аккаунт Telegram, чужая
+    // память) — входим по подписи: иначе он увидел бы и потратил чужие баллы. Отметка
+    // «пробовали» нужна и здесь: без неё «Выйти» тут же входило бы обратно.
+    const user = telegramUserId()
+    const same = session !== null && user !== null && user === rememberedUser()
+    const ready = same
+      ? Promise.resolve()
+      : signInWithTelegramMiniApp(initData).then(() => {
+          rememberUser(user)
+        })
+
+    ready
       .then(() => {
         setState('idle')
       })
@@ -66,7 +98,5 @@ export function useTelegramAutoLogin(): TelegramAutoLogin {
       })
   }, [status, session, signInWithTelegramMiniApp])
 
-  // Гость уже вошёл (память прошлого раза) — входить не нужно, и заставке висеть не над чем:
-  // без этого каждый второй заход из Telegram останавливался на «Открываем карту…».
-  return session === null ? state : 'idle'
+  return state
 }

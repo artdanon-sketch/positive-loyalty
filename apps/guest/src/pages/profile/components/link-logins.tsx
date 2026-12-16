@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import {
   GuestLinkLoginResult,
+  TelegramLoginStartResult,
   type GuestLoginMethod,
   type TelegramLoginState,
 } from '@positive/contracts'
@@ -40,6 +41,8 @@ export function LinkLogins({
     staleTime: Infinity,
   })
   const [refusal, setRefusal] = useState<string | null>(null)
+  // Новый отказ — новая кнопка: иначе рядом с причиной висело бы «ссылка устарела».
+  const [refusals, setRefusals] = useState(0)
 
   const telegram = server.data?.telegram === true && !methods.includes('TELEGRAM')
   const google = server.data?.google === true && googleWorksHere() && !methods.includes('GOOGLE')
@@ -48,8 +51,12 @@ export function LinkLogins({
     return null
   }
 
+  const refuse = (message: string): void => {
+    setRefusal(message)
+    setRefusals((count) => count + 1)
+  }
+
   const link = async (path: string, body: object): Promise<TelegramLoginState> => {
-    setRefusal(null)
     try {
       const { state } = await authPost(path, body, GuestLinkLoginResult)
       if (state === 'READY') {
@@ -59,7 +66,15 @@ export function LinkLogins({
     } catch (error) {
       // Отказ сервера повтором не лечится; обрыв связи пробросим — опрос бота повторит сам.
       if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        setRefusal(error.status === 409 ? t('profile.link.taken') : t('profile.link.failed'))
+        refuse(
+          t(
+            error.code === 'CURRENT_CARD_EMPTY'
+              ? 'profile.link.switch'
+              : error.status === 409
+                ? 'profile.link.taken'
+                : 'profile.link.failed',
+          ),
+        )
         return 'EXPIRED'
       }
       throw error
@@ -67,8 +82,9 @@ export function LinkLogins({
   }
 
   const onGoogle = (idToken: string): void => {
+    setRefusal(null)
     link('/guest/logins/google', { idToken }).catch(() => {
-      setRefusal(t('profile.link.failed'))
+      refuse(t('profile.link.failed'))
     })
   }
 
@@ -82,11 +98,14 @@ export function LinkLogins({
       )}
       {telegram ? (
         <TelegramButton
-          // Отказ — вернуть кнопку, а не «ссылка устарела» рядом с настоящей причиной.
-          key={refusal ?? 'ready'}
+          key={refusals}
           disabled={false}
           link={{
             label: t('profile.link.telegram'),
+            start: () => {
+              setRefusal(null)
+              return authPost('/guest/logins/telegram/start', {}, TelegramLoginStartResult)
+            },
             poll: (requestId, claimSecret) =>
               link('/guest/logins/telegram', { requestId, claimSecret }),
           }}

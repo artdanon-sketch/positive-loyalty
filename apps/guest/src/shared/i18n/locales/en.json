@@ -398,6 +398,7 @@
   "profile.link.hint": "Connect a second sign-in so the app and Telegram show the same card.",
   "profile.link.telegram": "Connect Telegram",
   "profile.link.taken": "This account already has its own card with points. Two cards can't be combined yet — message us.",
+  "profile.link.switch": "Your points are on the card of that account, and this card is empty. Sign out and sign in that way to see it.",
   "profile.link.failed": "Couldn't connect. Please try again.",
   "scan.camera": "Scan with the camera"
 }

@@ -15,6 +15,7 @@ import { getEnv } from '../common/config/env'
 import { signGuestToken } from '../common/tenant/access-token'
 import { maskPhone } from '../common/pii/mask-phone'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 import { verifyGoogleIdToken, type GoogleAccount } from './google-token'
 
 /**
@@ -275,56 +276,58 @@ export class GuestAuthService {
     provider: 'GOOGLE' | 'TELEGRAM',
     account: SocialAccount,
   ): Promise<void> {
-    const [known, sameProvider] = await Promise.all([
-      this.prisma.guestIdentity.findFirst({
-        where: { provider, externalId: account.externalId },
-        select: { id: true, guestId: true },
-      }),
-      this.prisma.guestIdentity.findFirst({
-        where: { provider, guestId, externalId: { not: account.externalId } },
-        select: { id: true },
-      }),
-    ])
+    const known = await this.prisma.guestIdentity.findFirst({
+      where: { provider, externalId: account.externalId },
+      select: { id: true, guestId: true },
+    })
 
     if (known?.guestId === guestId) {
       return
     }
 
-    // Два Telegram у одного гостя — вопрос «куда слать новости», на который ответа нет.
-    if (sameProvider !== null) {
-      throw this.conflict('LOGIN_ALREADY_LINKED', 'К этой карте уже привязан другой аккаунт')
-    }
+    // Контур — владельца аккаунта: его участия и заказы и считаем.
+    await this.prisma.forGuest(known?.guestId ?? guestId, async (tx) => {
+      // Две привязки к одной карте разом — по очереди: иначе обе увидят «свободно».
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`guest-link:${guestId}`}, 0))`
 
-    if (known === null) {
-      await this.prisma.guestIdentity.create({
-        data: {
-          guestId,
-          provider,
-          externalId: account.externalId,
-          email: account.email,
-          lastSeenAt: new Date(),
-        },
+      // Два Telegram у одного гостя — вопрос «куда слать новости», на который ответа нет.
+      const another = await tx.guestIdentity.findFirst({
+        where: { provider, guestId, externalId: { not: account.externalId } },
+        select: { id: true },
       })
-      return
-    }
-
-    await this.prisma.forGuest(known.guestId, async (tx) => {
-      const [venues, orders] = await Promise.all([
-        tx.membership.count({ where: { guestId: known.guestId } }),
-        tx.guestOrder.count({ where: { guestId: known.guestId } }),
-      ])
-
-      if (venues + orders > 0) {
-        throw this.conflict(
-          'LOGIN_HAS_OWN_CARD',
-          'У этого аккаунта уже есть своя карта с баллами — две карты сложить пока нельзя',
-        )
+      if (another !== null) {
+        throw this.conflict('LOGIN_ALREADY_LINKED', 'К этой карте уже привязан другой аккаунт')
       }
 
-      // Условие на прежнего гостя: пока мы считали, вход могли привязать в другом окне.
+      const data = { guestId, email: account.email, lastSeenAt: new Date() }
+
+      if (known === null) {
+        await tx.guestIdentity.create({
+          data: { ...data, provider, externalId: account.externalId },
+        })
+        return
+      }
+
+      // Строку гостя держим до конца: вступление в заведение ссылается на неё и подождёт,
+      // поэтому «пустая» карта не получит баллы между подсчётом и переносом входа.
+      await tx.$queryRaw`SELECT id FROM "Guest" WHERE id = ${known.guestId} FOR UPDATE`
+
+      if (!(await this.isEmptyCard(tx, known.guestId))) {
+        throw (await this.prisma.forGuest(guestId, (own) => this.isEmptyCard(own, guestId)))
+          ? this.conflict(
+              'CURRENT_CARD_EMPTY',
+              'Карта с баллами — у того аккаунта, а эта пустая. Выйдите и войдите им',
+            )
+          : this.conflict(
+              'LOGIN_HAS_OWN_CARD',
+              'У этого аккаунта уже есть своя карта с баллами — две карты сложить пока нельзя',
+            )
+      }
+
+      // Условие на прежнего гостя: вход могли привязать в другом окне.
       const moved = await tx.guestIdentity.updateMany({
         where: { id: known.id, guestId: known.guestId },
-        data: { guestId, email: account.email, lastSeenAt: new Date() },
+        data,
       })
       if (moved.count === 0) {
         throw this.conflict(
@@ -337,6 +340,14 @@ export class GuestAuthService {
         data: { revokedAt: new Date(), revokedReason: 'LOGIN_MOVED' },
       })
     })
+  }
+
+  /** Ни заведений, ни заказов: терять на такой карте нечего. */
+  private async isEmptyCard(tx: Prisma.TransactionClient, guestId: string): Promise<boolean> {
+    const venues = await tx.membership.count({ where: { guestId } })
+    const orders = await tx.guestOrder.count({ where: { guestId } })
+
+    return venues + orders === 0
   }
 
   private conflict(code: string, message: string): ConflictException {

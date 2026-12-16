@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common'
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  HttpCode,
+  Ip,
+  Post,
+  UseGuards,
+} from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -8,7 +16,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
 import { SocialLoginInput, TelegramClaimInput } from '@positive/contracts'
-import type { GuestLinkLoginResult } from '@positive/contracts'
+import type { GuestLinkLoginResult, TelegramLoginStartResult } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -20,8 +28,8 @@ import { TelegramLoginService } from './telegram-login.service'
 /**
  * Второй способ входа к той же карте. docs/02, раздел 1.3.2.
  *
- * Начало обмена с Telegram — прежнее, `POST /auth/social/telegram/start`: там выдаётся
- * ссылка на бота, и она не знает, вход это или привязка. Решает, кто забирает ответ.
+ * Начало обмена с Telegram — своё, а не общее со входом: бот спрашивает человека, что именно
+ * произойдёт, и ссылка на вход не может оказаться привязкой к чужой карте.
  */
 @ApiTags('guest')
 @Controller('guest/logins')
@@ -33,6 +41,7 @@ import { TelegramLoginService } from './telegram-login.service'
 @ApiConflictResponse({
   description:
     'LOGIN_HAS_OWN_CARD — у аккаунта своя карта с заведениями; ' +
+    'CURRENT_CARD_EMPTY — то же, но пуста как раз текущая: войти надо тем аккаунтом; ' +
     'LOGIN_ALREADY_LINKED — к карте уже привязан другой аккаунт того же вида',
 })
 export class GuestLoginsController {
@@ -54,6 +63,13 @@ export class GuestLoginsController {
     await this.guestAuth.linkGoogle(currentGuestId(), parsed.data.idToken)
 
     return { state: 'READY' }
+  }
+
+  @Post('telegram/start')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Начать привязку Telegram: одноразовая ссылка на бота' })
+  async telegramStart(@Ip() ip: string): Promise<TelegramLoginStartResult> {
+    return this.telegramLogin.start(ip, currentGuestId())
   }
 
   @Post('telegram')
