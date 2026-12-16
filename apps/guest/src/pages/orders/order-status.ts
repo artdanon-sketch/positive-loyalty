@@ -1,28 +1,14 @@
 import type { GuestOrderView } from '@positive/contracts'
-import { GuestOrderStatus } from '@positive/contracts'
+import { GuestOrderStatus, isFinishedOrder } from '@positive/contracts'
 
 import type { TranslationKey } from '../../shared/i18n/dictionaries'
 
 /** Как показать статус заказа. Незнакомый (сервер новее приложения) — нейтрально. */
 
-const LABEL: Readonly<Record<GuestOrderStatus, TranslationKey>> = {
-  NEW: 'orders.status.NEW',
-  READ: 'orders.status.READ',
-  PICK_PAY: 'orders.status.PICK_PAY',
-  AWAIT_PAY: 'orders.status.AWAIT_PAY',
-  CONFIRMED: 'orders.status.CONFIRMED',
-  COOKING: 'orders.status.COOKING',
-  COURIER: 'orders.status.COURIER',
-  DONE: 'orders.status.DONE',
-  CANCELLED: 'orders.status.CANCELLED',
-}
-
 export const statusLabel = (status: string): TranslationKey => {
   const known = GuestOrderStatus.safeParse(status)
-  return known.success ? LABEL[known.data] : 'orders.status.other'
+  return known.success ? `orders.status.${known.data}` : 'orders.status.other'
 }
-
-const FINISHED: ReadonlySet<string> = new Set(['DONE', 'CANCELLED'])
 
 /**
  * Заказ в работе. Старше двух суток — уже нет, чем бы он ни кончился: сайт мог не
@@ -31,11 +17,11 @@ const FINISHED: ReadonlySet<string> = new Set(['DONE', 'CANCELLED'])
  */
 const STALE_MS = 48 * 60 * 60 * 1000
 export const isActiveOrder = (order: GuestOrderView): boolean =>
-  !FINISHED.has(order.status) &&
+  !isFinishedOrder(order.status) &&
   Date.now() - new Date(order.dueAt ?? order.placedAt).getTime() < STALE_MS
 
 /** Сколько из четырёх шагов пройдено: отправлен → принят → готовится → в пути. */
-const STEP: Readonly<Record<string, number>> = {
+const STEP: Readonly<Record<GuestOrderStatus, number>> = {
   NEW: 1,
   READ: 1,
   PICK_PAY: 2,
@@ -43,9 +29,14 @@ const STEP: Readonly<Record<string, number>> = {
   CONFIRMED: 2,
   COOKING: 3,
   COURIER: 4,
+  DONE: 4,
+  CANCELLED: 0,
 }
 export const ORDER_STEPS = 4
-export const orderStep = (status: string): number => STEP[status] ?? 1
+export const orderStep = (status: string): number => {
+  const known = GuestOrderStatus.safeParse(status)
+  return known.success ? STEP[known.data] : 1
+}
 
 /** Что гостю сделать с заказом — подпись главной кнопки карточки. */
 export const actionLabel = (order: GuestOrderView): TranslationKey => {

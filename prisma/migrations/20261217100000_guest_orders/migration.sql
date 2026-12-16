@@ -118,7 +118,7 @@ BEGIN
   -- два процесса (выкатка) не отправят одно и то же, упавший — не потеряет.
   EXECUTE format($fmt$
     CREATE FUNCTION %1$I.claim_order_notices(p_limit int)
-    RETURNS TABLE ("id" text, "tenantId" text, "guestId" text, "orderId" text, "kind" text, "attempts" int)
+    RETURNS TABLE ("id" text, "tenantId" text, "guestId" text, "orderId" text, "kind" text, "attempts" int, "createdAt" timestamp)
     LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = ''
     AS $body$
       UPDATE %1$I."GuestOrderNotice" n
@@ -131,7 +131,7 @@ BEGIN
         LIMIT p_limit
         FOR UPDATE SKIP LOCKED
       )
-      RETURNING n.id, n."tenantId", n."guestId", n."orderId", n."kind", n."attempts";
+      RETURNING n.id, n."tenantId", n."guestId", n."orderId", n."kind", n."attempts", n."createdAt";
     $body$
   $fmt$, target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.claim_order_notices(int) FROM PUBLIC', target_schema);

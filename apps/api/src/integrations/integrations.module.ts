@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common'
 
+import { IdentityModule } from '../identity/identity.module'
+
 import { PosWebhookController } from './pos-webhook.controller'
 import { PosWebhookService } from './pos-webhook.service'
 import { SiteOrdersController } from './site-orders.controller'
@@ -17,6 +19,7 @@ import { WebhookOutboxSweeper } from './webhook-outbox.sweeper'
  * с `LedgerService` приезжают оттуда сами.
  */
 @Module({
+  imports: [IdentityModule],
   controllers: [PosWebhookController, SiteOrderTicketController, SiteOrdersController],
   providers: [
     PosWebhookService,

@@ -34,6 +34,7 @@ interface ClaimedNotice {
   orderId: string
   kind: OrderNoticeKind
   attempts: number
+  createdAt: Date
 }
 
 type Delivery = 'SENT' | 'RETRY' | 'NO_CHANNEL'
@@ -53,8 +54,19 @@ export class OrderNoticeService {
     const claimed = await this.prisma.$queryRaw<ClaimedNotice[]>`
       SELECT * FROM claim_order_notices(${BATCH}::int)
     `
+    // Гости — параллельно: медленный Telegram одного не держит остальных. Новости одного
+    // гостя — по порядку: «готовим» не должно прийти после «курьер выехал».
+    const byGuest = new Map<string, ClaimedNotice[]>()
+    for (const notice of claimed.sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime())) {
+      byGuest.set(notice.guestId, [...(byGuest.get(notice.guestId) ?? []), notice])
+    }
+    const counts = await Promise.all([...byGuest.values()].map((own) => this.sendInOrder(own)))
+    return counts.reduce((sum, count) => sum + count, 0)
+  }
+
+  private async sendInOrder(own: readonly ClaimedNotice[]): Promise<number> {
     let done = 0
-    for (const notice of claimed) {
+    for (const notice of own) {
       try {
         done += (await this.handle(notice)) ? 1 : 0
       } catch (error) {

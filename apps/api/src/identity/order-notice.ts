@@ -1,4 +1,7 @@
+import { isFinishedOrder } from '@positive/contracts'
 import type { GuestOrderService, GuestOrderStatus } from '@positive/contracts'
+
+import { toLocale } from './telegram-api'
 
 /**
  * О чём написать гостю, когда сайт прислал новый снимок заказа, и какими словами.
@@ -21,7 +24,6 @@ export interface OrderState {
  * когда он сам же выбрал способ.
  */
 const SILENT: ReadonlySet<GuestOrderStatus> = new Set(['NEW', 'AWAIT_PAY'])
-const FINISHED: ReadonlySet<GuestOrderStatus> = new Set(['DONE', 'CANCELLED'])
 
 /** Первый снимок сравниваем с только что созданным заказом. */
 export const FRESH_ORDER: OrderState = {
@@ -42,7 +44,7 @@ export function noticesFor(before: OrderState, after: OrderState): OrderNoticeKi
   }
 
   // Наличные курьеру отмечают вместе с «доставлен» — второе сообщение лишнее.
-  if (after.paid && !before.paid && !FINISHED.has(after.status)) {
+  if (after.paid && !before.paid && !isFinishedOrder(after.status)) {
     kinds.push('PAID')
   }
 
@@ -60,7 +62,7 @@ export function noticesFor(before: OrderState, after: OrderState): OrderNoticeKi
 export function isStale(kind: OrderNoticeKind, now: OrderState): boolean {
   switch (kind) {
     case 'PAID':
-      return FINISHED.has(now.status)
+      return isFinishedOrder(now.status)
     case 'CHAT':
       return false
     case 'REPLY':
@@ -152,10 +154,7 @@ const OPEN: Line = {
   zh: '我的订单',
 }
 
-const langOf = (locale: string): Lang => {
-  const short = locale.slice(0, 2).toLowerCase()
-  return short === 'en' || short === 'th' || short === 'zh' ? short : 'ru'
-}
+const langOf = (locale: string): Lang => toLocale(locale) as Lang
 
 export function noticeText(
   kind: OrderNoticeKind,

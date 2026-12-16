@@ -10,6 +10,7 @@ import type {
   GuestCatalog,
   GuestHistory,
   GuestOrders,
+  GuestOrderView,
   GuestLogins,
   GuestSavings,
   GuestNews,
@@ -363,8 +364,13 @@ export function useOrders(offset = 0): UseQueryResult<GuestOrders, Error> {
     refetchInterval: ({ state }) =>
       state.data?.items.some(isActiveOrder) === true ? ORDERS_ACTIVE_REFRESH_MS : false,
     refetchOnWindowFocus: true,
+    staleTime: 10_000,
   })
 }
+
+/** Заказы в работе — для главной и значка в профиле. Ошибка или старый API — пусто. */
+export const useActiveOrders = (): GuestOrderView[] =>
+  useOrders().data?.items.filter(isActiveOrder) ?? []
 
 /** Способы входа: меняются, только когда гость привяжет аккаунт, — без опроса. */
 export function useLogins(): UseQueryResult<GuestLogins, Error> {

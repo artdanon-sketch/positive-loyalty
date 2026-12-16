@@ -61,24 +61,46 @@ export const serverSendsToDevices = (authGet: AuthGet): Promise<boolean> =>
     () => false,
   )
 
+/** Слушать событие модуля; возвращает «перестать». Старый мост отдаёт не обещание, а объект. */
+export function listen(
+  plugin: PushPlugin,
+  event: string,
+  callback: (data: unknown) => void,
+): () => void {
+  const handle = Promise.resolve(plugin.addListener(event, callback))
+  return () => {
+    void handle.then((added) => (added as { remove?: () => unknown } | undefined)?.remove?.())
+  }
+}
+
 /** Взять у Firebase токен и отдать серверу. Разрешение к этому моменту уже дано. */
 export async function bindNativeDevice(plugin: PushPlugin, authPost: AuthPost): Promise<void> {
-  const token = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error('Firebase не ответил'))
-    }, REGISTER_TIMEOUT_MS)
-    plugin.addListener('registration', (data) => {
-      clearTimeout(timer)
-      resolve((data as { value: string }).value)
+  const cleanup: Array<() => void> = []
+  try {
+    const token = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('Firebase не ответил'))
+      }, REGISTER_TIMEOUT_MS)
+      cleanup.push(
+        () => {
+          clearTimeout(timer)
+        },
+        listen(plugin, 'registration', (data) => {
+          resolve((data as { value: string }).value)
+        }),
+        listen(plugin, 'registrationError', () => {
+          reject(new Error('Телефон не получил токен уведомлений'))
+        }),
+      )
+      plugin.register().catch(reject)
     })
-    plugin.addListener('registrationError', () => {
-      clearTimeout(timer)
-      reject(new Error('Телефон не получил токен уведомлений'))
+    await authPost('/guest/push/device', { token }, PushSubscribed)
+    saveDeviceToken(token)
+  } finally {
+    cleanup.forEach((stop) => {
+      stop()
     })
-    plugin.register().catch(reject)
-  })
-  await authPost('/guest/push/device', { token }, PushSubscribed)
-  saveDeviceToken(token)
+  }
 }
 
 /**

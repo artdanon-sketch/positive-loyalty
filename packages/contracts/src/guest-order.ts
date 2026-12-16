@@ -25,6 +25,10 @@ export const GuestOrderStatus = z.enum([
 ])
 export type GuestOrderStatus = z.infer<typeof GuestOrderStatus>
 
+/** Дальше с заказом уже ничего не произойдёт. Строка: статус бывает новее приложения. */
+export const isFinishedOrder = (status: string): boolean =>
+  status === 'DONE' || status === 'CANCELLED'
+
 export const GuestOrderService = z.enum(['DELIVERY', 'PICKUP', 'DINE_IN'])
 export type GuestOrderService = z.infer<typeof GuestOrderService>
 

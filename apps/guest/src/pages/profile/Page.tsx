@@ -11,9 +11,8 @@ import { CardLanguage } from '../card/components/card-language'
 import { InstallCard } from '../card/components/install-card'
 import { NotifyCard } from '../card/components/notify-card'
 import { ProfileCard } from '../card/components/profile-card'
-import { forgetSelectedVenue, useLogins, useMe, useOrders, useWallet } from '../card/hooks'
+import { forgetSelectedVenue, useLogins, useMe, useActiveOrders, useWallet } from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
-import { isActiveOrder } from '../orders/order-status'
 import { releaseNativeDevice } from '../../shared/push/native-push'
 import { SavingsCard } from './savings-card'
 import { MenuLink } from './components/menu-link'
@@ -43,7 +42,7 @@ export function Page(): ReactElement {
   const wallet = useWallet()
   const name = me.data?.displayName?.trim() ?? ''
   const gifts = wallet.data?.vouchers.length ?? 0
-  const activeOrders = useOrders().data?.items.filter(isActiveOrder).length ?? 0
+  const activeOrders = useActiveOrders().length
   const build = installedBuild()
 
   return (

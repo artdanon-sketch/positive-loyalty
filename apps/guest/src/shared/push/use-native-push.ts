@@ -5,6 +5,7 @@ import { useSession } from '../session/session-context'
 
 import {
   bindNativeDevice,
+  listen,
   pushPlugin,
   pushTarget,
   releaseNativeDevice,
@@ -110,7 +111,7 @@ export function useNativePushSession(): void {
     if (plugin === null) {
       return
     }
-    plugin.addListener('pushNotificationActionPerformed', (data) => {
+    const stop = listen(plugin, 'pushNotificationActionPerformed', (data) => {
       const target = pushTarget(data)
       if (target !== null) {
         void navigate(target)
@@ -119,7 +120,8 @@ export function useNativePushSession(): void {
     if (savedDeviceToken() !== null) {
       bindNativeDevice(plugin, authPost).catch(() => undefined)
     }
-    // Один раз на вход: слушатель живёт, пока живо приложение.
+    return stop
+    // Один раз на вход.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 }

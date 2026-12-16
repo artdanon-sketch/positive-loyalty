@@ -2,8 +2,8 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { isActiveOrder, needsGuest, statusLabel } from '../../orders/order-status'
-import { useOrders } from '../hooks'
+import { needsGuest, statusLabel } from '../../orders/order-status'
+import { useActiveOrders } from '../hooks'
 
 /**
  * Заказ в работе — первой строкой главной: гость, который ждёт еду, открывает
@@ -11,7 +11,7 @@ import { useOrders } from '../hooks'
  */
 export function ActiveOrder(): ReactElement | null {
   const t = useT()
-  const active = useOrders().data?.items.filter(isActiveOrder) ?? []
+  const active = useActiveOrders()
   // Заказ, который ждёт самого гостя, важнее свежего.
   const order = active.find(needsGuest) ?? active[0]
 

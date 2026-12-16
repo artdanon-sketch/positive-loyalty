@@ -106,3 +106,17 @@ Google отвечает `origin_mismatch`. Поэтому в APK — родно�
 
 Без него окно Google отвечает ошибкой, и приложение пишет «Не получилось войти
 через Google». Сменили ключ подписи — новый SHA-1 в тот же клиент.
+
+## Уведомления в «Карте гостя» (Firebase)
+
+Web Push в WebView Android не работает — в APK уведомления идут через Firebase (`docs/02`, 5.6.12).
+Нужны две вещи из одного проекта Firebase:
+
+1. **`google-services.json`** приложения `app.positive.loyalty.guest` — секрет Actions
+   `GOOGLE_SERVICES_GUEST_B64` (base64 файла). В репозиторий не кладём.
+2. **Ключ сервисного аккаунта** (Firebase → Project settings → Service accounts) — переменная
+   `FCM_SERVICE_ACCOUNT` у API на Railway (JSON или base64). Настоящий секрет.
+
+Нет первого — сборка обычная, модуль уведомлений не трогается: `register()` без Firebase **роняет
+приложение**, поэтому веб-часть смотрит на флаг `VITE_PUSH_NATIVE`, который ставит та же сборка.
+Нет второго — приложение не показывает кнопку: слать всё равно некому.

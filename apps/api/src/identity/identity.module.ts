@@ -27,6 +27,7 @@ import { GuestHistoryController } from './guest-history.controller'
 import { GuestHistoryService } from './guest-history.service'
 import { GuestNewsController } from './guest-news.controller'
 import { FcmService } from './fcm.service'
+import { GuestOrderStore } from './guest-order.store'
 import { GuestOrdersController } from './guest-orders.controller'
 import { GuestOrdersService } from './guest-orders.service'
 import { GuestPushController } from './guest-push.controller'
@@ -83,6 +84,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     FcmService,
     PushService,
     GuestOrdersService,
+    GuestOrderStore,
     OrderNoticeService,
     OrderNoticeSweeper,
     GuestMessagesService,
@@ -93,6 +95,6 @@ import { TelegramUpdatesService } from './telegram-updates.service'
   ],
   // Бот нужен рассылкам (AdminModule): канал доставки один и тот же, и заводить
   // второго клиента Telegram значило бы держать два разных представления о боте.
-  exports: [TelegramBotService, PushService, TelegramApiFactory],
+  exports: [TelegramBotService, PushService, TelegramApiFactory, GuestOrderStore],
 })
 export class IdentityModule {}
