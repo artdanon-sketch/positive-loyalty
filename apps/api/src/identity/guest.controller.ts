@@ -109,10 +109,14 @@ export class GuestController {
     description:
       'detail=1 добавляет адрес «Заказать» заведения (orderUrl) и пометку подарка соседа ' +
       '(partner). detail=2 сверх того — обещанные приветственные (welcomePending): сборки ' +
-      'с detail=1 его не знают. Без detail — прежний ответ: строгая схема старых сборок.',
+      'с detail=1 его не знают. Без detail — прежний ответ: строгая схема старых сборок. ' +
+      'partner=1 — отметка блогера у участия (partner): сборки до 173 её не знают.',
   })
-  async wallet(@Query('detail') detail?: string): Promise<GuestWallet> {
-    return this.guestService.wallet(detail === '2' ? 2 : detail === '1' ? 1 : 0)
+  async wallet(
+    @Query('detail') detail?: string,
+    @Query('partner') partner?: string,
+  ): Promise<GuestWallet> {
+    return this.guestService.wallet(detail === '2' ? 2 : detail === '1' ? 1 : 0, partner === '1')
   }
 
   @Get('logins')
