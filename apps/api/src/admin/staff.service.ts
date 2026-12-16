@@ -51,6 +51,7 @@ const STAFF_SELECT = {
   displayName: true,
   role: true,
   isActive: true,
+  pinHash: true,
   pinLockedUntil: true,
   lastSeenAt: true,
   createdAt: true,
@@ -73,6 +74,8 @@ interface StaffRow {
   displayName: string
   role: string
   isActive: boolean
+  /** Только чтобы ответить «задан или нет» — наружу не уходит. */
+  pinHash: string | null
   pinLockedUntil: Date | null
   lastSeenAt: Date | null
   createdAt: Date
@@ -94,6 +97,7 @@ const view = (row: StaffRow, now: Date): StaffMember => ({
     label: device.label,
     isActive: device.isActive && device.revokedAt === null,
   })),
+  hasPin: row.pinHash !== null,
   posLinkedAt: (row.posUserLinkedAt ?? row.posOwnerAccesses[0]?.createdAt)?.toISOString() ?? null,
 })
 
