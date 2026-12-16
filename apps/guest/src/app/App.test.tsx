@@ -503,8 +503,8 @@ describe('Гостевое приложение', () => {
     await goTab('nav.friends')
     await screen.findByText(t('invite.code').replace('{code}', INVITE_CODE))
     expect(screen.getByRole('button', { name: t('invite.open') })).toBeEnabled()
-    // Сервер старше экрана: кругов нет — нет и их заголовка.
-    expect(screen.queryByText(t('friends.circles'))).toBeNull()
+    // Сервер старше экрана: за что платят, не знаем — и не обещаем.
+    expect(screen.queryByText(t('friends.how'))).toBeNull()
   })
 
   it('лист «код для кассы» крупно по нажатию на код карты: QR и шесть цифр; закрывается «Готово» и Escape', async () => {
@@ -937,14 +937,6 @@ describe('Пригласить друга', () => {
     expect(writeText).toHaveBeenCalledWith(
       `${window.location.origin}/?venue=${KATA_ID}&ref=${INVITE_CODE}`,
     )
-    expect(
-      screen.getByText(
-        t('invite.stats')
-          .replace('{invited}', '3')
-          .replace('{rewarded}', '2')
-          .replace('{limit}', '10'),
-      ),
-    ).toBeInTheDocument()
   })
 })
 
@@ -952,65 +944,87 @@ describe('Друзья', () => {
   const FRIENDS = {
     tenantId: KATA_ID,
     mode: 'POINTS',
-    reward: 5_000,
+    reward: 10_000,
+    rewardLimit: 10,
     welcome: { amount: 12_000, trigger: 'ON_FIRST_PURCHASE' },
-    circles: [
-      { level: 1, pct: 5, friends: 4, earned: 26_300 },
-      { level: 3, pct: 0.5, friends: 0, earned: 0 },
+    invited: 2,
+    came: 1,
+    circles: [{ level: 1, pct: 5, friends: 2, earned: 16_300 }],
+    rewards: 10_000,
+    earned: 26_300,
+  }
+  const EARNINGS = {
+    tenantId: KATA_ID,
+    mode: 'POINTS',
+    earned: 26_300,
+    earnedRecent: 21_000,
+    toPay: 0,
+    paidOut: 0,
+    friendsTotal: 2,
+    friends: [
+      { name: 'Анна К.', purchases: 6, earned: 26_300, joinedAt: '2026-11-02T10:00:00.000Z' },
+      { name: null, purchases: 0, earned: 0, joinedAt: '2026-12-01T10:00:00.000Z' },
     ],
-    rewards: 5_000,
-    earned: 31_300,
   }
 
-  it('ВЫГОДА ОБОИХ И КАЖДЫЙ КРУГ СО СВОЕЙ СУММОЙ; БЕЗ ВТОРОГО КРУГА ТРЕТИЙ — ТРЕТИЙ', async () => {
-    stubApi({ [`/v1/guest/venues/${KATA_ID}/friends`]: () => json(FRIENDS) })
-    render(<App />)
-    await signIn()
-    await goTab('nav.friends')
-
-    const card = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    expect(await card.findByText('120')).toBeVisible()
-    expect(card.getByText('50')).toBeVisible()
-    expect(card.getByText(t('friends.onBuy'))).toBeVisible()
-
-    const [first, third] = within(
-      screen.getByRole('region', { name: t('friends.circles') }),
-    ).getAllByRole('listitem')
-    expect(first).toHaveTextContent(`5%${t('friends.circle.1')}4 человека+263`)
-    expect(third).toHaveTextContent(`0,5%${t('friends.circle.3')}${t('friends.nobody')}0`)
-    // Разовая награда — не процент: в круг не входит, в итог входит.
-    expect(screen.getByText('50 баллов')).toBeVisible()
-    expect(screen.getByText('313 баллов')).toBeVisible()
-  })
-
-  it('ДЕНЬГАМИ: «ВАМ 50 ฿», К ВЫПЛАТЕ И ДРУЗЬЯ С СОКРАЩЁННЫМ ИМЕНЕМ', async () => {
-    // Владелец 07.12.2026: тот, кто привёл, «должен увидеть, сколько он заработал».
+  const open = async (friends: object, earnings: object): Promise<void> => {
     stubApi({
-      [`/v1/guest/venues/${KATA_ID}/friends`]: () => json({ ...FRIENDS, mode: 'CASH' }),
-      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () =>
-        json({
-          tenantId: KATA_ID,
-          mode: 'CASH',
-          earned: 68_500,
-          earnedRecent: 21_000,
-          toPay: 18_400,
-          paidOut: 50_100,
-          friendsTotal: 2,
-          friends: [
-            { name: 'Анна К.', purchases: 6, earned: 41_200, joinedAt: '2026-11-02T10:00:00.000Z' },
-            { name: null, purchases: 0, earned: 0, joinedAt: '2026-12-01T10:00:00.000Z' },
-          ],
-        }),
+      [`/v1/guest/venues/${KATA_ID}/friends`]: () => json(friends),
+      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () => json(earnings),
     })
     render(<App />)
     await signIn()
     await goTab('nav.friends')
+  }
+
+  it('ФИКСИРОВАННЫЕ 100 И 5%: НА ПЕРВОЙ ПОКУПКЕ — И ТО И ДРУГОЕ, ЛИМИТ ТОЛЬКО У СОТНИ', async () => {
+    await open(FRIENDS, EARNINGS)
+
+    const how = within(await screen.findByRole('region', { name: t('friends.how') }))
+    const [reward, share] = how.getAllByRole('listitem')
+    expect(reward).toHaveTextContent('100когда друг купит впервые. За первых 10 друзей')
+    expect(share).toHaveTextContent('5%с каждой покупки друга, и с первой тоже. Без ограничений')
+    expect(how.getByText(t('friends.how.money'))).toBeVisible()
+    const card = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
+    expect(card.getByText(t('friends.plusShare').replace('{pct}', '5'))).toBeVisible()
+    expect(card.getByText(t('friends.onBuy'))).toBeVisible()
+  })
+
+  it('МОЯ СЕТЬ: СВОИ ПОИМЁННО, КТО УЖЕ КУПИЛ И СКОЛЬКО ПРИНЁС; БЕЗ ИМЕНИ — «ГОСТЬ»', async () => {
+    await open(FRIENDS, EARNINGS)
+
+    const network = within(await screen.findByRole('region', { name: t('network.title') }))
+    const [anna, guest] = await network.findAllByRole('listitem')
+    expect(anna).toHaveTextContent('Анна К.')
+    expect(anna).toHaveTextContent('+263')
+    expect(guest).toHaveTextContent(t('network.noName'))
+    expect(guest).toHaveTextContent(t('network.waiting'))
+    expect(network.getByText(t('network.came')).nextSibling).toHaveTextContent('1')
+    expect(network.getByText(t('network.invited')).nextSibling).toHaveTextContent('2')
+    // Второй и третий круг не настроены — о них ни слова.
+    expect(network.queryByText(t('friends.circle.2'))).toBeNull()
+  })
+
+  it('ДАЛЬНИЙ КРУГ — ТОЛЬКО ЕСЛИ НАСТРОЕН И ТОЛЬКО ЧИСЛОМ', async () => {
+    const far = { level: 3, pct: 0.5, friends: 4, earned: 700 }
+    await open({ ...FRIENDS, circles: [...FRIENDS.circles, far] }, EARNINGS)
+
+    expect(await screen.findByText(t('friends.circle.3'))).toBeVisible()
+    expect(screen.getByText('4 человека')).toBeVisible()
+    expect(screen.queryByText(t('friends.circle.2'))).toBeNull()
+  })
+
+  it('ДЕНЬГАМИ: «ВАМ 100 ฿» И СКОЛЬКО К ВЫПЛАТЕ', async () => {
+    // Владелец 07.12.2026: тот, кто привёл, «должен увидеть, сколько он заработал».
+    await open(
+      { ...FRIENDS, mode: 'CASH' },
+      { ...EARNINGS, mode: 'CASH', toPay: 18_400, paidOut: 50_100 },
+    )
 
     const card = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    expect(await card.findByText(/^50\s฿$/)).toBeVisible()
-    expect(await screen.findByText(/^Анна К\./)).toBeInTheDocument()
-    expect(screen.getByText(t('invite.friendWaiting'), { exact: false })).toBeInTheDocument()
-    expect(screen.getByText(/к выплате/)).toBeInTheDocument()
+    expect(await card.findByText(/^100\s฿$/)).toBeVisible()
+    expect(await screen.findByText(/к выплате 184\s฿/)).toBeVisible()
+    expect(screen.getByText(/^\+263\s฿$/)).toBeVisible()
   })
 })
 

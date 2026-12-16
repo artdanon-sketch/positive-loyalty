@@ -62,6 +62,11 @@ export const VenueFriends = z.object({
   reward: z.number().int().nonnegative(),
   /** Что получит друг; null — заведение новичкам не дарит. */
   welcome: WelcomeOffer.nullable(),
+  /** Сколько друзей пришло по ссылке и у скольких уже есть покупка. Только свой круг. */
+  invited: z.number().int().nonnegative(),
+  came: z.number().int().nonnegative(),
+  /** Разовую награду дают за стольких друзей, не больше; процент не ограничен. */
+  rewardLimit: z.number().int().nonnegative(),
   /** Круги с настроенным процентом, ближний первым. Баллы и деньги вместе, без отменённого. */
   circles: z.array(
     z.object({

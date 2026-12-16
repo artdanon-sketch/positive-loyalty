@@ -12,14 +12,22 @@ export interface EarnRow {
   readonly createdAt: Date
 }
 
+/** Столько цифр в имени — это уже телефон, а не «Anna 2». */
+const PHONE_DIGITS = 5
+
 /** Окно «за последние дни» в сводке гостя. */
 export const RECENT_DAYS = 30
 
 /**
  * Имя друга — сокращённо: «Анна Котова» → «Анна К.». Чужой гость видит, кто
- * пришёл по его ссылке, но не фамилию целиком.
+ * пришёл по его ссылке, но не фамилию целиком. Вместо имени записан телефон (так заводит
+ * гостей касса) — null: номер гость давал заведению, а не другу.
  */
 export const shortName = (displayName: string | null): string | null => {
+  if ((displayName?.match(/\d/gu)?.length ?? 0) >= PHONE_DIGITS) {
+    return null
+  }
+
   const parts = (displayName ?? '')
     .trim()
     .split(/\s+/u)

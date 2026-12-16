@@ -1897,7 +1897,6 @@
   text-align: center;
 }
 
-.circles,
 .circles__list {
   display: grid;
   gap: 8px;
@@ -1945,43 +1944,11 @@
   font-size: 19px;
 }
 
-.circle--empty .circle__earned {
-  color: var(--tx-3);
-}
-
-.friends-total {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 4px;
-  font-size: 16px;
-}
-
-.friends-total b {
-  font-size: 18px;
-}
-
-.friends-note {
-  margin: 0 4px;
-  color: var(--tx-2);
-  font-size: 13.5px;
-}
-
 .friends-history summary {
   min-height: 44px;
   padding: 10px 4px;
   font-weight: 750;
   cursor: pointer;
-}
-
-.friends-sum {
-  display: grid;
-  gap: 6px;
-}
-
-.friends-total--part {
-  color: var(--tx-2);
-  font-size: 15px;
 }
 
 /* Поделиться и скопировать не вышло — ссылку можно выделить пальцем. */
@@ -2102,4 +2069,128 @@ a.savings {
 .rewards__list,
 .strip__row {
   scroll-padding-inline: 16px;
+}
+
+.gains__side .gains__plus {
+  font-weight: 750;
+  opacity: 1;
+}
+
+.how,
+.network {
+  display: grid;
+  gap: 8px;
+}
+
+.how__list,
+.network__list {
+  margin: 0;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surf);
+  list-style: none;
+}
+
+.how__list li,
+.network__list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+}
+
+.how__list li + li,
+.network__list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.how__list b {
+  flex: none;
+  min-width: 58px;
+  color: var(--friends-num);
+  font-size: 22px;
+  font-weight: 850;
+}
+
+.how__list span {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.how__note,
+.network__note {
+  margin: 0 4px;
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.network__stats {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 14px 8px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surf);
+  text-align: center;
+}
+
+/* Цифра сверху, подпись под ней; читалка слышит наоборот — «пригласили: пять». */
+.network__stats div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+
+.network__stats dt {
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.network__stats dd {
+  margin: 0;
+  font-size: clamp(22px, 7.4vw, 30px);
+  font-weight: 850;
+  line-height: 1.15;
+}
+
+.network__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px dashed var(--tx-3);
+  border-radius: 50%;
+  color: var(--tx-2);
+  font-weight: 800;
+}
+
+.network__face--came {
+  border: 0;
+  background: var(--friends-num);
+  color: var(--bg);
+}
+
+.network__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.network__who b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.network__who small {
+  color: var(--tx-2);
+  font-size: 13px;
+}
+
+.network__earned {
+  color: var(--good);
+  font-size: 17px;
 }

@@ -355,35 +355,6 @@ output {
   color: var(--tx-2);
 }
 
-.venue__friends {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.venue__friend {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 7px 0;
-  border-bottom: 1px dashed var(--line);
-  font-size: 13px;
-}
-
-.venue__friend:last-child {
-  border-bottom: 0;
-}
-
-.venue__friendMeta {
-  color: var(--tx-3);
-}
-
-.venue__friendEarned {
-  font-weight: 700;
-  color: var(--good);
-  white-space: nowrap;
-}
-
 /* Ответ на приглашение — строкой над картой. */
 .invite-claim__body {
   display: flex;

@@ -176,6 +176,9 @@ describe('Друзья', () => {
     expect(friends).toMatchObject({
       mode: 'POINTS',
       reward: 8_500,
+      rewardLimit: 10,
+      invited: 1,
+      came: 0,
       welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
       rewards: 8_500,
       earned: 10_000,
@@ -184,6 +187,38 @@ describe('Друзья', () => {
       { level: 1, pct: 5, friends: 1, earned: 1_200 },
       { level: 3, pct: 1, friends: 0, earned: 300 },
     ])
+  })
+
+  it('НИ ТЕЛЕФОНОВ, НИ ИМЁН ЧУЖОГО КРУГА: ПОИМЁННО — ТОЛЬКО СВОИ ПРИГЛАШЁННЫЕ', async () => {
+    const name = async (guestId: string, displayName: string): Promise<void> => {
+      await prisma.guest.update({ where: { id: guestId }, data: { displayName } })
+    }
+    await name(friend.guestId, 'Анна Котова')
+    await name(second.guestId, 'Борис Чужой')
+
+    const answers = JSON.stringify([
+      (await get('friends').expect(200)).body,
+      (await get('referral/earnings').expect(200)).body,
+      (await get('referral').expect(200)).body,
+    ])
+    expect(answers).toContain('Анна К.')
+    for (const hidden of [
+      'Котова',
+      'Борис',
+      friend.guestPhone.replace('+', ''),
+      second.guestPhone.replace('+', ''),
+      friend.guestId,
+      second.guestId,
+      second.membershipId,
+    ]) {
+      expect(answers).not.toContain(hidden)
+    }
+
+    // Касса записала вместо имени номер — друг его тоже не увидит.
+    await name(friend.guestId, friend.guestPhone)
+    const unnamed = JSON.stringify((await get('referral/earnings')).body)
+    expect(unnamed).not.toContain(friend.guestPhone.replace('+', ''))
+    expect(unnamed).toContain('"name":null')
   })
 
   it('приглашения выключены — обещать нечего', async () => {

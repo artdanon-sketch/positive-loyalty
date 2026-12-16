@@ -9,6 +9,10 @@ describe('«Заработано на друзьях»: расчёты', () => {
     expect(shortName('Maria Elena Sanchez')).toBe('Maria E.')
     expect(shortName('   ')).toBeNull()
     expect(shortName(null)).toBeNull()
+    // Касса заводит гостя по телефону — другу номер не показываем.
+    expect(shortName('+66 81 234 5678')).toBeNull()
+    expect(shortName('Анна 0812345678')).toBeNull()
+    expect(shortName('Anna 2')).toBe('Anna 2.')
   })
 
   it('ДРУГ ПРИНОСИТ РАЗОВУЮ НАГРАДУ И ПРОЦЕНТ СО СВОИХ ЧЕКОВ, НЕ ЧУЖИХ', () => {

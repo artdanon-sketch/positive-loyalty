@@ -95,6 +95,9 @@ export class GuestVenuePageService {
 
         return pct > 0 ? [{ level: index + 1, pct, ...circle }] : []
       }),
+      invited: found.invited,
+      came: found.came,
+      rewardLimit: referral.limit,
       rewards: found.rewards,
       earned: found.earned,
     }

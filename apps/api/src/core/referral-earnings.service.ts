@@ -23,6 +23,8 @@ export interface EarningsSummary {
 
 export interface FriendCircles {
   readonly mode: ReferralRewardMode
+  readonly invited: number
+  readonly came: number
   /** Разовые награды за друзей. */
   readonly rewards: number
   readonly earned: number
@@ -52,6 +54,9 @@ export class ReferralEarningsService {
         where: { id: membershipId, tenantId },
         select: { referralRewardMode: true },
       })
+      const mine = { tenantId, referredById: membershipId }
+      const invited = await tx.membership.count({ where: mine })
+      const came = await tx.membership.count({ where: { ...mine, visitsTotal: { gt: 0 } } })
       const live = { tenantId, membershipId, reversedBy: { is: null } } as const
       const points = await tx.ledgerEntry.findMany({
         where: { ...live, type: 'GRANT', refType: 'referral' },
@@ -86,6 +91,8 @@ export class ReferralEarningsService {
 
       return {
         mode: own?.referralRewardMode ?? 'POINTS',
+        invited,
+        came,
         rewards: earnedIn(0),
         earned: sumOf(rows),
         circles,
