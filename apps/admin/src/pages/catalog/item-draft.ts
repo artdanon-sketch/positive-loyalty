@@ -1,4 +1,4 @@
-import type { CreateCatalogItemInput } from '@positive/contracts'
+import type { CatalogItem, CreateCatalogItemInput } from '@positive/contracts'
 
 import type { TranslationKey } from '../../shared/i18n'
 
@@ -34,6 +34,17 @@ export const BLANK_ITEM: ItemDraft = {
   points: '',
   imageUrl: '',
 }
+
+const baht = (minor: number | null): string => (minor === null ? '' : String(minor / 100))
+
+/** Позиция с витрины — обратно в форму: «Изменить». */
+export const toItemDraft = (item: CatalogItem): ItemDraft => ({
+  name: item.name,
+  description: item.description,
+  priceBaht: baht(item.priceMinor),
+  points: baht(item.pointsPrice),
+  imageUrl: item.imageUrl ?? '',
+})
 
 export type ItemProblem = 'name' | 'price' | 'image'
 
