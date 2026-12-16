@@ -20,6 +20,8 @@ export interface AuthContextValue {
   readonly status: AuthStatus
   readonly session: Session | null
   readonly login: (deviceId: string, pin: string) => Promise<void>
+  /** Вход кассира на подключённом планшете: имя из списка и PIN. */
+  readonly loginByTablet: (tabletKey: string, staffId: string, pin: string) => Promise<void>
   /** Вход владельца и менеджера по почте и паролю. */
   readonly loginByEmail: (email: string, password: string) => Promise<void>
   /** Вход из POSik по одноразовому билету — без пароля (`pages/pos-sign-in`). */

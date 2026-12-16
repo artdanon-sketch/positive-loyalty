@@ -8,6 +8,7 @@ import { PrismaService } from '../../core/prisma.service'
 
 import { readBearerToken, verifyAccessToken, verifyGuestToken } from './access-token'
 import { liveOwnerAccess } from './owner-access'
+import { liveTablet } from './tablet-access'
 import { TenantContext } from './tenant-context'
 import { AccessTokenInvalidError } from './tenant.errors'
 
@@ -130,6 +131,7 @@ export class TenantContextMiddleware implements NestMiddleware {
             staffClaims.tenantId,
             staffClaims.actorId,
             staffClaims.posOwnerId ?? null,
+            staffClaims.tabletId ?? null,
           )
         } catch (error) {
           // База не ответила. Не пропускаем по подписи «на всякий случай»:
@@ -189,12 +191,14 @@ export class TenantContextMiddleware implements NestMiddleware {
    * Живой сотрудник заведения или `null`, если его нет или он отключён.
    *
    * Вошёл владелец сети — жив обязан быть и его доступ: строка владельца общая, и
-   * отозвать человека, не запирая заведение, можно только здесь.
+   * отозвать человека, не запирая заведение, можно только здесь. Вошли с планшета —
+   * не должен быть отключён и он: иначе украденный работал бы до конца токена.
    */
   private async liveStaff(
     tenantId: string,
     staffId: string,
     posOwnerId: string | null,
+    tabletId: string | null,
   ): Promise<{ role: string } | null> {
     return this.prisma.forTenant(tenantId, async (tx) =>
       tx.staff.findFirst({
@@ -203,6 +207,7 @@ export class TenantContextMiddleware implements NestMiddleware {
           tenantId,
           isActive: true,
           ...(posOwnerId === null ? {} : { posOwnerAccesses: liveOwnerAccess(posOwnerId) }),
+          ...(tabletId === null ? {} : { tenant: liveTablet(tabletId) }),
         },
         select: { role: true },
       }),
