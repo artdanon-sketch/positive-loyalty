@@ -24,6 +24,8 @@ import { useT } from '../../shared/i18n'
 interface PosEntry {
   readonly ticket: string | null
   readonly others: readonly string[]
+  /** `to=pos` — кнопка «Программа кассира» в POSik: сразу на экран кассы. */
+  readonly home: '/' | '/pos'
 }
 
 const readEntry = (): PosEntry => {
@@ -31,6 +33,7 @@ const readEntry = (): PosEntry => {
   return {
     ticket: params.get('ticket'),
     others: (params.get('others') ?? '').split(',').filter((item) => item.length > 0),
+    home: params.get('to') === 'pos' ? '/pos' : '/',
   }
 }
 
@@ -39,7 +42,7 @@ export function PosSignInPage(): ReactElement {
   const auth = useAuth()
   const navigate = useNavigate()
 
-  const [{ ticket, others }] = useState(readEntry)
+  const [{ ticket, others, home }] = useState(readEntry)
   const [error, setError] = useState<string | null>(null)
   /** Пропуск на привязку — пока он есть, показываем форму пароля. */
   const [linkToken, setLinkToken] = useState<string | null>(null)
@@ -66,7 +69,7 @@ export function PosSignInPage(): ReactElement {
     auth
       .loginByTicket(ticket, others)
       .then(() => {
-        void navigate('/', { replace: true })
+        void navigate(home, { replace: true })
       })
       .catch((cause: unknown) => {
         if (cause instanceof ApiError && typeof cause.details['linkToken'] === 'string') {
@@ -75,7 +78,7 @@ export function PosSignInPage(): ReactElement {
         }
         setError(t(cause instanceof ApiError ? 'posSignIn.expired' : 'login.error.network'))
       })
-  }, [auth, navigate, others, t, ticket])
+  }, [auth, home, navigate, others, t, ticket])
 
   const submitLink = (event: FormEvent): void => {
     event.preventDefault()
@@ -87,7 +90,7 @@ export function PosSignInPage(): ReactElement {
     void auth
       .loginByPosLink(linkToken, email.trim(), password)
       .then(() => {
-        void navigate('/', { replace: true })
+        void navigate(home, { replace: true })
       })
       .catch((cause: unknown) => {
         // Пароль не подошёл, почта чужого заведения, пропуск истёк — текст сервера.

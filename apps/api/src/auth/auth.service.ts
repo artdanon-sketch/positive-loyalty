@@ -7,18 +7,20 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
-import type { AuthTokens, OwnerVenue, Role } from '@positive/contracts'
+import type { AuthTokens, OwnerVenue, Role, TabletLoginInput } from '@positive/contracts'
 import jwt from 'jsonwebtoken'
 
 import { getEnv } from '../common/config/env'
 import { signAccessToken } from '../common/tenant/access-token'
 import { liveOwnerAccess, ownerAccessUntil } from '../common/tenant/owner-access'
+import { liveTablet, tabletDeviceId, tabletOfDevice } from '../common/tenant/tablet-access'
 import type { Prisma } from '../generated/prisma/client'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 
 import { hashPin, verifyPin } from './pin'
+import { TabletsService } from './tablets.service'
 import {
   PosTicketError,
   peekMerchant,
@@ -119,6 +121,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly tablets: TabletsService,
   ) {}
 
   private get secret(): string {
@@ -179,6 +182,63 @@ export class AuthService {
       return { ...found, pinHash: found.pinHash }
     })
 
+    return this.openByPin(tenantId, staff, pin, deviceId)
+  }
+
+  /**
+   * Вход с подключённого планшета: имя из списка и PIN. docs/02, раздел 1.4.4.
+   *
+   * Код ошибки здесь, в отличие от входа по коду устройства, называет причину:
+   * планшет уже доказал, что он из заведения, и скрывать от него «PIN не подошёл»
+   * значит оставить кассира гадать, сломан планшет или палец.
+   */
+  async tabletLogin(input: TabletLoginInput): Promise<AuthTokens> {
+    const tablet = await this.tablets.resolve(input.tabletKey)
+
+    const staff = await this.prisma.forTenant(tablet.tenantId, async (tx) =>
+      tx.staff.findFirst({
+        // Те же условия, что у списка имён: владельца на планшете нет.
+        where: {
+          id: input.staffId,
+          tenantId: tablet.tenantId,
+          isActive: true,
+          role: { in: ['CASHIER', 'MANAGER'] },
+        },
+      }),
+    )
+
+    try {
+      if (staff === null || staff.pinHash === null) {
+        throw this.rejected('сотрудника нет среди тех, кто входит с планшета', {
+          staffId: input.staffId,
+        })
+      }
+      return await this.openByPin(
+        tablet.tenantId,
+        { ...staff, pinHash: staff.pinHash },
+        input.pin,
+        tabletDeviceId(tablet.id),
+      )
+    } catch (error) {
+      if (!(error instanceof UnauthorizedException)) {
+        throw error
+      }
+      throw new UnauthorizedException({
+        error: {
+          code: 'PIN_INVALID',
+          message: `PIN не подошёл. После ${PIN_MAX_ATTEMPTS} ошибок подряд вход закрывается на ${PIN_LOCK_MINUTES} минут. Забыли PIN — новый задаст владелец`,
+        },
+      })
+    }
+  }
+
+  /** PIN проверен — открыть сессию; нет — посчитать попытку и отказать. */
+  private async openByPin(
+    tenantId: string,
+    staff: { id: string; displayName: string; role: Role; pinHash: string },
+    pin: string,
+    deviceId: string,
+  ): Promise<AuthTokens> {
     // Попытка занимает место в счётчике ДО проверки PIN (см. reserveAttempt).
     const attempts = await this.reserveAttempt(tenantId, staff.id)
 
@@ -836,6 +896,7 @@ export class AuthService {
         throw this.rejected('срок сессии истёк', { sessionId: session.id })
       }
 
+      const tabletId = tabletOfDevice(session.deviceId)
       const staff =
         session.staffId === null
           ? null
@@ -848,6 +909,7 @@ export class AuthService {
                 ...(session.posOwnerId === null
                   ? {}
                   : { posOwnerAccesses: liveOwnerAccess(session.posOwnerId) }),
+                ...(tabletId === null ? {} : { tenant: liveTablet(tabletId) }),
               },
             })
 
@@ -961,6 +1023,7 @@ export class AuthService {
         actorId: input.staffId,
         role: input.role,
         posOwnerId: input.posOwnerId ?? null,
+        tabletId: tabletOfDevice(input.deviceId),
       },
       this.secret,
       STAFF_ACCESS_TTL_SECONDS,

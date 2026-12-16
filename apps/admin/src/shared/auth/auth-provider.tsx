@@ -144,6 +144,17 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     [applyTokens],
   )
 
+  const loginByTablet = useCallback(
+    async (tabletKey: string, staffId: string, pin: string): Promise<void> => {
+      const tokens = await requestJson<AuthTokens>('/auth/tablet/login', {
+        method: 'POST',
+        body: JSON.stringify({ tabletKey, staffId, pin }),
+      })
+      applyTokens(tokens)
+    },
+    [applyTokens],
+  )
+
   const loginByEmail = useCallback(
     async (email: string, password: string): Promise<void> => {
       const tokens = await requestJson<AuthTokens>('/auth/staff/login', {
@@ -277,6 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       status,
       session,
       login,
+      loginByTablet,
       loginByEmail,
       loginByTicket,
       loginByPosLink,
@@ -289,6 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       authFetch,
       authStream,
       login,
+      loginByTablet,
       loginByEmail,
       loginByTicket,
       loginByPosLink,
