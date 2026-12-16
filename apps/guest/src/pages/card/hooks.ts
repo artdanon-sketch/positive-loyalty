@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  PartnerProgress,
   VenueFriends,
   AcceptReferralResult,
   CreateGuestMessageInput,
@@ -64,6 +65,7 @@ import {
   fetchReferralEarnings,
   fetchReviews,
   fetchVenueDirectory,
+  fetchPartnerProgress,
   fetchVenueFriends,
   fetchVenuePage,
   fetchWallet,
@@ -324,6 +326,19 @@ export function useVenueFriends(tenantId: string): UseQueryResult<VenueFriends, 
     queryFn: () => fetchVenueFriends(authGet, tenantId),
     enabled: session !== null,
   })
+}
+
+/** Дорога к денежному партнёрству; undefined — сервер её ещё не знает, полосы нет. */
+export function usePartnerProgress(): PartnerProgress | undefined {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'partner-progress'],
+    queryFn: () => fetchPartnerProgress(authGet),
+    enabled: session !== null,
+    retry: false,
+    staleTime: 5 * 60_000,
+  }).data
 }
 
 /** «Я партнёр» — только когда кошелёк сказал, что гость здесь блогер. */

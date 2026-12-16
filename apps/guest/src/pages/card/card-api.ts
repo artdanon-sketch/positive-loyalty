@@ -1,4 +1,5 @@
 import {
+  PartnerProgress,
   VenueFriends,
   VenuePage,
   AcceptReferralResult,
@@ -118,6 +119,11 @@ export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<Venu
 /** Выгода от приглашения и сколько принёс каждый круг друзей. */
 export function fetchVenueFriends(authGet: AuthGet, tenantId: string): Promise<VenueFriends> {
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/friends`, VenueFriends)
+}
+
+/** Полоса «12 из 15 новых гостей». Сервер без неё отвечает 404. */
+export function fetchPartnerProgress(authGet: AuthGet): Promise<PartnerProgress> {
+  return authGet('/guest/partner-progress', PartnerProgress)
 }
 
 /** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */

@@ -2328,3 +2328,45 @@ a.savings {
   font-family: var(--font-mono);
   font-size: 20px;
 }
+
+/* ── Дорога к партнёрству: «12 из 15 новых гостей» ────────────────────────── */
+.road {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--friends-line);
+  border-radius: 22px;
+  background: var(--friends-bg);
+  color: var(--tx);
+  font-size: 17px;
+  text-decoration: none;
+}
+
+.road .bar {
+  height: 12px;
+}
+
+.road p {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 14.5px;
+}
+
+.road--link {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  min-height: 52px;
+}
+
+.road__action {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin-top: 6px;
+  border-radius: 16px;
+  background: var(--tx);
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 800;
+  text-decoration: none;
+}

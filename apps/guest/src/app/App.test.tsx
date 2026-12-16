@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { dictionaries } from '../shared/i18n/dictionaries'
@@ -1101,8 +1101,15 @@ describe('Друзья', () => {
     ],
   }
 
-  const open = async (friends: object, earnings: object): Promise<void> => {
+  const open = async (
+    friends: object,
+    earnings: object,
+    more: Record<string, () => Response> = {},
+  ): Promise<void> => {
+    window.localStorage.clear()
+    window.history.replaceState(null, '', '/')
     stubApi({
+      ...more,
       [`/v1/guest/venues/${KATA_ID}/friends`]: () => json(friends),
       [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () => json(earnings),
     })
@@ -1138,6 +1145,36 @@ describe('Друзья', () => {
     // Второй и третий круг не настроены — о них ни слова.
     expect(network.queryByText(t('friends.circle.2'))).toBeNull()
   })
+
+  it('«12 ИЗ 15 НОВЫХ ГОСТЕЙ» — КОГДА ОТВЕТИЛ СЕРВЕР; ПАРТНЁРУ БАЛЛОВ НЕ ОБЕЩАЕМ', async () => {
+    const progress = (state: string, came: number) => ({
+      '/v1/guest/partner-progress': () => json({ state, came, need: 15 }),
+    })
+    await open(FRIENDS, EARNINGS)
+    await screen.findByRole('region', { name: t('friends.how') })
+    // Сервер о программе ещё не знает — ни полосы, ни ошибки.
+    expect(screen.queryByText(/новых гостей/)).toBeNull()
+    cleanup()
+
+    await open(FRIENDS, EARNINGS, progress('COUNTING', 12))
+    const road = within(await screen.findByRole('region', { name: '12 из 15 новых гостей' }))
+    expect(road.getByText(t('road.left').replace('{n}', '3'))).toBeVisible()
+    expect(road.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '80')
+    cleanup()
+
+    await open(FRIENDS, EARNINGS, progress('READY', 16))
+    expect(await screen.findByRole('link', { name: t('road.action') })).toHaveAttribute(
+      'href',
+      '/blogger',
+    )
+    expect(screen.getByText('15 из 15 новых гостей')).toBeVisible()
+    cleanup()
+
+    await open(FRIENDS, EARNINGS, progress('PARTNER', 16))
+    expect(await screen.findByText(t('road.partner'))).toBeVisible()
+    expect(screen.queryByRole('region', { name: t('friends.how') })).toBeNull()
+    expect(screen.queryByText(t('friends.afterBuy'))).toBeNull()
+  }, 20_000)
 
   it('ДАЛЬНИЙ КРУГ — ТОЛЬКО ЕСЛИ НАСТРОЕН И ТОЛЬКО ЧИСЛОМ', async () => {
     const far = { level: 3, pct: 0.5, friends: 4, earned: 700 }

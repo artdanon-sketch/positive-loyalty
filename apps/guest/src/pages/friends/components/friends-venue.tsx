@@ -4,10 +4,16 @@ import type { VenueFriends, WalletMembership } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { inviteLink } from '../../../shared/invite/invite-link'
-import { useReferral, useReferralEarnings, useVenueFriends } from '../../card/hooks'
+import {
+  usePartnerProgress,
+  useReferral,
+  useReferralEarnings,
+  useVenueFriends,
+} from '../../card/hooks'
 import { shareInvite } from '../share-invite'
 import { HowItWorks } from './how-it-works'
 import { MyNetwork } from './my-network'
+import { PartnerRoad } from './partner-road'
 import { VenueQr } from './venue-qr'
 
 /**
@@ -23,6 +29,8 @@ export function FriendsVenue({ membership }: { membership: WalletMembership }): 
   const friends = useVenueFriends(tenantId)
   const referral = useReferral(tenantId, true)
   const earnings = useReferralEarnings(tenantId, true)
+  const road = usePartnerProgress()
+  const partner = road?.state === 'PARTNER'
   const [sent, setSent] = useState<'shared' | 'copied' | 'failed' | null>(null)
 
   const code = referral.data?.enabled === true ? referral.data.code : null
@@ -43,6 +51,7 @@ export function FriendsVenue({ membership }: { membership: WalletMembership }): 
     <>
       <section className="invite-card" aria-label={brandName}>
         <Gains
+          partner={partner}
           cash={cash}
           friends={friends.data}
           reward={friends.data?.reward ?? membership.inviteReward ?? 0}
@@ -75,7 +84,9 @@ export function FriendsVenue({ membership }: { membership: WalletMembership }): 
         )}
       </section>
 
-      <HowItWorks cash={cash} friends={friends.data} />
+      {road === undefined ? null : <PartnerRoad progress={road} />}
+      {/* Партнёру за новых гостей платят деньгами — баллы больше не обещаем. */}
+      {partner ? null : <HowItWorks cash={cash} friends={friends.data} />}
       <MyNetwork earnings={earnings.data} friends={friends.data} cash={cash} />
     </>
   )
@@ -86,11 +97,13 @@ function Gains({
   friends,
   reward,
   cash,
+  partner,
 }: {
   friends: VenueFriends | undefined
   /** Из кошелька: видно сразу, пока «Друзья» ещё загружаются. */
   reward: number
   cash: boolean
+  partner: boolean
 }): ReactElement {
   const t = useT()
   const format = useFormat()
@@ -99,28 +112,30 @@ function Gains({
 
   return (
     <div className="gains">
-      <p className="gains__side">
-        <span>{t('friends.me')}</span>
-        {reward > 0 ? (
-          <>
-            <b data-numeric="">{cash ? format.bahtShort(reward) : format.pointsNumber(reward)}</b>
-            <span>{cash ? '' : format.pointsUnit(reward)}</span>
-            <small>{t('friends.afterBuy')}</small>
-            {pct > 0 ? (
-              <small className="gains__plus">
-                {t('friends.plusShare').replace('{pct}', format.percent(pct))}
-              </small>
-            ) : null}
-          </>
-        ) : pct > 0 ? (
-          <>
-            <b data-numeric="">{format.percent(pct)}%</b>
-            <small>{t('friends.eachBuy')}</small>
-          </>
-        ) : (
-          <small>{t('home.friendShare')}</small>
-        )}
-      </p>
+      {partner ? null : (
+        <p className="gains__side">
+          <span>{t('friends.me')}</span>
+          {reward > 0 ? (
+            <>
+              <b data-numeric="">{cash ? format.bahtShort(reward) : format.pointsNumber(reward)}</b>
+              <span>{cash ? '' : format.pointsUnit(reward)}</span>
+              <small>{t('friends.afterBuy')}</small>
+              {pct > 0 ? (
+                <small className="gains__plus">
+                  {t('friends.plusShare').replace('{pct}', format.percent(pct))}
+                </small>
+              ) : null}
+            </>
+          ) : pct > 0 ? (
+            <>
+              <b data-numeric="">{format.percent(pct)}%</b>
+              <small>{t('friends.eachBuy')}</small>
+            </>
+          ) : (
+            <small>{t('home.friendShare')}</small>
+          )}
+        </p>
+      )}
       {welcome === null ? null : (
         <p className="gains__side">
           <span>{t('friends.him')}</span>

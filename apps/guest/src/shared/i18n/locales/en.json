@@ -497,5 +497,10 @@
   "trouble.tooOften": "Too many tries. Wait a minute and try again.",
   "trouble.auto": "Trying again…",
   "trouble.ref": "Error number {ref}",
-  "trouble.signin.line": "Could not sign you in. Check the code and try again."
+  "trouble.signin.line": "Could not sign you in. Check the code and try again.",
+  "road.title": "{came} of {need} new guests",
+  "road.left": "{n} more to invite. Then you can earn money instead of points.",
+  "road.ready": "Done! You can now earn money instead of points.",
+  "road.action": "Become a partner",
+  "road.partner": "You are a partner: we pay money for new guests"
 }
