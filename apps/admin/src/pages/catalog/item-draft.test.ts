@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { BLANK_ITEM, fromItemDraft } from './item-draft'
+import { BLANK_ITEM, fromItemDraft, toItemDraft } from './item-draft'
 
 /**
  * Перевод батов в сатанги живёт в одном месте, и проверяется он здесь: если он
@@ -67,6 +67,31 @@ describe('Черновик позиции каталога', () => {
     expect(fromItemDraft(draft({ priceBaht: '100' }), 7)).toMatchObject({
       ok: true,
       input: { sortOrder: 7 },
+    })
+  })
+
+  it('«ИЗМЕНИТЬ» И СОХРАНИТЬ, НИЧЕГО НЕ ТРОГАЯ, НЕ МЕНЯЕТ НИ ЦЕНЫ, НИ ФОТО', () => {
+    const item = {
+      id: '9b6f1c1e-2a54-4c8e-9a51-0d2f6c1b7a10',
+      name: 'Американо | Americano',
+      description: 'Двойной эспрессо',
+      priceMinor: 9_950,
+      pointsPrice: 12_025,
+      imageUrl: 'https://api.example.test/v1/venues/x/picture/abc',
+      isActive: true,
+      sortOrder: 3,
+    }
+
+    expect(fromItemDraft(toItemDraft(item), 3)).toEqual({
+      ok: true,
+      input: {
+        name: item.name,
+        description: item.description,
+        priceMinor: 9_950,
+        pointsPrice: 12_025,
+        imageUrl: item.imageUrl,
+        sortOrder: 3,
+      },
     })
   })
 })

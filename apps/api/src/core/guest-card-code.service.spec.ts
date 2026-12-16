@@ -89,4 +89,24 @@ describe('GuestCardCodeService', () => {
     // …а касса, у которой первый же ввод верный, чужим перебором не заперта.
     expect(codes.resolve('fresh-tenant', code, 1_000).kind).toBe('found')
   })
+
+  it('СРОК — НАСТОЯЩИЙ; ПОД КОНЕЦ ЖИЗНИ НОВЫЙ КОД, А ПРЕЖНИЙ ДОЖИВАЕТ', () => {
+    const codes = new GuestCardCodeService()
+    const start = 1_000_000
+    const first = codes.issue('guest-1', 300, start)
+    expect(codes.secondsLeft(first, start)).toBe(300)
+
+    // Карта открыта восемь минут: срок упирается в десятую, а не «ещё пять».
+    const at8 = start + 8 * 60_000
+    for (let at = start; at <= at8; at += 120_000) codes.issue('guest-1', 300, at)
+    expect(codes.secondsLeft(first, at8)).toBe(120)
+
+    const late = start + 9 * 60_000 + 10_000
+    const second = codes.issue('guest-1', 300, late)
+    expect(second).not.toBe(first)
+    expect(codes.secondsLeft(second, late)).toBe(300)
+    expect(codes.resolve('venue', first, late)).toMatchObject({ kind: 'found' })
+    // Находка по прежнему не отбирает у гостя новый.
+    expect(codes.issue('guest-1', 300, late)).toBe(second)
+  })
 })

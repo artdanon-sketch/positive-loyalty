@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { PosCashier } from './pos-cashier.js'
+import { BRAND_IMAGE_MAX_BYTES } from './tenant-brand.js'
 
 /**
  * Каталог товаров и услуг. docs/02, раздел 5.17.
@@ -22,7 +23,7 @@ export const CATALOG_PAGE = 100
 const Name = z.string().trim().min(2, 'Назовите позицию').max(CATALOG_NAME_MAX)
 const Description = z.string().trim().max(CATALOG_DESCRIPTION_MAX)
 
-/** Ссылка на картинку — как у новостей: хранилища файлов у нас пока нет. */
+/** Ссылка на картинку: чужая или на загруженную файлом (`CatalogPictureUploaded`). */
 const ImageUrl = z
   .url('Нужна ссылка на картинку')
   .max(500)
@@ -73,6 +74,24 @@ export const UpdateCatalogItemInput = z
   .refine((input) => Object.keys(input).length > 0, 'Нечего менять')
 
 export type UpdateCatalogItemInput = z.infer<typeof UpdateCatalogItemInput>
+
+/** Фото награды файлом. Сжимает бэк-офис; вид картинки сервер определяет по байтам. */
+export const UploadCatalogPictureInput = z
+  .object({
+    /** Base64 без приставки `data:`. */
+    data: z
+      .string()
+      .min(16)
+      .max(Math.ceil(BRAND_IMAGE_MAX_BYTES / 3) * 4, 'Картинка больше 70 КБ'),
+  })
+  .strict()
+
+export type UploadCatalogPictureInput = z.infer<typeof UploadCatalogPictureInput>
+
+/** Адрес — от корня API: своего публичного адреса сервер не знает, бэк-офис знает. */
+export const CatalogPictureUploaded = z.object({ path: z.string().startsWith('/') })
+
+export type CatalogPictureUploaded = z.infer<typeof CatalogPictureUploaded>
 
 /**
  * Витрина для гостя: только то, что можно взять за баллы.

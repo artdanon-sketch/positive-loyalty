@@ -1,14 +1,13 @@
-import { createHash } from 'node:crypto'
-
-import { BadRequestException, Injectable } from '@nestjs/common'
-import { BRAND_IMAGE_MAX_BYTES } from '@positive/contracts'
+import { Injectable } from '@nestjs/common'
 import type { BrandImageKind, UploadBrandImageInput, VenueBrand } from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
-import { BRAND_SELECT, imageType, toVenueBrand } from '../core/venue-brand'
+import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import type { Prisma } from '../generated/prisma/client'
+
+import { readImage } from './uploaded-image'
 
 /** Вывеска заведения. Почему отдельная таблица — миграция 20261217140000. */
 @Injectable()
@@ -41,19 +40,7 @@ export class TenantBrandService {
       )
     }
 
-    const bytes = Uint8Array.from(Buffer.from(input.data, 'base64'))
-    const type = imageType(bytes)
-
-    if (type === null || bytes.length > BRAND_IMAGE_MAX_BYTES) {
-      throw new BadRequestException({
-        error: {
-          code: 'BRAND_IMAGE_INVALID',
-          message: 'Нужна картинка PNG, JPEG или WebP не больше 70 КБ',
-        },
-      })
-    }
-
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
+    const { bytes, type, hash } = readImage(input.data)
 
     return this.save(
       kind === 'logo'

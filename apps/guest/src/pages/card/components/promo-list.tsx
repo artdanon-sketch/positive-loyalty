@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 
 import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
+import { localName } from '../../../shared/i18n/local-name'
 import { giftValueText } from '../gift-value'
 import { useClaimPromo, usePromos } from '../hooks'
 
@@ -45,7 +46,7 @@ export function PromoList(): ReactElement | null {
           return (
             <li className="promo__item" key={item.offerId}>
               <div className="promo__main">
-                <span className="promo__name">{item.title}</span>
+                <span className="promo__name">{localName(item.title, locale)}</span>
                 {/* Что именно получит гость: по названию это не всегда понятно. */}
                 <span className="promo__value">{giftValueText(item.value, t, locale)}</span>
                 <span className="promo__venue">{item.venue}</span>

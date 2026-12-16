@@ -1378,7 +1378,7 @@
   "catalog.field.priceHint": "Can be left empty if the item is points-only.",
   "catalog.field.points": "Price in points, ฿",
   "catalog.field.pointsHint": "Empty — not available for points, and the guest will not see it.",
-  "catalog.field.image": "Image (link)",
+  "catalog.field.image": "or a link to the picture",
   "catalog.problem.name": "Name the item",
   "catalog.problem.price": "At least one price is needed — in baht or in points",
   "catalog.problem.image": "The image link must start with https://",
@@ -1658,5 +1658,13 @@
   "special.problem.weekdays": "Choose at least one weekday",
   "special.hint.oneVenue": "To choose your other venues too, sign in here from POSik",
   "special.card.terms": "{gift} for a bill of {paid}+. Days: {days}",
-  "special.card.min": ", on a bill of {min}+"
+  "special.card.min": ", on a bill of {min}+",
+  "catalog.edit": "Edit",
+  "catalog.editItem": "Edit: {name}",
+  "catalog.editing": "Edit “{name}”",
+  "catalog.save": "Save",
+  "catalog.cancel": "Cancel",
+  "catalog.field.photo": "Photo",
+  "catalog.field.photoHint": "PNG, JPEG or WebP. Guests see the middle of the picture: put the dish in the centre.",
+  "catalog.photo.loading": "Uploading…"
 }

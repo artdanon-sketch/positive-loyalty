@@ -2,13 +2,17 @@ import { Injectable, NotFoundException } from '@nestjs/common'
 import { CATALOG_PAGE } from '@positive/contracts'
 import type {
   CatalogItem,
+  CatalogPictureUploaded,
   CreateCatalogItemInput,
   UpdateCatalogItemInput,
+  UploadCatalogPictureInput,
 } from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+
+import { readImage } from './uploaded-image'
 
 /**
  * Каталог заведения в бэк-офисе. docs/02, раздел 5.17.
@@ -81,6 +85,21 @@ export class CatalogService {
     })
 
     return row
+  }
+
+  /** Фото файлом. То же самое второй раз — тот же адрес: строка уже есть. */
+  async addPicture(input: UploadCatalogPictureInput): Promise<CatalogPictureUploaded> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const { bytes, type, hash } = readImage(input.data)
+
+    await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.catalogPicture.createMany({
+        data: [{ tenantId, hash, type, bytes }],
+        skipDuplicates: true,
+      }),
+    )
+
+    return { path: `/venues/${tenantId}/picture/${hash}` }
   }
 
   async update(id: string, input: UpdateCatalogItemInput): Promise<CatalogItem> {
