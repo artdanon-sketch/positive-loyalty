@@ -4,7 +4,6 @@ import {
   Controller,
   Get,
   HttpCode,
-  Logger,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -50,8 +49,6 @@ const invalid = (
 @Controller('admin/channels')
 @Roles('MANAGER', 'OWNER')
 export class ChannelsController {
-  private readonly logger = new Logger(ChannelsController.name)
-
   constructor(
     private readonly channels: ChannelsService,
     private readonly bot: TelegramBotService,
@@ -76,18 +73,7 @@ export class ChannelsController {
   @ApiOperation({ summary: 'Бот для ссылок источников внутри Telegram' })
   @ApiOkResponse({ description: '{ botUsername } — или null, если бота нет' })
   async telegram(): Promise<{ botUsername: string | null }> {
-    if (!this.bot.enabled) {
-      return { botUsername: null }
-    }
-
-    try {
-      return { botUsername: await this.bot.username() }
-    } catch (error) {
-      this.logger.warn(
-        `Имя бота не получено: ${error instanceof Error ? error.message : 'неизвестно'}`,
-      )
-      return { botUsername: null }
-    }
+    return { botUsername: await this.bot.usernameOrNull() }
   }
 
   @Post()

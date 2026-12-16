@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { captureInvite, clearInvite, readInvite } from './pending-invite'
+import { captureInvite, clearInvite, inviteFromLink, readInvite } from './pending-invite'
 
 const VENUE = '33333333-3333-4333-8333-333333333333'
 
@@ -70,6 +70,17 @@ describe('Ссылка в заведение, открытая до входа',
 
     window.localStorage.setItem('positive.guest.invite', JSON.stringify({ tenantId: VENUE }))
     expect(readInvite()).toBeNull()
+  })
+})
+
+describe('Сканер и ручной ввод', () => {
+  it('понимает и ссылку таблички для Telegram', () => {
+    expect(inviteFromLink(`https://t.me/positive_bot?startapp=${VENUE}_src_TBR2K7QX`)).toEqual({
+      kind: 'channel',
+      tenantId: VENUE,
+      code: 'TBR2K7QX',
+    })
+    expect(inviteFromLink('https://t.me/positive_bot?startapp=promo')).toBeNull()
   })
 })
 

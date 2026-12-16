@@ -1415,6 +1415,20 @@ describe('Карта внутри Telegram', () => {
     }
   })
 
+  it('ПОВТОРНЫЙ ЗАХОД: ГОСТЬ УЖЕ ВОШЁЛ — КАРТА, А НЕ ВЕЧНАЯ ЗАСТАВКА', async () => {
+    const close = openInsideTelegram()
+
+    try {
+      window.localStorage.setItem('positive.guest.refresh', AUTH_RESPONSE.refreshToken)
+      stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })
+      render(<App />)
+
+      expect(await findCard()).toBeInTheDocument()
+    } finally {
+      close()
+    }
+  })
+
   it('TELEGRAM НЕ ПРИНЯЛ ПОДПИСЬ — ГОСТЬ ВИДИТ ОБЫЧНЫЙ ВХОД, А НЕ ПУСТОТУ', async () => {
     const close = openInsideTelegram()
 
@@ -1429,6 +1443,60 @@ describe('Карта внутри Telegram', () => {
     } finally {
       close()
     }
+  })
+})
+
+describe('Чем открыть карту', () => {
+  const PHONE =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/128.0 Mobile Safari/537.36'
+  const openInvite = (userAgent?: string): void => {
+    if (userAgent !== undefined) {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    }
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&ref=${INVITE_CODE}`)
+    stubApi({
+      '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }),
+      '/v1/app-releases/guest': () =>
+        json({ app: 'guest', build: 160, apkUrl: 'https://example.test/positive-guest-160.apk' }),
+    })
+    render(<App />)
+  }
+
+  it('ССЫЛКА ДРУГА НА ANDROID: TELEGRAM, ПРИЛОЖЕНИЕ ИЛИ БРАУЗЕР — ПРИГЛАШЕНИЕ В КАЖДОМ', async () => {
+    openInvite(PHONE)
+
+    expect(await screen.findByRole('link', { name: t('open.telegram') })).toHaveAttribute(
+      'href',
+      `https://t.me/positive_bot?startapp=${KATA_ID}_ref_${INVITE_CODE}`,
+    )
+    const app = screen.getByRole('link', { name: t('open.app') })
+    expect(app.getAttribute('href')).toContain(`venue=${KATA_ID}&ref=${INVITE_CODE}`)
+
+    fireEvent.click(app)
+    expect(screen.getByRole('link', { name: t('open.appDownload') })).toHaveAttribute(
+      'href',
+      'https://example.test/positive-guest-160.apk',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: t('open.browser') }))
+    expect(await screen.findByLabelText(t('signin.phone'))).toBeVisible()
+    expect(window.localStorage.getItem('positive.guest.invite')).toContain(INVITE_CODE)
+  })
+
+  it('не Android — приложения не предлагаем', async () => {
+    openInvite()
+
+    await screen.findByRole('link', { name: t('open.telegram') })
+    expect(screen.queryByRole('link', { name: t('open.app') })).not.toBeInTheDocument()
+    expect(fetchCalls().some(([input]) => pathOf(input).includes('app-releases'))).toBe(false)
+  })
+
+  it('обычный заход, без ссылки, — сразу вход', async () => {
+    stubApi({ '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }) })
+    render(<App />)
+
+    expect(await screen.findByLabelText(t('signin.phone'))).toBeVisible()
+    expect(screen.queryByText(t('open.title'))).not.toBeInTheDocument()
   })
 })
 

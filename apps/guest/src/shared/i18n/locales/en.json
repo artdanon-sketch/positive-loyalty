@@ -387,5 +387,17 @@
   "orders.status.DONE": "Completed",
   "orders.status.CANCELLED": "Cancelled",
   "orders.status.other": "In progress",
-  "notify.ordersHint": "We will let you know when your order is accepted, prepared and sent, and when the venue replies in chat."
+  "notify.ordersHint": "We will let you know when your order is accepted, prepared and sent, and when the venue replies in chat.",
+  "open.title": "How would you like to open your card?",
+  "open.hint": "Your card and points are the same everywhere — pick what suits you.",
+  "open.telegram": "Open in Telegram",
+  "open.app": "Android app",
+  "open.appAgain": "Installed it? Tap “Android app” again — your invitation is kept. Didn't download?",
+  "open.appDownload": "Download the file",
+  "open.browser": "Continue in the browser",
+  "profile.link.hint": "Connect a second sign-in so the app and Telegram show the same card.",
+  "profile.link.telegram": "Connect Telegram",
+  "profile.link.taken": "This account already has its own card with points. Two cards can't be combined yet — message us.",
+  "profile.link.failed": "Couldn't connect. Please try again.",
+  "scan.camera": "Scan with the camera"
 }

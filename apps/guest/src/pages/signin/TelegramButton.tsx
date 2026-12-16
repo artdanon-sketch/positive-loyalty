@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
+import type { TelegramLoginState } from '@positive/contracts'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { useSession } from '../../shared/session/session-context'
@@ -41,11 +42,18 @@ type Phase =
 
 interface Props {
   readonly disabled: boolean
+  /** Привязка вместо входа (профиль): тот же обмен с ботом, но ответ забирает другой адрес. */
+  readonly link?: {
+    readonly label: string
+    readonly poll: (requestId: string, claimSecret: string) => Promise<TelegramLoginState>
+  }
 }
 
-export function TelegramButton({ disabled }: Props): ReactElement {
+export function TelegramButton({ disabled, link }: Props): ReactElement {
   const t = useT()
-  const { startTelegramLogin, pollTelegramLogin } = useSession()
+  const session = useSession()
+  const { startTelegramLogin } = session
+  const pollTelegramLogin = link?.poll ?? session.pollTelegramLogin
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' })
 
   // Опрос зовёт функцию позже, уже из таймера. Без ref в замыкании остался бы
@@ -167,7 +175,7 @@ export function TelegramButton({ disabled }: Props): ReactElement {
         onClick={begin}
         disabled={disabled || phase.kind === 'starting'}
       >
-        {t('signin.telegram.button')}
+        {link?.label ?? t('signin.telegram.button')}
       </button>
 
       {phase.kind === 'expired' || phase.kind === 'failed' ? (

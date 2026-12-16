@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.SystemClock;
 
 import androidx.test.core.app.ActivityScenario;
@@ -73,6 +75,20 @@ public class LiveUpdateTest {
         assertFalse(bundles().onTrial());
         waitForScreen();
         assertSameApp();
+    }
+
+    /** «Открыть в приложении» со страницы приглашения: код доезжает до карты. */
+    @Test
+    public void opensInviteFromBrowserLink() throws Exception {
+        scenario = ActivityScenario.launch(
+            new Intent(Intent.ACTION_VIEW, Uri.parse(
+                "positive-loyalty://open?venue=7b2f6c1e-3a54-4d0f-9a57-2f1f6f0f7a11&ref=7KQ2MX4P"
+            )).setPackage(app.getPackageName())
+        );
+        waitFor("приглашение принято", () ->
+            String.valueOf(js("localStorage.getItem('positive.guest.invite')")).contains("7KQ2MX4P")
+        );
+        waitForScreen();
     }
 
     /** Файл выпуска отдаётся через переадресацию на другой сервер — её надо пройти. */

@@ -66,5 +66,7 @@ export function useTelegramAutoLogin(): TelegramAutoLogin {
       })
   }, [status, session, signInWithTelegramMiniApp])
 
-  return state
+  // Гость уже вошёл (память прошлого раза) — входить не нужно, и заставке висеть не над чем:
+  // без этого каждый второй заход из Telegram останавливался на «Открываем карту…».
+  return session === null ? state : 'idle'
 }

@@ -5,12 +5,14 @@ import type {
   GuestAuthResult,
   TelegramClaimResult,
   TelegramLoginStartResult,
+  TelegramLoginState,
 } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
 
 import { GuestAuthService } from './guest-auth.service'
+import type { SocialAccount } from './guest-auth.service'
 import { TelegramBotService } from './telegram-bot.service'
 import { verifyTelegramInitData } from './telegram-init-data'
 import type { TelegramMiniAppUser } from './telegram-init-data'
@@ -56,9 +58,6 @@ const sameHash = (left: string, right: string): boolean => {
   const b = Buffer.from(right, 'utf8')
   return a.length === b.length && timingSafeEqual(a, b)
 }
-
-const pending = (): TelegramClaimResult => ({ state: 'PENDING', session: null })
-const expired = (): TelegramClaimResult => ({ state: 'EXPIRED', session: null })
 
 /** Что известно о попытке входа к моменту, когда приложение спрашивает результат. */
 export interface ClaimSubject {
@@ -303,6 +302,41 @@ export class TelegramLoginService {
    * существует ли попытка с таким идентификатором.
    */
   async claim(requestId: string, claimSecret: string): Promise<TelegramClaimResult> {
+    const taken = await this.take(requestId, claimSecret)
+
+    if (typeof taken === 'string') {
+      return { state: taken, session: null }
+    }
+
+    const session = await this.guestAuth.loginWithTelegram(taken.account, taken.locale)
+
+    return { state: 'READY', session }
+  }
+
+  /**
+   * То же подтверждение, но для вошедшего гостя: не вход, а привязка Telegram к его карте.
+   * Обмен с ботом общий — человек доказывает одно и то же: этот Telegram его.
+   */
+  async claimForLink(
+    guestId: string,
+    requestId: string,
+    claimSecret: string,
+  ): Promise<TelegramLoginState> {
+    const taken = await this.take(requestId, claimSecret)
+
+    if (typeof taken === 'string') {
+      return taken
+    }
+
+    await this.guestAuth.linkIdentity(guestId, 'TELEGRAM', taken.account)
+
+    return 'READY'
+  }
+
+  private async take(
+    requestId: string,
+    claimSecret: string,
+  ): Promise<'PENDING' | 'EXPIRED' | { account: SocialAccount; locale: string }> {
     if (!this.bot.enabled) {
       throw this.unavailable()
     }
@@ -322,19 +356,15 @@ export class TelegramLoginService {
 
     const verdict = decideClaim(request, claimSecret, new Date())
 
-    if (verdict === 'EXPIRED') {
-      return expired()
-    }
-
-    if (verdict === 'PENDING') {
-      return pending()
+    if (verdict === 'EXPIRED' || verdict === 'PENDING') {
+      return verdict
     }
 
     if (request === null || request.telegramUserId === null) {
       // Недостижимо: «выдавать» получается только при заполненных полях.
       // Проверка нужна компилятору — и она же поймает расхождение, если
       // решение однажды изменят, а это место забудут.
-      return expired()
+      return 'EXPIRED'
     }
 
     // Забрать сессию можно ровно один раз, и решает это база, а не проверка
@@ -345,20 +375,18 @@ export class TelegramLoginService {
     })
 
     if (taken.count === 0) {
-      return expired()
+      return 'EXPIRED'
     }
 
-    const session = await this.guestAuth.loginWithTelegram(
-      {
+    return {
+      account: {
         externalId: request.telegramUserId,
-        // Почты Telegram не даёт — склейка карт только вручную.
+        // Почты Telegram не даёт: к карте из Google он привязывается вручную.
         email: null,
         displayName: request.displayName,
       },
-      request.locale ?? 'ru',
-    )
-
-    return { state: 'READY', session }
+      locale: request.locale ?? 'ru',
+    }
   }
 
   /**
@@ -393,7 +421,7 @@ export class TelegramLoginService {
     return this.guestAuth.loginWithTelegram(
       {
         externalId: user.id,
-        // Почты Telegram не даёт — склейка карт только вручную.
+        // Почты Telegram не даёт: к карте из Google он привязывается вручную.
         email: null,
         displayName: user.displayName,
       },

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Ip,
@@ -11,6 +12,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { SocialLoginInput, TelegramClaimInput, TelegramMiniAppInput } from '@positive/contracts'
 import type {
   GuestAuthResult,
+  TelegramBotName,
   TelegramClaimResult,
   TelegramLoginStartResult,
 } from '@positive/contracts'
@@ -18,6 +20,7 @@ import type {
 import { Public } from '../common/tenant/public.decorator'
 
 import { GuestAuthService } from './guest-auth.service'
+import { TelegramBotService } from './telegram-bot.service'
 import { TelegramLoginService } from './telegram-login.service'
 
 /**
@@ -35,6 +38,7 @@ export class GuestSocialController {
   constructor(
     private readonly guestAuthService: GuestAuthService,
     private readonly telegramLogin: TelegramLoginService,
+    private readonly bot: TelegramBotService,
   ) {}
 
   /**
@@ -65,6 +69,14 @@ export class GuestSocialController {
     }
 
     return this.guestAuthService.loginWithGoogle(parsed.data.idToken)
+  }
+
+  /** Кем открыть карту внутри Telegram: страница выбора по ссылке друга или табличке. */
+  @Get('telegram/bot')
+  @ApiOperation({ summary: 'Имя бота для ссылки «Открыть в Telegram»' })
+  @ApiResponse({ status: 200, description: '{ botUsername } — или null, если бота нет' })
+  async telegramBot(): Promise<TelegramBotName> {
+    return { botUsername: await this.bot.usernameOrNull() }
   }
 
   /**

@@ -116,13 +116,17 @@ export const captureInvite = (
 
 /**
  * Ссылка заведения или приглашения, прочитанная сканером приложения или вставленная
- * руками: тот же разбор, что у адреса при открытии (`?venue=…&src=…` или `&ref=…`).
+ * руками: тот же разбор, что у адреса при открытии (`?venue=…&src=…` или `&ref=…`),
+ * и ссылка той же таблички для Telegram.
  * null — это не наша ссылка. Запомнить — `rememberInvite`; карта подхватит его сама
  * и скажет «вы вступили» (`InviteClaim`).
  */
 export const inviteFromLink = (raw: string): PendingInvite | null => {
   try {
-    return inviteFromParams(new URL(raw.trim(), window.location.origin).searchParams)
+    const { searchParams } = new URL(raw.trim(), window.location.origin)
+
+    // На табличке может быть и вторая ссылка — `t.me/<бот>?startapp=…`.
+    return inviteFromParams(searchParams) ?? decodeTelegramStart(searchParams.get('startapp'))
   } catch {
     return null
   }

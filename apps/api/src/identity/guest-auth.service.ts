@@ -1,6 +1,12 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common'
 import type { GuestAuthResult, OtpChannel, OtpRequestResult } from '@positive/contracts'
 import jwt from 'jsonwebtoken'
 
@@ -230,10 +236,17 @@ export class GuestAuthService {
    * иначе достаточно назваться чужим адресом, чтобы забрать чужие баллы.
    */
   async loginWithGoogle(idToken: string): Promise<GuestAuthResult> {
-    let account: GoogleAccount
+    return this.signInWithIdentity('GOOGLE', await this.googleAccount(idToken), 'en')
+  }
 
+  /** Привязать Google к карте вошедшего гостя. */
+  async linkGoogle(guestId: string, idToken: string): Promise<void> {
+    await this.linkIdentity(guestId, 'GOOGLE', await this.googleAccount(idToken))
+  }
+
+  private async googleAccount(idToken: string): Promise<GoogleAccount> {
     try {
-      account = await verifyGoogleIdToken(idToken, getEnv().googleClientId)
+      return await verifyGoogleIdToken(idToken, getEnv().googleClientId)
     } catch (error) {
       // Наружу — один общий отказ. По тому, ЧЕМ именно плох токен, подбирать
       // его было бы удобнее; в лог причина попадает, гостю — нет.
@@ -241,8 +254,93 @@ export class GuestAuthService {
         reason: error instanceof Error ? error.message : 'неизвестно',
       })
     }
+  }
 
-    return this.signInWithIdentity('GOOGLE', account, 'en')
+  /**
+   * Второй способ входа — к той же карте, а не к новой. docs/02, раздел 1.3.2.
+   *
+   * ЗАЧЕМ. Карту открывают и приложением, и мини-приложением Telegram (владелец
+   * 16.12.2026: «делаем и так, и так»). В приложение гость вошёл через Google, в Telegram
+   * его узнаёт сам Telegram — почты там нет, и без привязки это два гостя с разными
+   * баллами. Здесь человек сам, уже войдя, подтверждает второй аккаунт.
+   *
+   * АККАУНТ УЖЕ ПРИНАДЛЕЖИТ ДРУГОЙ КАРТЕ:
+   * - карта пустая (ни одного заведения) — она появилась от случайного открытия, вход
+   *   переезжает сюда, её сессии гасим: иначе в Telegram так и висела бы пустая карта;
+   * - на карте есть заведения — отказ. Сложить баллы двух карт — решение владельца, а не
+   *   побочный эффект кнопки: приветственные и приглашения посчитались бы дважды.
+   */
+  async linkIdentity(
+    guestId: string,
+    provider: 'GOOGLE' | 'TELEGRAM',
+    account: SocialAccount,
+  ): Promise<void> {
+    const [known, sameProvider] = await Promise.all([
+      this.prisma.guestIdentity.findFirst({
+        where: { provider, externalId: account.externalId },
+        select: { id: true, guestId: true },
+      }),
+      this.prisma.guestIdentity.findFirst({
+        where: { provider, guestId, externalId: { not: account.externalId } },
+        select: { id: true },
+      }),
+    ])
+
+    if (known?.guestId === guestId) {
+      return
+    }
+
+    // Два Telegram у одного гостя — вопрос «куда слать новости», на который ответа нет.
+    if (sameProvider !== null) {
+      throw this.conflict('LOGIN_ALREADY_LINKED', 'К этой карте уже привязан другой аккаунт')
+    }
+
+    if (known === null) {
+      await this.prisma.guestIdentity.create({
+        data: {
+          guestId,
+          provider,
+          externalId: account.externalId,
+          email: account.email,
+          lastSeenAt: new Date(),
+        },
+      })
+      return
+    }
+
+    await this.prisma.forGuest(known.guestId, async (tx) => {
+      const [venues, orders] = await Promise.all([
+        tx.membership.count({ where: { guestId: known.guestId } }),
+        tx.guestOrder.count({ where: { guestId: known.guestId } }),
+      ])
+
+      if (venues + orders > 0) {
+        throw this.conflict(
+          'LOGIN_HAS_OWN_CARD',
+          'У этого аккаунта уже есть своя карта с баллами — две карты сложить пока нельзя',
+        )
+      }
+
+      // Условие на прежнего гостя: пока мы считали, вход могли привязать в другом окне.
+      const moved = await tx.guestIdentity.updateMany({
+        where: { id: known.id, guestId: known.guestId },
+        data: { guestId, email: account.email, lastSeenAt: new Date() },
+      })
+      if (moved.count === 0) {
+        throw this.conflict(
+          'LOGIN_ALREADY_LINKED',
+          'Этот аккаунт только что привязали к другой карте',
+        )
+      }
+      await tx.guestSession.updateMany({
+        where: { guestId: known.guestId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'LOGIN_MOVED' },
+      })
+    })
+  }
+
+  private conflict(code: string, message: string): ConflictException {
+    return new ConflictException({ error: { code, message } })
   }
 
   /**
@@ -252,9 +350,9 @@ export class GuestAuthService {
    *
    * ПОЧТЫ У TELEGRAM НЕТ, и это не мелочь: склеить карту с уже существующей
    * не по чему. Человек, вошедший вчера через Google, а сегодня через Telegram,
-   * получит две карты. Склейка таких карт — отдельная кнопка в приложении,
-   * и делать её догадкой по имени нельзя: совпадение имён встречается чаще,
-   * чем кажется, а ценой ошибки будет чужой баланс.
+   * получит две карты — если не привяжет Telegram к своей карте сам, кнопкой в
+   * профиле (`linkIdentity`). Делать это догадкой по имени нельзя: совпадение имён
+   * встречается чаще, чем кажется, а ценой ошибки будет чужой баланс.
    */
   async loginWithTelegram(account: SocialAccount, locale: string): Promise<GuestAuthResult> {
     return this.signInWithIdentity('TELEGRAM', account, locale)

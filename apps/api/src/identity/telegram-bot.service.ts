@@ -59,4 +59,20 @@ export class TelegramBotService {
 
     return this.pending
   }
+
+  /** То же имя для ссылок, которые показывают, только если они работают: иначе null. */
+  async usernameOrNull(): Promise<string | null> {
+    if (!this.enabled) {
+      return null
+    }
+
+    try {
+      return await this.username()
+    } catch (error) {
+      this.logger.warn(
+        `Имя бота не получено: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+      return null
+    }
+  }
 }
