@@ -24,3 +24,6 @@ prisma/migrations/
 # Нативные проекты Android и скопированная веб-часть: чужие шаблоны и артефакты
 apps/mobile/*/android/
 apps/mobile/*/www/
+
+# Снимки схем старых сборок приложения гостя (scripts/guest-contract-snapshot.mjs)
+packages/contracts/fixtures/

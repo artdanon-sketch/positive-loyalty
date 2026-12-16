@@ -2122,7 +2122,9 @@ describe('«Заказать» и «От соседей»', () => {
     expect(neighbours.getByText('Покажите код администратору')).toBeInTheDocument()
 
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
-    expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2')).toBe(true)
+    expect(
+      fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1'),
+    ).toBe(true)
   })
 
   it('нажатие «Заказать» берёт билет и открывает сайт с ним; без билета — голый адрес', async () => {

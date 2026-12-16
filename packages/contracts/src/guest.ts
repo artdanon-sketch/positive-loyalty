@@ -223,7 +223,7 @@ export const WalletMembership = z
     welcomePending: WelcomeOffer.nullable().optional(),
     /**
      * Гость — блогер-партнёр этого заведения: в карте раздел «Я партнёр» (docs/02,
-     * раздел 2.15). Только в ответе `?detail=1`, как `orderUrl`.
+     * раздел 2.15). Только в ответе `?partner=1`: сборки до 173 просят `detail=2`, а поля не знают.
      */
     partner: z.boolean().optional(),
   })

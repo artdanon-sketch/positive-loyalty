@@ -1,3 +1,4 @@
+import { parseResponse } from '@positive/contracts'
 import type { ZodType } from 'zod'
 
 import { getApiUrl } from '../config/api-url'
@@ -60,7 +61,8 @@ export interface RequestOptions {
  *
  * Ответ разбирается контрактной схемой, а не приводится через `as`: сервер и
  * приложение собираются из одних и тех же схем, и расхождение должно падать
- * здесь и сразу, а не превращаться в `undefined` посреди разметки.
+ * здесь и сразу, а не превращаться в `undefined` посреди разметки. Незнакомые поля —
+ * не расхождение: сервер новее экранов на телефоне (`parseResponse`).
  */
 export async function apiRequest<T>(
   path: string,
@@ -87,7 +89,7 @@ export async function apiRequest<T>(
     throw toApiError(payload, response.status, path)
   }
 
-  return schema.parse(payload)
+  return parseResponse(schema, payload)
 }
 
 /** Короткая форма для чтения. */
