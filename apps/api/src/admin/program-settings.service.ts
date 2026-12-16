@@ -78,6 +78,7 @@ const pick = (config: ProgramConfig): ProgramSettings => ({
     showOwnHistory: config.cashierRules.showOwnHistory,
     showOwnStats: config.cashierRules.showOwnStats,
     allowInvite: config.cashierRules.allowInvite,
+    manualAlongsidePos: config.cashierRules.manualAlongsidePos,
   },
 })
 

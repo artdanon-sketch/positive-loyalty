@@ -1554,5 +1554,7 @@
   "bloggers.note": "Only cash payments count — not points or gift balance. The blogger's own orders don't count. A refund takes the earning back; if it was already paid, Due goes below zero and is covered by the next earnings.",
   "security.action.PARTNER_SAVED": "Blogger added or changed in POSitive",
   "security.action.PARTNER_CLAIMED": "Blogger opened the invitation",
-  "security.action.PARTNER_PAID": "Blogger payout marked"
+  "security.action.PARTNER_PAID": "Blogger payout marked",
+  "settings.alongsidePos.label": "Add points here even with POSitive POS",
+  "settings.alongsidePos.hint": "A fallback for when POSitive POS is down. Normally off: the till adds points itself, so one receipt is never counted twice."
 }

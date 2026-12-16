@@ -55,6 +55,7 @@ import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
 import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
+import { assertNotCountedByPos } from './counted-by-pos'
 import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
 import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
@@ -586,6 +587,8 @@ export class PosService {
     }
 
     return this.prisma.forTenant(tenantId, async (tx) => {
+      await assertNotCountedByPos(tx, config, input)
+
       const membership = await tx.membership.findFirst({
         where: { id: input.membershipId, tenantId },
       })
@@ -777,6 +780,11 @@ export class PosService {
     // Настройки — до первой записи в журнал: сбой их чтения посреди чека оставил бы
     // списание без начисления.
     const config = await this.loadConfig(tenantId)
+
+    // До сверки баланса: иначе вместо «чек уже посчитан» кассир читал бы «баланс изменился».
+    // Между предрасчётом и проведением чек могла посчитать касса
+    // POSitive, а отложенный без связи чек — дойти, когда она уже всё начислила.
+    await this.prisma.forTenant(tenantId, async (tx) => assertNotCountedByPos(tx, config, preview))
 
     if (balanceNow !== preview.balanceAtPreview) {
       throw new BadRequestException({

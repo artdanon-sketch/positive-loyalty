@@ -47,6 +47,7 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
   const [ownStats, setOwnStats] = useState(initial.cashierRules.showOwnStats ?? false)
   // Пригласить гостя кассир может по умолчанию: это его работа, а не чужие цифры.
   const [invite, setInvite] = useState(initial.cashierRules.allowInvite ?? true)
+  const [alongsidePos, setAlongsidePos] = useState(initial.cashierRules.manualAlongsidePos ?? false)
   const [cap, setCap] = useState(
     initial.cashierRules.maxManualAmount === null
       ? ''
@@ -85,6 +86,7 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
             showOwnHistory: ownHistory,
             showOwnStats: ownStats,
             allowInvite: invite,
+            manualAlongsidePos: alongsidePos,
           },
         }
       : null
@@ -375,6 +377,23 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
         </label>
         <span className="field__hint toggle__hint" id="settings-invite-hint">
           {t('settings.invite.hint')}
+        </span>
+
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={alongsidePos}
+            aria-describedby="settings-alongside-hint"
+            onChange={(event) => {
+              setAlongsidePos(event.target.checked)
+            }}
+          />
+          <span className="toggle__text">
+            <b>{t('settings.alongsidePos.label')}</b>
+          </span>
+        </label>
+        <span className="field__hint toggle__hint" id="settings-alongside-hint">
+          {t('settings.alongsidePos.hint')}
         </span>
       </section>
 
