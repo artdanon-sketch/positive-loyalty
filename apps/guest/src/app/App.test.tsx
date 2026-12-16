@@ -1868,6 +1868,24 @@ describe('Заведения: вступить из приложения', () =>
 describe('«Заказать» и «От соседей»', () => {
   const SABAI_ID = '44444444-4444-4444-8444-444444444444'
 
+  const ORDER = {
+    id: 'order-412',
+    tenantId: KATA_ID,
+    venue: 'Kata Beach Kitchen',
+    orderUrl: 'https://kata.example/order',
+    number: 412,
+    status: 'PICK_PAY',
+    needsReply: false,
+    paid: false,
+    total: 69000,
+    items: [{ name: 'Борщ', qty: 2 }],
+    service: 'DELIVERY',
+    prepMinutes: 30,
+    placedAt: new Date().toISOString(),
+    dueAt: null,
+  }
+  const DONE_ORDER = { ...ORDER, id: 'order-398', number: 398, status: 'DONE', paid: true }
+
   /** Кошелёк нового API (`?detail=1`): адрес заказа у Kata и подарок соседа от Sabai. */
   const WALLET_DETAIL = {
     ...WALLET_RESPONSE,
@@ -1947,6 +1965,62 @@ describe('«Заказать» и «От соседей»', () => {
     )
     fireEvent.click(screen.getByRole('link', { name: t('order.action') }))
     await waitFor(() => expect(replace).toHaveBeenLastCalledWith('https://kata.example/order'))
+  })
+
+  it('«Мои заказы»: статус и оплата; кнопка открывает сайт с билетом и номером заказа', async () => {
+    stubApi({
+      '/v1/guest/wallet': () => json(WALLET_DETAIL),
+      '/v1/guest/orders?offset=0': () => json({ items: [ORDER, DONE_ORDER], hasMore: false }),
+      [`/v1/guest/venues/${KATA_ID}/order-ticket`]: () =>
+        json({ url: 'https://kata.example/order#lt=TICKET' }),
+    })
+    const replace = vi.fn()
+    vi.spyOn(window, 'open').mockReturnValue({ opener: null, location: { replace } } as never)
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    // Заказ в работе — первой строкой главной.
+    fireEvent.click(await screen.findByRole('link', { name: /Принят — выберите оплату/ }))
+    expect(await screen.findByRole('heading', { name: t('orders.title') })).toBeInTheDocument()
+
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(within(first!).getByText(t('orders.unpaid'))).toBeInTheDocument()
+    expect(within(first!).getByText('Борщ × 2')).toBeInTheDocument()
+    expect(within(second!).getByText(t('orders.status.DONE'))).toBeInTheDocument()
+    expect(within(second!).getByText(t('orders.paid'))).toBeInTheDocument()
+
+    fireEvent.click(within(first!).getByRole('button', { name: t('orders.pay') }))
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('https://kata.example/order#lt=TICKET&lo=412'),
+    )
+  })
+
+  it.each([
+    ['заказов не было — строки нет', [], 0],
+    ['заказ пришёл — строка есть', [DONE_ORDER], 1],
+  ])('«Мои заказы» в профиле: %s', async (_name, items, rows) => {
+    stubApi({ '/v1/guest/orders?offset=0': () => json({ items, hasMore: false }) })
+    render(<App />)
+    await signIn()
+    await goTab('nav.profile')
+    await screen.findByRole('link', { name: new RegExp(t('profile.history')) })
+    expect(screen.queryAllByRole('link', { name: new RegExp(t('profile.orders')) })).toHaveLength(
+      rows,
+    )
+  })
+
+  it('«Мои заказы»: сервер новее приложения — незнакомый статус и лишнее поле список не роняют', async () => {
+    stubApi({
+      '/v1/guest/orders?offset=0': () =>
+        json({ items: [{ ...ORDER, status: 'DRONE_LANDED', tips: 1 }], hasMore: false }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+    expect(
+      await screen.findByRole('link', { name: new RegExp(t('orders.status.other')) }),
+    ).toBeInTheDocument()
   })
 
   it('API старше карты (без новых полей) — ни кнопки, ни блока, карта работает', async () => {

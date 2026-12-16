@@ -183,6 +183,15 @@ const EnvSchema = z
      */
     POS_LOYALTY_TICKET_SECRET: z.string().min(32).optional(),
 
+    /**
+     * Ключ сервисного аккаунта Firebase — уведомления в приложение из APK: Web Push
+     * в WebView Android не работает. JSON целиком или он же в base64 (переменную с
+     * переносами строк легко испортить при вставке).
+     *
+     * НАСТОЯЩИЙ СЕКРЕТ. Пусто — в APK уведомлений нет, остальное работает.
+     */
+    FCM_SERVICE_ACCOUNT: z.string().optional(),
+
     VAPID_PUBLIC_KEY: z.string().min(40).optional(),
     VAPID_PRIVATE_KEY: z.string().min(20).optional(),
     VAPID_SUBJECT: z
@@ -210,6 +219,7 @@ const EnvSchema = z
     vapidPublicKey: raw.VAPID_PUBLIC_KEY?.trim() ?? '',
     vapidPrivateKey: raw.VAPID_PRIVATE_KEY?.trim() ?? '',
     vapidSubject: raw.VAPID_SUBJECT?.trim() ?? '',
+    fcmServiceAccount: raw.FCM_SERVICE_ACCOUNT?.trim() ?? '',
   }))
 
 /**

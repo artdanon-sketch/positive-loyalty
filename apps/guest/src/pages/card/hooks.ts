@@ -9,6 +9,8 @@ import type {
   GuestMessages,
   GuestCatalog,
   GuestHistory,
+  GuestOrders,
+  GuestOrderView,
   GuestLogins,
   GuestSavings,
   GuestNews,
@@ -40,6 +42,7 @@ import {
   fetchMessages,
   fetchGuestCatalog,
   fetchHistory,
+  fetchOrders,
   fetchLogins,
   fetchSavings,
   fetchNews,
@@ -58,6 +61,7 @@ import {
   saveProfile,
 } from './card-api'
 import type { HistoryFilter } from './card-api'
+import { isActiveOrder } from '../orders/order-status'
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
@@ -67,6 +71,7 @@ export const REVIEWS_QUERY_KEY = ['guest', 'reviews'] as const
 export const NEWS_QUERY_KEY = ['guest', 'news'] as const
 export const MESSAGES_QUERY_KEY = ['guest', 'messages'] as const
 export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
+export const ORDERS_QUERY_KEY = ['guest', 'orders'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
 export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
 export const DIRECTORY_QUERY_KEY = ['guest', 'venues'] as const
@@ -344,6 +349,35 @@ export function useHistory(
     enabled: session !== null,
   })
 }
+
+/** Заказ в работе меняется каждые несколько минут — гость смотрит на экран и ждёт. */
+const ORDERS_ACTIVE_REFRESH_MS = 15_000
+
+/** Заказы с сайтов заведений. Пока хоть один в работе — перечитываем сами. */
+export function useOrders(offset = 0): UseQueryResult<GuestOrders, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: [...ORDERS_QUERY_KEY, offset],
+    queryFn: () => fetchOrders(authGet, offset),
+    enabled: session !== null,
+    refetchInterval: ({ state }) =>
+      state.data?.items.some(isActiveOrder) === true ? ORDERS_ACTIVE_REFRESH_MS : false,
+    refetchOnWindowFocus: true,
+    staleTime: 10_000,
+  })
+}
+
+/**
+ * Есть ли у гостя хоть один заказ. Заказы присылает сайт заведения, и пока он этого не
+ * делает, «Мои заказы» говорили бы «заказов нет» тому, кто только что заказал, — поэтому
+ * до первого заказа раздел не показываем и новостей о заказах не обещаем.
+ */
+export const useHasOrders = (): boolean => (useOrders().data?.items.length ?? 0) > 0
+
+/** Заказы в работе — для главной и значка в профиле. Ошибка или старый API — пусто. */
+export const useActiveOrders = (): GuestOrderView[] =>
+  useOrders().data?.items.filter(isActiveOrder) ?? []
 
 /** Способы входа: меняются, только когда гость привяжет аккаунт, — без опроса. */
 export function useLogins(): UseQueryResult<GuestLogins, Error> {

@@ -49,3 +49,15 @@ export type PushConfig = z.infer<typeof PushConfig>
 
 export const PushSubscribed = z.object({ ok: z.literal(true) }).strict()
 export type PushSubscribed = z.infer<typeof PushSubscribed>
+
+/**
+ * Устройство с приложением из APK: уведомления через Firebase (Web Push в WebView
+ * Android не работает). Токен выдаёт Firebase и меняет, когда захочет, — приложение
+ * присылает его при каждом запуске. docs/02, раздел 2.10.
+ */
+export const PushDeviceInput = z.object({ token: z.string().min(20).max(4096) }).strict()
+export type PushDeviceInput = z.infer<typeof PushDeviceInput>
+
+/** Отдельный ответ, а не поле в `PushConfig`: тот строгий, и старые APK на новом поле падают. */
+export const PushDeviceConfig = z.object({ enabled: z.boolean() })
+export type PushDeviceConfig = z.infer<typeof PushDeviceConfig>

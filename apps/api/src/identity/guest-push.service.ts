@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { Injectable } from '@nestjs/common'
 import type { PushSubscribeInput } from '@positive/contracts'
 
@@ -54,6 +56,25 @@ export class GuestPushService {
 
     await this.prisma.forGuest(guestId, async (tx) => {
       await tx.pushSubscription.deleteMany({ where: { endpoint, guestId } })
+    })
+  }
+
+  /** Телефон с APK — за вошедшим гостем; у прежнего гостя этого телефона он снимается. */
+  async bindDevice(token: string): Promise<void> {
+    await this.prisma.forGuest(currentGuestId(), async (tx) => {
+      await tx.$executeRaw`SELECT bind_push_device(${randomUUID()}::text, ${token}::text)`
+    })
+  }
+
+  /** Гость вышел или выключил уведомления. Чужой или неизвестный токен — тоже успех. */
+  async unbindDevice(token: string): Promise<void> {
+    const guestId = currentGuestId()
+
+    await this.prisma.forGuest(guestId, async (tx) => {
+      await tx.pushDevice.updateMany({
+        where: { token, guestId, goneAt: null },
+        data: { goneAt: new Date() },
+      })
     })
   }
 }

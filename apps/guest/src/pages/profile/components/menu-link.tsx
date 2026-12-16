@@ -1,25 +1,20 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 
-/**
- * Строка меню профиля. `to: null` — раздел ещё не готов («Мои заказы»): строка видна,
- * но не ведёт в пустой экран, справа — пометка `soon`.
- */
+/** Строка меню профиля: раздел и, если есть, сколько в нём ждёт. */
 export function MenuLink({
   to,
   icon,
   label,
   count = 0,
-  soon,
 }: {
-  to: string | null
+  to: string
   icon: string
   label: string
   count?: number
-  soon?: string
 }): ReactElement {
-  const body = (
-    <>
+  return (
+    <Link className="menu__row" to={to}>
       <span className="menu__icon" aria-hidden="true">
         {icon}
       </span>
@@ -29,17 +24,6 @@ export function MenuLink({
           {count}
         </span>
       ) : null}
-      {soon === undefined ? null : <span className="menu__soon">{soon}</span>}
-    </>
-  )
-
-  return to === null ? (
-    <div className="menu__row menu__row--off" aria-disabled="true">
-      {body}
-    </div>
-  ) : (
-    <Link className="menu__row" to={to}>
-      {body}
       <span className="menu__chevron" aria-hidden="true">
         ›
       </span>
