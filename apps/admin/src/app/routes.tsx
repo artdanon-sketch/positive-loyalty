@@ -15,6 +15,7 @@ import { ReportsPage } from '../pages/reports/Page'
 import { ReviewsPage } from '../pages/reviews/Page'
 import { CatalogPage } from '../pages/catalog/Page'
 import { SaleKindsPage } from '../pages/sale-kinds/Page'
+import { BloggersPage } from '../pages/bloggers/Page'
 import { SecurityPage } from '../pages/security/Page'
 import { SettingsPage } from '../pages/settings/Page'
 import { TeamPage } from '../pages/team/Page'
@@ -97,6 +98,7 @@ export function AppRoutes(): ReactElement {
         <Route path="offers/new" element={<OfferNewPage />} />
         <Route path="partners" element={<PartnersPage />} />
         <Route path="partners/:id" element={<PartnerPage />} />
+        <Route path="bloggers" element={<BloggersPage />} />
         <Route path="sale-kinds" element={<SaleKindsPage />} />
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="team" element={<TeamPage />} />

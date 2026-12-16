@@ -50,6 +50,7 @@ import { GuestCardCodeService } from '../core/guest-card-code.service'
 import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
@@ -236,6 +237,7 @@ export class PosService {
     private readonly shares: ReferralSharesService,
     private readonly cardCodes: GuestCardCodeService,
     private readonly audit: AuditService,
+    private readonly partners: PartnerService,
   ) {}
 
   /**
@@ -865,6 +867,14 @@ export class PosService {
     // От уплаченного деньгами, как и начисление самому гостю.
     await this.shares.give(tenantId, current, input.receiptId, preview.amountToPay, config)
 
+    // Блогеру — с покупки гостя его источника; один чек — одно начисление,
+    // продажа по промокоду из POSitive, если придёт, заменит (docs/02, раздел 3.11).
+    await this.partners.fromCommit(tenantId, {
+      membershipId: preview.membershipId,
+      receiptId: input.receiptId,
+      paidMoney: preview.amountToPay,
+    })
+
     await this.prisma.forTenant(tenantId, async (tx) => {
       await tx.transactionPreview.updateMany({
         where: { id: preview.id, tenantId, committedAt: null },
@@ -950,6 +960,7 @@ export class PosService {
       // Первый вызов мог оборваться после компенсаций, но до промокодов и процентов.
       await this.voidCheckGrants(tenantId, anchor.refId)
       await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
+      await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
       await this.rules.takeBackFirstPurchaseGifts(
         tenantId,
         anchor.membershipId,
@@ -1049,6 +1060,8 @@ export class PosService {
     // Проценты пригласившим с этого чека — обратно: иначе «провести и отменить»
     // раздавало бы баллы друзьям без покупки.
     await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
+    // И блогеру — начисление с этого чека, если оно пришло из кассы.
+    await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
 
     // Подарки первой покупки — тоже, если это была единственная покупка гостя:
     // «провести и отменить» не должно дарить приветственные баллы и награду
@@ -1144,6 +1157,9 @@ export class PosService {
       )
       newBalance = result.entry.balanceAfter
     }
+
+    // Блогеру — соразмерно возвращённым деньгам (накопленно, как и здесь).
+    await this.partners.refundFromCommit(tenantId, receiptId, input.refundedMoney)
 
     if (steps.length > 0) {
       this.logger.log(
@@ -1928,6 +1944,9 @@ export class PosService {
     receiptId: string,
     basisAmount: number,
   ): Promise<void> {
+    // Блогеру — тоже: первый вызов мог оборваться до его начисления.
+    await this.partners.fromCommit(tenantId, { membershipId, receiptId, paidMoney: basisAmount })
+
     const buyer = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.membership.findFirst({
         where: { id: membershipId, tenantId },

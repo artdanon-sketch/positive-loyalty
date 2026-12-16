@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { resetEnvCache } from '../common/config/env'
+
+import type { TelegramUpdate } from './telegram-api'
+import type { TelegramBotService } from './telegram-bot.service'
+import type { TelegramLoginService } from './telegram-login.service'
+import { TelegramUpdatesService } from './telegram-updates.service'
+
+const CARD_URL = 'https://card.example'
+const CARD = { text: 'Открыть карту', url: CARD_URL }
+const NOW = 1_800_000_000_000
+
+const from = { id: 42, is_bot: false, first_name: 'Данил' }
+const chat = { id: 42, type: 'private' }
+const start = (text: string, secondsAgo = 1): TelegramUpdate => ({
+  update_id: 1,
+  message: { from, chat, text, date: NOW / 1_000 - secondsAgo },
+})
+const pressed: TelegramUpdate = {
+  update_id: 2,
+  callback_query: { id: 'cb', from, data: 'login:abc', message: { message_id: 7, chat } },
+}
+
+describe('Бот: ответ на вход', () => {
+  const api = {
+    sendMessage: vi.fn(() => Promise.resolve()),
+    sendMessageWithButton: vi.fn(() => Promise.resolve()),
+    sendMessageWithCard: vi.fn(() => Promise.resolve()),
+    answerCallbackQuery: vi.fn(() => Promise.resolve()),
+    editMessageText: vi.fn(() => Promise.resolve()),
+  }
+  const login = { confirm: vi.fn(), approve: vi.fn() }
+  const updates = new TelegramUpdatesService(
+    { enabled: true, api } as unknown as TelegramBotService,
+    login as unknown as TelegramLoginService,
+  )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubEnv('GUEST_APP_URL', CARD_URL)
+    resetEnvCache()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    resetEnvCache()
+  })
+
+  it('ПОСЛЕ «ЭТО Я» БОТ САМ ПРЕДЛАГАЕТ КАРТУ: ВТОРОЙ ВХОД ВНУТРИ TELEGRAM НЕ НУЖЕН', async () => {
+    login.approve.mockResolvedValue({ text: 'Готово', approved: true })
+
+    await updates.handle(pressed, NOW)
+
+    expect(api.editMessageText).toHaveBeenCalledWith('42', 7, 'Готово', CARD)
+  })
+
+  it('попытка не принята — карту не предлагаем', async () => {
+    login.approve.mockResolvedValue({ text: 'Ссылка устарела', approved: false })
+
+    await updates.handle(pressed, NOW)
+
+    expect(api.editMessageText).toHaveBeenCalledWith('42', 7, 'Ссылка устарела', undefined)
+  })
+
+  it('бота запустили без ссылки — вместо «идите в приложение» кнопка карты', async () => {
+    login.confirm.mockResolvedValue({ text: 'Ваша карта', approveData: null, approveLabel: '' })
+
+    await updates.handle(start('/start'), NOW)
+
+    expect(api.sendMessageWithCard).toHaveBeenCalledWith('42', 'Ваша карта', CARD)
+  })
+
+  it('НАЖАЛИ «ЗАПУСТИТЬ» ВО ВРЕМЯ ВЫКЛАДКИ — ОТВЕЧАЕМ; ПРОЛЕЖАЛО БОЛЬШЕ ПЯТИ МИНУТ — МОЛЧИМ', async () => {
+    login.confirm.mockResolvedValue({ text: '?', approveData: 'login:abc', approveLabel: 'Это я' })
+
+    await updates.handle(start('/start abc', 60), NOW)
+    expect(api.sendMessageWithButton).toHaveBeenCalledTimes(1)
+
+    await updates.handle(start('/start abc', 301), NOW)
+    expect(api.sendMessageWithButton).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Бот: запуск сервера', () => {
+  it('НАКОПЛЕННОЕ ЗА ПЕРЕЗАПУСК НЕ ВЫБРАСЫВАЕТ: СПРАШИВАЕТ С НАЧАЛА ОЧЕРЕДИ', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    resetEnvCache()
+    const asked: (number | null)[] = []
+    let finish: (() => void) | undefined
+    const api = {
+      setMenuButton: () => Promise.resolve(),
+      getUpdates: (offset: number | null) => {
+        asked.push(offset)
+        return new Promise((resolve) => {
+          finish = () => {
+            resolve([])
+          }
+        })
+      },
+    }
+    const updates = new TelegramUpdatesService(
+      { enabled: true, api } as unknown as TelegramBotService,
+      {} as TelegramLoginService,
+    )
+
+    updates.onApplicationBootstrap()
+    await Promise.resolve()
+    const stopping = updates.onModuleDestroy()
+    finish?.()
+    await stopping
+    vi.unstubAllEnvs()
+    resetEnvCache()
+
+    expect(asked).toEqual([null])
+  })
+})

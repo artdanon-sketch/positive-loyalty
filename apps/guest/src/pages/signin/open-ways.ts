@@ -10,13 +10,16 @@ import { insideTelegram } from '../../shared/telegram/mini-app'
 const APP_PACKAGE = 'app.positive.loyalty.guest'
 const APP_SCHEME = 'positive-loyalty'
 
+/** Приглашение друга или табличка — то, что умеют принять и Telegram, и приложение. */
+type VenueLink = Exclude<PendingInvite, { kind: 'partner' }>
+
 /** Адреса двух других способов открыть карту; null — способа сейчас нет. */
 export interface OpenWays {
   readonly telegramUrl: string | null
   readonly android: { readonly openUrl: string; readonly apkUrl: string } | null
 }
 
-export const telegramOpenUrl = (bot: string, invite: PendingInvite): string =>
+export const telegramOpenUrl = (bot: string, invite: VenueLink): string =>
   `https://t.me/${bot}?startapp=${encodeTelegramStart(invite)}`
 
 /**
@@ -24,7 +27,7 @@ export const telegramOpenUrl = (bot: string, invite: PendingInvite): string =>
  * идёт по запасному адресу и скачивает APK. Приглашение через установку файла не проходит,
  * поэтому страница просит после установки нажать ту же кнопку ещё раз.
  */
-export const androidOpenUrl = (apkUrl: string, invite: PendingInvite): string => {
+export const androidOpenUrl = (apkUrl: string, invite: VenueLink): string => {
   const query = new URLSearchParams({
     venue: invite.tenantId,
     [invite.kind === 'referral' ? 'ref' : 'src']: invite.code,
@@ -41,7 +44,7 @@ const ANSWER_MS = 1_500
 
 const quietly = async <T>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
 
-const findWays = async (invite: PendingInvite): Promise<OpenWays> => {
+const findWays = async (invite: VenueLink): Promise<OpenWays> => {
   // Приложение — только для Android: в магазинах его нет, на iPhone ставить нечего.
   const android = /android/i.test(navigator.userAgent)
   const [bot, apk] = await Promise.all([
@@ -60,11 +63,15 @@ const findWays = async (invite: PendingInvite): Promise<OpenWays> => {
 /**
  * Спрашивать ли «чем открыть». Только по ссылке друга или табличке и только в браузере:
  * в приложении и в Telegram гость уже выбрал. `null` — спрашивать не о чем.
+ *
+ * Блогера не спрашиваем: его токен одноразовый, в ссылку Telegram не входит, а
+ * приложение со старыми экранами его потеряло бы. Входит в браузере — карта та же.
  */
-export function useOpenWays(invite: PendingInvite | null): {
+export function useOpenWays(pending: PendingInvite | null): {
   readonly loading: boolean
   readonly ways: OpenWays | null
 } {
+  const invite = pending?.kind === 'partner' ? null : pending
   const enabled = invite !== null && !isNativeApp() && !insideTelegram()
   const query = useQuery({
     queryKey: ['open-ways', invite],

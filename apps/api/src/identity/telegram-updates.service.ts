@@ -32,6 +32,8 @@ import { TelegramLoginService } from './telegram-login.service'
 
 /** Сколько Telegram держит наш запрос, если сообщений нет. */
 const WAIT_SECONDS = 30
+/** Старше этого на сообщение не отвечаем: столько живёт попытка входа. */
+const STALE_MS = 5 * 60_000
 /** Пауза после сбоя. Растёт до минуты, чтобы не молотить лог при поломке. */
 const RETRY_MIN_MS = 2_000
 const RETRY_MAX_MS = 60_000
@@ -105,26 +107,39 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
   }
 
   /**
-   * Пропускает всё, что накопилось, пока сервер был выключен.
+   * Кнопка «Открыть карту» под ответом бота.
    *
-   * Разбирать накопленное вредно: попытки входа живут пять минут, и старые
-   * сообщения годятся лишь на то, чтобы бот ответил «ссылка устарела» тем,
-   * кто уже давно вошёл другим способом.
+   * ЗАЧЕМ. Владелец 16.12.2026: «нажимаю запустить бота и подтверждаю что я это я но так надо
+   * сделать дважды». По журналу первый вход срабатывал — в браузере, откуда пришли. Но бот
+   * говорил «возвращайтесь», человек оставался в Telegram, открывал карту там — а это другое
+   * место со своей памятью, и вход просили снова. Внутри Telegram карта узнаёт гостя сама,
+   * поэтому ведём его туда одним нажатием.
    */
-  private async skipBacklog(): Promise<number | null> {
-    const last = await this.bot.api.getUpdates(-1, 0)
-    const newest = last.at(-1)
-    return newest === undefined ? null : newest.update_id + 1
+  private cardButton(): { readonly text: string; readonly url: string } | undefined {
+    const url = getEnv().guestAppUrl
+
+    return url === '' ? undefined : { text: 'Открыть карту', url }
   }
 
-  private async handle(update: TelegramUpdate): Promise<void> {
+  /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
+  async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
+    // Накопленное, пока сервер был выключен. Выкладка длится секунды, и нажавший в них
+    // «Запустить» обязан получить ответ; а старше попытки входа (пять минут) отвечать незачем.
+    const sentAt = update.message?.date
+    if (sentAt !== undefined && now - sentAt * 1_000 > STALE_MS) {
+      return
+    }
+
     const start = parseStart(update)
 
     if (start !== null) {
       const reply = await this.login.confirm(start)
+      const card = this.cardButton()
 
       try {
-        if (reply.approveData === null) {
+        if (reply.approveData === null && card !== undefined) {
+          await this.bot.api.sendMessageWithCard(start.chatId, reply.text, card)
+        } else if (reply.approveData === null) {
           await this.bot.api.sendMessage(start.chatId, reply.text)
         } else {
           await this.bot.api.sendMessageWithButton(start.chatId, reply.text, {
@@ -148,12 +163,17 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
       return
     }
 
-    const text = await this.login.approve(approval)
+    const { text, approved } = await this.login.approve(approval)
 
     try {
       await this.bot.api.answerCallbackQuery(approval.callbackId)
       // Кнопку убираем вместе с вопросом: второе нажатие ни к чему.
-      await this.bot.api.editMessageText(approval.chatId, approval.messageId, text)
+      await this.bot.api.editMessageText(
+        approval.chatId,
+        approval.messageId,
+        text,
+        approved ? this.cardButton() : undefined,
+      )
     } catch (error) {
       // Вход уже подтверждён (или отклонён) в базе; молчание бота его не меняет.
       this.logger.warn(
@@ -166,14 +186,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     let offset: number | null = null
     let retry = RETRY_MIN_MS
 
-    try {
-      offset = await this.skipBacklog()
-      this.logger.log('Разбор сообщений Telegram запущен')
-    } catch (error) {
-      this.logger.warn(
-        `Не удалось пропустить старые сообщения: ${error instanceof Error ? error.message : 'неизвестно'}`,
-      )
-    }
+    this.logger.log('Разбор сообщений Telegram запущен')
 
     while (this.running) {
       try {

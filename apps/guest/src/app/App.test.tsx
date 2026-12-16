@@ -882,7 +882,8 @@ describe('Пригласить друга', () => {
     // приглашения не запрашивается при просмотре карты (ревью вида A+C).
     const tile = await screen.findByRole('button', { name: new RegExp(t('invite.open')) })
     expect(within(tile).getByText(t('friends.call').replace('{points}', '50 баллов'))).toBeVisible()
-    expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral'))).toBe(false)
+    // Код приглашения не заводится при просмотре; сводка «заработано» кода не заводит.
+    expect(fetchCalls().some(([input]) => /\/referral(\?|$)/.test(pathOf(input)))).toBe(false)
 
     fireEvent.click(tile)
     expect(tile).toHaveAttribute('aria-expanded', 'true')
@@ -942,6 +943,54 @@ describe('Пригласить друга: процент с покупок', ()
     // Разовой награды нет — нет ни её строки, ни счётчика «наград из лимита».
     expect(venues.queryByText(/баллами, когда он впервые/)).toBeNull()
     expect(venues.getByText(t('invite.statsInvited').replace('{invited}', '4'))).toBeInTheDocument()
+  })
+})
+
+describe('Пригласить друга: сколько заработано', () => {
+  it('ДЕНЬГАМИ: ЗАРАБОТАНО, К ВЫПЛАТЕ, QR ПРИГЛАШЕНИЯ И ДРУЗЬЯ С СОКРАЩЁННЫМ ИМЕНЕМ', async () => {
+    // Владелец 07.12.2026: тот, кто привёл, «должен увидеть, сколько он заработал».
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () =>
+        json({
+          tenantId: KATA_ID,
+          mode: 'CASH',
+          earned: 68_500,
+          earnedRecent: 21_000,
+          toPay: 18_400,
+          paidOut: 50_100,
+          friendsTotal: 2,
+          friends: [
+            { name: 'Анна К.', purchases: 6, earned: 41_200, joinedAt: '2026-11-02T10:00:00.000Z' },
+            { name: null, purchases: 0, earned: 0, joinedAt: '2026-12-01T10:00:00.000Z' },
+          ],
+        }),
+      [`/v1/guest/venues/${KATA_ID}/referral`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          enabled: true,
+          code: INVITE_CODE,
+          reward: 10_000,
+          limit: 10,
+          levels: [5, 0, 0],
+          invited: 2,
+          rewarded: 1,
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(t('invite.open')) }))
+    const venues = within(document.getElementById(`invite-${KATA_ID}`) as HTMLElement)
+
+    expect(await venues.findByText(t('invite.earnedTitle'))).toBeInTheDocument()
+    expect(venues.getByRole('img', { name: t('invite.qrLabel') })).toBeInTheDocument()
+    // Награда деньгами — и подписи про деньги, а не про баллы.
+    expect(venues.getByText(t('invite.level.1cash').replace('{pct}', '5'))).toBeInTheDocument()
+    expect(venues.getByText(/^Анна К\./)).toBeInTheDocument()
+    expect(venues.getByText(t('invite.friendWaiting'), { exact: false })).toBeInTheDocument()
+    expect(venues.getByText(/к выплате/)).toBeInTheDocument()
   })
 })
 
@@ -1515,6 +1564,18 @@ describe('Чем открыть карту', () => {
     await screen.findByRole('link', { name: t('open.telegram') })
     expect(screen.queryByRole('link', { name: t('open.app') })).not.toBeInTheDocument()
     expect(fetchCalls().some(([input]) => pathOf(input).includes('app-releases'))).toBe(false)
+  })
+
+  it('ССЫЛКА БЛОГЕРА — СРАЗУ ВХОД: ТОКЕН НЕ УХОДИТ В TELEGRAM КАК ИСТОЧНИК', async () => {
+    const token = 'A'.repeat(24)
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(PHONE)
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&partner=${token}`)
+    stubApi({ '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }) })
+    render(<App />)
+
+    expect(await screen.findByLabelText(t('signin.phone'))).toBeVisible()
+    expect(screen.queryByRole('link', { name: t('open.telegram') })).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('positive.guest.invite')).toContain(token)
   })
 
   it('обычный заход, без ссылки, — сразу вход', async () => {
@@ -2254,6 +2315,184 @@ describe('Сообщения от заведения: своего бота не
 
     expect(await screen.findByRole('button', { name: t('venueBot.connect') })).toBeEnabled()
     expect(screen.queryByRole('button', { name: unavailable() })).not.toBeInTheDocument()
+  })
+})
+
+describe('Партнёр-блогер', () => {
+  const TOKEN = 'AAAAAAAAAAAAAAAAAAAAAAAA'
+
+  it('ПРИГЛАШЕНИЕ БЛОГЕРУ, ОТКРЫТОЕ ДО ВХОДА, ПРИВЯЗЫВАЕТ ЕГО ПОСЛЕ ВХОДА И ПОКАЗЫВАЕТ ПРОМОКОД', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&partner=${TOKEN.toLowerCase()}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/partner/claim`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', promoCode: 'ANNA10' }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(
+      await screen.findByText(
+        t('invite.claim.partner')
+          .replace('{venue}', 'Kata Beach Kitchen')
+          .replace('{code}', 'ANNA10'),
+      ),
+    ).toBeInTheDocument()
+    const claim = fetchCalls().find(([input]) => pathOf(input).endsWith('/partner/claim'))
+    expect(JSON.parse(claim?.[1]?.body as string)).toEqual({ token: TOKEN })
+    expect(window.location.search).toBe('')
+  })
+
+  it('ПОСЛЕ ПРИГЛАШЕНИЯ КАРТА ОТКРЫВАЕТСЯ НА ЗАВЕДЕНИИ, КУДА ПОЗВАЛИ', async () => {
+    const SABAI_ID = '44444444-4444-4444-8444-444444444444'
+    window.history.replaceState(null, '', `/?venue=${SABAI_ID}&partner=${TOKEN}`)
+    stubApi({
+      [`/v1/guest/venues/${SABAI_ID}/partner/claim`]: () =>
+        json({ tenantId: SABAI_ID, brandName: 'Sabai Thai Massage', promoCode: 'ANNA10' }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    // Без выбора открылось бы первое — Kata, и «цифры ниже» были бы неправдой.
+    expect(await screen.findByRole('region', { name: 'Sabai Thai Massage' })).toBeInTheDocument()
+  })
+
+  it('КОШЕЛЁК, ЗАПРОШЕННЫЙ ДО ВСТУПЛЕНИЯ, НЕ ПРЯЧЕТ НОВОЕ ЗАВЕДЕНИЕ', async () => {
+    const [kata] = WALLET_RESPONSE.memberships
+    const SABAI_ID = '44444444-4444-4444-8444-444444444444'
+    window.history.replaceState(null, '', `/?venue=${SABAI_ID}&partner=${TOKEN}`)
+    let claimed = false
+    stubApi({
+      [`/v1/guest/venues/${SABAI_ID}/partner/claim`]: () => {
+        claimed = true
+        return json({ tenantId: SABAI_ID, brandName: 'Sabai Thai Massage', promoCode: 'ANNA10' })
+      },
+      '/v1/guest/wallet': () =>
+        json(
+          claimed ? WALLET_WITHOUT_VOUCHERS : { ...WALLET_WITHOUT_VOUCHERS, memberships: [kata] },
+        ),
+    })
+    // Первый ответ кошелька (ещё без Sabai) идёт медленно и приходит уже после приёма.
+    const instant = globalThis.fetch
+    let walletCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const response = await instant(input, init)
+        if (pathOf(input).startsWith('/v1/guest/wallet') && (walletCalls += 1) === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 150))
+        }
+        return response
+      }),
+    )
+    render(<App />)
+
+    await signIn()
+
+    expect(await screen.findByRole('region', { name: 'Sabai Thai Massage' })).toBeInTheDocument()
+  })
+
+  it('использованное приглашение — гость узнаёт, что просить новое', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&partner=${TOKEN}`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/partner/claim`]: () =>
+        json({ error: { code: 'CLAIM_NOT_FOUND', message: 'нет' } }, 404),
+    })
+    render(<App />)
+
+    await signIn()
+
+    expect(await screen.findByText(t('invite.claim.partnerNotFound'))).toBeInTheDocument()
+  })
+
+  it('«Я ПАРТНЁР» — ТОЛЬКО ГДЕ ГОСТЬ БЛОГЕР: ПРОМОКОД, К ВЫПЛАТЕ, ГОСТИ И ССЫЛКА', async () => {
+    const [kata, sabai] = WALLET_RESPONSE.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({ ...WALLET_RESPONSE, memberships: [{ ...kata, partner: true }, sabai] }),
+      [`/v1/guest/venues/${KATA_ID}/partner`]: () =>
+        json({
+          tenantId: KATA_ID,
+          name: 'Анна',
+          promoCode: 'ANNA10',
+          isActive: true,
+          joinUrl: `https://card.example/?venue=${KATA_ID}&src=G94WGKXX`,
+          pct: 12.5,
+          firstOrderFixed: 0,
+          months: 3,
+          payout: 'money',
+          holdDays: 7,
+          totals: {
+            guests: 12,
+            orders: 30,
+            revenue: 4_500_000,
+            accrued: 450_000,
+            paid: 200_000,
+            due: 150_000,
+            holding: 100_000,
+          },
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    const code = await screen.findByText(t('partner.code').replace('{code}', 'ANNA10'))
+    const block = code.closest('section') as HTMLElement
+    expect(block).toHaveAccessibleName(t('partner.title'))
+    expect(
+      within(block).getByText(
+        t('partner.stats').replace('{guests}', '12').replace('{orders}', '30'),
+      ),
+    ).toBeInTheDocument()
+    expect(within(block).getByLabelText(t('partner.link'))).toHaveValue(
+      `https://card.example/?venue=${KATA_ID}&src=G94WGKXX`,
+    )
+    expect(within(block).getByText(/12,5/)).toBeInTheDocument()
+  })
+
+  it('не блогер — запроса «Я партнёр» нет', async () => {
+    stubApi()
+    render(<App />)
+
+    await signIn()
+    await screen.findAllByText('Kata Beach Kitchen')
+
+    expect(screen.queryByRole('region', { name: t('partner.title') })).toBeNull()
+    expect(fetchCalls().some(([input]) => pathOf(input).endsWith('/partner'))).toBe(false)
+  })
+})
+
+describe('Плитка друзей при награде деньгами', () => {
+  it('ГОСТЮ, КОТОРОМУ ПЛАТЯТ ДЕНЬГАМИ, ПЛИТКА ОБЕЩАЕТ ДЕНЬГИ, А НЕ БАЛЛЫ', async () => {
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/referral/earnings`]: () =>
+        json({
+          tenantId: KATA_ID,
+          mode: 'CASH',
+          earned: 0,
+          earnedRecent: 0,
+          toPay: 0,
+          paidOut: 0,
+          friendsTotal: 0,
+          friends: [],
+        }),
+    })
+    render(<App />)
+
+    await signIn()
+
+    const tile = await screen.findByRole('button', { name: new RegExp(t('invite.open')) })
+    expect(
+      await within(tile).findByText(t('friends.callCash').replace('{points}', '50,00 ฿')),
+    ).toBeVisible()
+
+    // И во вкладке «Друзья»: «+50 вам» без ฿ читалось бы баллами.
+    await goTab('nav.friends')
+    expect(
+      await screen.findByText(t('friends.you').replace('{amount}', '50,00 ฿')),
+    ).toBeInTheDocument()
   })
 })
 

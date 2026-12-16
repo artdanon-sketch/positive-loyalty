@@ -17,6 +17,7 @@ import { RewardsList } from './components/rewards-list'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { EmptyVenueCard, VenueCard } from './components/venue-card'
 import { VenuePerks } from './components/venue-perks'
+import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useWallet } from './hooks'
@@ -48,7 +49,7 @@ export function Page(): ReactElement {
     <main className="card">
       <CardHeader />
 
-      <InviteClaim />
+      <InviteClaim onPartner={select} />
       <ActiveOrder />
 
       {wallet.isPending ? (
@@ -76,6 +77,7 @@ export function Page(): ReactElement {
               <div className="card__venueExtras" key={selected.tenantId}>
                 <NeighbourGifts tenantId={selected.tenantId} vouchers={wallet.data.vouchers} />
                 <VenuePerks membership={selected} vouchers={wallet.data.vouchers} />
+                {selected.partner === true ? <VenuePartner tenantId={selected.tenantId} /> : null}
                 <RewardsList membership={selected} />
                 <VenueBotInviteButton tenantId={selected.tenantId} available={selected.venueBot} />
               </div>

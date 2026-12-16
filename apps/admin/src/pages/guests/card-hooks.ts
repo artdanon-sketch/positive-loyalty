@@ -1,8 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { UseMutationResult } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
+import { AdminReferralCash } from '@positive/contracts'
 import type {
   AdjustPointsInput,
   AdjustPointsResult,
+  ReferralPayoutInput,
+  ReferralPayoutResult,
+  ReferralRewardMode,
   GuestNoteResult,
   GuestTagsResult,
 } from '@positive/contracts'
@@ -69,6 +73,80 @@ export function useSetGuestTags(
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'guest-card', guestId] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'guests'] })
+    },
+  })
+}
+
+/**
+ * Награда за друзей: баллами или деньгами, к выплате, история. docs/02, раздел 5.6.9.
+ * Только владелец — сервер ответит 403 остальным, поэтому запрос и не делаем.
+ */
+const referralCashKey = (guestId: string): readonly unknown[] => [
+  'admin',
+  'guest-card',
+  guestId,
+  'referral-cash',
+]
+
+export function useReferralCash(
+  guestId: string,
+  enabled: boolean,
+): UseQueryResult<AdminReferralCash, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: referralCashKey(guestId),
+    // Ответ сверяется со схемой: незнакомая форма — ошибка этого блока, а не
+    // упавшая карточка гостя целиком.
+    queryFn: async () =>
+      AdminReferralCash.parse(
+        await authFetch<unknown>(`/admin/guests/${encodeURIComponent(guestId)}/referral-cash`),
+      ),
+    enabled,
+  })
+}
+
+export function useSetReferralMode(
+  guestId: string,
+): UseMutationResult<AdminReferralCash, Error, ReferralRewardMode> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (mode) =>
+      authFetch<AdminReferralCash>(
+        `/admin/guests/${encodeURIComponent(guestId)}/referral-cash/mode`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ mode }),
+          headers: { 'Content-Type': 'application/json' },
+        },
+      ),
+    onSuccess: (data) => {
+      queryClient.setQueryData(referralCashKey(guestId), data)
+    },
+  })
+}
+
+/** «Выплачено». Ключ повтора — от формы: один ключ на одно намерение. */
+export function useReferralPayout(
+  guestId: string,
+): UseMutationResult<ReferralPayoutResult, Error, { key: string; input: ReferralPayoutInput }> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: ({ key, input }) =>
+      authFetch<ReferralPayoutResult>(
+        `/admin/guests/${encodeURIComponent(guestId)}/referral-cash/payouts`,
+        {
+          method: 'POST',
+          body: JSON.stringify(input),
+          headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
+        },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: referralCashKey(guestId) })
     },
   })
 }

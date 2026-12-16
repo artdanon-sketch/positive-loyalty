@@ -255,6 +255,8 @@ export class GuestService {
     // У каких заведений свой бот (`detail`). Таблица ботов гостю закрыта (там ключ) —
     // читается под контуром заведения, наружу — только «есть / нет».
     const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
+    // Где гость — блогер-партнёр (`detail`): таблица блогеров под контуром заведения.
+    const partnerOf = detail ? await this.partnerMemberships(rows) : null
 
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
     // узнать заранее, а не обнаружить пропажу баллов у стойки.
@@ -299,6 +301,7 @@ export class GuestService {
           : {
               orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
               venueBot: withBot.has(row.tenantId),
+              partner: partnerOf?.has(row.id) ?? false,
               ...(level === 2
                 ? {
                     welcomePending: welcomePending(
@@ -438,6 +441,28 @@ export class GuestService {
     }
 
     return withBot
+  }
+
+  /** Участия гостя, привязанные к блогеру-партнёру. Под контуром каждого заведения. */
+  private async partnerMemberships(
+    rows: readonly { id: string; tenantId: string }[],
+  ): Promise<Set<string>> {
+    const found = new Set<string>()
+
+    for (const row of rows) {
+      const partner = await this.prisma.forTenant(row.tenantId, async (tx) =>
+        tx.partner.findFirst({
+          where: { tenantId: row.tenantId, membershipId: row.id },
+          select: { id: true },
+        }),
+      )
+
+      if (partner !== null) {
+        found.add(row.id)
+      }
+    }
+
+    return found
   }
 
   /**

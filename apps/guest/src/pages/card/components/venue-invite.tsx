@@ -2,10 +2,13 @@ import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
+import { formatBaht } from '../../../shared/format/baht'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { inviteLink } from '../../../shared/invite/invite-link'
 import { insideTelegram, telegramShare } from '../../../shared/telegram/mini-app'
-import { useReferral } from '../hooks'
+import { useReferral, useReferralEarnings } from '../hooks'
+import { QrCode } from './qr-code'
+import { ReferralEarnings } from './referral-earnings'
 
 /**
  * «Пригласить друга» у заведения в кошельке. docs/02, раздел 2.5 · docs/11, У6.
@@ -15,6 +18,10 @@ import { useReferral } from '../hooks'
  *
  * ПОДЕЛИТЬСЯ — СИСТЕМНЫМ ОКНОМ ТЕЛЕФОНА, где оно есть: гость отправит ссылку
  * в тот мессенджер, где его друзья. Нет окна — ссылка копируется.
+ *
+ * QR ТОЙ ЖЕ ССЫЛКИ — другу за соседним столом (владелец 07.12.2026: «какой кюар
+ * или промокод он может создать»). Ниже — «Заработано на друзьях» и список друзей;
+ * награда баллами или деньгами — как выбрало заведение этому гостю.
  */
 
 /** Подписи процента по кругам: друг, его друзья, третий круг. */
@@ -35,6 +42,8 @@ export function VenueInvite({
   const format = useFormat()
   const [copied, setCopied] = useState(false)
   const referral = useReferral(membership.tenantId, true)
+  const earnings = useReferralEarnings(membership.tenantId, true)
+  const cash = earnings.data?.mode === 'CASH'
 
   if (membership.inviteReward === null) {
     return null
@@ -108,17 +117,28 @@ export function VenueInvite({
         <>
           {ready.reward > 0 ? (
             <p className="venue__inviteHint">
-              {t('invite.reward').replace('{amount}', format.points(ready.reward))}
+              {t(cash ? 'invite.rewardCash' : 'invite.reward').replace(
+                '{amount}',
+                cash ? formatBaht(ready.reward) : format.points(ready.reward),
+              )}
             </p>
           ) : null}
           {/* Процент с покупок друзей — по кругам; нулевой круг не упоминаем. */}
           {ready.levels.map((pct, index) =>
             pct > 0 ? (
               <p className="venue__inviteHint" key={LEVEL_KEYS[index] ?? index}>
-                {t(LEVEL_KEYS[index] ?? 'invite.level.1').replace('{pct}', format.percent(pct))}
+                {t(
+                  cash && index === 0
+                    ? 'invite.level.1cash'
+                    : (LEVEL_KEYS[index] ?? 'invite.level.1'),
+                ).replace('{pct}', format.percent(pct))}
               </p>
             ) : null,
           )}
+          <div className="venue__inviteQr">
+            <QrCode value={link} label={t('invite.qrLabel')} size={180} />
+            <p className="venue__inviteHint">{t('invite.qrHint')}</p>
+          </div>
           <label className="venue__inviteLabel" htmlFor={inputId}>
             {t('invite.link')}
           </label>
@@ -157,8 +177,10 @@ export function VenueInvite({
                   .replace('{limit}', String(ready.limit))
               : t('invite.statsInvited').replace('{invited}', String(ready.invited))}
           </p>
-          {/* Итог — суммой журнала: разовые награды плюс проценты, минус отменённое (круг 3, В1). */}
-          {ready.earned === undefined ? null : (
+          {/* Деньгами и баллами вместе, с друзьями; не пришло — итог баллов из журнала. */}
+          {earnings.isSuccess ? (
+            <ReferralEarnings data={earnings.data} />
+          ) : ready.earned === undefined ? null : (
             <p className="venue__inviteHint venue__inviteEarned">
               {t('invite.earned').replace('{amount}', format.points(ready.earned))}
             </p>

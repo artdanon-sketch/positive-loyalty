@@ -101,6 +101,12 @@ export interface TelegramLoginReply {
   readonly approveLabel: string
 }
 
+/** Ответ на «Это я»: текст и принята ли попытка — тогда бот предложит открыть карту. */
+export interface TelegramApproveReply {
+  readonly text: string
+  readonly approved: boolean
+}
+
 const LOGIN_LABEL = 'Это я, войти'
 const LINK_LABEL = 'Подключить мой Telegram'
 
@@ -234,9 +240,8 @@ export class TelegramLoginService {
     if (start.payload === null) {
       return {
         text:
-          'Это бот программы лояльности POSitive.\n\n' +
-          'Чтобы войти, откройте приложение и нажмите «Войти через Telegram» — ' +
-          'оттуда вы вернётесь сюда по ссылке.',
+          'Это ваша карта гостя: баллы и подарки в кафе, ресторанах и спа Пхукета.\n\n' +
+          'Откройте её прямо здесь — входить отдельно не нужно.',
         approveData: null,
         approveLabel: LOGIN_LABEL,
       }
@@ -244,12 +249,13 @@ export class TelegramLoginService {
 
     const now = new Date()
 
-    // Одним запросом: попытка жива, не занята никем и ещё не привязана.
-    // Второй «Запустить» по той же ссылке — от кого угодно — её не перехватит.
+    // Одним запросом: попытка жива и не занята другим. Чужой «Запустить» по той же ссылке
+    // её не перехватит. Тот же человек — можно: после перезапуска сервера Telegram отдаёт
+    // последнее сообщение ещё раз, и ответ «ссылка устарела» был бы неправдой.
     const { count } = await this.prisma.telegramLoginRequest.updateMany({
       where: {
         nonceHash: hashToken(start.payload),
-        telegramUserId: null,
+        OR: [{ telegramUserId: null }, { telegramUserId: start.userId }],
         confirmedAt: null,
         claimedAt: null,
         expiresAt: { gt: now },
@@ -295,7 +301,7 @@ export class TelegramLoginService {
    * «Это я, войти». Подтверждает попытку, только если нажал тот же Telegram,
    * что открыл ссылку, и попытка ещё жива.
    */
-  async approve(approval: TelegramLoginApproval): Promise<string> {
+  async approve(approval: TelegramLoginApproval): Promise<TelegramApproveReply> {
     const { count } = await this.prisma.telegramLoginRequest.updateMany({
       where: {
         nonceHash: hashToken(approval.nonce),
@@ -307,17 +313,36 @@ export class TelegramLoginService {
       data: { confirmedAt: new Date() },
     })
 
-    if (count === 0) {
-      return EXPIRED_TEXT
+    if (count === 0 && !(await this.alreadyApproved(approval))) {
+      return { text: EXPIRED_TEXT, approved: false }
     }
 
-    // Ни имени, ни идентификатора гостя в лог: это персональные данные
-    // (железное правило 5). Факт события — можно.
-    this.logger.log('Вход через Telegram подтверждён гостем')
+    if (count > 0) {
+      // Ни имени, ни идентификатора гостя в лог: это персональные данные
+      // (железное правило 5). Факт события — можно.
+      this.logger.log('Вход через Telegram подтверждён гостем')
+    }
 
-    return (await this.isLink(approval.nonce))
-      ? 'Готово. Возвращайтесь в приложение — Telegram подключён.'
-      : 'Готово. Возвращайтесь в приложение — вы уже вошли.'
+    return {
+      text: (await this.isLink(approval.nonce))
+        ? 'Готово, Telegram подключён. Та же карта откроется и здесь.'
+        : 'Готово, вы вошли. Вернитесь туда, откуда пришли, — или откройте карту прямо здесь.',
+      approved: true,
+    }
+  }
+
+  /** То же нажатие пришло второй раз (перезапуск сервера, двойное касание) — вход уже есть. */
+  private async alreadyApproved(approval: TelegramLoginApproval): Promise<boolean> {
+    const same = await this.prisma.telegramLoginRequest.count({
+      where: {
+        nonceHash: hashToken(approval.nonce),
+        telegramUserId: approval.userId,
+        confirmedAt: { not: null },
+        expiresAt: { gt: new Date() },
+      },
+    })
+
+    return same > 0
   }
 
   private async isLink(nonce: string): Promise<boolean> {

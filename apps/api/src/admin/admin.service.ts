@@ -408,7 +408,7 @@ export class AdminService {
       })
 
       // Приглашения: кто привёл гостя, скольких привёл он и за скольких получил баллы.
-      const [invitedBy, invited, rewarded] = await Promise.all([
+      const [invitedBy, invited, rewardedPoints, rewardedCash] = await Promise.all([
         membership.referredById === null
           ? Promise.resolve(null)
           : tx.membership.findFirst({
@@ -427,7 +427,17 @@ export class AdminService {
             reversedBy: { is: null },
           },
         }),
+        // Награда деньгами — та же разовая награда, только в другой таблице.
+        tx.referralCashEntry.count({
+          where: {
+            tenantId,
+            membershipId: membership.id,
+            type: 'EARN',
+            idempotencyKey: { startsWith: REFERRAL_REWARD_KEY_PREFIX },
+          },
+        }),
       ])
+      const rewarded = rewardedPoints + rewardedCash
 
       const referral = {
         invitedBy:
