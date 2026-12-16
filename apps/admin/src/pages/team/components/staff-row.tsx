@@ -196,7 +196,7 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
                     setPinOpen(true)
                   }}
                 >
-                  {t('team.action.pin')}
+                  {t(member.hasPin ? 'team.action.pin' : 'team.action.pinSet')}
                 </button>
                 <button
                   className="button"

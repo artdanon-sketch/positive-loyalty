@@ -3,8 +3,11 @@ import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
   CreateStaffInput,
   CreateStaffResult,
+  CreateTabletInput,
+  CreateTabletResult,
   ResetStaffPinInput,
   StaffMember,
+  TillTablet,
   UpdateStaffInput,
 } from '@positive/contracts'
 
@@ -90,6 +93,39 @@ export function useUnlinkStaffPos(): UseMutationResult<StaffMember, Error, strin
     mutationFn: (id) => authFetch<StaffMember>(`/admin/staff/${id}/pos-link`, { method: 'DELETE' }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: KEY })
+    },
+  })
+}
+
+const TABLETS_KEY = ['admin', 'tablets'] as const
+
+/** Подключённые планшеты программы кассира. docs/02, раздел 1.2.1. */
+export function useTablets(): UseQueryResult<TillTablet[], Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: TABLETS_KEY,
+    queryFn: () => authFetch<TillTablet[]>('/admin/tablets'),
+  })
+}
+
+export function useInviteTablet(): UseMutationResult<CreateTabletResult, Error, CreateTabletInput> {
+  const { authFetch } = useAuth()
+
+  return useMutation({
+    mutationFn: (input) =>
+      authFetch<CreateTabletResult>('/admin/tablets', { method: 'POST', ...json(input) }),
+  })
+}
+
+export function useRevokeTablet(): UseMutationResult<undefined, Error, string> {
+  const { authFetch } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (id) => authFetch<undefined>(`/admin/tablets/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: TABLETS_KEY })
     },
   })
 }
