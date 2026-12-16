@@ -5,6 +5,7 @@ import { useT } from '../../shared/i18n'
 import { AccessCard } from './components/access-card'
 import { AddStaffForm } from './components/add-staff-form'
 import { StaffRow } from './components/staff-row'
+import { TabletsPanel } from './components/tablets-panel'
 import { useTeam } from './hooks'
 
 /**
@@ -73,6 +74,8 @@ export function TeamPage(): ReactElement {
           }}
         />
       ) : null}
+
+      <TabletsPanel />
 
       {team.isPending ? (
         <div className="state" role="status">
