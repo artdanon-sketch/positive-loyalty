@@ -535,9 +535,8 @@ export class GuestService {
 
   /** Код карты на срок QR; пока карта открыта и спрашивает, код тот же. */
   cardCode(): GuestCardCodeResult {
-    return {
-      code: this.cardCodes.issue(currentGuestId(), QR_TTL_SECONDS),
-      expiresIn: QR_TTL_SECONDS,
-    }
+    const code = this.cardCodes.issue(currentGuestId(), QR_TTL_SECONDS)
+
+    return { code, expiresIn: this.cardCodes.secondsLeft(code) }
   }
 }

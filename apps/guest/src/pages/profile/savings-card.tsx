@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { useSavings } from '../card/hooks'
@@ -17,17 +18,24 @@ export function SavingsCard({ hideZero = false }: { hideZero?: boolean }): React
     return null
   }
 
-  return (
-    <section className="savings" aria-labelledby="savings-title">
+  const body = (
+    <>
       <b className="savings__amount" data-numeric="">
         {format.baht(savings.data.saved)}
       </b>
-      <span className="savings__badge" id="savings-title">
-        {t('savings.title')}
-      </span>
-      <p className="savings__hint">
+      <span className="savings__badge">{t('savings.title')}</span>
+      <span className="savings__hint">
         {savings.data.saved === 0 ? t('savings.zero') : t('savings.hint')}
-      </p>
-    </section>
+      </span>
+    </>
+  )
+
+  // Ноль вести некуда: в «Истории» таких оплат ещё нет.
+  return savings.data.saved === 0 ? (
+    <section className="savings">{body}</section>
+  ) : (
+    <Link className="savings" to="/history">
+      {body}
+    </Link>
   )
 }

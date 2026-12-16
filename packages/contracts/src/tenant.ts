@@ -94,6 +94,14 @@ export const CashierRules = z
      * гостя искать табличку на стойке, пока очередь ждёт.
      */
     allowInvite: z.boolean().default(true),
+    /**
+     * Запасной путь: начислять из программы кассира, хотя чеки ведёт касса POSitive.
+     *
+     * ВЫКЛЮЧЕНО ПО УМОЛЧАНИЮ (16.12.2026). Номера чеков у двух программ свои, и один
+     * чек, проведённый в обеих, раньше давал гостю баллы дважды. Заведения без
+     * кассы POSitive правило не касается: там эта программа — единственная.
+     */
+    manualAlongsidePos: z.boolean().default(false),
   })
   .strict()
 
@@ -279,6 +287,8 @@ export const ProgramSettings = z
         showOwnHistory: z.boolean().optional(),
         showOwnStats: z.boolean().optional(),
         allowInvite: z.boolean().optional(),
+        /** Запасной путь рядом с кассой POSitive. Необязательное — как и соседи выше. */
+        manualAlongsidePos: z.boolean().optional(),
         /** Кассир вешает теги из справочника заведения. */
         allowTagging: z.boolean().optional(),
       })

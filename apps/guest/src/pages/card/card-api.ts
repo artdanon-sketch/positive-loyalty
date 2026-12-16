@@ -1,4 +1,7 @@
 import {
+  PartnerProgress,
+  VenueFriends,
+  VenuePage,
   AcceptReferralResult,
   ClaimedPromoCertificate,
   GuestMe,
@@ -16,7 +19,7 @@ import {
   GuestReferral,
   GuestReferralDetail,
   GuestReferralEarnings,
-  InvitePreview,
+  InvitePreviewDetail,
   GuestReview,
   GuestReviews,
   GuestSavings,
@@ -97,12 +100,30 @@ export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<Guest
  * Куда зовёт ссылка, кто зовёт и что получит новый гость — до входа, без токена
  * (круг 3, В1). `code` — код приглашения; null — ссылка источника (табличка).
  */
-export function fetchInvitePreview(tenantId: string, code: string | null): Promise<InvitePreview> {
-  const query = code === null ? '' : `?ref=${encodeURIComponent(code)}`
+export function fetchInvitePreview(
+  tenantId: string,
+  code: string | null,
+): Promise<InvitePreviewDetail> {
+  const query = `?detail=1${code === null ? '' : `&ref=${encodeURIComponent(code)}`}`
   return apiRequest(
     `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
-    InvitePreview,
+    InvitePreviewDetail,
   )
+}
+
+/** Вывеска, рейтинг, ставки гостя и лестница статусов (docs/02, раздел 2.16). */
+export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<VenuePage> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/page`, VenuePage)
+}
+
+/** Выгода от приглашения и сколько принёс каждый круг друзей. */
+export function fetchVenueFriends(authGet: AuthGet, tenantId: string): Promise<VenueFriends> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/friends`, VenueFriends)
+}
+
+/** Полоса «12 из 15 новых гостей». Сервер без неё отвечает 404. */
+export function fetchPartnerProgress(authGet: AuthGet): Promise<PartnerProgress> {
+  return authGet('/guest/partner-progress', PartnerProgress)
 }
 
 /** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */

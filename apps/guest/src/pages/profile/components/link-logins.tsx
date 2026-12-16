@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import {
@@ -9,7 +9,7 @@ import {
 } from '@positive/contracts'
 
 import { ApiError } from '../../../shared/api/api-client'
-import { fetchServerLogins } from '../../../shared/api/server-logins'
+import { useServerLogins } from '../../../shared/api/server-logins'
 import { env } from '../../../shared/config/env'
 import { isNativeApp } from '../../../shared/config/platform'
 import { useT } from '../../../shared/i18n/i18n-context'
@@ -38,11 +38,7 @@ export function LinkLogins({
   const t = useT()
   const { authPost } = useSession()
   const client = useQueryClient()
-  const server = useQuery({
-    queryKey: ['server-logins'],
-    queryFn: fetchServerLogins,
-    staleTime: Infinity,
-  })
+  const server = useServerLogins()
   const [refusal, setRefusal] = useState<string | null>(null)
   // Новый отказ — новая кнопка: иначе рядом с причиной висело бы «ссылка устарела».
   const [refusals, setRefusals] = useState(0)

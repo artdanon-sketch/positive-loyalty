@@ -12,14 +12,22 @@ export interface EarnRow {
   readonly createdAt: Date
 }
 
+/** Столько цифр в имени — это уже телефон, а не «Anna 2». */
+const PHONE_DIGITS = 5
+
 /** Окно «за последние дни» в сводке гостя. */
 export const RECENT_DAYS = 30
 
 /**
  * Имя друга — сокращённо: «Анна Котова» → «Анна К.». Чужой гость видит, кто
- * пришёл по его ссылке, но не фамилию целиком.
+ * пришёл по его ссылке, но не фамилию целиком. Вместо имени записан телефон (так заводит
+ * гостей касса) — null: номер гость давал заведению, а не другу.
  */
 export const shortName = (displayName: string | null): string | null => {
+  if ((displayName?.match(/\d/gu)?.length ?? 0) >= PHONE_DIGITS) {
+    return null
+  }
+
   const parts = (displayName ?? '')
     .trim()
     .split(/\s+/u)
@@ -41,6 +49,13 @@ export const shortName = (displayName: string | null): string | null => {
 export const isFromFriend = (key: string, friendMembershipId: string): boolean =>
   key === `${REFERRAL_REWARD_KEY_PREFIX}${friendMembershipId}` ||
   key.startsWith(`referral-share:${friendMembershipId}:`)
+
+/**
+ * С какого круга процент; 0 — разовая награда, она не процент. Номер круга — последним в
+ * ключе. Чек внутри ключа может содержать двоеточия, поэтому — с конца.
+ */
+export const circleOf = (key: string): number =>
+  key.startsWith(REFERRAL_REWARD_KEY_PREFIX) ? 0 : Number(key.slice(key.lastIndexOf(':') + 1))
 
 export const sumOf = (rows: readonly EarnRow[]): number =>
   rows.reduce((total, row) => total + row.amount, 0)

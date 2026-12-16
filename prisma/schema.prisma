@@ -150,12 +150,15 @@ model Tenant {
   saleKinds              SaleKind[]
   catalogItems           CatalogItem[]
   venueBot               VenueBot?
+  brand                  TenantBrand?
+  catalogPictures       CatalogPicture[]
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
   guestOrders            GuestOrder[]
   guestOrderNotices      GuestOrderNotice[]
   posOwnerAccesses       PosOwnerAccess[]
+  tillTablets            TillTablet[]
   posQueueItems          PosQueueItem[]
   offers                 Offer[]
   offerGrants            OfferGrant[]
@@ -595,6 +598,32 @@ model PosOwnerAccess {
   @@unique([tenantId, posUserId])
   @@index([posUserId])
   @@index([staffId])
+}
+
+/// Планшет программы кассира (16.12.2026). docs/02, раздел 1.4.4.
+///
+/// Вещь заведения, а не человека: владелец подключает его одноразовым кодом из
+/// «Команды», кассиры выбирают имя и вводят PIN. `StaffDevice` остаётся для
+/// прежнего входа «код устройства + PIN» — там код свой у каждого сотрудника.
+/// Код и ключ хранятся только хешем.
+model TillTablet {
+  id            String    @id @default(uuid())
+  tenantId      String
+  label         String
+  /// Одноразовый код подключения; после обмена — NULL.
+  pairCodeHash  String?   @unique
+  pairExpiresAt DateTime?
+  /// Ключ, который лежит на планшете. NULL — код создан, но не использован.
+  keyHash       String?   @unique
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  pairedAt      DateTime?
+  lastSeenAt    DateTime?
+  revokedAt     DateTime?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId])
 }
 
 /// Предрасчёт кассы: что произойдёт, если чек провести.
@@ -1454,6 +1483,25 @@ model VenueBot {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 }
 
+/// Лицо заведения в приложении гостя: логотип, фото и цвет шапки. docs/02, раздел 5.6.14.
+/// Отдельно от Tenant.settings: их строгая схема, встретив незнакомый ключ после отката
+/// сервера, остановила бы кассу. ⚠ Байты (`logo`, `cover`) в общих выборках не читать.
+model TenantBrand {
+  tenantId  String   @id
+  color     String?
+  logo      Bytes?
+  logoType  String?
+  logoHash  String?
+  /// CLEAR | BLEND | TILE — см. миграцию 20261217140000.
+  logoEdge  String?
+  cover     Bytes?
+  coverType String?
+  coverHash String?
+  updatedAt DateTime @default(now()) @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
 /// Кто из гостей запустил бота заведения. Telegram не даёт писать первым:
 /// пока гость не нажал «Запустить», сообщение ему не уйдёт.
 /// Приглашение гостя в бота заведения: одноразовый код из ссылки
@@ -1560,6 +1608,20 @@ model CatalogItem {
 
   @@index([tenantId, sortOrder])
   @@index([tenantId, isActive])
+}
+
+/// Фото наград, загруженные файлом: миграция 20261217170000. Строки не меняются.
+model CatalogPicture {
+  tenantId  String
+  /// Начало SHA-256 картинки.
+  hash      String
+  type      String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, hash])
 }
 
 model SaleKind {

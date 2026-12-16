@@ -79,3 +79,14 @@ export function ScanIcon(): ReactElement {
     </svg>
   )
 }
+
+export function QrIcon(): ReactElement {
+  return (
+    <svg {...svg}>
+      <path
+        {...line}
+        d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 19v1"
+      />
+    </svg>
+  )
+}

@@ -86,6 +86,8 @@ export const StaffMember = z
     lastSeenAt: z.iso.datetime().nullable(),
     createdAt: z.iso.datetime(),
     devices: z.array(StaffDeviceView),
+    /** PIN задан — человек виден в списке на планшете кассира. Сам PIN не отдаётся. */
+    hasPin: z.boolean(),
     /** Когда связан с человеком POSitive для входа из POSik без пароля; null — не связан. */
     posLinkedAt: z.iso.datetime().nullable(),
   })

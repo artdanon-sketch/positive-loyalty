@@ -42,6 +42,8 @@ type Phase =
 
 interface Props {
   readonly disabled: boolean
+  /** Не главная кнопка: карту можно открыть и прямо в Telegram, а эта — остаться здесь. */
+  readonly stay?: boolean
   /** Привязка вместо входа (профиль): те же шаги, но бот спрашивает о другом. */
   readonly link?: {
     readonly label: string
@@ -50,7 +52,7 @@ interface Props {
   }
 }
 
-export function TelegramButton({ disabled, link }: Props): ReactElement {
+export function TelegramButton({ disabled, stay = false, link }: Props): ReactElement {
   const t = useT()
   const session = useSession()
   const startTelegramLogin = link?.start ?? session.startTelegramLogin
@@ -171,12 +173,12 @@ export function TelegramButton({ disabled, link }: Props): ReactElement {
   return (
     <>
       <button
-        className="signin__telegram"
+        className={stay ? 'gate__way' : 'signin__telegram'}
         type="button"
         onClick={begin}
         disabled={disabled || phase.kind === 'starting'}
       >
-        {link?.label ?? t('signin.telegram.button')}
+        {link?.label ?? t(stay ? 'gate.telegramStay' : 'signin.telegram.button')}
       </button>
 
       {phase.kind === 'expired' || phase.kind === 'failed' ? (

@@ -1,135 +1,49 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactElement } from 'react'
+import { useRef, useState } from 'react'
+import type { ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
-import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
-import { fetchServerLogins } from '../../shared/api/server-logins'
 import { ServerSetting } from '../../shared/config/server-setting'
-import { useErrorText } from '../../shared/errors/error-text'
-import { useT } from '../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { readInvite } from '../../shared/invite/pending-invite'
 import { useSession } from '../../shared/session/session-context'
-import { LookControls } from '../../shared/theme/theme-toggle'
+import { VenueFace } from '../../shared/venue/venue-face'
+import { useInvitePreview } from '../card/hooks'
 
-import { InviteBanner } from './invite-banner'
-import { OpenChoice } from './open-choice'
+import { gateText } from './gate-text'
 import { useOpenWays } from './open-ways'
-import { SocialSection } from './SocialSection'
+import { SignInWays } from './sign-in-ways'
+import { VenueRow } from './venue-row'
 
 /**
- * Вход гостя: телефон → код. docs/02, разделы 1.1–1.2.
+ * Первый экран. docs/02, раздел 2.6.1 · макеты утвердил владелец 16.12.2026: «да, делай
+ * приложение по этим макетам».
  *
- * Два шага на одном экране, без перехода: переход между страницами посреди
- * ввода кода теряет контекст, а гость стоит у кассы. Возврат к телефону —
- * ссылкой, чтобы исправить опечатку не начиная сначала.
+ * ЗА ДВЕ-ТРИ СЕКУНДЫ — ЧТО ПОЛУЧУ И КУДА НАЖАТЬ. Пришёл по ссылке друга или табличке —
+ * сначала лицо заведения и его подарок; без ссылки — что это за карта и чьи заведения. Одна
+ * главная кнопка, остальное слабее под ней.
  *
- * ПОЛЕ ТЕЛЕФОНА — ТОЛЬКО КОГДА СЕРВЕР УМЕЕТ ДОСЛАТЬ КОД (`/health`, `logins.phone`).
- * На боевой SMS-провайдера нет: гость вводил номер и ждал кода, которого не будет.
- * Владелец 15.12.2026: «убери поле телефона со входа». Без телефона на экране —
- * Telegram и Google; появится провайдер — поле вернётся само.
- *
- * Пока нет SMS-провайдера, сервер возвращает код в ответе (только вне
- * production) — показываем его подсказкой. Появится провайдер — подсказка
- * исчезнет сама: поля в ответе не будет.
+ * ЯЗЫК — ПО ТЕЛЕФОНУ (`getInitialLocale`), сменить можно мелко внизу. Цвет и тема — в профиле:
+ * выбирать оформление карты, которой ещё нет, незачем.
  */
-
 export function Page(): ReactElement {
   const t = useT()
-  const errorText = useErrorText()
-  const session = useSession()
-
-  const [phone, setPhone] = useState('+66')
-  const [code, setCode] = useState('')
-  const [requestId, setRequestId] = useState<string | null>(null)
-  const [devCode, setDevCode] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const format = useFormat()
+  const { session } = useSession()
+  const [pending] = useState(readInvite)
+  // Приглашение блогеру — не «вас зовут в гости»: ни лица заведения, ни подарка.
+  const invite = pending?.kind === 'partner' ? null : pending
+  const preview = useInvitePreview(invite)
+  const open = useOpenWays(pending)
   const [serverOpen, setServerOpen] = useState(false)
   const pressTimer = useRef<number | null>(null)
-  const [phoneOn, setPhoneOn] = useState(false)
-  const [invite] = useState(readInvite)
-  const open = useOpenWays(invite)
-  const [inBrowser, setInBrowser] = useState(false)
 
-  useEffect(() => {
-    let alive = true
-
-    void fetchServerLogins().then((logins) => {
-      if (alive) {
-        setPhoneOn(logins.phone)
-      }
-    })
-
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  if (session.session !== null) {
+  if (session !== null) {
     return <Navigate to="/" replace />
   }
 
-  const describe = (cause: unknown): string => errorText(cause)
-
-  const onRequest = (event: FormEvent): void => {
-    event.preventDefault()
-    // Сервер нормализует сам (OtpRequestInput); здесь — на случай API старше фронта.
-    const normalized = normalizeGuestPhone(phone)
-
-    // Не похоже на телефон — говорим, как набрать, а не «Некорректный запрос» сервера.
-    if (!GUEST_PHONE_E164.test(normalized)) {
-      setError(t('signin.error.phone'))
-      return
-    }
-
-    setPending(true)
-    setError(null)
-
-    void session
-      .requestCode(normalized)
-      .then((result) => {
-        // На экране кода — номер, на который код ушёл: «06…» француза и тайский
-        // мобильный не отличить, пусть человек увидит «+66» (ревью круга 2, Ж3).
-        setPhone(normalized)
-        setRequestId(result.requestId)
-        setDevCode(result.devCode ?? null)
-      })
-      .catch((cause: unknown) => {
-        setError(describe(cause))
-      })
-      .finally(() => {
-        setPending(false)
-      })
-  }
-
-  const onGoogle = (idToken: string): void => {
-    setPending(true)
-    setError(null)
-
-    void session.signInWithGoogle(idToken).catch((cause: unknown) => {
-      setError(describe(cause))
-      setPending(false)
-    })
-  }
-
-  const onVerify = (event: FormEvent): void => {
-    event.preventDefault()
-    if (requestId === null) {
-      return
-    }
-
-    setPending(true)
-    setError(null)
-
-    void session.verifyCode(requestId, code.trim()).catch((cause: unknown) => {
-      setError(describe(cause))
-      setPending(false)
-    })
-  }
-
-  // «Адрес сервера» — только после долгого нажатия на карту (22.11.2026):
-  // гостю поле не нужно, а нам на ноутбуке и стенде — да. См. ServerSetting.
+  // «Адрес сервера» — только после долгого нажатия на шапку (22.11.2026): гостю поле не
+  // нужно, а нам на ноутбуке и стенде — да. См. ServerSetting.
   const startPress = (): void => {
     pressTimer.current = window.setTimeout(() => {
       setServerOpen(true)
@@ -142,20 +56,22 @@ export function Page(): ReactElement {
     }
   }
 
-  return (
-    <div className="signin">
-      <div className="signin__top">
-        <LanguageSwitch />
-        <LookControls />
-      </div>
+  // Ссылка не действует или сеть пропала — обычный вход: он работает и без заведения, а
+  // объяснит отказ ответ «вы вступили» на карте. Пока ждём ответа, место под шапку занято.
+  const venue = preview.data
+  const text = venue === undefined ? null : gateText(venue, t, format)
+  const waiting = invite !== null && preview.isPending
+  const telegramLabel =
+    text?.gift === true
+      ? 'gate.telegram.gift'
+      : invite === null
+        ? 'signin.telegram.button'
+        : 'open.telegram'
 
-      {/*
-        Карта, какой она станет после входа (вариант A, 22.11.2026): гость видит,
-        ради чего вводит телефон. Баллов не выдумываем — на месте числа прочерк.
-      */}
+  return (
+    <main className="gate">
       <div
-        className="signin__preview"
-        aria-hidden="true"
+        className="gate__top"
         onPointerDown={startPress}
         onPointerUp={endPress}
         onPointerLeave={endPress}
@@ -163,120 +79,48 @@ export function Page(): ReactElement {
           event.preventDefault()
         }}
       >
-        <span className="signin__previewLabel">{t('signin.cardLabel')}</span>
-        <span className="signin__previewPoints">
-          <small>{t('signin.cardPoints')}</small>฿ —
-        </span>
-        <span className="signin__previewCode">
-          {Array.from({ length: 16 }, (_, index) => (
-            <i key={index} />
-          ))}
-        </span>
+        {venue !== undefined ? (
+          <VenueFace
+            className="gate__face"
+            brand={venue.brand}
+            name={venue.brandName}
+            tenantId={venue.tenantId}
+          />
+        ) : waiting ? (
+          <div className="gate__face gate__face--empty" />
+        ) : (
+          <VenueRow />
+        )}
       </div>
 
-      <InviteBanner />
-
-      {open.loading ? null : open.ways !== null && !inBrowser ? (
-        <OpenChoice
-          ways={open.ways}
-          onBrowser={() => {
-            setInBrowser(true)
-          }}
-        />
-      ) : (
-        <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
-          <h1 className="signin__title">{t('signin.title')}</h1>
-
-          {requestId === null && !phoneOn ? (
-            <p className="signin__hint">{t('signin.hint.social')}</p>
-          ) : requestId === null ? (
-            <>
-              <p className="signin__hint">{t('signin.hint.phone')}</p>
-
-              <label className="signin__field">
-                <span className="signin__label">{t('signin.phone')}</span>
-                <input
-                  className="signin__input"
-                  name="phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(event) => {
-                    setPhone(event.target.value)
-                  }}
-                  required
-                  minLength={9}
-                />
-              </label>
-            </>
-          ) : (
-            <>
-              <p className="signin__hint">
-                {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
+      <div className="gate__body">
+        {text !== null ? (
+          <div className="gate__gift">
+            <h1 className={text.big === null ? 'gate__title' : 'gate__lead'}>{text.lead}</h1>
+            {text.big === null ? null : (
+              <p className="gate__big" data-numeric="">
+                {text.big}
               </p>
+            )}
+            <p className="gate__sub">{text.sub}</p>
+          </div>
+        ) : waiting ? (
+          <div className="gate__gift" />
+        ) : (
+          <>
+            <h1 className="gate__title">{t('signin.title')}</h1>
+            <p className="gate__sub">{t('gate.sub.generic')}</p>
+          </>
+        )}
 
-              <label className="signin__field">
-                <span className="signin__label">{t('signin.code')}</span>
-                <input
-                  className="signin__input signin__input--code"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={(event) => {
-                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                  }}
-                  required
-                  minLength={6}
-                  maxLength={6}
-                />
-              </label>
+        {serverOpen ? <ServerSetting initiallyOpen /> : null}
 
-              {devCode !== null ? (
-                <p className="signin__dev">
-                  {t('signin.devCode')} <b>{devCode}</b>
-                </p>
-              ) : null}
+        <SignInWays open={open} invited={invite !== null} telegramLabel={t(telegramLabel)} />
+      </div>
 
-              <button
-                className="signin__back"
-                type="button"
-                onClick={() => {
-                  setRequestId(null)
-                  setCode('')
-                  setDevCode(null)
-                  setError(null)
-                }}
-              >
-                {t('signin.changePhone')}
-              </button>
-            </>
-          )}
-
-          {error !== null ? (
-            <p className="signin__error" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          {serverOpen ? <ServerSetting initiallyOpen /> : null}
-
-          {requestId === null && !phoneOn ? null : (
-            <button className="signin__submit" type="submit" disabled={pending}>
-              {pending
-                ? t('signin.pending')
-                : requestId === null
-                  ? t('signin.getCode')
-                  : t('signin.submit')}
-            </button>
-          )}
-
-          {requestId === null ? (
-            <SocialSection onGoogleToken={onGoogle} disabled={pending} alone={!phoneOn} />
-          ) : null}
-        </form>
-      )}
-    </div>
+      <footer className="gate__foot">
+        <LanguageSwitch />
+      </footer>
+    </main>
   )
 }

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  PartnerProgress,
+  VenueFriends,
   AcceptReferralResult,
   CreateGuestMessageInput,
   GuestMe,
@@ -22,7 +24,7 @@ import type {
   GuestQrToken,
   CreateReviewInput,
   GuestReferralEarnings,
-  InvitePreview,
+  InvitePreviewDetail,
   GuestReview,
   GuestReviews,
   GuestVenueDirectory,
@@ -32,8 +34,11 @@ import type {
   ClaimedPromoCertificate,
   PromoCertificateList,
 } from '@positive/contracts'
+import { VenuePage } from '@positive/contracts'
 
 import type { PendingInvite } from '../../shared/invite/pending-invite'
+import { useLocale } from '../../shared/i18n/i18n-context'
+import { localName } from '../../shared/i18n/local-name'
 import { lastCardKeeper } from '../../shared/errors/last-card'
 import { useSession } from '../../shared/session/session-context'
 import {
@@ -60,6 +65,9 @@ import {
   fetchReferralEarnings,
   fetchReviews,
   fetchVenueDirectory,
+  fetchPartnerProgress,
+  fetchVenueFriends,
+  fetchVenuePage,
   fetchWallet,
   joinVenue,
   markNewsSeen,
@@ -136,6 +144,20 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
     seen.current = total
   }, [total, queryClient])
 
+  // Ставки и лестница — другим ответом. Сменились визиты или статус (в заведении со скидкой
+  // сумма баллов при этом прежняя) — спрашиваем их заново, иначе «★ Золото» стояло бы
+  // рядом с процентом прошлого статуса.
+  const standing = JSON.stringify(
+    wallet.data?.memberships.map((m) => [m.points, m.visitsTotal, m.tier, m.nextTier]),
+  )
+  const known = useRef<string | undefined>(standing)
+  useEffect(() => {
+    if (known.current !== undefined && standing !== known.current) {
+      void queryClient.invalidateQueries({ queryKey: PAGE_KEY })
+    }
+    known.current = standing
+  }, [standing, queryClient])
+
   return wallet
 }
 
@@ -160,13 +182,15 @@ export function useQrToken(enabled = true): UseQueryResult<GuestQrToken, Error> 
 }
 
 /**
- * Шесть цифр под QR — только после кнопки «Показать код». Отдельный запрос, а не поле
- * токена (см. `GuestCardCodeResult`).
+ * Шесть цифр — в QR и под ним. С 16.12.2026 код на самой карте, а не по кнопке (макет 3,
+ * утвердил владелец). Отдельный запрос, а не поле токена (см. `GuestCardCodeResult`).
  */
-export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResult, Error> {
+export function useCardCode(
+  enabled: boolean,
+): UseQueryResult<GuestCardCodeResult, Error> & { readonly expired: boolean } {
   const { authGet, session } = useSession()
 
-  return useQuery({
+  const code = useQuery({
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: async () => {
       const keep = lastCardKeeper()
@@ -180,14 +204,32 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
     // перезапуска API. Мёртвые цифры на экране — не дольше 20 секунд (круг 2, В7);
     // запрос дешёвый — код лежит в памяти API.
     refetchInterval: CARD_CODE_REFRESH_MS,
+    // Разблокировал телефон у стойки — код сразу живой, а не через двадцать секунд.
+    refetchOnWindowFocus: true,
     staleTime: 0,
   })
+
+  // Связь пропала — новых цифр нет, а прежние касса уже не примет. Часы телефона тут
+  // не сверяем с сервером: считаем от минуты, когда пришёл ответ.
+  const until = code.data === undefined ? null : code.dataUpdatedAt + code.data.expiresIn * 1_000
+  const [dead, setDead] = useState<number | null>(null)
+  useEffect(() => {
+    if (until === null) {
+      return
+    }
+    const timer = window.setTimeout(setDead, Math.max(0, until - Date.now()), until)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [until])
+
+  return { ...code, expired: until !== null && dead === until }
 }
 
 /**
- * Код приглашения и «заработано на друзьях» — по нажатию «Пригласить друга», а не
- * при открытии карты: сервер заводит код при первом запросе, и заводить его каждому
- * гостю незачем (ревью вида A+C вернуло это правило). Свежесть в пределах минут
+ * Код приглашения и «заработано на друзьях» — на экране «Друзья», для открытого заведения,
+ * а не на главной: сервер заводит код при первом запросе, и заводить его каждому гостю
+ * незачем (ревью вида A+C). Свежесть в пределах минут
  * не важна — переключение между заведениями не повторяет запрос.
  */
 export function useReferral(
@@ -216,6 +258,87 @@ export function useReferralEarnings(
     queryFn: () => fetchReferralEarnings(authGet, tenantId),
     enabled: enabled && session !== null,
   })
+}
+
+const PAGE_KEY = ['guest', 'venue-page'] as const
+const PAGE_STORE = 'positive.guest.page.'
+
+/**
+ * Лицо заведения с прошлого раза — чтобы шапка не мигала чужим цветом при каждом открытии и
+ * не пропадала без связи. ТОЛЬКО ВЫВЕСКА: ставки и статус у каждого гостя свои, а телефон
+ * бывает один на двоих.
+ */
+function storedFace(tenantId: string): VenuePage | undefined {
+  try {
+    return VenuePage.parse(JSON.parse(window.localStorage.getItem(PAGE_STORE + tenantId) ?? ''))
+  } catch {
+    return undefined
+  }
+}
+
+function storeFace(page: VenuePage): void {
+  const face: VenuePage = {
+    ...page,
+    earnRate: 0,
+    redeemRate: 0,
+    friendReward: 'POINTS',
+    welcome: null,
+    progress: null,
+    tiers: [],
+  }
+  try {
+    window.localStorage.setItem(PAGE_STORE + page.tenantId, JSON.stringify(face))
+  } catch {
+    // Память закрыта или полна — в следующий раз шапка придёт с сервера.
+  }
+}
+
+/**
+ * Лицо заведения, рейтинг, ставки гостя и статусы. Нет ответа — главная живёт без них:
+ * баллы и код приходят отдельно. `face` — ответ или, пока его нет, запомненная вывеска.
+ */
+export function useVenuePage(
+  tenantId: string,
+): UseQueryResult<VenuePage, Error> & { readonly face: VenuePage | undefined } {
+  const { authGet, session } = useSession()
+  const [stored] = useState(() => storedFace(tenantId))
+
+  const page = useQuery({
+    queryKey: [...PAGE_KEY, tenantId],
+    queryFn: async () => {
+      const fresh = await fetchVenuePage(authGet, tenantId)
+      storeFace(fresh)
+      return fresh
+    },
+    enabled: session !== null,
+    staleTime: 5 * 60_000,
+  })
+
+  return { ...page, face: page.data ?? stored }
+}
+
+/** «Друзья» выбранного заведения. Код приглашения этот запрос не заводит. */
+export function useVenueFriends(tenantId: string): UseQueryResult<VenueFriends, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'venue-friends', tenantId],
+    queryFn: () => fetchVenueFriends(authGet, tenantId),
+    enabled: session !== null,
+  })
+}
+
+/** Дорога к денежному партнёрству; undefined — сервер её ещё не знает, полосы нет. */
+export function usePartnerProgress(): PartnerProgress | undefined {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'partner-progress'],
+    queryFn: () => fetchPartnerProgress(authGet),
+    enabled: session !== null,
+    retry: false,
+    staleTime: 5 * 60_000,
+  }).data
 }
 
 /** «Я партнёр» — только когда кошелёк сказал, что гость здесь блогер. */
@@ -272,7 +395,7 @@ export function useClaimInvite(): UseMutationResult<ClaimOutcome, Error, Pending
  */
 export function useInvitePreview(
   invite: PendingInvite | null,
-): UseQueryResult<InvitePreview, Error> {
+): UseQueryResult<InvitePreviewDetail, Error> {
   return useQuery({
     queryKey: ['guest', 'invite-preview', invite?.tenantId, invite?.code, invite?.kind],
     queryFn: () =>
@@ -282,6 +405,9 @@ export function useInvitePreview(
     enabled: invite !== null,
     retry: false,
     staleTime: 5 * 60_000,
+    // Без сети — сразу обычный вход, а не вечно пустая шапка; появится — спросим снова.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   })
 }
 
@@ -514,9 +640,17 @@ export function useJoinFromList(): UseMutationResult<JoinVenueResult, Error, str
 /** Витрина «что взять за баллы». Пустая — блок на карте не показывается. */
 export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
   const { authGet, session } = useSession()
+  const locale = useLocale()
+  const select = useCallback(
+    (catalog: GuestCatalog): GuestCatalog => ({
+      items: catalog.items.map((item) => ({ ...item, name: localName(item.name, locale) })),
+    }),
+    [locale],
+  )
 
   return useQuery({
     queryKey: CATALOG_QUERY_KEY,
+    select,
     queryFn: () => fetchGuestCatalog(authGet),
     enabled: session !== null,
     // Перечитывается, когда меняется баланс (`useWallet`); по таймеру — незачем.

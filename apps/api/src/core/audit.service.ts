@@ -104,6 +104,7 @@ export type AuditAction =
   /** Включён, выключен или изменён автоматический сценарий рассылки. */
   | 'AUTOMATION_CHANGED'
   | 'TENANT_PROFILE_CHANGED'
+  | 'TENANT_BRAND_CHANGED'
   | 'INTEGRATION_CONNECTED'
   | 'INTEGRATION_SECRET_REVEALED'
   | 'INTEGRATION_SECRET_ROTATED'
@@ -119,6 +120,10 @@ export type AuditAction =
   | 'VENUE_SWITCHED'
   /** Владелец снял связку сотрудника с POSik в «Команде». */
   | 'POS_USER_UNLINKED'
+  // Планшеты программы кассира: код выдан, планшет подключён, планшет отключён.
+  | 'TILL_TABLET_INVITED'
+  | 'TILL_TABLET_PAIRED'
+  | 'TILL_TABLET_REVOKED'
   /** Награда гостю за друзей переключена: баллами или деньгами. docs/02, раздел 5.6.9. */
   | 'REFERRAL_REWARD_MODE_CHANGED'
   /** Заведение отметило «Выплачено» деньги за друзей — с комментарием, как выплатило. */
