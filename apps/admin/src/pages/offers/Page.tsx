@@ -55,9 +55,14 @@ export function OffersPage(): ReactElement {
           <p className="page__subtitle">{t('offers.subtitle')}</p>
         </div>
         {isOwner && tab === 'offers' ? (
-          <Link className="button button--primary" to="/offers/new">
-            {t('offers.create')}
-          </Link>
+          <div className="page__buttons">
+            <Link className="button" to="/offers/new">
+              {t('offers.create')}
+            </Link>
+            <Link className="button button--primary" to="/offers/special">
+              {t('special.create')}
+            </Link>
+          </div>
         ) : null}
       </header>
 

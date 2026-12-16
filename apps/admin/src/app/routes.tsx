@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { GuestsPage } from '../pages/guests/Page'
 import { LoginPage } from '../pages/login/Page'
 import { OfferNewPage } from '../pages/offer-new/Page'
+import { OfferSpecialPage } from '../pages/offer-special/Page'
 import { OffersPage } from '../pages/offers/Page'
 import { OperationsPage } from '../pages/operations/Page'
 import { OverviewPage } from '../pages/overview/Page'
@@ -96,6 +97,7 @@ export function AppRoutes(): ReactElement {
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="offers/new" element={<OfferNewPage />} />
+        <Route path="offers/special" element={<OfferSpecialPage />} />
         <Route path="partners" element={<PartnersPage />} />
         <Route path="partners/:id" element={<PartnerPage />} />
         <Route path="bloggers" element={<BloggersPage />} />
