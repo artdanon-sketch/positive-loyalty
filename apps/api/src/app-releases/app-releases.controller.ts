@@ -6,7 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger'
-import { AndroidApp, type AppReleaseResponse } from '@positive/contracts'
+import { AndroidApp, type AppReleaseResponse, type WebReleaseResponse } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -36,24 +36,41 @@ export class AppReleasesController {
     description: 'RELEASE_NOT_FOUND — сборку не публиковали или GitHub сейчас не ответил',
   })
   async latest(@Param('app') app: string): Promise<AppReleaseResponse> {
-    const parsed = AndroidApp.safeParse(app)
-
-    if (!parsed.success) {
-      throw new BadRequestException({
-        error: {
-          code: 'VALIDATION_FAILED',
-          message: 'Неизвестное приложение',
-          details: { fields: ['app'] },
-        },
-      })
-    }
-
-    const release = await this.releases.latest(parsed.data)
-
-    if (release === null) {
-      throw new NotFoundException(RELEASE_NOT_FOUND)
-    }
-
-    return release
+    return found(await this.releases.latest(knownApp(app)))
   }
+
+  @Get(':app/web')
+  @ApiOperation({ summary: 'Последняя веб-сборка: экраны, которые ставятся без APK' })
+  @ApiOkResponse({ description: '{ app, build, shell, sha256, signature }' })
+  @ApiBadRequestResponse({ description: 'Приложение не из guest, owner, cashier' })
+  @ApiNotFoundResponse({
+    description: 'RELEASE_NOT_FOUND — сборку не публиковали или GitHub сейчас не ответил',
+  })
+  async latestWeb(@Param('app') app: string): Promise<WebReleaseResponse> {
+    return found(await this.releases.latestWeb(knownApp(app)))
+  }
+}
+
+function knownApp(app: string): AndroidApp {
+  const parsed = AndroidApp.safeParse(app)
+
+  if (!parsed.success) {
+    throw new BadRequestException({
+      error: {
+        code: 'VALIDATION_FAILED',
+        message: 'Неизвестное приложение',
+        details: { fields: ['app'] },
+      },
+    })
+  }
+
+  return parsed.data
+}
+
+function found<T>(release: T | null): T {
+  if (release === null) {
+    throw new NotFoundException(RELEASE_NOT_FOUND)
+  }
+
+  return release
 }
