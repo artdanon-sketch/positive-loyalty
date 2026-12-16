@@ -7,7 +7,7 @@ import type {
 import { REFERRAL_CASH_HISTORY_MAX, REFERRAL_FRIENDS_LIST_MAX } from '@positive/contracts'
 
 import { PrismaService } from './prisma.service'
-import { RECENT_DAYS, earnedFrom, shortName, sumOf, sumSince } from './referral-earnings'
+import { RECENT_DAYS, circleOf, earnedFrom, shortName, sumOf, sumSince } from './referral-earnings'
 import type { EarnRow } from './referral-earnings'
 
 export interface EarningsSummary {
@@ -21,6 +21,16 @@ export interface EarningsSummary {
   readonly history: AdminReferralCashEntry[]
 }
 
+export interface FriendCircles {
+  readonly mode: ReferralRewardMode
+  readonly earned: number
+  /** По кругу на каждый запрошенный, ближний первым. */
+  readonly circles: readonly { readonly friends: number; readonly earned: number }[]
+}
+
+/** Дальше этого числа людей в круге не считаем: цифра на экране, а не отчёт. */
+const CIRCLE_MAX = 2_000
+
 /**
  * Сколько гость заработал на друзьях — баллами и деньгами вместе. docs/02,
  * раздел 5.6.9. Одна сводка на приложение гостя и карточку в бэк-офисе.
@@ -32,6 +42,46 @@ export interface EarningsSummary {
 @Injectable()
 export class ReferralEarningsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Сколько людей в каждом круге и сколько они принесли. */
+  async circles(tenantId: string, membershipId: string, depth: number): Promise<FriendCircles> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const own = await tx.membership.findFirst({
+        where: { id: membershipId, tenantId },
+        select: { referralRewardMode: true },
+      })
+      const live = { tenantId, membershipId, reversedBy: { is: null } } as const
+      const points = await tx.ledgerEntry.findMany({
+        where: { ...live, type: 'GRANT', refType: 'referral' },
+        select: { idempotencyKey: true, amount: true, createdAt: true },
+      })
+      const cash = await tx.referralCashEntry.findMany({
+        where: { ...live, type: 'EARN' },
+        select: { idempotencyKey: true, amount: true, createdAt: true },
+      })
+      const rows: EarnRow[] = [...points, ...cash]
+
+      const circles: { friends: number; earned: number }[] = []
+      let inviters = [membershipId]
+      for (let circle = 1; circle <= depth; circle += 1) {
+        const people =
+          inviters.length === 0
+            ? []
+            : await tx.membership.findMany({
+                where: { tenantId, referredById: { in: inviters } },
+                select: { id: true },
+                take: CIRCLE_MAX,
+              })
+        circles.push({
+          friends: people.length,
+          earned: sumOf(rows.filter((row) => circleOf(row.idempotencyKey) === circle)),
+        })
+        inviters = people.map((person) => person.id)
+      }
+
+      return { mode: own?.referralRewardMode ?? 'POINTS', earned: sumOf(rows), circles }
+    })
+  }
 
   async summary(
     tenantId: string,

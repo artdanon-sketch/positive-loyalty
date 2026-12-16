@@ -42,6 +42,13 @@ export const isFromFriend = (key: string, friendMembershipId: string): boolean =
   key === `${REFERRAL_REWARD_KEY_PREFIX}${friendMembershipId}` ||
   key.startsWith(`referral-share:${friendMembershipId}:`)
 
+/**
+ * С какого круга строка: разовая награда — всегда за своего друга (1), у процента номер
+ * круга — последним в ключе. Чек внутри ключа может содержать двоеточия, поэтому — с конца.
+ */
+export const circleOf = (key: string): number =>
+  key.startsWith(REFERRAL_REWARD_KEY_PREFIX) ? 1 : Number(key.slice(key.lastIndexOf(':') + 1))
+
 export const sumOf = (rows: readonly EarnRow[]): number =>
   rows.reduce((total, row) => total + row.amount, 0)
 
