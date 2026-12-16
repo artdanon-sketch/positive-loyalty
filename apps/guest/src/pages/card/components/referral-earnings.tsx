@@ -5,11 +5,11 @@ import { formatBaht } from '../../../shared/format/baht'
 import { useT } from '../../../shared/i18n/i18n-context'
 
 /**
- * «Заработано на друзьях» внутри «Пригласить друга». docs/02, раздел 5.6.9.
+ * Друзья гостя и что к выплате — внизу экрана «Друзья». docs/02, раздел 5.6.9.
  *
  * Владелец 07.12.2026: тот, кто привёл гостя, «должен увидеть, сколько он
  * заработал». Сумма — баллы и деньги вместе: заведение могло переключить гостю
- * способ награды, а заработал он и то и другое. «К выплате» — только у тех,
+ * способ награды, а заработал он и то и другое; итог — строкой выше. «К выплате» — только у тех,
  * кому заведение платит деньгами или уже платило.
  *
  * Имена друзей приходят сокращёнными с сервера: «Анна К.». Без имени — «Друг».
@@ -21,22 +21,18 @@ export function ReferralEarnings({ data }: { data: GuestReferralEarnings }): Rea
 
   return (
     <div className="venue__earn">
-      <div className="venue__earnHero">
-        <span className="venue__earnLabel">{t('invite.earnedTitle')}</span>
-        <span className="venue__earnValue">{formatBaht(data.earned)}</span>
-        <span className="venue__earnSub">
-          {t('invite.earnedRecent').replace('{amount}', formatBaht(data.earnedRecent))}
-        </span>
-        {showCash ? (
-          <span className="venue__earnSub">
-            {t('invite.toPay')
-              .replace('{amount}', formatBaht(data.toPay))
-              .replace('{paid}', formatBaht(data.paidOut))}
-          </span>
-        ) : null}
-      </div>
+      {showCash ? (
+        <p className="venue__earnSub">
+          {t('invite.toPay')
+            .replace('{amount}', formatBaht(data.toPay))
+            .replace('{paid}', formatBaht(data.paidOut))}
+        </p>
+      ) : null}
+      <p className="venue__earnSub">
+        {t('invite.earnedRecent').replace('{amount}', formatBaht(data.earnedRecent))}
+      </p>
 
-      <h4 className="venue__earnTitle">{t('invite.friends')}</h4>
+      <h2 className="card__sectionTitle">{t('invite.friends')}</h2>
       {data.friends.length === 0 ? (
         <p className="venue__inviteHint">{t('invite.friendsEmpty')}</p>
       ) : (

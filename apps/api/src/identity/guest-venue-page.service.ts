@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
-import { ProgramConfig } from '@positive/contracts'
+import { ProgramConfig, VenueVertical } from '@positive/contracts'
 import type { Tier, TierCondition, VenueFriends, VenuePage, VenueTier } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
@@ -14,6 +14,9 @@ import { currentGuestId } from './current-guest'
 const RATING_MS = 10 * 60_000
 
 type Rating = VenuePage['rating']
+
+/** Вид, которого приложение не знает, — «другое». */
+const VERTICAL_OR_OTHER = VenueVertical.catch('OTHER')
 
 const NOT_MEMBER = {
   error: { code: 'NOT_FOUND', message: 'Вы ещё не гость этого заведения' },
@@ -60,11 +63,14 @@ export class GuestVenuePageService {
     return {
       tenantId,
       brand: toVenueBrand(brand),
+      vertical: VERTICAL_OR_OTHER.parse(member.tenant.vertical),
       address: address === '' ? null : address,
       mode: config.mode,
       earnRate: rates.earnRate,
       redeemRate: rates.redeemRate,
       rating,
+      friendReward: member.referralRewardMode,
+      welcome: welcomeOffer(config.welcomeBonus),
       progress: ahead === null ? null : tierShare(ahead.next, facts),
       tiers: ladder(config.tiers, current, ahead?.next ?? null),
     }
@@ -86,7 +92,7 @@ export class GuestVenuePageService {
       circles: found.circles.flatMap((circle, index) => {
         const pct = levels[index] ?? 0
 
-        return pct > 0 ? [{ pct, ...circle }] : []
+        return pct > 0 ? [{ level: index + 1, pct, ...circle }] : []
       }),
       earned: found.earned,
     }
@@ -103,7 +109,8 @@ export class GuestVenuePageService {
           tierManual: true,
           spentTotal: true,
           visitsTotal: true,
-          tenant: { select: { settings: true } },
+          referralRewardMode: true,
+          tenant: { select: { settings: true, vertical: true } },
         },
       }),
     )

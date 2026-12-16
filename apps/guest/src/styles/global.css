@@ -332,21 +332,6 @@ output {
   line-height: 0;
 }
 
-.venue__inviteEarned {
-  font-weight: 700;
-  color: var(--tx);
-}
-
-.venue__invite {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
-}
-
 .venue__inviteHint {
   margin: 0;
   font-size: 12.5px;
@@ -357,57 +342,6 @@ output {
   color: var(--bad);
 }
 
-.venue__inviteLabel {
-  font-size: 11px;
-  color: var(--tx-3);
-}
-
-.venue__inviteUrl {
-  width: 100%;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surf-2);
-  color: var(--tx);
-  font: inherit;
-  font-size: 13px;
-}
-
-.venue__inviteCode {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.venue__inviteActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.venue__inviteShare {
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--grad);
-  color: var(--on-grad);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-/* QR приглашения и «Заработано на друзьях» — docs/02, раздел 5.6.9. */
-.venue__inviteQr {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-}
-
 .venue__earn {
   display: flex;
   flex-direction: column;
@@ -416,36 +350,9 @@ output {
   border-top: 1px solid var(--line);
 }
 
-.venue__earnHero {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--surf-2);
-}
-
-.venue__earnLabel {
-  font-size: 12px;
-  color: var(--tx-2);
-}
-
-.venue__earnValue {
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: var(--tx);
-}
-
 .venue__earnSub {
   font-size: 12.5px;
   color: var(--tx-2);
-}
-
-.venue__earnTitle {
-  margin: 4px 0 0;
-  font-size: 13px;
-  font-weight: 700;
 }
 
 .venue__friends {
@@ -1299,7 +1206,7 @@ output {
 .venue-switch__chip {
   display: flex;
   flex: none;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   min-height: var(--hit-target);
   padding: 8px 14px;
@@ -1313,11 +1220,6 @@ output {
   transition:
     background var(--dur-press) var(--ease),
     color var(--dur-press) var(--ease);
-}
-
-.venue-switch__points {
-  font-size: 12px;
-  opacity: 0.75;
 }
 
 .venue-switch__chip[aria-pressed='true'] {
@@ -1386,19 +1288,6 @@ output {
   overflow-wrap: anywhere;
 }
 
-.venue-card__tier {
-  flex: none;
-  max-width: 45%;
-  overflow: hidden;
-  padding: 5px 10px;
-  border-radius: var(--r-pill);
-  background: var(--venue-veil);
-  font-size: 12px;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Монета с буквой — справа, на уровне баланса; не мешает длинному числу. */
 .venue-card__coin {
   position: absolute;
@@ -1414,25 +1303,6 @@ output {
   color: var(--coin-ink);
   font-size: 24px;
   font-weight: 900;
-}
-
-.venue-card__balance {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding-right: 72px;
-  line-height: 1;
-}
-
-.venue-card__points {
-  font-size: 54px;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-}
-
-.venue-card__unit {
-  font-size: 18px;
-  font-weight: 700;
 }
 
 .venue-card__worth,
@@ -1459,15 +1329,6 @@ output {
   font-weight: 800;
   line-height: 1.15;
   opacity: 1;
-}
-
-.venue-card__next {
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: var(--r-sm-lg);
-  background: var(--venue-shade);
-  font-size: 12.5px;
-  font-weight: 600;
 }
 
 .venue-card__meta {
@@ -1804,62 +1665,7 @@ output {
   }
 }
 
-/* Ближайший подарок — на месте штампов макета (штампов в данных нет). */
-.near-gift {
-  display: grid;
-  gap: 6px;
-  padding: 13px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
-}
-
-.near-gift__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.near-gift__label {
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--tx-2);
-}
-
-.near-gift__price {
-  font-size: 14px;
-  color: var(--price-ink);
-  white-space: nowrap;
-}
-
-.near-gift__name {
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.near-gift__bar {
-  display: block;
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--r-pill);
-  background: var(--surf-3);
-}
-
-.near-gift__fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--avatar);
-  transition: inline-size var(--dur-progress) var(--ease);
-}
-
-.near-gift__hint {
-  font-size: 12.5px;
-  color: var(--good);
-}
-
-/* Друзья и промокод — две плитки рядом; одна — во всю ширину. */
+/* Статус и ближайший подарок — две плитки рядом; одна — во всю ширину. */
 .perks {
   display: grid;
   grid-auto-columns: 1fr;
@@ -1882,21 +1688,10 @@ output {
   text-decoration: none;
 }
 
-.perk--friends {
-  border-color: var(--friends-line);
-  background: var(--friends-bg);
-}
-
 .perk__title {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.25;
-}
-
-.perk__big {
-  font-size: 20px;
-  font-weight: 900;
-  color: var(--friends-num);
 }
 
 .perk__code {
@@ -1911,18 +1706,6 @@ output {
 .perk__note {
   font-size: 11.5px;
   opacity: 0.8;
-}
-
-.venue__inviteLink {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--mint);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
 }
 
 /* «За баллы» — лентой. Недостижимое приглушено, но видно: именно оно держит. */
@@ -2021,11 +1804,6 @@ output {
 
 .rewards__item--far .rewards__price {
   color: var(--tx-3);
-}
-
-/* Тайский выше латиницы — крупные цифры и плитки не должны вылезать. */
-:lang(th) .venue-card__points {
-  font-size: 50px;
 }
 
 :lang(th) .code-button__title {

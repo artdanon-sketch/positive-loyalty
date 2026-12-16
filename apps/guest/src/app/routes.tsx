@@ -12,6 +12,7 @@ import { Page as OrdersPage } from '../pages/orders/Page'
 import { Page as ProfilePage } from '../pages/profile/Page'
 import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
+import { Page as StatusPage } from '../pages/status/Page'
 import { Page as VenuesPage } from '../pages/venues/Page'
 import { useSession } from '../shared/session/session-context'
 import { useT } from '../shared/i18n/i18n-context'
@@ -65,6 +66,7 @@ export function AppRoutes(): ReactElement {
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/history" element={<HistoryPage />} />
+          <Route path="/status" element={<StatusPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/gifts" element={<GiftsPage />} />

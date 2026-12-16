@@ -524,52 +524,6 @@
   padding-bottom: 12px;
 }
 
-/* ── «Друзья» ────────────────────────────────────────────────────────────── */
-
-.friends-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px;
-  border-radius: var(--r-block-lg);
-  background: var(--grad);
-  color: var(--on-grad);
-}
-
-.friends-hero__title {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.friends-hero__steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12.5px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.friends-hero__steps li {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.friends-hero__num {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--on-grad) 14%, transparent);
-  font-weight: 800;
-}
-
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -589,52 +543,6 @@
 .tabs__tab--on {
   border-bottom-color: var(--mint);
   color: var(--tx);
-}
-
-.friend-venues {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0;
-  list-style: none;
-}
-
-.friend-venue {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
-}
-
-.friend-venue__top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.friend-venue__name {
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
-}
-
-.friend-venue__share {
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--tx);
-  color: var(--bg);
-  font-weight: 750;
-}
-
-.friend-venue__pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .pill {
@@ -1431,24 +1339,6 @@
   cursor: pointer;
 }
 
-/* Свой ряд: рядом с названием две кнопки закрывали его на узком экране. */
-.friend-venue__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-/* «Показать QR» — рядом с «Поделиться», но тише: главное действие одно. */
-.friend-venue__qr {
-  min-height: 40px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: none;
-  color: var(--tx);
-  font-weight: 750;
-}
-
 .menu__row--button {
   width: 100%;
   border: 0;
@@ -1482,4 +1372,635 @@
 .sheet__panel .signin__hint,
 .sheet__panel .signin__back {
   color: var(--qr-ink);
+}
+
+/* ── Главная — страница заведения (макет 3, 16.12.2026) ───────────────────── */
+.venue-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -16px -16px -6px;
+}
+
+.venue-top__face {
+  height: clamp(148px, 23dvh, 188px);
+  padding-top: 52px;
+}
+
+.venue-top__bar {
+  position: absolute;
+  inset: 12px 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+
+/* Чипы листаются под кнопками, а не выталкивают их за край. */
+.venue-top__bar .venue-switch {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 16px;
+}
+
+/* Чужой цвет или фото под ними: подложка своя, текст читается на любом. */
+.venue-top__bar .venue-switch__chip,
+.venue-top__bar .head-button {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--qr-ink) 46%, transparent);
+  color: var(--qr-paper);
+  backdrop-filter: blur(6px);
+}
+
+.venue-top__bar .venue-switch__chip[aria-pressed='true'] {
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+}
+
+.venue-top__name {
+  margin: 10px 18px 0;
+  font-size: 26px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.venue-top__about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 2px 18px 0;
+  color: var(--tx-2);
+  font-size: 14.5px;
+}
+
+.visually-hidden + .venue-top__about {
+  margin-top: 10px;
+}
+
+.venue-top__star {
+  color: var(--price-ink);
+}
+
+.venue-card--code,
+.status__head {
+  --brand-deep: color-mix(in srgb, var(--brand) 58%, var(--qr-ink));
+}
+
+/* Свой цвет заведения: в глубину темнее — белые цифры читаются и на голубом. */
+.venue-card--code[data-brand],
+.status__head[data-brand] {
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--brand) 86%, var(--qr-ink)),
+    var(--brand-deep)
+  );
+}
+
+.venue-card--code[data-ink='dark'],
+.status__head[data-ink='dark'] {
+  --venue-ink: var(--qr-ink);
+  --venue-veil: color-mix(in srgb, var(--qr-ink) 12%, transparent);
+  background: var(--brand);
+  color: var(--qr-ink);
+}
+
+.venue-card--code {
+  gap: 0;
+  box-shadow: none;
+  padding: 16px 16px 14px;
+}
+
+.venue-card__sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(116px, 35vw, 136px);
+  gap: 12px;
+}
+
+.venue-card__left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  container-type: inline-size;
+}
+
+.venue-card__label {
+  font-size: 14px;
+  opacity: 0.88;
+}
+
+/* Длинный баланс уменьшается, а не заезжает под код: --len — знаков в числе. */
+.venue-card__points {
+  font-size: 30px;
+  font-size: min(46px, calc(100cqi / (var(--len) * 0.58)));
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.venue-card__status {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.venue-card__status span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Код для кассы: белая бумага в обеих темах, сканеру нужен контраст. */
+.card-code {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 148px;
+  padding: 7px 7px 8px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+}
+
+.card-code .qr {
+  width: 100%;
+  padding: 0;
+}
+
+.card-code .qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.card-code__digits {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.card-code__wait {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.card-code .code-button__glyph {
+  width: 56px;
+  height: 56px;
+}
+
+.rates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, currentcolor 26%, transparent);
+  font-size: 14.5px;
+}
+
+.rates b {
+  font-size: 17px;
+}
+
+.order-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 10px 18px;
+  border-radius: 19px;
+  background: var(--tx);
+  color: var(--bg);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  margin: 5px 0 3px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surf-3);
+}
+
+.bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--avatar);
+}
+
+.bar--done .bar__fill {
+  background: var(--good);
+}
+
+.perks:empty {
+  display: none;
+}
+
+.perk .perk__title {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.perk .perk__note {
+  color: var(--tx-2);
+  font-size: 13px;
+  line-height: 1.35;
+  opacity: 1;
+}
+
+.perk--row {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.perk__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--friends-bg);
+  color: var(--friends-num);
+}
+
+.perk__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.perk__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.perk__go {
+  color: var(--tx-3);
+  font-size: 26px;
+}
+
+/* ── «Мой статус» (макет 4) ───────────────────────────────────────────────── */
+.status__head {
+  margin: -16px -16px 0;
+  padding: 14px 20px 22px;
+  border-radius: 0 0 30px 30px;
+  background: var(--tone);
+  color: var(--venue-ink);
+}
+
+.status__head .screen-head__title {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.status__head .screen-head__back {
+  color: inherit;
+}
+
+.status__name {
+  margin: 4px 0 0;
+  font-size: clamp(30px, 9.5vw, 40px);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.status__head .rates {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 10px;
+  border: 0;
+}
+
+.status__head .rates span {
+  padding: 11px 14px;
+  border-radius: 18px;
+  background: var(--venue-veil);
+  font-size: 14px;
+}
+
+.status__head .rates b {
+  display: block;
+  font-size: clamp(18px, 6.2vw, 24px);
+  white-space: nowrap;
+}
+
+.status__next {
+  display: grid;
+  gap: 4px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surf);
+  color: var(--tx-2);
+  font-size: 15px;
+}
+
+.status__next p {
+  margin: 0;
+}
+
+.status__nextTitle {
+  margin: 0;
+  color: var(--tx);
+  font-size: 18px;
+}
+
+.status__next .bar {
+  height: 14px;
+}
+
+.status__next .status__better {
+  color: var(--tx);
+  font-weight: 650;
+}
+
+.status__all {
+  display: grid;
+  gap: 8px;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 62px;
+  padding: 9px 10px 9px 8px;
+  border-radius: 16px;
+}
+
+.step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: calc(50% + 17px);
+  bottom: calc(-50% + 17px);
+  left: 22px;
+  width: 2px;
+  background: var(--line-2);
+}
+
+.step__mark {
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--line-2);
+  border-radius: 50%;
+  background: var(--bg);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.step--done .step__mark {
+  border-color: var(--good);
+  background: var(--good);
+  color: var(--bg);
+}
+
+.step--current {
+  background: var(--friends-bg);
+}
+
+.step--current .step__mark {
+  border-color: var(--friends-num);
+  background: var(--friends-num);
+  color: var(--bg);
+}
+
+.step__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.step__text b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.step small {
+  color: var(--tx-2);
+  font-size: 12.5px;
+}
+
+.step__tag {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--surf-3);
+  color: var(--tx);
+  font-size: 11.5px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.step--current .step__tag {
+  background: var(--friends-num);
+  color: var(--bg);
+}
+
+.step__rate {
+  display: grid;
+  flex: none;
+  min-width: 50px;
+  text-align: center;
+}
+
+.step__rate b {
+  font-size: 17px;
+}
+
+/* ── «Друзья» (макет 5) ───────────────────────────────────────────────────── */
+.invite-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 28px;
+  background: var(--venue-4);
+  color: var(--venue-ink);
+}
+
+.gains {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.gains__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.gains__side + .gains__side {
+  border-left: 1px solid color-mix(in srgb, currentcolor 32%, transparent);
+}
+
+.gains__side b {
+  font-size: clamp(32px, 11vw, 46px);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.gains__side small {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.9;
+}
+
+.invite-card__actions {
+  display: grid;
+  grid-template-columns: 1fr 64px;
+  gap: 10px;
+}
+
+.invite-card__main,
+.invite-card__qr {
+  min-height: 60px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.invite-card__main:disabled {
+  opacity: 0.7;
+}
+
+.invite-card__qr {
+  display: grid;
+  place-items: center;
+}
+
+.invite-card__qr svg {
+  width: 30px;
+  height: 30px;
+}
+
+.invite-card__note {
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.circles,
+.circles__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.circle {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 15px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surf);
+}
+
+.circle__pct {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 52px;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 14px;
+  background: var(--friends-bg);
+  color: var(--friends-num);
+  font-size: 17px;
+}
+
+.circle__who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.circle__who small {
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.circle__earned {
+  color: var(--good);
+  font-size: 19px;
+}
+
+.circle--empty .circle__earned {
+  color: var(--tx-3);
+}
+
+.friends-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px;
+  font-size: 16px;
+}
+
+.friends-total b {
+  font-size: 18px;
+}
+
+.friends-note {
+  margin: 0 4px;
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.friends-history summary {
+  min-height: 44px;
+  padding: 10px 4px;
+  font-weight: 750;
+  cursor: pointer;
 }

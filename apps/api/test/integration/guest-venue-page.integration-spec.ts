@@ -170,8 +170,8 @@ describe('Друзья', () => {
       earned: 10_000,
     })
     expect(friends.circles).toEqual([
-      { pct: 5, friends: 1, earned: 9_700 },
-      { pct: 1, friends: 0, earned: 300 },
+      { level: 1, pct: 5, friends: 1, earned: 9_700 },
+      { level: 3, pct: 1, friends: 0, earned: 300 },
     ])
   })
 

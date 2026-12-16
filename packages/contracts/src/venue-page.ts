@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { VenueVertical } from './partnership.js'
 import { ReferralRewardMode } from './referral.js'
 import { VenueBrand } from './tenant-brand.js'
 import { ProgramMode } from './tenant.js'
@@ -31,6 +32,7 @@ export type VenueTier = z.infer<typeof VenueTier>
 export const VenuePage = z.object({
   tenantId: z.uuid(),
   brand: VenueBrand,
+  vertical: VenueVertical,
   address: z.string().nullable(),
   mode: ProgramMode,
   /** Ставки гостя сейчас — по его статусу, как посчитает касса. */
@@ -38,6 +40,10 @@ export const VenuePage = z.object({
   redeemRate: z.number(),
   /** null — отзывов нет: строки рейтинга на странице тоже нет. */
   rating: z.object({ average: z.number(), count: z.number().int().positive() }).nullable(),
+  /** Баллами или деньгами заведение награждает этого гостя за друзей. */
+  friendReward: ReferralRewardMode,
+  /** Что получит приглашённый; null — заведение новичкам не дарит. */
+  welcome: WelcomeOffer.nullable(),
   /** Доля пути до следующего статуса, 0…1; null — выше некуда или статус назначен вручную. */
   progress: z.number().min(0).max(1).nullable(),
   /** Лестница снизу вверх без скрытых статусов; пустая — статусов нет. */
@@ -57,7 +63,12 @@ export const VenueFriends = z.object({
   welcome: WelcomeOffer.nullable(),
   /** Круги с настроенным процентом, ближний первым. Баллы и деньги вместе, без отменённого. */
   circles: z.array(
-    z.object({ pct: z.number(), friends: z.number().int(), earned: z.number().int() }),
+    z.object({
+      level: z.number().int().positive(),
+      pct: z.number(),
+      friends: z.number().int(),
+      earned: z.number().int(),
+    }),
   ),
   /** Всего за друзей: круги и разовые награды. */
   earned: z.number().int(),

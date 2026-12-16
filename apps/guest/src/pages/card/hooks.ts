@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
+  VenueFriends,
   AcceptReferralResult,
   CreateGuestMessageInput,
   GuestMe,
@@ -32,6 +33,7 @@ import type {
   ClaimedPromoCertificate,
   PromoCertificateList,
 } from '@positive/contracts'
+import { VenuePage } from '@positive/contracts'
 
 import type { PendingInvite } from '../../shared/invite/pending-invite'
 import { useSession } from '../../shared/session/session-context'
@@ -59,6 +61,8 @@ import {
   fetchReferralEarnings,
   fetchReviews,
   fetchVenueDirectory,
+  fetchVenueFriends,
+  fetchVenuePage,
   fetchWallet,
   joinVenue,
   markNewsSeen,
@@ -126,6 +130,8 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
       // не меняются, а перечитывать каждую загруженную — k запросов на каждое изменение.
       void queryClient.invalidateQueries({ queryKey: [...HISTORY_QUERY_KEY, 0] })
       void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
+      // После чека меняются и статус, и доля пути до следующего.
+      void queryClient.invalidateQueries({ queryKey: PAGE_KEY })
     }
     seen.current = total
   }, [total, queryClient])
@@ -154,13 +160,15 @@ export function useQrToken(enabled = true): UseQueryResult<GuestQrToken, Error> 
 }
 
 /**
- * Шесть цифр под QR — только после кнопки «Показать код». Отдельный запрос, а не поле
- * токена (см. `GuestCardCodeResult`).
+ * Шесть цифр — в QR и под ним. С 16.12.2026 код на самой карте, а не по кнопке (макет 3,
+ * утвердил владелец). Отдельный запрос, а не поле токена (см. `GuestCardCodeResult`).
  */
-export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResult, Error> {
+export function useCardCode(
+  enabled: boolean,
+): UseQueryResult<GuestCardCodeResult, Error> & { readonly expired: boolean } {
   const { authGet, session } = useSession()
 
-  return useQuery({
+  const code = useQuery({
     queryKey: CARD_CODE_QUERY_KEY,
     queryFn: () => fetchCardCode(authGet),
     enabled: enabled && session !== null,
@@ -171,6 +179,22 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
     refetchInterval: CARD_CODE_REFRESH_MS,
     staleTime: 0,
   })
+
+  // Связь пропала — новых цифр нет, а прежние касса уже не примет. Часы телефона тут
+  // не сверяем с сервером: считаем от минуты, когда пришёл ответ.
+  const until = code.data === undefined ? null : code.dataUpdatedAt + code.data.expiresIn * 1_000
+  const [dead, setDead] = useState<number | null>(null)
+  useEffect(() => {
+    if (until === null) {
+      return
+    }
+    const timer = window.setTimeout(setDead, Math.max(0, until - Date.now()), until)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [until])
+
+  return { ...code, expired: until !== null && dead === until }
 }
 
 /**
@@ -204,6 +228,53 @@ export function useReferralEarnings(
     queryKey: ['guest', 'referral-earnings', tenantId],
     queryFn: () => fetchReferralEarnings(authGet, tenantId),
     enabled: enabled && session !== null,
+  })
+}
+
+const PAGE_KEY = ['guest', 'venue-page'] as const
+const PAGE_STORE = 'positive.guest.page.'
+
+/** Прошлая страница заведения — чтобы шапка не мигала чужим цветом при каждом открытии. */
+function storedPage(tenantId: string): VenuePage | undefined {
+  try {
+    return VenuePage.parse(JSON.parse(window.localStorage.getItem(PAGE_STORE + tenantId) ?? ''))
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Лицо заведения, рейтинг, ставки гостя и статусы. Нет ответа — главная живёт без них:
+ * баллы и код приходят отдельно.
+ */
+export function useVenuePage(tenantId: string): UseQueryResult<VenuePage, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: [...PAGE_KEY, tenantId],
+    queryFn: async () => {
+      const page = await fetchVenuePage(authGet, tenantId)
+      try {
+        window.localStorage.setItem(PAGE_STORE + tenantId, JSON.stringify(page))
+      } catch {
+        // Память закрыта или полна — в следующий раз шапка придёт с сервера.
+      }
+      return page
+    },
+    enabled: session !== null,
+    staleTime: 5 * 60_000,
+    placeholderData: () => storedPage(tenantId),
+  })
+}
+
+/** «Друзья» выбранного заведения. Код приглашения этот запрос не заводит. */
+export function useVenueFriends(tenantId: string): UseQueryResult<VenueFriends, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: ['guest', 'venue-friends', tenantId],
+    queryFn: () => fetchVenueFriends(authGet, tenantId),
+    enabled: session !== null,
   })
 }
 
