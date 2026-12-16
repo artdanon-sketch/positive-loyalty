@@ -503,5 +503,13 @@
   "road.ready": "ครบแล้ว! ตอนนี้รับเป็นเงินแทนคะแนนได้",
   "road.action": "สมัครเป็นพาร์ตเนอร์",
   "road.partner": "คุณเป็นพาร์ตเนอร์ รับเงินจากแขกใหม่",
-  "road.due": "รับได้ {amount}"
+  "road.due": "รับได้ {amount}",
+  "offer.forYou": "เฉพาะคุณ",
+  "offer.endsIn": "เหลือ {time}",
+  "offer.startsIn": "เริ่มใน {time}",
+  "offer.days": "วัน",
+  "offer.hours": "ชม.",
+  "offer.minutes": "นาที",
+  "offer.join": "สมัคร {venue}",
+  "offer.joinAtTill": "สมัครที่ร้านได้: แสดงบัตรที่แคชเชียร์"
 }

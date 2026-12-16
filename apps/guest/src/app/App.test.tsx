@@ -2615,8 +2615,61 @@ describe('«Заказать» и «От соседей»', () => {
 
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
     expect(
-      fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1'),
+      fetchCalls().some(
+        ([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1',
+      ),
     ).toBe(true)
+  })
+
+  it('СПЕЦПРЕДЛОЖЕНИЕ СОСЕДА — СВОЕЙ КАРТОЧКОЙ: отсчёт, код карты и «Вступить»', async () => {
+    const [gift] = WALLET_DETAIL.vouchers
+    // Гость там ещё не состоит.
+    const NEW_ID = '99999999-9999-4999-8999-999999999999'
+    let joined = ''
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_DETAIL,
+          vouchers: [
+            {
+              ...gift,
+              tenantId: NEW_ID,
+              title: 'Скидка ฿150',
+              special: {
+                startsInSec: 0,
+                endsInSec: 28 * 3600,
+                terms: 'На чек от ฿500, до 18 декабря включительно',
+              },
+            },
+          ],
+        }),
+      [`/v1/guest/venues/${NEW_ID}/join`]: () => {
+        joined = NEW_ID
+        return json({ tenantId: NEW_ID, brandName: 'Sabai Thai Massage', joined: true })
+      },
+    })
+    render(<App />)
+    await signIn()
+
+    const offer = within(await screen.findByRole('region', { name: 'Скидка ฿150' }))
+    expect(offer.getByText('Sabai Thai Massage')).toBeInTheDocument()
+    expect(offer.getByText('На чек от ฿500, до 18 декабря включительно')).toBeInTheDocument()
+    expect(offer.getByText(/1 .* 4|1 .* 3/)).toBeInTheDocument()
+    // Второй раз — ни «От соседей», ни плиткой с кодом.
+    expect(screen.queryByRole('region', { name: t('neighbours.title') })).toBeNull()
+    expect(screen.queryByText('SABAI-FEET')).toBeNull()
+
+    fireEvent.click(
+      offer.getByRole('button', {
+        name: t('offer.join').replace('{venue}', 'Sabai Thai Massage'),
+      }),
+    )
+    await waitFor(() => {
+      expect(joined).toBe(NEW_ID)
+    })
+
+    fireEvent.click(offer.getByRole('button', { name: t('code.open') }))
+    expect(await screen.findByRole('dialog', { name: t('code.title') })).toBeInTheDocument()
   })
 
   it('нажатие «Заказать» берёт билет и открывает сайт с ним; без билета — голый адрес', async () => {

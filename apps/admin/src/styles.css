@@ -4184,6 +4184,7 @@ a.button:not(.button--primary) {
 
 .special-stats {
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
 
 /* Фото награды: в форме и в списке — с той же обрезкой, что увидит гость. */
 .catalog-photo {

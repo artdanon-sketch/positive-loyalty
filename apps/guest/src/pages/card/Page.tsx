@@ -17,6 +17,7 @@ import { OrderLink } from './components/order-link'
 import { PromoList } from './components/promo-list'
 import { ReviewPrompt } from './components/review-prompt'
 import { RewardsList } from './components/rewards-list'
+import { SpecialOffer } from './components/special-offer'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { EmptyVenueCard, VenueCard } from './components/venue-card'
 import { VenuePerks } from './components/venue-perks'
@@ -27,6 +28,7 @@ import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
+import { plainVouchers, venueSpecial } from './special-offers'
 
 /**
  * Главная — страница заведения. docs/02, раздел 2.1 · макет 3 утвердил владелец 16.12.2026:
@@ -135,10 +137,16 @@ function SelectedVenue({
   const t = useT()
   const { tenantId, orderUrl } = membership
   const { face: page } = useVenuePage(tenantId)
+  const special = venueSpecial(vouchers, tenantId)
+  // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
+  const gifts = plainVouchers(vouchers)
 
   return (
     <>
       <VenueCard membership={membership} page={page} />
+      {special === null ? null : (
+        <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
+      )}
       {/* Сайт заведения — если оно его задало. */}
       {orderUrl ? (
         <OrderLink
@@ -148,8 +156,8 @@ function SelectedVenue({
           venueId={tenantId}
         />
       ) : null}
-      <NeighbourGifts tenantId={tenantId} vouchers={vouchers} />
-      <VenuePerks membership={membership} page={page} vouchers={vouchers} />
+      <NeighbourGifts tenantId={tenantId} vouchers={gifts} />
+      <VenuePerks membership={membership} page={page} vouchers={gifts} />
       {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
       <RewardsList membership={membership} />
       <VenueBotInviteButton tenantId={tenantId} available={membership.venueBot} />

@@ -49,6 +49,27 @@ export function CodeSheet(): ReactElement {
   )
 }
 
+/** «Показать код на кассе» на карточке спецпредложения: тот же лист, своя кнопка. */
+export function OfferCodeButton({ name }: { name: string }): ReactElement {
+  const t = useT()
+  const { open, show, close, trigger } = useSheet(name)
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        className="offer__button"
+        type="button"
+        aria-haspopup="dialog"
+        onClick={show}
+      >
+        {t('code.open')}
+      </button>
+      {open ? <Sheet onClose={close} /> : null}
+    </>
+  )
+}
+
 /**
  * Код прямо на карте (макет 3, владелец 16.12.2026): QR и шесть цифр видны сразу и
  * обновляются сами. Нажал — тот же лист во весь экран: крупно, белым, ярко.
