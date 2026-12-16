@@ -42,6 +42,7 @@ const web: WebReleaseResponse = {
   shell: 1,
   sha256: 'a'.repeat(64),
   signature: 'ab'.repeat(256),
+  url: 'https://github.com/artdanon-sketch/positive-loyalty/releases/download/android-guest/positive-guest-web-12.zip',
 }
 
 describe('WebReleaseResponse', () => {
@@ -49,7 +50,11 @@ describe('WebReleaseResponse', () => {
     expect(WebReleaseResponse.parse(web)).toEqual(web)
     expect(WebReleaseResponse.safeParse({ ...web, sha256: 'a' }).success).toBe(false)
     expect(WebReleaseResponse.safeParse({ ...web, signature: 'abc' }).success).toBe(false)
-    expect(WebReleaseResponse.safeParse({ ...web, url: 'https://x.y' }).success).toBe(false)
+    expect(WebReleaseResponse.safeParse({ ...web, url: 'http://x.y' }).success).toBe(false)
+  })
+
+  it('НОВОЕ ПОЛЕ НЕ ОСТАВЛЯЕТ СТОЯЩИЕ НА ТЕЛЕФОНАХ СБОРКИ БЕЗ ОБНОВЛЕНИЙ', () => {
+    expect(WebReleaseResponse.parse({ ...web, notes: 'что нового' })).toEqual(web)
   })
 })
 

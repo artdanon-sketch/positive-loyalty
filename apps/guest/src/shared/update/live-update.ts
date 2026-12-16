@@ -34,7 +34,7 @@ export async function installWebRelease(release: WebReleaseResponse): Promise<vo
   await live.update(release)
 }
 
-/** Первый экран показан. Не скажем этого за 20 секунд — оболочка вернёт прежнюю сборку. */
+/** Первый экран показан — см. use-report-ready.ts. */
 export function reportReady(build: number): void {
   void plugin()
     ?.ready({ build })

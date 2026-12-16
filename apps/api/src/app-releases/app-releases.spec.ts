@@ -78,11 +78,15 @@ describe('GET /app-releases/:app', () => {
   })
 
   it('экраны без APK — своим адресом и без токена', async () => {
-    github.mockResolvedValue(json(WEB))
+    // `commit` кладёт CI для себя — телефону он не уходит.
+    github.mockResolvedValue(json({ ...WEB, commit: 'abc' }))
 
     const response = await request(server).get('/app-releases/guest/web').expect(200)
 
-    expect(WebReleaseResponse.parse(response.body)).toEqual(WEB)
+    expect(WebReleaseResponse.parse(response.body)).toEqual({
+      ...WEB,
+      url: `${RELEASES_BASE}/android-guest/positive-guest-web-58.zip`,
+    })
     expect(github.mock.calls[0]?.[0]).toBe(`${RELEASES_BASE}/android-guest/positive-guest-web.json`)
     await request(server).get('/app-releases/ios/web').expect(400)
   })

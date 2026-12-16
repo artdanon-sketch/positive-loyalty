@@ -1700,6 +1700,7 @@ describe('Плашка «Доступна новая версия» (прило�
       shell: 1,
       sha256: 'a'.repeat(64),
       signature: 'ab'.repeat(256),
+      url: 'https://example.test/positive-guest-web-11.zip',
     }
     const live = {
       state: vi.fn(() => Promise.resolve({ shell: 1, failedBuild: 0 })),

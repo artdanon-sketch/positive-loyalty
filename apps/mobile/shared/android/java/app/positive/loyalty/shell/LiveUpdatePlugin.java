@@ -27,6 +27,7 @@ import java.net.URL;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.security.cert.CertificateFactory;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Обновление экранов одной кнопкой, без установки APK (владелец 16.12.2026: «хотелось бы
@@ -42,26 +43,17 @@ import java.security.cert.CertificateFactory;
 @CapacitorPlugin(name = "LiveUpdate")
 public class LiveUpdatePlugin extends Plugin {
 
-    /**
-     * Версия оболочки — всего, что приезжает только с APK: модули, разрешения, иконка, Capacitor.
-     *
-     * ⚠ Меняешь нативную часть и экранам она нужна — подними на 1 в том же PR. Тогда
-     * старым телефонам предложат установку APK, а не экраны, которым не на чем работать.
-     * Число читает и CI (apps/mobile/scripts/pack-web.sh) — строку не переименовывать.
-     */
-    static final int SHELL = 1;
-
-    private static final String RELEASES = "https://github.com/artdanon-sketch/positive-loyalty/releases/download/";
     /** Сколько новая сборка может молчать, прежде чем вернём прежнюю. */
     static final long TRIAL_MS = 20_000;
     private static final int TIMEOUT_MS = 20_000;
     private static final long MAX_DOWNLOAD_BYTES = 20L * 1024 * 1024;
 
     private static WebBundles shared;
+    /** Один на процесс, как и сами сборки: две установки разом испортили бы друг другу папку. */
+    private static final AtomicBoolean updating = new AtomicBoolean();
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean resumed = true;
-    private boolean updating = false;
+    private boolean resumed = false;
     private boolean switched = false;
 
     /** Одно на процесс: активность выбирает папку раньше, чем создан сам модуль. */
@@ -86,32 +78,30 @@ public class LiveUpdatePlugin extends Plugin {
                 },
                 appName(app),
                 apkBuild(app),
-                SHELL
+                shellVersion(app)
             );
         }
         return shared;
     }
 
     @Override
-    public void load() {
+    protected void handleOnResume() {
+        resumed = true;
         watch();
     }
 
-    @Override
-    protected void handleOnResume() {
-        resumed = true;
-    }
-
+    /** Свёрнутое приложение страницу не рисует — это не поломка, срок не идёт. */
     @Override
     protected void handleOnPause() {
         resumed = false;
+        main.removeCallbacks(trialOver);
     }
 
     @PluginMethod
     public void state(PluginCall call) {
         WebBundles bundles = bundles(getContext());
         JSObject result = new JSObject();
-        result.put("shell", SHELL);
+        result.put("shell", shellVersion(getContext()));
         result.put("failedBuild", bundles.failedBuild());
         call.resolve(result);
     }
@@ -140,20 +130,23 @@ public class LiveUpdatePlugin extends Plugin {
             call.getString("signature", "")
         );
 
-        synchronized (this) {
-            if (updating) {
-                call.reject("Already updating", "BUSY");
-                return;
-            }
-            updating = true;
+        String url = call.getString("url", "");
+
+        // Адресу верим только как https: что внутри — решает подпись, а не место хранения.
+        if (!url.startsWith("https://")) {
+            call.reject("Bad url", "INVALID");
+            return;
+        }
+        if (!updating.compareAndSet(false, true)) {
+            call.reject("Already updating", "BUSY");
+            return;
         }
 
         // Свой поток, а не очередь модулей: остальные (вход Google) ждать скачивания не должны.
         new Thread(() -> {
             File zip = new File(getContext().getCacheDir(), "web-update.zip");
             try {
-                // Адрес собираем сами: со страницы приходит только номер.
-                download(RELEASES + "android-" + manifest.app + "/positive-" + manifest.app + "-web-" + manifest.build + ".zip", zip);
+                download(url, zip);
                 install(zip, manifest);
                 call.resolve();
             } catch (WebBundles.RejectedException | GeneralSecurityException e) {
@@ -164,9 +157,7 @@ public class LiveUpdatePlugin extends Plugin {
                 call.reject(e.getMessage(), "NETWORK");
             } finally {
                 zip.delete();
-                synchronized (this) {
-                    updating = false;
-                }
+                updating.set(false);
             }
         }, "live-update").start();
     }
@@ -195,7 +186,7 @@ public class LiveUpdatePlugin extends Plugin {
     /** Новая сборка не показала первый экран за отведённое время — вернуть прежнюю. */
     private void watch() {
         main.removeCallbacks(trialOver);
-        if (bundles(getContext()).onTrial()) {
+        if (resumed && bundles(getContext()).onTrial()) {
             main.postDelayed(trialOver, TRIAL_MS);
         }
     }
@@ -205,11 +196,6 @@ public class LiveUpdatePlugin extends Plugin {
         public void run() {
             WebBundles bundles = bundles(getContext());
             if (!bundles.onTrial()) {
-                return;
-            }
-            if (!resumed) {
-                // Свёрнутое приложение страницу не рисует — это не поломка.
-                main.postDelayed(this, TRIAL_MS);
                 return;
             }
             Logger.warn("LiveUpdate: новая сборка не запустилась, возвращаю прежнюю");
@@ -247,6 +233,20 @@ public class LiveUpdatePlugin extends Plugin {
     private static String appName(Context context) {
         String id = context.getPackageName();
         return id.substring(id.lastIndexOf('.') + 1);
+    }
+
+    /**
+     * Версия оболочки — всего, что приезжает только с APK. Своя у каждого приложения:
+     * meta-data `positive.shell` в AndroidManifest.xml, там же — когда её поднимать.
+     */
+    private static int shellVersion(Context context) {
+        try {
+            return context.getPackageManager()
+                .getApplicationInfo(context.getPackageName(), PackageManager.GET_META_DATA)
+                .metaData.getInt("positive.shell");
+        } catch (PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static int apkBuild(Context context) {

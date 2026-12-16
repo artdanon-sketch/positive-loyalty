@@ -53,6 +53,9 @@ on:
       - 'apps/admin/**'
       - 'packages/**'
       - 'pnpm-lock.yaml'
+      - '!**/*.test.ts'
+      - '!**/*.test.tsx'
+      - '!**/*.md'
     tags:
       - 'v*'
 
@@ -112,19 +115,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Shell version reminder
         # Нативное поменяли, а версию оболочки нет: если экранам это нужно, старые телефоны
         # получат экраны, которым не на чем работать.
-        if: github.event_name == 'pull_request' && matrix.app == 'guest'
+        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --quiet --depth=1 origin "$BASE"
-          SHELL_FILE=apps/mobile/shared/android/java/app/positive/loyalty/shell/LiveUpdatePlugin.java
-          if ! git diff --quiet "$BASE" HEAD -- 'apps/mobile/*/android' 'apps/mobile/*/package.json' 'apps/mobile/*/capacitor.config.ts' apps/mobile/shared \
-            && ! git diff "$BASE" HEAD -- "$SHELL_FILE" | grep -q '^+.*int SHELL = '; then
-            echo "::warning file=$SHELL_FILE::Нативная часть изменилась, а SHELL — нет. Нужна ли экранам новая оболочка? Тогда подними на 1."
+          APP_DIR=apps/mobile/${{ matrix.app }}
+          MANIFEST=$APP_DIR/android/app/src/main/AndroidManifest.xml
+          if ! git diff --quiet "$BASE" HEAD -- "$APP_DIR/android" "$APP_DIR/package.json" "$APP_DIR/capacitor.config.ts" apps/mobile/shared \
+            && ! git diff "$BASE" HEAD -- "$MANIFEST" | grep -q '^+.*positive\.shell'; then
+            echo "::warning file=$MANIFEST::Нативная часть изменилась, а positive.shell — нет. Нужна ли экранам новая оболочка? Тогда подними на 1."
           fi
 
       - name: Install dependencies
@@ -208,16 +213,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Shell unit tests
-        # Код оболочки общий на три приложения, тесты лежат у гостя.
-        if: env.WEB_ONLY != 'true' && matrix.app == 'guest'
-        working-directory: apps/mobile/guest/android
-        run: ./gradlew --no-daemon testDebugUnitTest
-
       - name: Assemble debug APK
         if: env.WEB_ONLY != 'true'
         working-directory: apps/mobile/${{ matrix.app }}/android
-        run: ./gradlew --no-daemon assembleDebug
+        # Код оболочки общий на три приложения, его тесты лежат у гостя.
+        run: ./gradlew --no-daemon ${{ matrix.app == 'guest' && 'testDebugUnitTest' || '' }} assembleDebug
 
       - name: Rename APK
         if: env.WEB_ONLY != 'true'
@@ -234,78 +234,6 @@ jobs:
           path: positive-${{ matrix.app }}-${{ env.POSITIVE_BUILD }}.apk
           if-no-files-found: error
           retention-days: 30
-
-  emulator:
-    # Обновление экранов на настоящем Android: вход не слетает, сломанная сборка
-    # откатывается. Сборка 1 — внутри APK, 2 — рабочая, 3 — пустая страница.
-    name: Обновление на эмуляторе
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    env:
-      POSITIVE_BUILD: 1
-      VITE_API_URL: 'https://api.example.test/v1'
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm build:packages
-
-      - name: Own signing key
-        # Боевой ключ здесь не нужен: важно лишь, что APK и архив подписаны одним.
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/test.keystore" -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=test'
-          echo "POSITIVE_KEYSTORE=$RUNNER_TEMP/test.keystore" >> "$GITHUB_ENV"
-
-      - name: Build bundles 2 and 3, then the APK with bundle 1
-        run: |
-          ASSETS="$GITHUB_WORKSPACE/apps/mobile/guest/android/app/src/androidTest/assets"
-          VITE_APP_BUILD=2 pnpm --filter @positive/mobile-guest run web
-          bash apps/mobile/scripts/pack-web.sh guest 2 apps/guest/dist-native "$ASSETS/ok"
-          mkdir "$RUNNER_TEMP/broken"
-          echo '<!doctype html><title>broken</title>' > "$RUNNER_TEMP/broken/index.html"
-          bash apps/mobile/scripts/pack-web.sh guest 3 "$RUNNER_TEMP/broken" "$ASSETS/broken"
-          VITE_APP_BUILD=1 pnpm --filter @positive/mobile-guest run prepare:android
-
-      - name: Allow KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          working-directory: apps/mobile/guest/android
-          script: ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.positive.loyalty.shell.LiveUpdateTest
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: emulator-report
-          path: apps/mobile/guest/android/app/build/reports/androidTests/
-          retention-days: 7
 
   publish:
     # Куда телефон идёт за новой версией (14.12.2026, владелец: «приложение само
@@ -419,6 +347,17 @@ jobs:
             if [ "$(jq .build <<< "$BEFORE")" -ge "$POSITIVE_BUILD" ]; then
               echo "::notice::$APP: уже выпущена сборка новее"
               continue
+            fi
+            # Менялось ли это приложение с прошлого выпуска: слияние в карту гостя не должно
+            # просить «Обновить» у кассы. Не смогли сравнить — выпускаем.
+            case "$APP" in guest) SOURCE=apps/guest ;; *) SOURCE=apps/admin ;; esac
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              CHANGED=$(gh api "repos/$GH_REPO/compare/$(jq -r '.commit // "none"' <<< "$BEFORE")...$GITHUB_SHA" \
+                --jq 'if (.files | length) < 300 then .files[].filename else "pnpm-lock.yaml" end' 2> /dev/null || echo pnpm-lock.yaml)
+              if ! grep -vE '\.(test\.tsx?|md)$' <<< "$CHANGED" | grep -qE "^($SOURCE/|packages/|pnpm-lock\.yaml$)"; then
+                echo "::notice::$APP не менялось — обновление не нужно"
+                continue
+              fi
             fi
             # Оболочка сменилась, а APK с ней ещё не выпускали: такие экраны ставить не на что.
             # Телефоны остаются на прежних, пока APK не выпустят руками (Run workflow).

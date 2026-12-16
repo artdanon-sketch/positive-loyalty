@@ -41,7 +41,7 @@ export class AppReleasesController {
 
   @Get(':app/web')
   @ApiOperation({ summary: 'Последняя веб-сборка: экраны, которые ставятся без APK' })
-  @ApiOkResponse({ description: '{ app, build, shell, sha256, signature }' })
+  @ApiOkResponse({ description: '{ app, build, shell, sha256, signature, url }' })
   @ApiBadRequestResponse({ description: 'Приложение не из guest, owner, cashier' })
   @ApiNotFoundResponse({
     description: 'RELEASE_NOT_FOUND — сборку не публиковали или GitHub сейчас не ответил',
