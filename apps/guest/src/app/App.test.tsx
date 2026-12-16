@@ -1165,12 +1165,22 @@ describe('Друзья', () => {
     await open(FRIENDS, EARNINGS, progress('READY', 16))
     expect(await screen.findByRole('link', { name: t('road.action') })).toHaveAttribute(
       'href',
-      '/blogger',
+      '/partner',
     )
     expect(screen.getByText('15 из 15 новых гостей')).toBeVisible()
     cleanup()
 
-    await open(FRIENDS, EARNINGS, progress('PARTNER', 16))
+    // Состояние из будущего этой сборке незнакомо — полосы нет, экран цел.
+    await open(FRIENDS, EARNINGS, progress('FROZEN', 3))
+    await screen.findByRole('region', { name: t('friends.how') })
+    expect(screen.queryByText(/новых гостей/)).toBeNull()
+    cleanup()
+
+    await open(FRIENDS, EARNINGS, {
+      '/v1/guest/partner-progress': () =>
+        json({ state: 'PARTNER', came: 16, need: 15, due: 125_000 }),
+    })
+    expect(await screen.findByText(/Можно получить 1\s250\s฿/)).toBeVisible()
     expect(await screen.findByText(t('road.partner'))).toBeVisible()
     expect(screen.queryByRole('region', { name: t('friends.how') })).toBeNull()
     expect(screen.queryByText(t('friends.afterBuy'))).toBeNull()

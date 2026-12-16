@@ -13,11 +13,14 @@ import { z } from 'zod'
 export const PartnerProgress = z.object({
   /**
    * COUNTING — копит; READY — порог набран, партнёрство предлагаем; PARTNER — уже партнёр,
-   * баллов за новых гостей больше нет; OFF — программа выключена.
+   * баллов за новых гостей больше нет; OFF — программа выключена. Незнакомое — тоже OFF:
+   * полосу, которой сборка не понимает, лучше не показать.
    */
-  state: z.enum(['COUNTING', 'READY', 'PARTNER', 'OFF']),
+  state: z.enum(['COUNTING', 'READY', 'PARTNER', 'OFF']).catch('OFF'),
   came: z.number().int().nonnegative(),
   need: z.number().int().positive(),
+  /** Сколько партнёр может получить, сатанги. Приходит не всегда. */
+  due: z.number().int().optional(),
 })
 
 export type PartnerProgress = z.infer<typeof PartnerProgress>

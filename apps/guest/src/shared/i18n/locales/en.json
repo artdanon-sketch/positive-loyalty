@@ -502,5 +502,6 @@
   "road.left": "{n} more to invite. Then you can earn money instead of points.",
   "road.ready": "Done! You can now earn money instead of points.",
   "road.action": "Become a partner",
-  "road.partner": "You are a partner: we pay money for new guests"
+  "road.partner": "You are a partner: we pay money for new guests",
+  "road.due": "{amount} ready to collect"
 }

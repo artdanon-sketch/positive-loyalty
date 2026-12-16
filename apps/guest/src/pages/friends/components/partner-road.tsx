@@ -3,7 +3,7 @@ import type { PartnerProgress } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { Bar } from '../../../shared/bar'
-import { useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 
 /**
  * Дорога к деньгам вместо баллов (ТЗ партнёрской программы, раздел 9). «Новых гостей», а не
@@ -13,6 +13,7 @@ import { useT } from '../../../shared/i18n/i18n-context'
  */
 export function PartnerRoad({ progress }: { progress: PartnerProgress }): ReactElement | null {
   const t = useT()
+  const format = useFormat()
   const { state, came, need } = progress
 
   if (state === 'OFF') {
@@ -21,8 +22,13 @@ export function PartnerRoad({ progress }: { progress: PartnerProgress }): ReactE
 
   if (state === 'PARTNER') {
     return (
-      <Link className="road road--link" to="/blogger">
-        <b>{t('road.partner')}</b>
+      <Link className="road road--link" to="/partner">
+        <span>
+          <b>{t('road.partner')}</b>
+          {progress.due === undefined ? null : (
+            <small>{t('road.due').replace('{amount}', format.bahtShort(progress.due))}</small>
+          )}
+        </span>
         <span aria-hidden="true">›</span>
       </Link>
     )
@@ -39,7 +45,7 @@ export function PartnerRoad({ progress }: { progress: PartnerProgress }): ReactE
       {state === 'READY' ? (
         <>
           <p>{t('road.ready')}</p>
-          <Link className="road__action" to="/blogger">
+          <Link className="road__action" to="/partner">
             {t('road.action')}
           </Link>
         </>
