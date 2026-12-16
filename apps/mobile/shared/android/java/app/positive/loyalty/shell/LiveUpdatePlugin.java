@@ -167,9 +167,13 @@ public class LiveUpdatePlugin extends Plugin {
         throws WebBundles.RejectedException, IOException, GeneralSecurityException {
         WebBundles bundles = bundles(getContext());
         bundles.unpack(zip, manifest, ownKey(getContext()));
-        File folder = bundles.activate(manifest.build);
         main.post(() -> {
-            show(folder);
+            // Приложение закрыли, пока качалось: открыть новую сборку уже негде, а без показа
+            // она провалила бы испытание. Останется прежняя, плашка предложит обновиться снова.
+            if (getActivity().isDestroyed()) {
+                return;
+            }
+            show(bundles.activate(manifest.build));
             watch();
         });
     }

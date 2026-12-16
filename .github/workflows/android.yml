@@ -269,8 +269,10 @@ jobs:
     permissions:
       contents: write
     # Два выпуска одновременно перемешали бы latest.json и чистку старых APK.
+    # Ручной выпуск и слияния — в разных очередях: в очереди ждёт только один, и слияние
+    # отменило бы ожидающий выпуск APK. Старые экраны поверх новых не лягут — сверяем номер.
     concurrency:
-      group: android-release
+      group: android-release-${{ github.event_name }}
       cancel-in-progress: false
 
     steps:
@@ -357,6 +359,12 @@ jobs:
             TAG="android-$APP"
             if [ ! -f "web/$FILE" ]; then
               echo "::warning::$APP: экраны не собрались — не выпускаем"
+              continue
+            fi
+            # Экраны не выпускаем без APK из того же ручного запуска: они могли быть под новую
+            # оболочку, а поставить её было бы неоткуда.
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ ! -f "apk/positive-$APP-$POSITIVE_BUILD.apk" ]; then
+              echo "::warning::$APP: APK не собрался — экраны тоже не выпускаем"
               continue
             fi
             BEFORE=$(gh release download "$TAG" --pattern "$NAME" --output - 2> /dev/null || echo '{"build":0,"shell":0}')

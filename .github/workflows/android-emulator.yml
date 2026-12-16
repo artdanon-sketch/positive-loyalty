@@ -13,6 +13,7 @@ on:
       - 'apps/guest/src/app/App.tsx'
       - 'apps/guest/src/shared/update/**'
       - 'apps/guest/src/shared/native/**'
+      - 'packages/contracts/src/app-release.ts'
       - '.github/workflows/android-emulator.yml'
 
 permissions:

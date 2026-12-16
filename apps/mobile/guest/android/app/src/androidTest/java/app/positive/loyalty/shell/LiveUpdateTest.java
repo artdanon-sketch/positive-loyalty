@@ -67,7 +67,7 @@ public class LiveUpdateTest {
 
         // Сломанная: страница пустая, через 20 секунд возвращается прежняя.
         install("broken", manifest("broken"));
-        assertEquals("web-3", current());
+        waitFor("сборка 3 открыта", () -> "web-3".equals(current()));
         waitFor("откат", () -> bundles().failedBuild() == 3);
         assertEquals("web-2", current());
         assertFalse(bundles().onTrial());
