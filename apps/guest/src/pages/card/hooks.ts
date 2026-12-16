@@ -22,7 +22,7 @@ import type {
   GuestQrToken,
   CreateReviewInput,
   GuestReferralEarnings,
-  InvitePreview,
+  InvitePreviewDetail,
   GuestReview,
   GuestReviews,
   GuestVenueDirectory,
@@ -261,7 +261,7 @@ export function useClaimInvite(): UseMutationResult<ClaimOutcome, Error, Pending
  */
 export function useInvitePreview(
   invite: PendingInvite | null,
-): UseQueryResult<InvitePreview, Error> {
+): UseQueryResult<InvitePreviewDetail, Error> {
   return useQuery({
     queryKey: ['guest', 'invite-preview', invite?.tenantId, invite?.code, invite?.kind],
     queryFn: () =>

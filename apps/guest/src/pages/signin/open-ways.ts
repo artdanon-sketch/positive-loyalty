@@ -26,11 +26,15 @@ export interface OpenWays {
  * идёт по запасному адресу и скачивает APK. Приглашение через установку файла не проходит,
  * поэтому страница просит после установки нажать ту же кнопку ещё раз.
  */
-export const androidOpenUrl = (apkUrl: string, invite: VenueLink): string => {
-  const query = new URLSearchParams({
-    venue: invite.tenantId,
-    [invite.kind === 'referral' ? 'ref' : 'src']: invite.code,
-  })
+export const androidOpenUrl = (apkUrl: string, invite: VenueLink | null): string => {
+  const query = new URLSearchParams(
+    invite === null
+      ? {}
+      : {
+          venue: invite.tenantId,
+          [invite.kind === 'referral' ? 'ref' : 'src']: invite.code,
+        },
+  )
 
   return (
     `intent://open?${query.toString()}#Intent;scheme=${APP_SCHEME};package=${APP_PACKAGE};` +
@@ -43,7 +47,7 @@ const ANSWER_MS = 1_500
 
 const quietly = async <T>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
 
-const findWays = async (invite: VenueLink): Promise<OpenWays> => {
+const findWays = async (invite: VenueLink | null): Promise<OpenWays> => {
   // Приложение — только для Android: в магазинах его нет, на iPhone ставить нечего.
   const android = /android/i.test(navigator.userAgent)
   const [bot, apk] = await Promise.all([
@@ -58,30 +62,30 @@ const findWays = async (invite: VenueLink): Promise<OpenWays> => {
   }
 }
 
-/**
- * Спрашивать ли «чем открыть». Только по ссылке друга или табличке и только в браузере:
- * в приложении и в Telegram гость уже выбрал. `null` — спрашивать не о чем.
- *
- * Блогера не спрашиваем: его токен одноразовый, в ссылку Telegram не входит, а
- * приложение со старыми экранами его потеряло бы. Входит в браузере — карта та же.
- */
-export function useOpenWays(pending: PendingInvite | null): {
+export interface OpenWaysState {
   readonly loading: boolean
   readonly ways: OpenWays | null
-} {
+}
+
+/**
+ * Чем ещё открыть карту — только в браузере: в приложении и в Telegram гость уже выбрал.
+ * `null` — предложить нечего. Приглашение, если оно есть, едет любым путём.
+ *
+ * Блогеру не предлагаем: его токен одноразовый, в ссылку Telegram не входит, а
+ * приложение со старыми экранами его потеряло бы. Входит в браузере — карта та же.
+ */
+export function useOpenWays(pending: PendingInvite | null): OpenWaysState {
   const invite = pending?.kind === 'partner' ? null : pending
-  const enabled = invite !== null && !isNativeApp() && !insideTelegram()
+  const enabled = pending?.kind !== 'partner' && !isNativeApp() && !insideTelegram()
   const query = useQuery({
     queryKey: ['open-ways', invite],
     queryFn: () =>
-      invite === null
-        ? null
-        : Promise.race([
-            findWays(invite),
-            new Promise<null>((resolve) => {
-              window.setTimeout(resolve, ANSWER_MS, null)
-            }),
-          ]),
+      Promise.race([
+        findWays(invite),
+        new Promise<null>((resolve) => {
+          window.setTimeout(resolve, ANSWER_MS, null)
+        }),
+      ]),
     enabled,
     // Без сети TanStack Query запрос придержал бы — а с ним и кнопки входа.
     networkMode: 'always',

@@ -171,6 +171,17 @@ const stubApi = (overrides: Record<string, (init?: RequestInit) => Response> = {
 }
 
 const signIn = async (): Promise<void> => {
+  // Есть бот — главная кнопка ведёт в Telegram, а телефон лежит под «Нет Telegram?».
+  await waitFor(() => {
+    expect(
+      screen.queryByRole('button', { name: t('gate.noTelegram') }) ??
+        screen.queryByLabelText(t('signin.phone')),
+    ).not.toBeNull()
+  })
+  const aside = screen.queryByRole('button', { name: t('gate.noTelegram') })
+  if (aside !== null) {
+    fireEvent.click(aside)
+  }
   fireEvent.change(await screen.findByLabelText(t('signin.phone')), {
     target: { value: '+66812345678' },
   })
@@ -242,25 +253,45 @@ describe('Гостевое приложение', () => {
     })
     render(<App />)
 
-    expect(await screen.findByText(t('signin.hint.social'))).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: t('signin.telegram.button') }),
+    ).toBeInTheDocument()
     expect(screen.queryByLabelText(t('signin.phone'))).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('signin.getCode') })).not.toBeInTheDocument()
-    expect(screen.queryByText(t('signin.or'))).not.toBeInTheDocument()
+    // Прятать нечего — и кнопки «Другой способ» нет.
+    expect(screen.queryByRole('button', { name: t('gate.other') })).not.toBeInTheDocument()
   })
 
-  it('без ключа Google не показывает ни кнопку, ни разделитель', async () => {
-    // Разделитель «или» и кнопка Google — одно целое. Сначала они жили
-    // по разным условиям, и на боевой странице получилось «или», под которым
-    // ничего нет: ключ до сборки не доехал, кнопка не отрисовалась,
-    // а разделитель остался. Выглядело как недогрузившийся экран.
-    //
-    // В тестах ключ не задан — значит здесь воспроизводится ровно тот случай.
-    stubApi()
+  it('ПЕРВЫЙ ЭКРАН: ЗАВЕДЕНИЯ И ОДНА ГЛАВНАЯ КНОПКА; ЦВЕТ И ТЕМА — В ПРОФИЛЕ', async () => {
+    stubApi({
+      '/v1/venues/showcase': () =>
+        json({
+          items: [
+            {
+              tenantId: KATA_ID,
+              brandName: 'Kata Beach Kitchen',
+              brand: { color: '#0a9be8', logo: null, cover: null },
+            },
+          ],
+        }),
+      '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }),
+      '/health': () =>
+        json({ ...HEALTH_WITH_PHONE, logins: { google: false, telegram: true, phone: false } }),
+    })
     render(<App />)
 
-    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(await screen.findByText('Kata Beach Kitchen')).toBeVisible()
+    // Без ссылки — просто карта в Telegram, без приглашения.
+    expect(await screen.findByRole('link', { name: t('signin.telegram.button') })).toHaveAttribute(
+      'href',
+      'https://t.me/positive_bot?startapp',
+    )
+    expect(screen.queryByRole('radiogroup', { name: t('app.skin.title') })).not.toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: t('lang.label') })).toBeVisible()
 
-    expect(screen.queryByText(t('signin.or'))).not.toBeInTheDocument()
+    // Остаться в браузере можно — по второй кнопке, через бота.
+    fireEvent.click(screen.getByRole('button', { name: t('gate.noTelegram') }))
+    expect(screen.getByRole('button', { name: t('gate.telegramStay') })).toBeVisible()
   })
 
   it('вход по коду открывает карту с баллами и QR', async () => {
@@ -738,11 +769,12 @@ describe('Гостевое приложение', () => {
     expect(screen.queryByRole('region', { name: t('card.vouchers.title') })).not.toBeInTheDocument()
   })
 
-  it('переключает тему на противоположную', async () => {
+  it('в профиле переключает тему на противоположную', async () => {
     stubApi()
     render(<App />)
-
-    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    await signIn()
+    await goTab('nav.profile')
+    await screen.findByRole('heading', { name: t('profile.look') })
     await waitFor(() => {
       expect(document.documentElement.getAttribute('data-theme')).not.toBeNull()
     })
@@ -1624,7 +1656,7 @@ describe('Чем открыть карту', () => {
       'https://example.test/positive-guest-160.apk',
     )
 
-    fireEvent.click(screen.getByRole('button', { name: t('open.browser') }))
+    fireEvent.click(screen.getByRole('button', { name: t('gate.noTelegram') }))
     expect(await screen.findByLabelText(t('signin.phone'))).toBeVisible()
     expect(window.localStorage.getItem('positive.guest.invite')).toContain(INVITE_CODE)
   })
@@ -1649,12 +1681,36 @@ describe('Чем открыть карту', () => {
     expect(window.localStorage.getItem('positive.guest.invite')).toContain(token)
   })
 
-  it('обычный заход, без ссылки, — сразу вход', async () => {
-    stubApi({ '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }) })
+  it('ЗАВЕДЕНИЕ ДАРИТ БАЛЛЫ — ЕГО ЛИЦО, СУММА И «ЗАБРАТЬ В TELEGRAM»', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&src=TBR2K7QX`)
+    stubApi({
+      '/v1/auth/social/telegram/bot': () => json({ botUsername: 'positive_bot' }),
+      [`/v1/guest/venues/${KATA_ID}/invite-preview`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          inviterName: null,
+          welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+          brand: {
+            color: '#0a9be8',
+            logo: { path: `/venues/${KATA_ID}/brand/logo?v=abc`, edge: 'BLEND' },
+            cover: null,
+          },
+          mode: 'CASHBACK',
+          earnRate: 5,
+        }),
+    })
     render(<App />)
 
-    expect(await screen.findByLabelText(t('signin.phone'))).toBeVisible()
-    expect(screen.queryByText(t('open.title'))).not.toBeInTheDocument()
+    expect(await screen.findByText(/50/, { selector: '.gate__big' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Kata Beach Kitchen' })).toHaveAttribute(
+      'src',
+      `http://localhost:3000/v1/venues/${KATA_ID}/brand/logo?v=abc`,
+    )
+    expect(await screen.findByRole('link', { name: t('gate.telegram.gift') })).toHaveAttribute(
+      'href',
+      `https://t.me/positive_bot?startapp=${KATA_ID}_src_TBR2K7QX`,
+    )
   })
 })
 
@@ -1736,7 +1792,7 @@ describe('Язык карты (круг 3, Б1)', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { level: 1, name: th('signin.title') })).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText(th('signin.phone')), {
+    fireEvent.change(await screen.findByLabelText(th('signin.phone')), {
       target: { value: '+66812345678' },
     })
     fireEvent.click(screen.getByRole('button', { name: th('signin.getCode') }))
@@ -1821,19 +1877,19 @@ describe('Ссылка друга до входа (круг 3, В1)', () => {
     })
     render(<App />)
 
-    // Баллами, как на карте, а не «50,00 ฿» (ревью вида A+C).
+    // Сервер старше страницы: вывески и ставки в ответе нет — экран всё равно собирается.
     const welcome = t('invite.welcome.purchase').replace('{amount}', '50 баллов')
     expect(
       await screen.findByText(
-        t('invite.preview.from')
+        t('gate.lead.invited')
           .replace('{name}', 'Somchai K.')
           .replace('{venue}', 'Kata Beach Kitchen'),
       ),
     ).toBeVisible()
-    expect(screen.getByText(welcome)).toBeVisible()
+    expect(screen.getByText(t('gate.gift.purchase'))).toBeVisible()
     const asked = fetchCalls().find(([input]) => pathOf(input).includes('/invite-preview'))
     expect(asked && pathOf(asked[0])).toBe(
-      `/v1/guest/venues/${KATA_ID}/invite-preview?ref=${INVITE_CODE}`,
+      `/v1/guest/venues/${KATA_ID}/invite-preview?detail=1&ref=${INVITE_CODE}`,
     )
 
     await signIn()

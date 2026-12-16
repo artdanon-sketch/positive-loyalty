@@ -1,0 +1,65 @@
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
+import type { VenueBrand } from '@positive/contracts'
+
+import { toneStyle, venueTone } from '../../pages/card/venue-tone'
+import { getApiUrl } from '../config/api-url'
+
+import { inkOn } from './brand-ink'
+
+const src = (path: string): string => `${getApiUrl()}${path}`
+
+/**
+ * Лицо заведения: шапка первого экрана и главной. Владелец 16.12.2026 утвердил макеты, где
+ * гость сначала видит заведение.
+ *
+ * ФОТО есть — оно во всю шапку, логотип в углу. Только логотип — он по центру на своём цвете.
+ * Ничего — название крупно на тоне из общей палитры: тот же, что у карты этого заведения.
+ *
+ * ЛОГОТИП НЕ ПРЯМОУГОЛЬНИКОМ: ровный фон (BLEND) растворяется в шапке того же цвета, пёстрый
+ * (TILE) — плитка со скруглением. Край определяет бэк-офис при загрузке.
+ */
+export function VenueFace({
+  tenantId,
+  name,
+  brand,
+  className = '',
+  children,
+}: {
+  tenantId: string
+  name: string
+  /** undefined — сервер старше страницы или ответа ещё нет. */
+  brand: VenueBrand | undefined
+  className?: string
+  /** Поверх шапки: выбор заведения, колокольчик. */
+  children?: ReactNode
+}): ReactElement {
+  const color = brand?.color ?? null
+  const logo = brand?.logo ?? null
+  const cover = brand?.cover ?? null
+  const style = {
+    ...toneStyle(venueTone(tenantId)),
+    ...(color === null ? {} : { '--tone': color }),
+  } as CSSProperties
+
+  return (
+    <div
+      className={`venue-face ${className}`}
+      data-ink={color === null ? 'light' : inkOn(color)}
+      style={style}
+    >
+      {cover === null ? null : <img alt="" className="venue-face__cover" src={src(cover.path)} />}
+      {logo !== null ? (
+        <img
+          alt={name}
+          className={`venue-face__logo venue-face__logo--${logo.edge.toLowerCase()}${
+            cover === null ? '' : ' venue-face__logo--corner'
+          }`}
+          src={src(logo.path)}
+        />
+      ) : cover === null ? (
+        <b className="venue-face__name">{name}</b>
+      ) : null}
+      {children}
+    </div>
+  )
+}

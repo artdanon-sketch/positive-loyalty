@@ -16,7 +16,7 @@ import {
   GuestReferral,
   GuestReferralDetail,
   GuestReferralEarnings,
-  InvitePreview,
+  InvitePreviewDetail,
   GuestReview,
   GuestReviews,
   GuestSavings,
@@ -96,11 +96,14 @@ export function fetchReferral(authGet: AuthGet, tenantId: string): Promise<Guest
  * Куда зовёт ссылка, кто зовёт и что получит новый гость — до входа, без токена
  * (круг 3, В1). `code` — код приглашения; null — ссылка источника (табличка).
  */
-export function fetchInvitePreview(tenantId: string, code: string | null): Promise<InvitePreview> {
-  const query = code === null ? '' : `?ref=${encodeURIComponent(code)}`
+export function fetchInvitePreview(
+  tenantId: string,
+  code: string | null,
+): Promise<InvitePreviewDetail> {
+  const query = `?detail=1${code === null ? '' : `&ref=${encodeURIComponent(code)}`}`
   return apiRequest(
     `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
-    InvitePreview,
+    InvitePreviewDetail,
   )
 }
 
