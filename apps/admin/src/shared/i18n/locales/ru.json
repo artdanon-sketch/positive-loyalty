@@ -1592,7 +1592,7 @@
   "special.field.giftMaxDiscount": "Но не больше, ฿ (можно пусто)",
   "special.field.dish": "Какое блюдо",
   "special.dish.pick": "Выберите блюдо",
-  "special.hint.dish": "Блюда берутся из раздела «Каталог». Чтобы касса сама положила его в чек за ฿0, один раз свяжите его с меню в POSitive: Настройки → Лояльность",
+  "special.hint.dish": "Блюда берутся из раздела «Товары». Чтобы касса сама положила его в чек за ฿0, один раз свяжите его с меню в POSitive: Настройки → Лояльность",
   "special.field.useMinCheck": "Действует на чек от, ฿",
   "special.tip.free": "Без порога выше скидки чек на {amount} станет для гостя бесплатным",
   "special.field.start": "Начинается",
@@ -1604,7 +1604,7 @@
   "special.field.timeFrom": "С какого часа (можно пусто)",
   "special.field.timeTo": "До какого часа (можно пусто)",
   "special.field.weekdays": "В какие дни недели",
-  "special.hint.weekdays": "Ничего не выбрано — все дни. Дни, в которые прийти нельзя, в срок не входят",
+  "special.hint.weekdays": "Дни, в которые прийти нельзя, в срок не входят",
   "special.field.buyIn": "Где покупают",
   "special.field.validIn": "Где действует",
   "special.validIn.same": "Там же, где купил",
@@ -1654,5 +1654,9 @@
   "special.problem.perGuestQty": "Раз на одного гостя — целое число",
   "special.problem.totalQty": "Всего — целое число или пусто",
   "special.problem.endsOn": "Последний день уже прошёл",
-  "special.problem.text": "Проверьте текст сообщения: в нём незнакомая подстановка"
+  "special.problem.text": "Проверьте текст сообщения: в нём незнакомая подстановка",
+  "special.problem.weekdays": "Выберите хотя бы один день недели",
+  "special.hint.oneVenue": "Чтобы выбрать и другие свои заведения, войдите сюда из POSik",
+  "special.card.terms": "{gift} за чек от {paid}. Действует дней: {days}",
+  "special.card.min": ", на чек от {min}"
 }

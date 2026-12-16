@@ -37,7 +37,7 @@ export interface SpecialDraft {
   readonly start: SpecialStart
   readonly startsInDays: string
   readonly validityDays: string
-  /** ISO: 1 — понедельник. Пусто — все дни. */
+  /** ISO: 1 — понедельник. */
   readonly weekdays: readonly number[]
   readonly timeFrom: string
   readonly timeTo: string
@@ -64,6 +64,7 @@ export type SpecialProblem =
   | 'useMinCheck'
   | 'startsInDays'
   | 'validityDays'
+  | 'weekdays'
   | 'timeWindow'
   | 'buyIn'
   | 'perGuestQty'
@@ -74,6 +75,8 @@ export type SpecialProblem =
 export type SpecialCheck =
   | { readonly ok: true; readonly offer: CreateOfferInput }
   | { readonly ok: false; readonly problem: SpecialProblem }
+
+const ALL_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7]
 
 /** Пример владельца: «купил на 800 — завтра скидка 150, действует 2 дня». */
 export const newSpecial = (venueId: string, title: string): SpecialDraft => ({
@@ -88,7 +91,7 @@ export const newSpecial = (venueId: string, title: string): SpecialDraft => ({
   start: 'TOMORROW',
   startsInDays: '3',
   validityDays: '2',
-  weekdays: [],
+  weekdays: ALL_DAYS,
   timeFrom: '',
   timeTo: '',
   buyIn: [venueId],
@@ -138,7 +141,7 @@ export const likeSpecial = (
     start: use.startsInDays === 0 ? 'NOW' : use.startsInDays === 1 ? 'TOMORROW' : 'LATER',
     startsInDays: use.startsInDays > 1 ? String(use.startsInDays) : blank.startsInDays,
     validityDays: String(reward.validityDays),
-    weekdays: use.weekdays ?? [],
+    weekdays: use.weekdays ?? ALL_DAYS,
     timeFrom: use.timeWindow?.from ?? '',
     timeTo: use.timeWindow?.to ?? '',
     buyIn: [idOf(card.flow?.buyIn) ?? venueId],
@@ -273,6 +276,9 @@ export const specialOffer = (
   if (validityDays === null) {
     return bad('validityDays')
   }
+  if (draft.weekdays.length === 0) {
+    return bad('weekdays')
+  }
   const from = draft.timeFrom.trim()
   const to = draft.timeTo.trim()
   const hours = from !== '' || to !== ''
@@ -336,7 +342,7 @@ export const specialOffer = (
           startsInDays,
           ...(useMin.value === null ? {} : { minCheck: useMin.value }),
           // Все семь дней — то же, что никакого ограничения.
-          ...(days.length === 0 || days.length === 7 ? {} : { weekdays: days }),
+          ...(days.length === 7 ? {} : { weekdays: days }),
           ...(hours ? { timeWindow: { from, to } } : {}),
         },
         message: {

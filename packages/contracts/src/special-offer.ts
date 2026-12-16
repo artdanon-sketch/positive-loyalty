@@ -188,7 +188,8 @@ const DATE: Readonly<Record<SpecialLang, string>> = {
   th: 'th-TH-u-ca-gregory',
 }
 
-const baht = (minor: number, lang: SpecialLang): string =>
+/** «฿1 500» — суммы в текстах спецпредложения. */
+export const specialBaht = (minor: number, lang: SpecialLang): string =>
   `฿${new Intl.NumberFormat(NUMBER[lang], { maximumFractionDigits: 2 }).format(minor / 100)}`
 
 /** «17 декабря», «17 December», «17 ธันวาคม». */
@@ -201,7 +202,7 @@ const dateWords = (day: string, lang: SpecialLang): string =>
 export const giftWords = (gift: GiftValue, lang: SpecialLang): string => {
   switch (gift.kind) {
     case 'FIXED_OFF': {
-      const amount = baht(gift.amount, lang)
+      const amount = specialBaht(gift.amount, lang)
       return { ru: `скидка ${amount}`, en: `${amount} off`, th: `ส่วนลด ${amount}` }[lang]
     }
     case 'PERCENT_OFF': {
@@ -212,7 +213,7 @@ export const giftWords = (gift: GiftValue, lang: SpecialLang): string => {
         return base
       }
 
-      const max = baht(gift.maxDiscount, lang)
+      const max = specialBaht(gift.maxDiscount, lang)
       return {
         ru: `${base} (до ${max})`,
         en: `${base} (up to ${max})`,
@@ -316,7 +317,7 @@ const tokenValue = (token: SpecialToken, context: SpecialContext): string => {
     case 'until':
       return dateWords(localTime(period.expiresAt, timezone).day, lang)
     case 'min':
-      return baht(reward.use.minCheck ?? 0, lang)
+      return specialBaht(reward.use.minCheck ?? 0, lang)
     case 'venue':
       return venue
     case 'where':
@@ -402,7 +403,7 @@ export const specialReminderText = (context: SpecialContext): string =>
 export const specialTerms = (context: SpecialContext): string => {
   const { reward, period, timezone, now, lang } = context
   const min = reward.use.minCheck ?? null
-  const amount = min === null ? null : baht(min, lang)
+  const amount = min === null ? null : specialBaht(min, lang)
   const hours = reward.use.timeWindow
   const until = dateWords(localTime(period.expiresAt, timezone).day, lang)
   const waiting = period.startsAt.getTime() > now.getTime()

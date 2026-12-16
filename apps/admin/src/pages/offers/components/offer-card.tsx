@@ -71,7 +71,8 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
 
       <h2 className="offer-card__title">{offer.title ?? t('offers.untitled')}</h2>
 
-      {offer.howTo.length === 0 ? null : (
+      {/* У спецпредложения шаги — для гостя; владельцу — условия строкой ниже. */}
+      {special || offer.howTo.length === 0 ? null : (
         <ul className="offer-card__how">
           {offer.howTo.map((step) => (
             <li key={step}>{step}</li>

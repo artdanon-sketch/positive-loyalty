@@ -4051,6 +4051,16 @@ a.login__submit {
   cursor: pointer;
 }
 
+/* Ссылка-кнопка выглядит кнопкой, а не подчёркнутой ссылкой внутри кнопки. */
+a.button {
+  text-decoration: none;
+}
+
+a.button:not(.button--primary) {
+  background: var(--surf-3);
+  color: var(--tx);
+}
+
 /* ── Спецпредложение ──────────────────────────────────────────────────────── */
 
 .page__buttons {
@@ -4151,6 +4161,7 @@ a.login__submit {
 
 .special-forecast,
 .special-crossed,
+.special-route,
 .special-flow {
   margin: 0;
   font-size: var(--fs-secondary-lg);
@@ -4158,6 +4169,10 @@ a.login__submit {
 }
 
 .special-flow {
+  color: var(--tx-2);
+}
+
+.special-route {
   font-weight: 650;
 }
 

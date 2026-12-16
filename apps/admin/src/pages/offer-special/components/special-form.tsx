@@ -1,10 +1,10 @@
 import { useId } from 'react'
 import type { ReactElement } from 'react'
+import { specialBaht } from '@positive/contracts'
 import type { OfferVenues } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
-import { useT } from '../../../shared/i18n'
+import { useLocale, useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { WEEKDAYS } from '../../offer-new/labels'
 import { freeCheck, giverOf, SAME_VENUE } from '../draft'
@@ -48,6 +48,7 @@ export function SpecialForm({
   onChange: (next: SpecialDraft) => void
 }): ReactElement {
   const t = useT()
+  const lang = useLocale() === 'ru' ? 'ru' : 'en'
   const set = (patch: Partial<SpecialDraft>): void => {
     onChange({ ...draft, ...patch })
   }
@@ -135,7 +136,7 @@ export function SpecialForm({
         </div>
         {free === null ? null : (
           <p className="special-tip" role="note">
-            {fill(t('special.tip.free'), { amount: formatBaht(free) })}
+            {fill(t('special.tip.free'), { amount: specialBaht(free, lang) })}
           </p>
         )}
       </section>
@@ -183,8 +184,9 @@ export function SpecialForm({
 
       <section className="panel">
         <h2 className="constructor__section">{t('special.section.where')}</h2>
-        {/* Одно заведение — выбирать не из чего. */}
-        {venues.length < 2 ? null : (
+        {venues.length < 2 ? (
+          <p className="field__hint">{t('special.hint.oneVenue')}</p>
+        ) : (
           <>
             <Pick
               label={t('special.field.buyIn')}

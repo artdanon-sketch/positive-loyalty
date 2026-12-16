@@ -1604,7 +1604,7 @@
   "special.field.timeFrom": "From what time (optional)",
   "special.field.timeTo": "Until what time (optional)",
   "special.field.weekdays": "On which weekdays",
-  "special.hint.weekdays": "Nothing chosen means every day. Days that do not work are not counted",
+  "special.hint.weekdays": "Days that do not work are not counted",
   "special.field.buyIn": "Where they buy",
   "special.field.validIn": "Where it works",
   "special.validIn.same": "Same place",
@@ -1654,5 +1654,9 @@
   "special.problem.perGuestQty": "Times per guest: a whole number",
   "special.problem.totalQty": "In total: a whole number or empty",
   "special.problem.endsOn": "The last day has already passed",
-  "special.problem.text": "Check the message: it has an unknown insert"
+  "special.problem.text": "Check the message: it has an unknown insert",
+  "special.problem.weekdays": "Choose at least one weekday",
+  "special.hint.oneVenue": "To choose your other venues too, sign in here from POSik",
+  "special.card.terms": "{gift} for a bill of {paid}+. Days: {days}",
+  "special.card.min": ", on a bill of {min}+"
 }

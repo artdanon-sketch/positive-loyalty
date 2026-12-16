@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
+import { offerTitle, specialBaht, specialOfferTexts, specialReward } from '@positive/contracts'
 import type { AdminOfferCard } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
-import { useT } from '../../../shared/i18n'
+import { useLocale, useT } from '../../../shared/i18n'
 
 /**
  * Отчёт спецпредложения: выдано, использовано, сгорело, отдали и выручка этих чеков. Если
@@ -13,23 +13,36 @@ import { useT } from '../../../shared/i18n'
  */
 export function SpecialReport({ offer }: { offer: AdminOfferCard }): ReactElement | null {
   const t = useT()
-  const { report, flow } = offer
+  const lang = useLocale() === 'ru' ? 'ru' : 'en'
+  const { report, flow, rules } = offer
+  const reward = specialReward(rules?.reward)
+  const baht = (minor: number | null | undefined): string => specialBaht(minor ?? 0, lang)
 
-  if (report === undefined) {
+  if (report === undefined || reward === null) {
     return null
   }
   const cells: ReadonlyArray<readonly [string, string | number]> = [
     [t('offers.stat.issued'), offer.issued],
     [t('offers.stat.redeemed'), offer.redeemed],
     [t('special.stat.expired'), report.expired],
-    [t('special.stat.given'), formatBaht(report.given)],
-    [t('special.stat.revenue'), formatBaht(report.revenue)],
+    [t('special.stat.given'), baht(report.given)],
+    [t('special.stat.revenue'), baht(report.revenue)],
   ]
 
   return (
     <>
+      <p className="special-flow">
+        {fill(t('special.card.terms'), {
+          gift: offerTitle(specialOfferTexts('', reward), lang) ?? '',
+          paid: baht(rules?.limits.minCheck),
+          days: reward.validityDays,
+        })}
+        {reward.use.minCheck == null
+          ? null
+          : fill(t('special.card.min'), { min: baht(reward.use.minCheck) })}
+      </p>
       {flow === undefined ? null : (
-        <p className="special-flow">
+        <p className="special-route">
           {fill(t('special.flow'), { from: flow.buyIn, to: flow.validIn })}
         </p>
       )}
@@ -47,7 +60,7 @@ export function SpecialReport({ offer }: { offer: AdminOfferCard }): ReactElemen
             venue: flow.validIn,
             guests: report.crossed.guests,
             newcomers: report.crossed.newcomers,
-            spent: formatBaht(report.crossed.spent),
+            spent: baht(report.crossed.spent),
           })}
         </p>
       )}

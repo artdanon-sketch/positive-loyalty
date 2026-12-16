@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { renderSpecial } from '@positive/contracts'
+import { renderSpecial, specialBaht } from '@positive/contracts'
 import type { AdminOfferCard, OfferVenues } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
 import { fill } from '../../shared/format/fill'
-import { formatBaht } from '../../shared/format/format'
 import { useLocale, useT } from '../../shared/i18n'
 import { useCreateOffer } from '../offer-new/hooks'
 import { SpecialForm } from './components/special-form'
@@ -122,7 +121,7 @@ function Editor({ venues }: { venues: OfferVenues['items'] }): ReactElement {
     const min = context.reward.use.minCheck == null ? '.' : t('special.summary.min')
 
     return renderSpecial(
-      fill(start, { paid: formatBaht(offer.limits.minCheck ?? 0) }) + min,
+      fill(start, { paid: specialBaht(offer.limits.minCheck ?? 0, lang) }) + min,
       context,
     )
   }
