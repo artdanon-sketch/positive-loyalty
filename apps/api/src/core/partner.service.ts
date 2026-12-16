@@ -53,6 +53,14 @@ export const SALE_STATUS = {
 
 type SaleStatus = (typeof SALE_STATUS)[keyof typeof SALE_STATUS]
 
+/**
+ * По чеку ещё не решено: строка новая или промокода в заведении пока нет. «Код
+ * неизвестен» — не ответ навсегда: POSitive заводит блогера отдельным запросом, и
+ * продажа может его обогнать. Тот же чек, присланный снова, решается заново.
+ */
+const isOpen = (sale: { status: string }): boolean =>
+  sale.status === 'pending' || sale.status === SALE_STATUS.UNKNOWN
+
 type Tx = Prisma.TransactionClient
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -171,7 +179,10 @@ export class PartnerService {
     private readonly ledger: LedgerService,
   ) {}
 
-  /** 2. Продажа по промокоду блогера после оплаты. Повтор возвращает первый ответ. */
+  /**
+   * 2. Продажа по промокоду блогера после оплаты. Повтор возвращает первый ответ,
+   * кроме `unknown_code`: появился блогер — тот же чек начислится, один раз.
+   */
   async recordSale(tenantId: string, input: PartnerSaleInput): Promise<PartnerSaleResult> {
     const receiptKey = receiptKeyOf(input.receiptId)
     const paidAt = new Date(input.paidAt)
@@ -179,19 +190,24 @@ export class PartnerService {
     return this.prisma.forTenant(tenantId, async (tx) => {
       const sale = await this.lockSale(tx, tenantId, receiptKey, 'SALE', input.paidMoney, paidAt)
 
-      if (sale.status !== 'pending') {
-        if (sale.source === 'SALE') {
-          return { status: sale.status as SaleStatus, accrued: await this.netOf(tx, sale) }
-        }
-
-        // Первым пришёл commit: его начисление снимается, решает продажа.
-        await this.dropCommit(tx, tenantId, sale)
+      if (!isOpen(sale) && sale.source === 'SALE') {
+        return { status: sale.status as SaleStatus, accrued: await this.netOf(tx, sale) }
       }
 
       const partner = await tx.partner.findFirst({
         where: { tenantId, promoCode: input.promoCode },
         select: PARTNER_SELECT,
       })
+
+      if (!isOpen(sale)) {
+        // Первым пришёл commit. Промокода пока нет — его начисление не трогаем:
+        // заменим, когда чек пришлют снова и блогер найдётся.
+        if (partner === null) {
+          return { status: SALE_STATUS.UNKNOWN, accrued: 0 }
+        }
+
+        await this.dropCommit(tx, tenantId, sale)
+      }
 
       const decision =
         partner === null
@@ -234,12 +250,12 @@ export class PartnerService {
       // Чек отменили целиком и провели снова (`<uuid>:1`) — новая попытка. Повтор
       // того же commit (тот же полный номер) попытку не открывает.
       const reopen =
-        sale.status !== 'pending' &&
+        !isOpen(sale) &&
         sale.source === 'COMMIT' &&
         sale.refundedMoney >= sale.paidMoney &&
         sale.lastReceiptId !== facts.receiptId
 
-      if (sale.status !== 'pending' && !reopen) {
+      if (!isOpen(sale) && !reopen) {
         return
       }
 
