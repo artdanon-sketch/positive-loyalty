@@ -3940,6 +3940,8 @@ a.login__submit {
 
 .blogger > .button {
   align-self: flex-start;
+}
+
 /* «Как вас видит гость» — логотип, фото и цвет шапки приложения (settings/brand-settings.tsx). */
 .brand {
   display: flex;

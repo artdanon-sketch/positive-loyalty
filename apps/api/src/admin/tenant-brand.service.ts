@@ -10,7 +10,7 @@ import { PrismaService } from '../core/prisma.service'
 import { BRAND_SELECT, imageType, toVenueBrand } from '../core/venue-brand'
 import type { Prisma } from '../generated/prisma/client'
 
-/** Вывеска заведения. Почему отдельная таблица — миграция 20261217120000. */
+/** Вывеска заведения. Почему отдельная таблица — миграция 20261217140000. */
 @Injectable()
 export class TenantBrandService {
   constructor(

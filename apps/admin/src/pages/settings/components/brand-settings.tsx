@@ -58,7 +58,7 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
                 {t(kind === 'logo' ? 'brand.logoHint' : 'brand.coverHint')}
               </small>
             </span>
-            <label className="button brand__pick">
+            <label className="button button--primary brand__pick">
               {t(data[kind] === null ? 'brand.upload' : 'brand.replace')}
               <input
                 accept="image/png,image/jpeg,image/webp"
