@@ -60,6 +60,7 @@ const defaults = {
     showOwnHistory: false,
     showOwnStats: false,
     allowInvite: true,
+    manualAlongsidePos: false,
   },
 }
 

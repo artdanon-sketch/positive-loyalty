@@ -177,6 +177,7 @@ export const DEMO_SETTINGS: ProgramConfig = ProgramConfig.parse({
     showOwnHistory: true,
     showOwnStats: true,
     allowInvite: true,
+    manualAlongsidePos: false,
   },
   staffReward: {
     enabled: true,

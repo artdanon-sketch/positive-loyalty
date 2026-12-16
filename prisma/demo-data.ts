@@ -271,6 +271,7 @@ export const TENANTS: readonly TenantSeed[] = [
         showOwnHistory: true,
         showOwnStats: true,
         allowInvite: true,
+        manualAlongsidePos: false,
       },
       staffReward: {
         enabled: true,
@@ -321,6 +322,7 @@ export const TENANTS: readonly TenantSeed[] = [
         showOwnHistory: false,
         showOwnStats: false,
         allowInvite: true,
+        manualAlongsidePos: false,
       },
       staffReward: {
         enabled: true,
@@ -368,6 +370,7 @@ export const TENANTS: readonly TenantSeed[] = [
         showOwnHistory: false,
         showOwnStats: false,
         allowInvite: true,
+        manualAlongsidePos: false,
       },
       staffReward: {
         enabled: false,
