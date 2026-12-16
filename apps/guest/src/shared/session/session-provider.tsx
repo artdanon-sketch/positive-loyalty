@@ -10,6 +10,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
 
 import { ApiError, apiRequest, isStaleApiRejection } from '../api/api-client'
+import { forgetLastCard } from '../errors/last-card'
 import { useLocale } from '../i18n/i18n-context'
 import { SessionContext } from './session-context'
 import type { GuestSession, SessionContextValue, SessionStatus } from './session-context'
@@ -79,6 +80,7 @@ const isRejected = (error: unknown): boolean =>
 export function SessionProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<SessionStatus>('restoring')
   const [session, setSession] = useState<GuestSession | null>(null)
+  const [failure, setFailure] = useState<unknown>(null)
   // Язык экрана входа уходит в подтверждение кода: новый гость получит его в профиль.
   const locale = useLocale()
 
@@ -100,6 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     writeStoredRefresh(tokens.refreshToken)
     sessionRef.current = next
     setSession(next)
+    setStatus('ready')
     return next
   }, [])
 
@@ -111,7 +114,9 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
   const dropSession = useCallback(() => {
     writeStoredRefresh(null)
+    forgetLastCard()
     clearSession()
+    setStatus('ready')
   }, [clearSession])
 
   const refreshSession = useCallback((): Promise<GuestSession | null> => {
@@ -141,13 +146,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
           return applyTokens(tokens)
         })
       } catch (error) {
-        // Сеть: токен сохраняем, экран покажет вход, но следующее открытие
-        // карты (или «обновить») войдёт без кода.
+        // Сеть: токен сохраняем и пробуем снова с экрана «связь потерялась» — вход у
+        // гостя есть, просить его войти заново было бы неправдой. Сервер вход отверг —
+        // говорим, что он истёк, а не молча показываем кнопки.
         if (isRejected(error)) {
           dropSession()
         } else {
           clearSession()
         }
+        setFailure(error)
+        setStatus('failed')
         return null
       } finally {
         refreshInFlight.current = null
@@ -160,7 +168,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
 
   useEffect(() => {
     void refreshSession().finally(() => {
-      setStatus('ready')
+      setStatus((now) => (now === 'restoring' ? 'ready' : now))
     })
   }, [refreshSession])
 
@@ -302,10 +310,16 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     [authRequest],
   )
 
+  const restore = useCallback((): void => {
+    void refreshSession()
+  }, [refreshSession])
+
   const value = useMemo<SessionContextValue>(
     () => ({
       status,
       session,
+      failure,
+      restore,
       requestCode,
       verifyCode,
       signInWithGoogle,
@@ -322,8 +336,10 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       authPost,
       authPut,
       dropSession,
+      failure,
       pollTelegramLogin,
       requestCode,
+      restore,
       session,
       signInWithGoogle,
       signInWithTelegramMiniApp,

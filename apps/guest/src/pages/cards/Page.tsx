@@ -3,8 +3,8 @@ import type { ReactElement } from 'react'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { EmptyState } from '../../shared/empty-state'
+import { Trouble } from '../../shared/errors/trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
-import { CardError } from '../card/components/card-error'
 import { useWallet } from '../card/hooks'
 import { CardTile } from './components/card-tile'
 
@@ -47,9 +47,9 @@ export function Page(): ReactElement {
         />
       ) : null}
 
-      {wallet.isError ? (
-        <CardError
-          message={wallet.error.message}
+      {wallet.isError && wallet.data === undefined ? (
+        <Trouble
+          error={wallet.error}
           onRetry={() => {
             void wallet.refetch()
           }}

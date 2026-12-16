@@ -1253,4 +1253,136 @@
 .sheet__panel .signin__hint,
 .sheet__panel .signin__back {
   color: var(--qr-ink);
+/* ── Экран ошибки: ПОСик, что случилось, что сделать (16.12.2026) ─────────── */
+.trouble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 20px;
+  text-align: center;
+}
+
+.trouble__picture {
+  width: min(74vw, 280px);
+  height: auto;
+  margin-bottom: 8px;
+}
+
+.trouble__title {
+  margin: 0;
+  font-size: clamp(24px, 7.6vw, 30px);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.trouble__text {
+  max-width: 330px;
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 16px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.trouble__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 330px;
+  min-height: 56px;
+  margin-top: 10px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 19px;
+  background: var(--tx);
+  color: var(--bg);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.trouble__action:disabled {
+  opacity: 0.7;
+}
+
+.trouble__wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.trouble__dots {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line-2);
+  border-top-color: var(--tx-2);
+  border-radius: 50%;
+  animation: trouble-spin 1s linear infinite;
+}
+
+@keyframes trouble-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trouble__dots {
+    animation: none;
+  }
+}
+
+.trouble__ref {
+  margin-top: 6px;
+  color: var(--tx-3);
+  font-size: 12px;
+}
+
+/* Экран сам предлагает обновить — плашка сверху говорила бы то же самое второй раз. */
+:root:has(.trouble--update) .update-banner {
+  display: none;
+}
+
+.last-card {
+  width: 100%;
+  max-width: 330px;
+  margin-top: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  background: var(--surf);
+}
+
+.last-card small {
+  color: var(--tx-2);
+  font-size: 12.5px;
+}
+
+.last-card__list {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.last-card__list li,
+.last-card__code {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 15.5px;
+}
+
+.last-card__code b {
+  font-family: var(--font-mono);
+  font-size: 20px;
 }

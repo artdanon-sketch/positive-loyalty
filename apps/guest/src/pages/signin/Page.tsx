@@ -3,9 +3,9 @@ import type { FormEvent, ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
 import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
-import { ApiError } from '../../shared/api/api-client'
 import { fetchServerLogins } from '../../shared/api/server-logins'
 import { ServerSetting } from '../../shared/config/server-setting'
+import { useErrorText } from '../../shared/errors/error-text'
 import { useT } from '../../shared/i18n/i18n-context'
 import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { readInvite } from '../../shared/invite/pending-invite'
@@ -36,6 +36,7 @@ import { SocialSection } from './SocialSection'
 
 export function Page(): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const session = useSession()
 
   const [phone, setPhone] = useState('+66')
@@ -69,8 +70,7 @@ export function Page(): ReactElement {
     return <Navigate to="/" replace />
   }
 
-  const describe = (cause: unknown): string =>
-    cause instanceof ApiError ? cause.message : t('signin.error.network')
+  const describe = (cause: unknown): string => errorText(cause)
 
   const onRequest = (event: FormEvent): void => {
     event.preventDefault()

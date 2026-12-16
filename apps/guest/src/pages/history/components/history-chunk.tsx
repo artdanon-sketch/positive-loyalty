@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { Trouble } from '../../../shared/errors/trouble'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import type { HistoryFilter } from '../../card/card-api'
 import { OpRow } from '../../card/components/op-row'
@@ -27,11 +28,14 @@ export function HistoryChunk({
       </p>
     )
   }
-  if (history.isError) {
+  if (history.data === undefined) {
     return (
-      <p className="history__hint history__hint--error" role="alert">
-        {history.error.message}
-      </p>
+      <Trouble
+        error={history.error}
+        onRetry={() => {
+          void history.refetch()
+        }}
+      />
     )
   }
   if (offset === 0 && history.data.items.length === 0) {

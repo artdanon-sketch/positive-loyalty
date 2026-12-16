@@ -4,6 +4,7 @@ import { GUEST_ORDERS_PAGE } from '@positive/contracts'
 
 import { EmptyState } from '../../shared/empty-state'
 import { useT } from '../../shared/i18n/i18n-context'
+import { Trouble } from '../../shared/errors/trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useOrders } from '../card/hooks'
 import { OrderCard } from './components/order-card'
@@ -59,9 +60,12 @@ function OrdersChunk({
   // Список уже на экране, а очередной опрос не удался — показываем, что есть.
   if (orders.data === undefined) {
     return (
-      <p className="history__hint history__hint--error" role="alert">
-        {orders.error?.message}
-      </p>
+      <Trouble
+        error={orders.error}
+        onRetry={() => {
+          void orders.refetch()
+        }}
+      />
     )
   }
   if (offset === 0 && orders.data.items.length === 0) {

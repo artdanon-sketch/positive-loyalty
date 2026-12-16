@@ -34,6 +34,7 @@ import type {
 } from '@positive/contracts'
 
 import type { PendingInvite } from '../../shared/invite/pending-invite'
+import { keepCode, keepWallet } from '../../shared/errors/last-card'
 import { useSession } from '../../shared/session/session-context'
 import {
   acceptReferral,
@@ -109,7 +110,11 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
 
   const wallet = useQuery({
     queryKey: WALLET_QUERY_KEY,
-    queryFn: () => fetchWallet(authGet),
+    queryFn: async () => {
+      const fresh = await fetchWallet(authGet)
+      keepWallet(fresh)
+      return fresh
+    },
     enabled: session !== null,
     refetchInterval: WALLET_REFRESH_MS,
     // Кошелёк дорогой (день рождения, сгорание, подарки) — сразу после опроса
@@ -162,7 +167,11 @@ export function useCardCode(enabled: boolean): UseQueryResult<GuestCardCodeResul
 
   return useQuery({
     queryKey: CARD_CODE_QUERY_KEY,
-    queryFn: () => fetchCardCode(authGet),
+    queryFn: async () => {
+      const fresh = await fetchCardCode(authGet)
+      keepCode(fresh.code, fresh.expiresIn)
+      return fresh
+    },
     enabled: enabled && session !== null,
     // Часто, а не за полминуты до конца: код гаснет, как только касса нашла гостя
     // (её повторное «Найти» он ещё выдержит, чужая касса — уже нет), и после

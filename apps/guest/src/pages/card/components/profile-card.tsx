@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { GuestLocale, GuestMe } from '@positive/contracts'
 
+import { useErrorText } from '../../../shared/errors/error-text'
 import { useSetLocale, useT } from '../../../shared/i18n/i18n-context'
 import { isLocale } from '../../../shared/i18n/dictionaries'
 import { useMe, useSaveProfile } from '../hooks'
@@ -23,6 +24,7 @@ const LOCALES: readonly GuestLocale[] = ['ru', 'en', 'th']
 
 function ProfileForm({ me }: { me: GuestMe }): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const save = useSaveProfile()
   const setUiLocale = useSetLocale()
   const [name, setName] = useState(me.displayName ?? '')
@@ -97,7 +99,7 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
 
       {save.isError ? (
         <p className="profile__hint profile__hint--error" role="alert">
-          {save.error.message}
+          {errorText(save.error)}
         </p>
       ) : null}
 
@@ -117,6 +119,7 @@ function ProfileForm({ me }: { me: GuestMe }): ReactElement {
 /** «О себе» на экране «Профиль»: имя и язык. Свёрнуто, пока гость не нажал. */
 export function ProfileCard(): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const [open, setOpen] = useState(false)
   const me = useMe()
 
@@ -148,7 +151,7 @@ export function ProfileCard(): ReactElement {
         </p>
       ) : me.isError ? (
         <p className="profile__hint profile__hint--error" role="alert">
-          {me.error.message}
+          {errorText(me.error)}
         </p>
       ) : (
         <ProfileForm me={me.data} />

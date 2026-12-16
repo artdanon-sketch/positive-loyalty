@@ -3,14 +3,15 @@ import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { DirectoryVenue, VenueVertical, WalletVoucher } from '@positive/contracts'
 
+import { useErrorText } from '../../shared/errors/error-text'
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { openExternal } from '../../shared/native/open-external'
 import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '../../shared/empty-state'
+import { Trouble } from '../../shared/errors/trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
 import { fetchWallet } from '../card/card-api'
-import { CardError } from '../card/components/card-error'
 import { OrderLink } from '../card/components/order-link'
 import {
   rememberSelectedVenue,
@@ -95,9 +96,9 @@ export function Page(): ReactElement {
         <p className="card__stateHint" role="status">
           {t('venues.loading')}
         </p>
-      ) : directory.isError ? (
-        <CardError
-          message={directory.error.message}
+      ) : directory.isError && directory.data === undefined ? (
+        <Trouble
+          error={directory.error}
           onRetry={() => {
             void directory.refetch()
           }}
@@ -130,6 +131,7 @@ function VenueTile({
   gifts: readonly WalletVoucher[]
 }): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const format = useFormat()
   const navigate = useNavigate()
   const join = useJoinFromList()
@@ -198,7 +200,7 @@ function VenueTile({
 
       {join.isError ? (
         <p className="venue-tile__error" role="alert">
-          {join.error.message}
+          {errorText(join.error)}
         </p>
       ) : null}
 
