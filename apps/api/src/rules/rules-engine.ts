@@ -5,6 +5,7 @@ import {
   OfferReward,
   OfferSchedule,
   REWARD_OF_TYPE,
+  specialReward,
 } from '@positive/contracts'
 import type {
   AppliedOffer,
@@ -200,11 +201,12 @@ const judge = (offer: OfferCandidate, context: RuleContext): Verdict => {
     }
   }
 
-  if (present(limits.minCheck) && context.amount < limits.minCheck) {
-    return skip(
-      'MIN_CHECK',
-      `Нужен чек от ${baht(limits.minCheck)} — сейчас ${baht(context.amount)}`,
-    )
+  // Спецпредложение — за уплаченное деньгами (владелец, 16.12.2026): чек, закрытый баллами,
+  // новой скидки не приносит. У прежних акций порог — сумма чека до списания баллов.
+  const checked = specialReward(reward) === null ? context.amount : context.amountToPay
+
+  if (present(limits.minCheck) && checked < limits.minCheck) {
+    return skip('MIN_CHECK', `Нужен чек от ${baht(limits.minCheck)} — сейчас ${baht(checked)}`)
   }
 
   return reward.kind === 'EARN_PERCENT'

@@ -33,6 +33,7 @@ import {
   OfferLimits,
   offerTitle,
   parseProgramConfig,
+  specialPeriod,
 } from '@positive/contracts'
 import { z } from 'zod'
 
@@ -47,7 +48,12 @@ import { readGiftAttempts } from '../core/first-purchase-gifts'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
 import { AuditService } from '../core/audit.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
-import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
+import {
+  GrantRedeemError,
+  OfferGrantService,
+  OfferSoldOutError,
+  specialOf,
+} from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
 import { PartnerService } from '../core/partner.service'
@@ -139,12 +145,12 @@ const loadOfferCandidates = async (
   // Prisma всё равно выстраивает в очередь.
   const total = await tx.offerGrant.groupBy({
     by: ['offerId'],
-    where: { tenantId, offerId: { in: ids } },
+    where: { tenantId, offerId: { in: ids }, state: { not: 'VOID' } },
     _count: { _all: true },
   })
   const toGuest = await tx.offerGrant.groupBy({
     by: ['offerId'],
-    where: { tenantId, offerId: { in: ids }, guestId },
+    where: { tenantId, offerId: { in: ids }, guestId, state: { not: 'VOID' } },
     _count: { _all: true },
   })
   const count = (rows: typeof total, offerId: string): number =>
@@ -784,6 +790,15 @@ export class PosService {
           code: 'BALANCE_CHANGED',
           message: 'Баланс гостя изменился, пересчитайте предрасчёт',
           details: { expected: preview.balanceAtPreview, actual: balanceNow },
+        },
+      })
+    }
+
+    if (preview.redeem > 0 && (await this.grants.specialUsedIn(tenantId, input.receiptId))) {
+      throw new BadRequestException({
+        error: {
+          code: 'POINTS_WITH_OFFER',
+          message: 'В этом чеке спецпредложение — баллы с ним не списываются',
         },
       })
     }
@@ -1477,23 +1492,22 @@ export class PosService {
     }
   }
 
-  /** Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. */
-  async catalog(): Promise<PosCatalog> {
+  /**
+   * Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. `all` — и позиции без
+   * цены в баллах: их дарят спецпредложением. Прежняя касса ждёт только награды за баллы.
+   */
+  async catalog(all = false): Promise<PosCatalog> {
     const { tenantId } = TenantContext.getOrThrow()
 
     const items = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.catalogItem.findMany({
-        where: { tenantId, isActive: true, pointsPrice: { not: null } },
+        where: { tenantId, isActive: true, ...(all ? {} : { pointsPrice: { not: null } }) },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true, pointsPrice: true, imageUrl: true },
       }),
     )
 
-    return {
-      items: items.flatMap((item) =>
-        item.pointsPrice === null ? [] : [{ ...item, pointsPrice: item.pointsPrice }],
-      ),
-    }
+    return { items }
   }
 
   /**
@@ -1564,6 +1578,8 @@ export class PosService {
   async redeemGrant(input: {
     code: string
     receiptId?: string | undefined
+    benefit?: number | undefined
+    paidTotal?: number | undefined
   }): Promise<RedeemGrantResult> {
     const { tenantId, actorId } = TenantContext.getOrThrow()
     const now = new Date()
@@ -1575,6 +1591,8 @@ export class PosService {
         tenantId,
         redeemedBy: actorId,
         receiptId: input.receiptId ?? null,
+        benefit: input.benefit ?? null,
+        paidTotal: input.paidTotal ?? null,
         now,
       })
     } catch (error) {
@@ -1834,47 +1852,60 @@ export class PosService {
     validityDays: number,
     key: string,
   ): Promise<GrantView | null> {
-    const allowed = await this.prisma.forTenant(tenantId, async (tx) => {
-      const offer = await tx.offer.findFirst({
+    const offer = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offer.findFirst({
         where: { id: offerId, tenantId },
-        select: { status: true, limits: true },
+        select: {
+          status: true,
+          limits: true,
+          reward: true,
+          tenant: { select: { timezone: true } },
+        },
+      }),
+    )
+
+    if (offer === null || offer.status !== 'LIVE') {
+      return null
+    }
+
+    const now = new Date()
+    const limits = OfferLimits.safeParse(offer.limits)
+    const special = specialOf(offer.reward)
+    const period = special === null ? null : specialPeriod(special, now, offer.tenant.timezone)
+
+    try {
+      return await this.grants.issue({
+        offerId,
+        guestId,
+        tenantId,
+        validityDays,
+        idempotencyKey: key,
+        now,
+        limits: {
+          total: (limits.success ? limits.data.totalQty : null) ?? null,
+          perGuest: (limits.success ? limits.data.perGuestQty : null) ?? null,
+        },
+        ...(period === null
+          ? {}
+          : {
+              startsAt: period.startsAt,
+              expiresAt: period.expiresAt,
+              notices: [
+                { kind: 'ISSUED' as const, at: now },
+                ...(special?.message?.reminder === true && period.remindAt !== null
+                  ? [{ kind: 'REMINDER' as const, at: period.remindAt }]
+                  : []),
+              ],
+            }),
       })
-
-      if (offer === null || offer.status !== 'LIVE') {
-        return false
+    } catch (error) {
+      // Последний код ушёл соседней кассе между предрасчётом и оплатой.
+      if (error instanceof OfferSoldOutError) {
+        return null
       }
 
-      const limits = OfferLimits.safeParse(offer.limits)
-      const perGuest = limits.success ? limits.data.perGuestQty : null
-      const total = limits.success ? limits.data.totalQty : null
-
-      if (
-        typeof perGuest === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId, guestId } })) >= perGuest
-      ) {
-        return false
-      }
-
-      if (
-        typeof total === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId } })) >= total
-      ) {
-        return false
-      }
-
-      return true
-    })
-
-    return allowed
-      ? this.grants.issue({
-          offerId,
-          guestId,
-          tenantId,
-          validityDays,
-          idempotencyKey: key,
-          now: new Date(),
-        })
-      : null
+      throw error
+    }
   }
 
   /**

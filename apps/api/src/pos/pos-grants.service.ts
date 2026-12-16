@@ -17,7 +17,7 @@ import {
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
-import { OfferGrantService, withinWindow } from '../core/offer-grant.service'
+import { grantOpen, OfferGrantService, specialOf } from '../core/offer-grant.service'
 import { POS_GRANT_NONCE_PREFIX } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 
@@ -342,8 +342,11 @@ export class PosGrantsService {
         ? { guest: { memberships: { some: { id: query.membershipId, tenantId } } } }
         : { code: query.code.trim().toUpperCase() }
 
-    const rows = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.offerGrant.findMany({
+    const { rows, timezone } = await this.prisma.forTenant(tenantId, async (tx) => ({
+      timezone:
+        (await tx.tenant.findFirst({ where: { id: tenantId }, select: { timezone: true } }))
+          ?.timezone ?? '',
+      rows: await tx.offerGrant.findMany({
         where: {
           ...owner,
           tenantId,
@@ -354,23 +357,30 @@ export class PosGrantsService {
         select: {
           id: true,
           code: true,
+          startsAt: true,
           expiresAt: true,
           offer: { select: { i18n: true, reward: true, schedule: true } },
         },
         orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
         take: 50,
       }),
-    )
+    }))
 
     return {
-      items: rows.map((row) => ({
-        grantId: row.id,
-        code: row.code,
-        title: offerTitle(row.offer.i18n, 'ru'),
-        gift: tillGiftOf(row.offer.reward),
-        expiresAt: row.expiresAt.toISOString(),
-        availableNow: withinWindow(row.offer.schedule, now),
-      })),
+      items: rows.map((row) => {
+        const waiting = row.startsAt !== null && row.startsAt > now
+
+        return {
+          grantId: row.id,
+          code: row.code,
+          title: offerTitle(row.offer.i18n, 'ru'),
+          gift: tillGiftOf(row.offer.reward),
+          expiresAt: row.expiresAt.toISOString(),
+          availableNow: !waiting && grantOpen(row.offer, now, timezone),
+          startsAt: waiting ? (row.startsAt?.toISOString() ?? null) : null,
+          special: specialOf(row.offer.reward) !== null,
+        }
+      }),
     }
   }
 
@@ -404,7 +414,14 @@ export class PosGrantsService {
       // одновременные отмены вернут подарок один раз.
       const changed = await tx.offerGrant.updateMany({
         where: { id: grant.id, state: 'REDEEMED', redeemedReceiptId: receiptId },
-        data: { state: 'ISSUED', redeemedAt: null, redeemedBy: null, redeemedReceiptId: null },
+        data: {
+          state: 'ISSUED',
+          redeemedAt: null,
+          redeemedBy: null,
+          redeemedReceiptId: null,
+          redeemedBenefit: null,
+          redeemedPaid: null,
+        },
       })
 
       return {

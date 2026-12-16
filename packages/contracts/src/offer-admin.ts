@@ -9,6 +9,7 @@ import {
   REWARD_OF_TYPE,
 } from './offer-rules.js'
 import { OfferStatus } from './offer.js'
+import { unknownTokens } from './special-offer.js'
 
 /**
  * Конструктор акций в бэк-офисе. docs/03, раздел 4 · docs/02, раздел 5.3.
@@ -35,6 +36,15 @@ const rewardFitsType = (rules: Rules): boolean => REWARD_OF_TYPE[rules.type] ===
 const REWARD_MISMATCH =
   'Кэшбэк начисляет баллы, промокод за чек выдаёт код — награда не подходит к типу акции'
 
+/** Опечатка в подстановке («{когда то}») ушла бы гостю как есть. */
+const messageIsClean = (rules: Rules): boolean =>
+  rules.reward.kind !== 'GIFT_CODE' ||
+  Object.values(rules.reward.message?.texts ?? {}).every(
+    (text) => unknownTokens(text ?? '').length === 0,
+  )
+
+const BAD_TOKEN = 'В сообщении незнакомая подстановка в фигурных скобках — вставьте её кнопкой'
+
 const periodIsValid = (rules: Rules): boolean =>
   rules.schedule.startsAt === undefined ||
   rules.schedule.endsAt === undefined ||
@@ -54,9 +64,15 @@ export const CreateOfferInput = Rules.extend({
   stackable: z.boolean().default(true),
   priority: z.number().int().min(1).max(1000).default(100),
   launch: z.enum(['NOW', 'DRAFT']).default('NOW'),
+  /**
+   * Ещё в каких своих заведениях завести такую же. В каждом — своя акция со своими лимитами
+   * и отчётом: купил в Kefir — скидка в Kefir. Чужое заведение — 404.
+   */
+  alsoIn: z.array(z.uuid()).max(20).optional(),
 })
   .strict()
   .refine(rewardFitsType, { error: REWARD_MISMATCH, path: ['reward'] })
+  .refine(messageIsClean, { error: BAD_TOKEN, path: ['reward', 'message'] })
   .refine(periodIsValid, {
     error: 'Акция должна закончиться позже, чем начнётся',
     path: ['schedule', 'endsAt'],

@@ -1,11 +1,23 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { engineOfferTexts, offerHowTo, offerTitle } from '@positive/contracts'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import {
+  engineOfferTexts,
+  offerHowTo,
+  OfferLimits,
+  offerName,
+  OfferSchedule,
+} from '@positive/contracts'
 import type {
   AdminOfferCard,
   AdminOfferList,
   CreateOfferInput,
   OfferChangeResult,
   OfferListFilter,
+  OfferReport,
   OfferSimulation,
   OfferStatus,
   SimulateOfferInput,
@@ -13,7 +25,9 @@ import type {
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
+import { specialOf } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 import { SIMULATION_DAYS, simulateOffer } from '../rules/simulate'
 import {
   decideTransition,
@@ -81,6 +95,50 @@ interface HistoryRow {
   isControlGroup: boolean
 }
 
+const EMPTY_REPORT: OfferReport = { active: 0, expired: 0, voided: 0, given: 0, revenue: 0 }
+
+/**
+ * Что принесли акции — по кодам: сколько ещё ждёт, сгорело, сколько отдали и сколько заплатили
+ * гости в чеках с кодом. Суммы присылает касса при погашении.
+ */
+const offerReports = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  offerIds: readonly string[],
+  now: Date,
+): Promise<Map<string, OfferReport>> => {
+  const rows = await tx.$queryRaw<Array<OfferReport & { offerId: string }>>`
+    SELECT g."offerId",
+      count(*) FILTER (WHERE g.state = 'ISSUED' AND g."expiresAt" > ${now})::int AS active,
+      count(*) FILTER (
+        WHERE g.state = 'EXPIRED' OR (g.state = 'ISSUED' AND g."expiresAt" <= ${now})
+      )::int AS expired,
+      count(*) FILTER (WHERE g.state = 'VOID')::int AS voided,
+      coalesce(sum(g."redeemedBenefit") FILTER (WHERE g.state = 'REDEEMED'), 0)::float8 AS given,
+      coalesce(sum(g."redeemedPaid") FILTER (WHERE g.state = 'REDEEMED'), 0)::float8 AS revenue
+    FROM "OfferGrant" g
+    WHERE g."tenantId" = ${tenantId} AND g."offerId" = ANY(${[...offerIds]}::text[])
+    GROUP BY g."offerId"
+  `
+
+  return new Map(rows.map(({ offerId, ...report }) => [offerId, report]))
+}
+
+/** Правила спецпредложения — чтобы собрать похожее. У остальных акций их нет в ответе. */
+const specialRules = (offer: {
+  readonly limits: unknown
+  readonly reward: unknown
+  readonly schedule: unknown
+}): Pick<AdminOfferCard, 'rules'> => {
+  const reward = specialOf(offer.reward)
+  const limits = OfferLimits.safeParse(offer.limits)
+  const schedule = OfferSchedule.safeParse(offer.schedule)
+
+  return reward !== null && limits.success && schedule.success
+    ? { rules: { reward, limits: limits.data, schedule: schedule.data } }
+    : {}
+}
+
 @Injectable()
 export class OffersService {
   constructor(
@@ -88,7 +146,7 @@ export class OffersService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(filter: OfferListFilter, locale: string): Promise<AdminOfferList> {
+  async list(filter: OfferListFilter, locale: string, withReport = false): Promise<AdminOfferList> {
     const { tenantId, role } = TenantContext.getOrThrow()
     const now = new Date()
 
@@ -97,7 +155,16 @@ export class OffersService {
         where: { tenantId, type: { notIn: ['GOODWILL', 'GIFT_CARD'] } },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: LIST_LIMIT,
-        select: { id: true, type: true, status: true, schedule: true, i18n: true, createdAt: true },
+        select: {
+          id: true,
+          type: true,
+          status: true,
+          schedule: true,
+          limits: true,
+          reward: true,
+          i18n: true,
+          createdAt: true,
+        },
       })
 
       // Фильтр — по статусу, который видит владелец, а он зависит от дат.
@@ -162,6 +229,7 @@ export class OffersService {
         }
       }
 
+      const reports = withReport ? await offerReports(tx, tenantId, ids, now) : null
       const returnedBy = new Map(returned.map((row) => [row.offerId, row.returned]))
       const names = new Map(venues.map((venue) => [venue.id, venue.brandName]))
       const partnerBy = new Map(
@@ -187,7 +255,7 @@ export class OffersService {
           return {
             id: offer.id,
             status: offer.shown,
-            title: offerTitle(offer.i18n, locale),
+            title: offerName(offer.i18n, locale),
             howTo: [...offerHowTo(offer.i18n, locale)],
             partner,
             issued: issued.get(offer.id) ?? 0,
@@ -204,6 +272,9 @@ export class OffersService {
               now,
             ),
             createdAt: offer.createdAt.toISOString(),
+            ...(reports === null
+              ? {}
+              : { report: reports.get(offer.id) ?? EMPTY_REPORT, ...specialRules(offer) }),
           }
         })
         .sort((a, b) => ORDER[a.status] - ORDER[b.status])
@@ -232,49 +303,130 @@ export class OffersService {
       })
     }
 
-    const offer = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.offer.create({
-        data: {
-          tenantId,
+    const others = await this.ownVenues(input)
+    // Блюдо — до первой записи: ошибка посередине оставила бы акцию в половине заведений.
+    const reward = await this.withDishName(tenantId, input)
+
+    // Первой — акция своего заведения: её номер уходит в ответ и открывается на экране.
+    const ids: string[] = []
+
+    for (const venueId of [tenantId, ...others]) {
+      const offer = await this.prisma.forTenant(venueId, async (tx) =>
+        tx.offer.create({
+          data: {
+            tenantId: venueId,
+            type: input.type,
+            status,
+            priority: input.priority,
+            stackable: input.stackable,
+            visibility: 'VENUE_ONLY',
+            audience: input.audience,
+            schedule: input.schedule,
+            limits: input.limits,
+            reward,
+            i18n: engineOfferTexts({ title: input.title, reward, limits: input.limits }),
+          },
+          select: { id: true },
+        }),
+      )
+      ids.push(offer.id)
+
+      await this.audit.write({
+        action: 'OFFER_CREATED',
+        actorType: 'OWNER',
+        actorId,
+        tenantId: venueId,
+        entityType: 'Offer',
+        entityId: offer.id,
+        newValue: {
           type: input.type,
+          title: input.title,
           status,
-          priority: input.priority,
-          stackable: input.stackable,
-          visibility: 'VENUE_ONLY',
           audience: input.audience,
           schedule: input.schedule,
           limits: input.limits,
-          reward: input.reward,
-          i18n: engineOfferTexts({
-            title: input.title,
-            reward: input.reward,
-            limits: input.limits,
-          }),
+          reward,
         },
-        select: { id: true },
+        requestId,
+      })
+    }
+
+    return {
+      id: ids[0] ?? '',
+      status: effectiveStatus({ status, schedule: input.schedule }, now),
+    }
+  }
+
+  /**
+   * Другие заведения, где владелец заводит ту же акцию. Номера пришли в теле запроса, поэтому
+   * каждый сверяется со списком заведений ЭТОГО владельца — той же функцией базы, что
+   * переключатель заведений. Чужое неотличимо от несуществующего.
+   */
+  private async ownVenues(input: CreateOfferInput): Promise<string[]> {
+    const { tenantId, actorId, posOwnerId } = TenantContext.getOrThrow()
+    const wanted = [...new Set(input.alsoIn ?? [])].filter((id) => id !== tenantId)
+
+    if (wanted.length === 0) {
+      return []
+    }
+
+    if (input.reward.kind === 'GIFT_CODE' && input.reward.gift.kind === 'FREE_ITEM') {
+      throw new BadRequestException({
+        error: {
+          code: 'DISH_IS_PER_VENUE',
+          message: 'Блюдо у каждого заведения своё — заведите подарок в каждом отдельно',
+        },
+      })
+    }
+
+    const own =
+      posOwnerId == null || actorId === null
+        ? []
+        : await this.prisma.$queryRaw<Array<{ tenantId: string }>>`
+            SELECT "tenantId" FROM owner_network_venues(${tenantId}::text, ${actorId}::text, ${posOwnerId}::text)
+          `
+    const allowed = new Set(own.map((venue) => venue.tenantId))
+
+    if (!wanted.every((id) => allowed.has(id))) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Заведение не найдено' },
+      })
+    }
+
+    return wanted
+  }
+
+  /** Подарок-блюдо — только из своей витрины; название берём оттуда, а не из запроса. */
+  private async withDishName(
+    tenantId: string,
+    { reward }: CreateOfferInput,
+  ): Promise<CreateOfferInput['reward']> {
+    if (
+      reward.kind !== 'GIFT_CODE' ||
+      reward.gift.kind !== 'FREE_ITEM' ||
+      reward.gift.catalogItemId === undefined
+    ) {
+      return reward
+    }
+
+    const { catalogItemId } = reward.gift
+    const item = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.catalogItem.findFirst({
+        where: { id: catalogItemId, tenantId, isActive: true },
+        select: { name: true },
       }),
     )
 
-    await this.audit.write({
-      action: 'OFFER_CREATED',
-      actorType: 'OWNER',
-      actorId,
-      tenantId,
-      entityType: 'Offer',
-      entityId: offer.id,
-      newValue: {
-        type: input.type,
-        title: input.title,
-        status,
-        audience: input.audience,
-        schedule: input.schedule,
-        limits: input.limits,
-        reward: input.reward,
-      },
-      requestId,
-    })
+    if (item === null) {
+      throw new BadRequestException({
+        error: {
+          code: 'DISH_NOT_FOUND',
+          message: 'Блюдо не найдено в витрине или выключено — выберите другое',
+        },
+      })
+    }
 
-    return { id: offer.id, status: effectiveStatus({ status, schedule: input.schedule }, now) }
+    return { ...reward, gift: { kind: 'FREE_ITEM', itemName: item.name, catalogItemId } }
   }
 
   /** Запустить, поставить на паузу или завершить. Решение — в offer-lifecycle. */

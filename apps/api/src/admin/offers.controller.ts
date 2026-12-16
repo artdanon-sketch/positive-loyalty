@@ -67,7 +67,7 @@ export class OffersController {
       })
     }
 
-    return this.offers.list(parsed.data.filter, parsed.data.locale)
+    return this.offers.list(parsed.data.filter, parsed.data.locale, parsed.data.report === '1')
   }
 
   @Post()

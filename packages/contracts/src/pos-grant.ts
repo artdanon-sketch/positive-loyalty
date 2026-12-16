@@ -74,6 +74,8 @@ export const TillGift = z.discriminatedUnion('kind', [
       kind: z.literal('FREE_ITEM'),
       itemName: z.string(),
       minCheck: z.number().int().nonnegative(),
+      /** Позиция витрины: касса кладёт связанное с ней блюдо строкой ฿0. Нет — выбирает кассир. */
+      rewardId: z.uuid().optional(),
     })
     .strict(),
   z
@@ -112,9 +114,13 @@ export const tillGiftOf = (reward: unknown): TillGift | null => {
     return null
   }
 
+  const { catalogItemId, ...gift } = inner as Record<string, unknown>
+  const use =
+    r['kind'] === 'GIFT_CODE' ? (r['use'] as Record<string, unknown> | undefined) : undefined
   const parsed = TillGift.safeParse({
-    ...inner,
-    minCheck: minCheckOf((inner as Record<string, unknown>)['minCheck']),
+    ...gift,
+    minCheck: minCheckOf(use?.['minCheck'] ?? gift['minCheck']),
+    ...(typeof catalogItemId === 'string' ? { rewardId: catalogItemId } : {}),
   })
   return parsed.success ? parsed.data : null
 }
@@ -131,8 +137,12 @@ export const PosGuestGrant = z
     /** Что даёт; `null` — касса это не гасит (баллы, штампы, битая акция). */
     gift: TillGift.nullable(),
     expiresAt: z.iso.datetime(),
-    /** Окно по времени суток акции открыто сейчас. Вне окна погашение откажет. */
+    /** Можно погасить сейчас: срок начался, день и часы подходят. Иначе погашение откажет. */
     availableNow: z.boolean(),
+    /** Начнёт действовать позже («завтра»). null — уже действует. */
+    startsAt: z.iso.datetime().nullable(),
+    /** Спецпредложение: касса показывает его первым и отдельной карточкой. */
+    special: z.boolean(),
   })
   .strict()
 

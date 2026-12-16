@@ -35,6 +35,8 @@ import { GuestOrdersController } from './guest-orders.controller'
 import { GuestOrdersService } from './guest-orders.service'
 import { GuestPushController } from './guest-push.controller'
 import { GuestPushService } from './guest-push.service'
+import { GuestNotifierService } from './guest-notifier.service'
+import { OfferNoticeService } from './offer-notice.service'
 import { OrderNoticeService } from './order-notice.service'
 import { OrderNoticeSweeper } from './order-notice.sweeper'
 import { PushService } from './push.service'
@@ -91,7 +93,9 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     PushService,
     GuestOrdersService,
     GuestOrderStore,
+    GuestNotifierService,
     OrderNoticeService,
+    OfferNoticeService,
     OrderNoticeSweeper,
     GuestMessagesService,
     GuestGuard,

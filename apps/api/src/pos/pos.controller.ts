@@ -218,9 +218,13 @@ export class PosController {
     summary: 'Витрина наград заведения без гостя',
     description: 'Бэк-офису кассы — один раз связать награду с блюдом меню.',
   })
-  @ApiOkResponse({ description: 'Позиции с ценой в баллах в порядке владельца' })
-  async catalog(): Promise<PosCatalog> {
-    return this.posService.catalog()
+  @ApiOkResponse({
+    description:
+      'Позиции с ценой в баллах в порядке владельца; с all=1 — все позиции витрины, ' +
+      'цена в баллах может быть null (их дарят спецпредложением)',
+  })
+  async catalog(@Query('all') all?: string): Promise<PosCatalog> {
+    return this.posService.catalog(all === '1')
   }
 
   @Post('rewards/void')

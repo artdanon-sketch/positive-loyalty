@@ -155,6 +155,7 @@ model Tenant {
   orderTickets           OrderTicket[]
   guestOrders            GuestOrder[]
   guestOrderNotices      GuestOrderNotice[]
+  offerGrantNotices      OfferGrantNotice[]
   posOwnerAccesses       PosOwnerAccess[]
   posQueueItems          PosQueueItem[]
   offers                 Offer[]
@@ -219,6 +220,7 @@ model Guest {
   orderTickets      OrderTicket[]
   orders            GuestOrder[]
   orderNotices      GuestOrderNotice[]
+  offerGrantNotices OfferGrantNotice[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -1269,6 +1271,8 @@ model OfferGrant {
   state GrantState @default(ISSUED)
 
   issuedAt   DateTime  @default(now())
+  /// С какого момента действует — спецпредложение «со следующего дня». NULL — с выдачи.
+  startsAt   DateTime?
   expiresAt  DateTime
   redeemedAt DateTime?
   /// Кто погасил: сотрудник на кассе.
@@ -1284,20 +1288,51 @@ model OfferGrant {
   /// NULL у кодов, погашенных до появления колонки, и у тех, кого погасили
   /// без номера чека.
   redeemedReceiptId String?
+  /// Сколько отдали этим кодом и сколько гость заплатил по чеку — сообщает касса, для отчёта
+  /// владельцу. NULL — касса сумм не прислала: погашено вручную или прежней версией.
+  redeemedBenefit   Int?
+  redeemedPaid      Int?
 
   /// Одноразовость на уровне базы, отдельно от кода: код показывают гостю,
   /// nonce не показывают никому.
   nonce String @unique
 
-  offer  Offer  @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offer   Offer              @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest   Guest              @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notices OfferGrantNotice[]
 
   @@unique([tenantId, code])
   @@index([guestId, state])
   @@index([offerId, state])
   @@index([tenantId, state])
   @@index([expiresAt])
+}
+
+/// Что написать гостю о спецпредложении: сразу после чека и в последний день.
+/// Строка заводится той же транзакцией, что и код: упавшая отправка не теряет сообщение,
+/// а повтор чека не шлёт его дважды. Частичный индекс по nextAt — в миграции.
+model OfferGrantNotice {
+  id       String @id @default(uuid())
+  tenantId String
+  guestId  String
+  grantId  String
+
+  /// ISSUED | REMINDER
+  kind      String
+  attempts  Int       @default(0)
+  /// Раньше этого момента не отправляем.
+  nextAt    DateTime
+  doneAt    DateTime?
+  /// SENT | STALE | NO_CHANNEL | FAILED
+  outcome   String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest      @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grant  OfferGrant @relation(fields: [grantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([grantId, kind])
 }
 
 // ─── Партнёрства между заведениями ───────────────────────────────────────────
