@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PushConfig, PushSubscribed } from '@positive/contracts'
 
+import { useErrorText } from '../errors/error-text'
 import { useSession } from '../session/session-context'
 import { insideTelegram } from '../telegram/mini-app'
 
@@ -44,6 +45,7 @@ export function usePush(): PushControls {
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorText = useErrorText()
 
   useEffect(() => {
     if (!supported()) {
@@ -105,21 +107,21 @@ export function usePush(): PushControls {
         const body = subscriptionBody(subscription)
 
         if (body === null) {
-          setError('Устройство не отдало ключи для уведомлений')
+          setError(errorText(new Error('push: нет ключей подписки')))
           return
         }
 
         await authPost('/guest/push/subscribe', body, PushSubscribed)
         setSubscribed(true)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Не получилось включить уведомления')
+        setError(errorText(cause))
       } finally {
         setBusy(false)
       }
     }
 
     void run()
-  }, [authPost, busy, publicKey])
+  }, [authPost, busy, errorText, publicKey])
 
   const disable = useCallback((): void => {
     if (busy) {
@@ -147,14 +149,14 @@ export function usePush(): PushControls {
 
         setSubscribed(false)
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Не получилось выключить уведомления')
+        setError(errorText(cause))
       } finally {
         setBusy(false)
       }
     }
 
     void run()
-  }, [authPost, busy])
+  }, [authPost, busy, errorText])
 
   return {
     state: pushState({

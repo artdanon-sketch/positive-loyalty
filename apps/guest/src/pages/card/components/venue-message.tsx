@@ -5,6 +5,7 @@ import type { GuestMessageKind, WalletMembership } from '@positive/contracts'
 
 import { ApiError } from '../../../shared/api/api-client'
 import type { TranslationKey } from '../../../shared/i18n/dictionaries'
+import { useErrorText } from '../../../shared/errors/error-text'
 import { useT } from '../../../shared/i18n/i18n-context'
 import { useCreateGuestMessage, useGuestMessages } from '../hooks'
 
@@ -39,6 +40,7 @@ export function VenueMessage({
   memberships: readonly WalletMembership[]
 }): ReactElement | null {
   const t = useT()
+  const errorText = useErrorText()
   const messages = useGuestMessages()
   const send = useCreateGuestMessage()
   const [open, setOpen] = useState(false)
@@ -137,7 +139,7 @@ export function VenueMessage({
 
           {send.isError ? (
             <p className="review__error" role="alert">
-              {errorKey === undefined ? send.error.message : t(errorKey)}
+              {errorKey === undefined ? errorText(send.error) : t(errorKey)}
             </p>
           ) : null}
 

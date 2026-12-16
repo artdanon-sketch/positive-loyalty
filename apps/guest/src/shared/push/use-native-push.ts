@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { useErrorText } from '../errors/error-text'
 import { useSession } from '../session/session-context'
 
 import {
@@ -23,6 +24,7 @@ export function useNativePush(): PushControls {
   const [subscribed, setSubscribed] = useState(() => savedDeviceToken() !== null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const errorText = useErrorText()
 
   useEffect(() => {
     const plugin = pushPlugin()
@@ -53,13 +55,13 @@ export function useNativePush(): PushControls {
       setError(null)
       work()
         .catch((cause: unknown) => {
-          setError(cause instanceof Error ? cause.message : String(cause))
+          setError(errorText(cause))
         })
         .finally(() => {
           setBusy(false)
         })
     },
-    [busy],
+    [busy, errorText],
   )
 
   const enable = useCallback((): void => {
