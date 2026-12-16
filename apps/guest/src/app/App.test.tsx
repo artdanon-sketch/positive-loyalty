@@ -405,7 +405,7 @@ describe('Гостевое приложение', () => {
     await signIn()
     // Не хватает — ближайший подарок говорит, сколько ещё: 120 − 25 = 95 баллов.
     // (Ленты «За баллы» из одной награды нет — она и так «ближайший подарок».)
-    const rewards = within(await screen.findByRole('region', { name: t('gift.near') }))
+    const rewards = within(await screen.findByRole('link', { name: new RegExp(t('gift.near')) }))
     expect(await rewards.findByText('Кофе — ещё 95 баллов')).toBeInTheDocument()
 
     // Чек оплачен — баллов стало хватать, гость вернулся на карту.
@@ -1011,6 +1011,60 @@ describe('Друзья', () => {
     expect(await screen.findByText(/^Анна К\./)).toBeInTheDocument()
     expect(screen.getByText(t('invite.friendWaiting'), { exact: false })).toBeInTheDocument()
     expect(screen.getByText(/к выплате/)).toBeInTheDocument()
+  })
+})
+
+describe('Подарок за баллы', () => {
+  const gift = (n: number, name: string, pointsPrice: number, affordable: boolean) => ({
+    id: `9b6f1c1e-2a54-4c8e-9a51-0d2f6c1b7a1${String(n)}`,
+    tenantId: KATA_ID,
+    venue: 'Kata Beach Kitchen',
+    name,
+    description: n === 1 ? 'Двойной эспрессо и горячая вода.' : '',
+    pointsPrice,
+    imageUrl: null,
+    affordable,
+  })
+
+  it('«БЛИЖАЙШИЙ ПОДАРОК» ОТКРЫВАЕТ ПОДАРОК: ЦЕНА, СКОЛЬКО НЕ ХВАТАЕТ, КОД И ДРУГИЕ ПОДАРКИ', async () => {
+    stubApi({
+      '/v1/guest/catalog': () =>
+        json({
+          items: [
+            gift(1, 'Американо | Americano', 40_000, false),
+            gift(2, 'Сырники | Syrniki', 90_000, false),
+          ],
+        }),
+    })
+    render(<App />)
+    await signIn()
+
+    const near = await screen.findByRole('link', { name: new RegExp(t('gift.near')) })
+    // Гостю — на его языке, без черты.
+    expect(near).toHaveTextContent('Американо — ещё 98,25 балла')
+    expect(screen.queryByText(/\|/)).toBeNull()
+    fireEvent.click(near)
+
+    const page = within(await screen.findByRole('region', { name: 'Американо' }))
+    expect(page.getByText('400 баллов')).toBeVisible()
+    expect(page.getByText('Двойной эспрессо и горячая вода.')).toBeVisible()
+    expect(page.getByText('У вас 301,75 балла, не хватает 98,25 балла')).toBeVisible()
+    await openCode()
+    fireEvent.click(screen.getByRole('button', { name: t('code.done') }))
+
+    // Другой подарок — таким же экраном.
+    fireEvent.click(await screen.findByRole('link', { name: /Сырники/ }))
+    expect(await screen.findByRole('region', { name: 'Сырники' })).toBeInTheDocument()
+  })
+
+  it('подарок убрали, пока гость шёл по старой ссылке, — главная, а не пустой экран', async () => {
+    window.history.replaceState(null, '', '/gift/9b6f1c1e-2a54-4c8e-9a51-0d2f6c1b7a19')
+    stubApi({ '/v1/guest/catalog': () => json({ items: [] }) })
+    render(<App />)
+    await signIn()
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/')
+    })
   })
 })
 

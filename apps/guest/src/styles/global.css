@@ -1725,8 +1725,7 @@ output {
 
 .rewards__count {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--price-ink);
+  color: var(--tx-2);
 }
 
 .rewards__hint {
@@ -1751,40 +1750,16 @@ output {
 
 .rewards__item {
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: 2px;
-  width: 124px;
+  width: 132px;
+  height: 100%;
   padding: 9px;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surf);
-  scroll-snap-align: start;
-}
-
-.rewards__item--far {
-  opacity: 0.6;
-}
-
-.rewards__image {
-  display: block;
-  width: 100%;
-  height: 62px;
-  margin-bottom: 5px;
-  border-radius: var(--r-sm-lg);
-  object-fit: cover;
-}
-
-.rewards__image--tone-1 {
-  background: var(--gift-1);
-}
-
-.rewards__image--tone-2 {
-  background: var(--gift-2);
-}
-
-.rewards__image--tone-3 {
-  background: var(--gift-3);
+  color: var(--tx);
+  text-decoration: none;
 }
 
 .rewards__name {

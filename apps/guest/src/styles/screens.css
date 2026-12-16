@@ -1994,3 +1994,112 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* ── Подарок за баллы ─────────────────────────────────────────────────────── */
+.rewards__list > li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.rewards__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rewards__grid .rewards__item {
+  width: auto;
+}
+
+.gift-art {
+  display: block;
+  width: 100%;
+  height: 76px;
+  margin-bottom: 5px;
+  border-radius: var(--r-sm-lg);
+  object-fit: cover;
+}
+
+/* Без фото — название на тоне. Буквы тёмные в обеих темах: тона светлые. */
+span.gift-art {
+  display: grid;
+  place-items: center;
+  padding: 6px 8px;
+  overflow: hidden;
+  color: var(--qr-ink);
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.gift-art--tone-1 {
+  background: var(--gift-1);
+}
+
+.gift-art--tone-2 {
+  background: var(--gift-2);
+}
+
+.gift-art--tone-3 {
+  background: var(--gift-3);
+}
+
+.gift-art--large {
+  height: clamp(170px, 34dvh, 260px);
+  margin: 0 0 8px;
+  border-radius: var(--r-block-lg);
+}
+
+span.gift-art--large {
+  height: 132px;
+  font-size: clamp(26px, 8vw, 36px);
+}
+
+.gift {
+  display: grid;
+  gap: 4px;
+}
+
+.gift__name {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.gift__about,
+.gift__left {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 15px;
+}
+
+.gift__price {
+  margin: 4px 0 0;
+  color: var(--price-ink);
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.gift .bar {
+  height: 12px;
+}
+
+a.earned,
+a.savings {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Первая карточка ленты — с отступом страницы, а не у самого края экрана. */
+.rewards__list,
+.strip__row {
+  scroll-padding-inline: 16px;
+}

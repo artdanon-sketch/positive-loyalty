@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Page as CardPage } from '../pages/card/Page'
 import { Page as CardsPage } from '../pages/cards/Page'
 import { Page as FriendsPage } from '../pages/friends/Page'
+import { Page as GiftPage } from '../pages/gift/Page'
 import { Page as GiftsPage } from '../pages/gifts/Page'
 import { Page as HistoryPage } from '../pages/history/Page'
 import { Page as MessagesPage } from '../pages/messages/Page'
@@ -70,6 +71,7 @@ export function AppRoutes(): ReactElement {
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/gifts" element={<GiftsPage />} />
+          <Route path="/gift/:id" element={<GiftPage />} />
           <Route path="/messages" element={<MessagesPage />} />
         </Route>
         {/* Сканер — во весь экран, без меню: камере нужен экран, пальцу — рамка. */}

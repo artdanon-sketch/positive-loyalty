@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import type { GuestOrderView } from '@positive/contracts'
 
-import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
+import { localName } from '../../../shared/i18n/local-name'
 import { useOrderSite } from '../../card/order-site'
 import {
   actionLabel,
@@ -24,6 +25,7 @@ const ITEMS_SHOWN = 3
 export function OrderCard({ order }: { order: GuestOrderView }): ReactElement {
   const t = useT()
   const format = useFormat()
+  const locale = useLocale()
   const active = isActiveOrder(order)
   const more = order.items.length - ITEMS_SHOWN
 
@@ -63,7 +65,7 @@ export function OrderCard({ order }: { order: GuestOrderView }): ReactElement {
         <p className="order__items">
           {order.items
             .slice(0, ITEMS_SHOWN)
-            .map((item) => `${item.name} × ${String(item.qty)}`)
+            .map((item) => `${localName(item.name, locale)} × ${String(item.qty)}`)
             .join(', ')}
           {more > 0 ? ` ${t('orders.itemsMore').replace('{n}', String(more))}` : ''}
         </p>

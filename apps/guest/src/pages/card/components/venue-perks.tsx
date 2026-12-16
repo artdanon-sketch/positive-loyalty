@@ -83,10 +83,8 @@ function NearestGift({ membership }: { membership: WalletMembership }): ReactEle
   }
 
   return (
-    <section className="perk" aria-labelledby="near-gift">
-      <b className="perk__title" id="near-gift">
-        {t('gift.near')}
-      </b>
+    <Link className="perk" to={`/gift/${gift.id}`}>
+      <b className="perk__title">{t('gift.near')}</b>
       <Bar
         done={gift.affordable}
         label={gift.name}
@@ -98,7 +96,7 @@ function NearestGift({ membership }: { membership: WalletMembership }): ReactEle
           ? t('gift.enough')
           : giftPriceText(gift, membership.points, t, format.points)}
       </span>
-    </section>
+    </Link>
   )
 }
 

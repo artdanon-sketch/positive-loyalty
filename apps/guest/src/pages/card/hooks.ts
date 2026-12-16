@@ -36,6 +36,8 @@ import type {
 import { VenuePage } from '@positive/contracts'
 
 import type { PendingInvite } from '../../shared/invite/pending-invite'
+import { useLocale } from '../../shared/i18n/i18n-context'
+import { localName } from '../../shared/i18n/local-name'
 import { useSession } from '../../shared/session/session-context'
 import {
   acceptReferral,
@@ -612,9 +614,17 @@ export function useJoinFromList(): UseMutationResult<JoinVenueResult, Error, str
 /** Витрина «что взять за баллы». Пустая — блок на карте не показывается. */
 export function useGuestCatalog(): UseQueryResult<GuestCatalog, Error> {
   const { authGet, session } = useSession()
+  const locale = useLocale()
+  const select = useCallback(
+    (catalog: GuestCatalog): GuestCatalog => ({
+      items: catalog.items.map((item) => ({ ...item, name: localName(item.name, locale) })),
+    }),
+    [locale],
+  )
 
   return useQuery({
     queryKey: CATALOG_QUERY_KEY,
+    select,
     queryFn: () => fetchGuestCatalog(authGet),
     enabled: session !== null,
     // Перечитывается, когда меняется баланс (`useWallet`); по таймеру — незачем.

@@ -467,5 +467,8 @@
   "people.many": "{n} people",
   "people.other": "{n} people",
   "card.qr.expired": "This code has expired — the till will not accept it. It refreshes by itself once you are online.",
-  "friends.rewards": "One-time rewards"
+  "friends.rewards": "One-time rewards",
+  "gift.take": "You have enough. Show the code at the till and name the gift — the cashier will take the points.",
+  "gift.short": "You have {points}, {left} to go",
+  "gift.others": "More gifts"
 }
