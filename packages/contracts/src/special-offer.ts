@@ -278,6 +278,7 @@ export const SPECIAL_TOKENS = {
   until: ['{до какого числа}', '{until}'],
   min: ['{чек от}', '{min}'],
   venue: ['{заведение}', '{venue}'],
+  where: ['{где действует}', '{where}'],
 } as const
 
 export type SpecialToken = keyof typeof SPECIAL_TOKENS
@@ -295,7 +296,10 @@ export const unknownTokens = (text: string): string[] =>
 export interface SpecialContext {
   readonly reward: SpecialReward
   readonly period: Pick<SpecialPeriod, 'startsAt' | 'expiresAt'>
+  /** Где гость купил. */
   readonly venue: string
+  /** Где действует, если не там же. */
+  readonly validIn?: string | undefined
   readonly timezone: string
   readonly now: Date
   readonly lang: SpecialLang
@@ -315,6 +319,8 @@ const tokenValue = (token: SpecialToken, context: SpecialContext): string => {
       return baht(reward.use.minCheck ?? 0, lang)
     case 'venue':
       return venue
+    case 'where':
+      return context.validIn ?? venue
   }
 }
 
@@ -335,6 +341,22 @@ export const renderSpecial = (text: string, context: SpecialContext): string =>
     return sentence ? capital(value) : value
   })
 
+/** «Купил в Kefir — скидка в ThaiNuki»: второе заведение гость может ещё не знать. */
+const CROSS_TEXT: Readonly<Record<SpecialLang, { readonly min: string; readonly any: string }>> = {
+  ru: {
+    min: 'Спасибо, что были в {заведение}! 🎁\n{когда} у вас {что дарим} в {где действует} на чек от {чек от}.\nПокажите там свою карту на кассе, скидку применят сразу.',
+    any: 'Спасибо, что были в {заведение}! 🎁\n{когда} у вас {что дарим} в {где действует}.\nПокажите там свою карту на кассе, скидку применят сразу.',
+  },
+  en: {
+    min: 'Thank you for visiting {venue}! 🎁\n{when}: {gift} at {where} on a bill of {min} or more.\nShow your card at the till there.',
+    any: 'Thank you for visiting {venue}! 🎁\n{when}: {gift} at {where}.\nShow your card at the till there.',
+  },
+  th: {
+    min: 'ขอบคุณที่มาที่ {venue}! 🎁\n{when} รับ{gift} ที่ {where} เมื่อมียอดบิลตั้งแต่ {min}\nแสดงบัตรที่แคชเชียร์ที่นั่น',
+    any: 'ขอบคุณที่มาที่ {venue}! 🎁\n{when} รับ{gift} ที่ {where}\nแสดงบัตรที่แคชเชียร์ที่นั่น',
+  },
+}
+
 const ISSUED_TEXT: Readonly<Record<SpecialLang, { readonly min: string; readonly any: string }>> = {
   ru: {
     min: 'Спасибо, что были в {заведение}! 🎁\n{когда} у вас {что дарим} на чек от {чек от}.\nПокажите карту на кассе, кассир применит сам.',
@@ -351,21 +373,23 @@ const ISSUED_TEXT: Readonly<Record<SpecialLang, { readonly min: string; readonly
 }
 
 const REMINDER_TEXT: Readonly<Record<SpecialLang, string>> = {
-  ru: 'Сегодня последний день в {venue}: {gift}. Покажите карту на кассе.',
-  en: 'Last day today at {venue}: {gift}. Show your card at the till.',
-  th: 'วันนี้วันสุดท้ายที่ {venue}: {gift} แสดงบัตรที่แคชเชียร์ได้เลย',
+  ru: 'Сегодня последний день в {where}: {gift}. Покажите карту на кассе.',
+  en: 'Last day today at {where}: {gift}. Show your card at the till.',
+  th: 'วันนี้วันสุดท้ายที่ {where}: {gift} แสดงบัตรที่แคชเชียร์ได้เลย',
 }
 
 /** Текст по умолчанию: с него владелец начинает править, он же уходит, если поле пустое. */
-export const defaultSpecialText = (use: Use, lang: SpecialLang): string =>
-  ISSUED_TEXT[lang][(use.minCheck ?? null) === null ? 'any' : 'min']
+export const defaultSpecialText = (use: Use, lang: SpecialLang, cross = false): string =>
+  (cross ? CROSS_TEXT : ISSUED_TEXT)[lang][(use.minCheck ?? null) === null ? 'any' : 'min']
 
 /** Сообщение сразу после чека — текстом владельца или нашим. */
 export const specialIssuedText = (context: SpecialContext): string => {
   const own = context.reward.message?.texts?.[context.lang]?.trim() ?? ''
 
   return renderSpecial(
-    own === '' ? defaultSpecialText(context.reward.use, context.lang) : own,
+    own === ''
+      ? defaultSpecialText(context.reward.use, context.lang, context.validIn !== undefined)
+      : own,
     context,
   )
 }

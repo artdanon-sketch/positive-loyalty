@@ -28,13 +28,7 @@ import type {
   SaleKind,
   Tier,
 } from '@positive/contracts'
-import {
-  ENGINE_OFFER_TYPES,
-  OfferLimits,
-  offerTitle,
-  parseProgramConfig,
-  specialPeriod,
-} from '@positive/contracts'
+import { ENGINE_OFFER_TYPES, offerTitle, parseProgramConfig } from '@positive/contracts'
 import { z } from 'zod'
 
 import { verifyGuestQrToken } from '../common/tenant/access-token'
@@ -50,6 +44,7 @@ import { AuditService } from '../core/audit.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
 import {
   GrantRedeemError,
+  issueLimits,
   OfferGrantService,
   OfferSoldOutError,
   specialOf,
@@ -974,6 +969,11 @@ export class PosService {
     if (alreadyVoided !== null) {
       // Первый вызов мог оборваться после компенсаций, но до промокодов и процентов.
       await this.voidCheckGrants(tenantId, anchor.refId)
+      await this.grants.voidCrossGrants(
+        tenantId,
+        anchor.guestId,
+        legs.map((leg) => leg.id),
+      )
       await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
       await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
       await this.rules.takeBackFirstPurchaseGifts(
@@ -1074,6 +1074,13 @@ export class PosService {
 
     // Проценты пригласившим с этого чека — обратно: иначе «провести и отменить»
     // раздавало бы баллы друзьям без покупки.
+    // Предложения соседних своих заведений — ПОСЛЕ компенсаций: их выдаёт фоновый разбор, и он
+    // не выдаст по чеку, который уже отменён.
+    await this.grants.voidCrossGrants(
+      tenantId,
+      anchor.guestId,
+      legs.map((leg) => leg.id),
+    )
     await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
     // И блогеру — начисление с этого чека, если оно пришло из кассы.
     await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
@@ -1869,35 +1876,18 @@ export class PosService {
     }
 
     const now = new Date()
-    const limits = OfferLimits.safeParse(offer.limits)
-    const special = specialOf(offer.reward)
-    const period = special === null ? null : specialPeriod(special, now, offer.tenant.timezone)
+    const reward = specialOf(offer.reward)
+    const common = { offerId, guestId, tenantId, idempotencyKey: key, now }
 
     try {
-      return await this.grants.issue({
-        offerId,
-        guestId,
-        tenantId,
-        validityDays,
-        idempotencyKey: key,
-        now,
-        limits: {
-          total: (limits.success ? limits.data.totalQty : null) ?? null,
-          perGuest: (limits.success ? limits.data.perGuestQty : null) ?? null,
-        },
-        ...(period === null
-          ? {}
-          : {
-              startsAt: period.startsAt,
-              expiresAt: period.expiresAt,
-              notices: [
-                { kind: 'ISSUED' as const, at: now },
-                ...(special?.message?.reminder === true && period.remindAt !== null
-                  ? [{ kind: 'REMINDER' as const, at: period.remindAt }]
-                  : []),
-              ],
-            }),
-      })
+      return reward === null
+        ? await this.grants.issue({ ...common, validityDays, limits: issueLimits(offer.limits) })
+        : await this.grants.issueSpecial({
+            ...common,
+            reward,
+            limits: offer.limits,
+            timezone: offer.tenant.timezone,
+          })
     } catch (error) {
       // Последний код ушёл соседней кассе между предрасчётом и оплатой.
       if (error instanceof OfferSoldOutError) {

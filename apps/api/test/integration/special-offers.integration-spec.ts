@@ -11,6 +11,7 @@ import { AppModule } from '../../src/app.module'
 import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 import { FcmService } from '../../src/identity/fcm.service'
+import { PartnershipSweepService } from '../../src/partnerships/partnership-sweep.service'
 import { OfferNoticeService } from '../../src/identity/offer-notice.service'
 import { TelegramBotService } from '../../src/identity/telegram-bot.service'
 
@@ -49,6 +50,7 @@ interface Venue extends MembershipFixture {
 let app: INestApplication
 let owner: PrismaService
 let notices: OfferNoticeService
+let sweep: PartnershipSweepService
 
 const telegram = vi.fn<(chatId: string, text: string, button?: { url: string }) => Promise<void>>()
 const device = vi.fn<(token: string) => Promise<unknown>>()
@@ -190,6 +192,7 @@ beforeAll(async () => {
     // Порт один на весь файл: параллельные запросы supertest иначе рвут друг друга.
     await app.listen(0)
     notices = moduleRef.get(OfferNoticeService)
+    sweep = moduleRef.get(PartnershipSweepService)
   } finally {
     process.env['DATABASE_URL'] = ownerUrl
   }
@@ -488,13 +491,16 @@ describe('Владелец', () => {
     const sushi = await openVenue(person)
     const stranger = await openVenue()
 
-    await create(kefir, { ...SPECIAL, alsoIn: [sushi.tenantId] }).expect(201)
+    await create(kefir, { ...SPECIAL, buyIn: [kefir.tenantId, sushi.tenantId] }).expect(201)
     expect(await list(kefir)).toHaveLength(1)
     expect(await list(sushi)).toHaveLength(1)
     expect((await paid(sushi, 90_000)).grantsIssued).toHaveLength(1)
     expect(await grantsOf(kefir)).toEqual([])
 
-    await create(kefir, { ...SPECIAL, alsoIn: [sushi.tenantId, stranger.tenantId] }).expect(404)
+    await create(kefir, {
+      ...SPECIAL,
+      buyIn: [kefir.tenantId, sushi.tenantId, stranger.tenantId],
+    }).expect(404)
     expect(await list(kefir)).toHaveLength(1)
     expect(await list(sushi)).toHaveLength(1)
     expect(await list(stranger)).toEqual([])
@@ -548,6 +554,207 @@ describe('Владелец', () => {
     })
     const manager = signAccessToken({ tenantId: venue.tenantId, actorId, role: 'MANAGER' }, SECRET)
     await create({ ...venue, owner: manager }).expect(403)
+  })
+})
+
+describe('Купил в одном — скидка в другом', () => {
+  /** Kefir и ThaiNuki одного владельца; гость состоит только в Kefir. */
+  const pair = async () => {
+    const person = randomUUID()
+    const kefir = await openVenue(person)
+    const sushi = await openVenue(person)
+    await owner.tenant.update({ where: { id: sushi.tenantId }, data: { brandName: 'ThaiNuki' } })
+    return { kefir, sushi }
+  }
+  const list = async (venue: Venue): Promise<AdminOfferList['items']> =>
+    (
+      (
+        await http()
+          .get('/v1/admin/offers?report=1')
+          .set(...bearer(venue.owner))
+          .expect(200)
+      ).body as AdminOfferList
+    ).items
+  const given = (venue: Venue, guestId: string) =>
+    owner.offerGrant.findMany({ where: { tenantId: venue.tenantId, guestId } })
+  /** Гость показал карту в другом заведении — касса его приняла. */
+  const arrive = async (venue: Venue, guest: Venue): Promise<Venue> => {
+    const qr = await http()
+      .get('/v1/guest/qr-token')
+      .set(...bearer(guest.guest))
+      .expect(200)
+    const found = await http()
+      .get(`/v1/pos/guest?token=${encodeURIComponent((qr.body as { token: string }).token)}`)
+      .set(...bearer(venue.till))
+    expect(found.status, JSON.stringify(found.body)).toBe(200)
+    return {
+      ...venue,
+      guestId: guest.guestId,
+      membershipId: (found.body as { membershipId: string }).membershipId,
+    }
+  }
+
+  it('ЧЕК В KEFIR — СКИДКА В THAINUKI: один раз, с днями и сообщением про оба заведения', async () => {
+    const { kefir, sushi } = await pair()
+    await create(kefir, { ...SPECIAL, validIn: sushi.tenantId }).expect(201)
+    const { grantsIssued } = await paid(kefir, 90_000)
+    expect(grantsIssued).toEqual([])
+
+    await sweep.tick()
+    await sweep.tick()
+
+    const [grant, ...rest] = await given(sushi, kefir.guestId)
+    expect(rest).toEqual([])
+    expect(grant?.startsAt?.getTime()).toBeGreaterThan(Date.now())
+    await notices.tick()
+    expect(telegram).toHaveBeenCalledTimes(1)
+    expect(telegram.mock.calls[0]?.[1]).toContain(
+      'были в Kefir! 🎁\nЗавтра и послезавтра у вас скидка ฿150 в ThaiNuki на чек от ฿500',
+    )
+  })
+
+  it('СКИДКА ГАСИТСЯ ПО КАРТЕ В THAINUKI, А О ЧЕКЕ В KEFIR ТАМ НЕ УЗНАЮТ', async () => {
+    const { kefir, sushi } = await pair()
+    await create(kefir, { ...SPECIAL, validIn: sushi.tenantId }).expect(201)
+    await paid(kefir, 90_000)
+    await sweep.tick()
+    const [grant] = await given(sushi, kefir.guestId)
+    await start(grant?.id ?? '')
+
+    // До прихода гость в ThaiNuki не состоит, и список гостей его не показывает.
+    const guests = async (): Promise<string> =>
+      (
+        await http()
+          .get('/v1/admin/guests')
+          .set(...bearer(sushi.owner))
+          .expect(200)
+      ).text
+    expect(await guests()).not.toContain(kefir.guestId)
+
+    const there = await arrive(sushi, kefir)
+    const [seen] = await grantsOf(there)
+    expect(seen).toMatchObject({ special: true, availableNow: true, title: 'Скидка ฿150' })
+    expect(JSON.stringify(seen)).not.toContain('Kefir')
+    await redeem(there, seen?.code ?? '', 'r-cross', {
+      benefit: 15_000,
+      paidTotal: 45_000,
+    }).expect(200)
+    await paid(there, 45_000, 'r-cross')
+    await paid(there, 30_000)
+
+    // Обоим заведениям владельца — одна карточка с маршрутом и отчётом.
+    for (const venue of [kefir, sushi]) {
+      const [card, ...others] = await list(venue)
+      expect(others).toEqual([])
+      expect(card).toMatchObject({
+        title: 'Вернитесь завтра',
+        partner: null,
+        flow: { buyIn: 'Kefir', validIn: 'ThaiNuki' },
+        issued: 1,
+        redeemed: 1,
+        report: { revenue: 45_000, crossed: { guests: 1, newcomers: 1, spent: 75_000 } },
+      })
+    }
+  })
+
+  it('чек отменили — скидка в соседнем гаснет; отменили до разбора — не выдаётся', async () => {
+    const { kefir, sushi } = await pair()
+    await create(kefir, { ...SPECIAL, validIn: sushi.tenantId }).expect(201)
+    const cancel = async (transactionId: string) =>
+      http()
+        .post(`/v1/pos/transactions/${transactionId}/void`)
+        .set(...bearer(kefir.till))
+        .send({ reason: 'STAFF_ERROR', comment: 'Ошибка' })
+        .expect(200)
+
+    const first = await paid(kefir, 90_000)
+    await sweep.tick()
+    await cancel(first.transactionId)
+    expect((await given(sushi, kefir.guestId)).map((grant) => grant.state)).toEqual(['VOID'])
+
+    const second = await paid(kefir, 90_000)
+    await cancel(second.transactionId)
+    await sweep.tick()
+    expect(await given(sushi, kefir.guestId)).toHaveLength(1)
+  })
+
+  it('ниже порога и чек до запуска — ничего; пауза и «Продолжить» — из любого из двух заведений', async () => {
+    const { kefir, sushi } = await pair()
+    await paid(kefir, 90_000)
+    const created = await create(kefir, { ...SPECIAL, validIn: sushi.tenantId }).expect(201)
+    const { id } = created.body as { id: string }
+    await paid(kefir, 79_000)
+    await sweep.tick()
+    expect(await given(sushi, kefir.guestId)).toEqual([])
+
+    const act = (venue: Venue, action: string) =>
+      http()
+        .post(`/v1/admin/offers/${id}/${action}`)
+        .set(...bearer(venue.owner))
+        .expect(200)
+    await act(kefir, 'pause')
+    await paid(kefir, 90_000)
+    await sweep.tick()
+    expect(await given(sushi, kefir.guestId)).toEqual([])
+    expect((await list(sushi))[0]).toMatchObject({ status: 'PAUSED', actions: { publish: true } })
+
+    await act(sushi, 'publish')
+    await paid(kefir, 90_000)
+    await sweep.tick()
+    expect(await given(sushi, kefir.guestId)).toHaveLength(1)
+  })
+
+  it('ЧУЖОЕ ЗАВЕДЕНИЕ НЕ ВЫБРАТЬ, а чужой владелец предложения не видит и не остановит', async () => {
+    const { kefir, sushi } = await pair()
+    const stranger = await openVenue()
+    await create(kefir, { ...SPECIAL, validIn: stranger.tenantId }).expect(404)
+    const { id } = (await create(kefir, { ...SPECIAL, validIn: sushi.tenantId }).expect(201))
+      .body as { id: string }
+
+    expect(await list(stranger)).toEqual([])
+    await http()
+      .post(`/v1/admin/offers/${id}/end`)
+      .set(...bearer(stranger.owner))
+      .expect(404)
+  })
+
+  it('несколько мест покупки — одно место скидки; блюдо — из витрины того, кто дарит', async () => {
+    const { kefir, sushi } = await pair()
+    const dish = await owner.catalogItem.create({
+      data: { tenantId: sushi.tenantId, name: 'Том-ям' },
+      select: { id: true },
+    })
+    const venues = await http()
+      .get('/v1/admin/offers/venues')
+      .set(...bearer(kefir.owner))
+      .expect(200)
+    expect((venues.body as { items: unknown[] }).items).toEqual(
+      expect.arrayContaining([
+        { tenantId: kefir.tenantId, brandName: 'Kefir', current: true, dishes: [] },
+        {
+          tenantId: sushi.tenantId,
+          brandName: 'ThaiNuki',
+          current: false,
+          dishes: [{ id: dish.id, name: 'Том-ям' }],
+        },
+      ]),
+    )
+
+    await create(kefir, {
+      ...SPECIAL,
+      buyIn: [kefir.tenantId, sushi.tenantId],
+      validIn: sushi.tenantId,
+      reward: {
+        ...SPECIAL.reward,
+        gift: { kind: 'FREE_ITEM', itemName: 'x', catalogItemId: dish.id },
+      },
+    }).expect(201)
+
+    await paid(kefir, 90_000)
+    await sweep.tick()
+    expect(await given(sushi, kefir.guestId)).toHaveLength(1)
+    expect((await paid(sushi, 90_000)).grantsIssued).toHaveLength(1)
+    expect(await owner.offer.count({ where: { tenantId: kefir.tenantId } })).toBe(0)
   })
 })
 

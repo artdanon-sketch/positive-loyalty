@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto'
 
 import { Injectable, Logger } from '@nestjs/common'
-import { OfferReward, specialOpen, specialReward } from '@positive/contracts'
+import {
+  OfferLimits,
+  OfferReward,
+  specialOpen,
+  specialPeriod,
+  specialReward,
+} from '@positive/contracts'
 import type { SpecialReward } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
+import { partnerGrantKey } from './partner-grant-key'
 import { PrismaService } from './prisma.service'
 import { isUniqueViolation, randomCode } from './random-code'
 
@@ -329,6 +336,73 @@ export class OfferGrantService {
   }
 
   /**
+   * Выдать спецпредложение: срок — днями заведения, которое даёт скидку, лимиты — под замком,
+   * сообщения гостю — вместе с кодом. Одна выдача для кассы («там же, где купил») и для
+   * условия между заведениями.
+   */
+  async issueSpecial(input: {
+    readonly offerId: string
+    readonly guestId: string
+    readonly tenantId: string
+    readonly reward: SpecialReward
+    readonly limits: unknown
+    readonly timezone: string
+    readonly idempotencyKey: string
+    readonly now: Date
+  }): Promise<GrantView> {
+    const { reward, now } = input
+    const period = specialPeriod(reward, now, input.timezone)
+
+    return this.issue({
+      offerId: input.offerId,
+      guestId: input.guestId,
+      tenantId: input.tenantId,
+      validityDays: reward.validityDays,
+      idempotencyKey: input.idempotencyKey,
+      now,
+      limits: issueLimits(input.limits),
+      startsAt: period.startsAt,
+      expiresAt: period.expiresAt,
+      notices: [
+        { kind: 'ISSUED', at: now },
+        ...(reward.message?.reminder === true && period.remindAt !== null
+          ? [{ kind: 'REMINDER' as const, at: period.remindAt }]
+          : []),
+      ],
+    })
+  }
+
+  /**
+   * Чек отменили — неиспользованные предложения соседних заведений, выданные за него, гаснут.
+   * Ключ кода выводится из условия, гостя и записи журнала: по ним и находим.
+   */
+  async voidCrossGrants(
+    tenantId: string,
+    guestId: string,
+    entryIds: readonly string[],
+  ): Promise<void> {
+    const terms = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.partnershipTerm.findMany({
+        where: { triggerTenantId: tenantId, offerId: { not: null } },
+        select: { id: true, rewardTenantId: true },
+      }),
+    )
+
+    for (const term of terms) {
+      await this.prisma.forTenant(term.rewardTenantId, (tx) =>
+        tx.offerGrant.updateMany({
+          where: {
+            tenantId: term.rewardTenantId,
+            state: 'ISSUED',
+            nonce: { in: entryIds.map((id) => partnerGrantKey(term.id, guestId, id)) },
+          },
+          data: { state: 'VOID' },
+        }),
+      )
+    }
+  }
+
+  /**
    * Найти уже выданный промокод по ключу идемпотентности.
    *
    * Нужен вызывающему, чтобы отличить «выдавать нечего» от «уже выдано».
@@ -502,6 +576,16 @@ export class OfferGrantService {
         replayed: false,
       }
     })
+  }
+}
+
+/** Лимиты акции за чек. Неразобранные — как отсутствующие: так же читает их движок кассы. */
+export const issueLimits = (raw: unknown): { total: number | null; perGuest: number | null } => {
+  const parsed = OfferLimits.safeParse(raw)
+
+  return {
+    total: (parsed.success ? parsed.data.totalQty : null) ?? null,
+    perGuest: (parsed.success ? parsed.data.perGuestQty : null) ?? null,
   }
 }
 

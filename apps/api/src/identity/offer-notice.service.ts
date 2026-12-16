@@ -80,7 +80,12 @@ export class OfferNoticeService {
           issuedAt: true,
           startsAt: true,
           expiresAt: true,
-          offer: { select: { reward: true } },
+          offer: {
+            select: {
+              reward: true,
+              partnershipTerm: { select: { triggerTenantId: true } },
+            },
+          },
           tenant: { select: { brandName: true, timezone: true } },
         },
       }),
@@ -108,11 +113,16 @@ export class OfferNoticeService {
       }),
     )
     const lang = specialLang(guest?.locale ?? 'ru')
-    const brand = grant.tenant.brandName
+    const here = grant.tenant.brandName
+    const buyerId = grant.offer.partnershipTerm?.triggerTenantId ?? null
+    // «Купил в Kefir — скидка в ThaiNuki»: благодарит то заведение, где гость был.
+    const bought = buyerId === null ? here : ((await this.brandOf(buyerId)) ?? here)
+    const brand = notice.kind === 'ISSUED' ? bought : here
     const context: SpecialContext = {
       reward,
       period: { startsAt: grant.startsAt ?? grant.issuedAt, expiresAt: grant.expiresAt },
-      venue: brand,
+      venue: bought,
+      ...(buyerId === null ? {} : { validIn: here }),
       timezone: grant.tenant.timezone,
       now,
       lang,
@@ -135,6 +145,13 @@ export class OfferNoticeService {
       return this.finish(notice, outcome)
     }
     return notice.attempts >= MAX_ATTEMPTS ? this.finish(notice, 'FAILED') : false
+  }
+
+  private async brandOf(tenantId: string): Promise<string | null> {
+    const tenant = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.tenant.findUnique({ where: { id: tenantId }, select: { brandName: true } }),
+    )
+    return tenant?.brandName ?? null
   }
 
   private async finish(

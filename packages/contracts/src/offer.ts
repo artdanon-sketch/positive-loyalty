@@ -141,6 +141,18 @@ export const OfferReport = z
     given: z.number().int().nonnegative(),
     /** Сколько заплатили гости в чеках, где предложение использовано. */
     revenue: z.number().int().nonnegative(),
+    /** «Купил в одном — скидка в другом»: кто перешёл. null — действует там же, где купили. */
+    crossed: z
+      .object({
+        /** Гостей пришло по предложению. */
+        guests: z.number().int().nonnegative(),
+        /** Из них стали гостями этого заведения впервые. */
+        newcomers: z.number().int().nonnegative(),
+        /** Сколько всего заплатили здесь, начиная с этого прихода. */
+        spent: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
   })
   .strict()
 
@@ -182,6 +194,8 @@ export const AdminOfferCard = z
     report: OfferReport.optional(),
     /** Правила — «сделать похожее». Только по `?report=1` и только у спецпредложения. */
     rules: OfferRules.optional(),
+    /** Покупают и действует в разных своих заведениях. Только по `?report=1`. */
+    flow: z.object({ buyIn: z.string(), validIn: z.string() }).strict().optional(),
   })
   .strict()
 

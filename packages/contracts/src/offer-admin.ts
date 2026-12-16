@@ -65,14 +65,23 @@ export const CreateOfferInput = Rules.extend({
   priority: z.number().int().min(1).max(1000).default(100),
   launch: z.enum(['NOW', 'DRAFT']).default('NOW'),
   /**
-   * Ещё в каких своих заведениях завести такую же. В каждом — своя акция со своими лимитами
-   * и отчётом: купил в Kefir — скидка в Kefir. Чужое заведение — 404.
+   * Спецпредложение: в каких своих заведениях покупают. Пусто — в своём. Чужое — 404.
+   * Без `validIn` в каждом — своя акция: купил в Kefir — скидка в Kefir.
    */
-  alsoIn: z.array(z.uuid()).max(20).optional(),
+  buyIn: z.array(z.uuid()).min(1).max(20).optional(),
+  /**
+   * Где действует, если не там же: «купил в Kefir — скидка в ThaiNuki». Скидку даёт это
+   * заведение, у него и акция (партнёрство, docs/07). Пока — только среди своих.
+   */
+  validIn: z.uuid().optional(),
 })
   .strict()
   .refine(rewardFitsType, { error: REWARD_MISMATCH, path: ['reward'] })
   .refine(messageIsClean, { error: BAD_TOKEN, path: ['reward', 'message'] })
+  .refine((offer) => offer.validIn === undefined || (offer.limits.perGuestQty ?? null) !== null, {
+    error: 'Укажите, сколько раз одному гостю',
+    path: ['limits', 'perGuestQty'],
+  })
   .refine(periodIsValid, {
     error: 'Акция должна закончиться позже, чем начнётся',
     path: ['schedule', 'endsAt'],
@@ -123,3 +132,22 @@ export type OfferSimulation = z.infer<typeof OfferSimulation>
 export const OfferChangeResult = z.object({ id: z.uuid(), status: OfferStatus }).strict()
 
 export type OfferChangeResult = z.infer<typeof OfferChangeResult>
+
+/** Свои заведения для спецпредложения: где покупают, где действует и какие блюда там есть. */
+export const OfferVenues = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          tenantId: z.uuid(),
+          brandName: z.string(),
+          /** Открытое сейчас заведение. */
+          current: z.boolean(),
+          dishes: z.array(z.object({ id: z.uuid(), name: z.string() }).strict()),
+        })
+        .strict(),
+    ),
+  })
+  .strict()
+
+export type OfferVenues = z.infer<typeof OfferVenues>

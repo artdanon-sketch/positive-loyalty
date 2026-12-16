@@ -123,6 +123,17 @@ describe('Что читает гость', () => {
     )
   })
 
+  it('КУПИЛ В ОДНОМ, СКИДКА В ДРУГОМ — гость видит оба заведения, на трёх языках', () => {
+    const cross = { validIn: 'ThaiNuki' }
+    expect(specialIssuedText(context(cross))).toContain(
+      'были в Kefir! 🎁\nЗавтра и послезавтра у вас скидка ฿150 в ThaiNuki на чек от ฿500',
+    )
+    for (const lang of SPECIAL_LANGS) {
+      expect(specialIssuedText(context({ ...cross, lang }))).toMatch(/Kefir[^]*ThaiNuki/)
+      expect(specialReminderText(context({ ...cross, lang }))).toContain('ThaiNuki')
+    }
+  })
+
   it('без чека-минимума о нём ни слова — ни на одном языке', () => {
     const open = reward({ use: { startsInDays: 1 } })
     for (const lang of SPECIAL_LANGS) {
