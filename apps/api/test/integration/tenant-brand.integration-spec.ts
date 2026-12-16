@@ -2,7 +2,13 @@ import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
-import { InvitePreview, InvitePreviewDetail, VenueBrand, VenueShowcase } from '@positive/contracts'
+import {
+  CatalogPictureUploaded,
+  InvitePreview,
+  InvitePreviewDetail,
+  VenueBrand,
+  VenueShowcase,
+} from '@positive/contracts'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -119,6 +125,28 @@ describe('Вывеска заведения', () => {
       .expect(200)
     expect(response.body).toEqual({ color: '#0a9be8', logo: null, cover: null })
     await request(server()).get(`/v1/venues/${venue}/brand/logo`).expect(404)
+  })
+
+  it('ФОТО НАГРАДЫ ФАЙЛОМ: АДРЕС — ПО САМОМУ ФОТО, ВИДНО БЕЗ ВХОДА; ЗАГРУЖАЕТ ТОЛЬКО ВЛАДЕЛЕЦ', async () => {
+    const upload = (data: string, auth = token(venue)) =>
+      request(server()).post('/v1/admin/catalog/pictures').set('Authorization', auth).send({ data })
+
+    const { path } = CatalogPictureUploaded.parse((await upload(PNG).expect(201)).body)
+    // То же фото второй раз — та же строка, а не ошибка.
+    expect((await upload(PNG).expect(201)).body).toEqual({ path })
+
+    for (const attempt of ['из базы', 'из памяти']) {
+      const image = await request(server()).get(`/v1${path}`).expect(200)
+      expect(image.headers['content-type'], attempt).toBe('image/png')
+      expect(image.headers['cache-control']).toContain('immutable')
+      expect((image.body as Buffer).equals(Buffer.from(PNG, 'base64'))).toBe(true)
+    }
+
+    await request(server())
+      .get(`/v1${path.replace(venue, other)}`)
+      .expect(404)
+    await upload(PNG, token(venue, 'CASHIER')).expect(403)
+    await upload(Buffer.from('<svg onload="x"></svg>').toString('base64')).expect(400)
   })
 
   it('экран входа: только заведения, включившие показ', async () => {

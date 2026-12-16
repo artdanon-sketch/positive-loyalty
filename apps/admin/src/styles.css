@@ -4795,3 +4795,33 @@ a.login__submit:not(.button--primary) {
     z-index: 4;
   }
 }
+
+/* Фото награды: в форме и в списке — с той же обрезкой, что увидит гость. */
+.catalog-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.catalog-photo__image {
+  width: 132px;
+  height: 84px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.catalog-photo__image--small {
+  width: 56px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.catalog-photo__image--small + .review-card__title {
+  margin: 0 auto 0 12px;
+}
+
+/* «Изменить» прокручивает к форме — шапка страницы не должна закрыть её заголовок. */
+form[aria-labelledby='catalog-form'] {
+  scroll-margin-top: 84px;
+}

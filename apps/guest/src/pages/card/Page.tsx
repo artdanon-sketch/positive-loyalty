@@ -1,15 +1,19 @@
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import type { WalletMembership, WalletVoucher } from '@positive/contracts'
 
+import { useT } from '../../shared/i18n/i18n-context'
 import { ActiveOrder } from './components/active-order'
 import { BirthdayPrompt } from './components/birthday-prompt'
 import { CardHeader } from './components/card-header'
 import { CardLoading } from './components/card-loading'
 import { CodeSheet } from './components/code-sheet'
 import { EarnedStrip } from './components/earned-strip'
+import { HeadButtons } from './components/head-buttons'
 import { HomeTiles } from './components/home-tiles'
 import { InviteClaim } from './components/invite-claim'
 import { NeighbourGifts } from './components/neighbour-gifts'
 import { NewVenuesStrip } from './components/new-venues-strip'
+import { OrderLink } from './components/order-link'
 import { PromoList } from './components/promo-list'
 import { ReviewPrompt } from './components/review-prompt'
 import { RewardsList } from './components/rewards-list'
@@ -18,27 +22,24 @@ import { EmptyVenueCard, VenueCard } from './components/venue-card'
 import { VenuePerks } from './components/venue-perks'
 import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
+import { VenueTop } from './components/venue-top'
 import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { SavingsCard } from '../profile/savings-card'
-import { useSelectedVenue, useWallet } from './hooks'
+import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
 
 /**
- * Карта гостя. docs/02, раздел 2.1 · вид «гибрид A+C» (владелец, 12.12.2026:
- * «Да, делаем так»; макет — `loyalty-redesign/Карта гостя — гибрид A+C`).
+ * Главная — страница заведения. docs/02, раздел 2.1 · макет 3 утвердил владелец 16.12.2026:
+ * «да, делай приложение по этим макетам». Вид — прежний «гибрид A+C» (12.12.2026).
  *
- * ПЕРВЫЙ ЭКРАН — ОДНО ЗАВЕДЕНИЕ. Переключатель сверху, карта в цвете заведения,
- * под ней кнопка «Показать код на кассе», ближайший подарок, друзья и промокод,
- * лента «За баллы». Гость открывает карту у стойки: баланс и код — под пальцем.
+ * СВЕРХУ ВНИЗ: лицо заведения с выбором поверх него, карта с баллами и КОДОМ ДЛЯ КАССЫ
+ * сразу, «Меню и доставка», статус и ближайший подарок, друзья. Гость открывает её у
+ * стойки: баланс и код — под пальцем, без единого нажатия.
  *
- * НИЖЕ ПЕРВОГО ЭКРАНА (с 16.12.2026, по образцу UDS — владелец: «не хуже, а лучше и
- * удобнее, с тем же набором функций»): плитки «Мои карты · Подарки · Сканер», лента
- * «Начислили», день рождения, отзыв, промо, «Новые заведения» и «Сэкономили». Остальное
- * переехало на свои экраны нижнего меню: новости и подарки с кодами — в «Уведомления»
- * (колокольчик), сообщения, история, «О себе», установка, оформление и выход — в
- * «Профиль». Главная больше не лента из пятнадцати блоков.
+ * НИЖЕ ПЕРВОГО ЭКРАНА — «Мои карты · Подарки · Сканер», лента «Начислили», день рождения,
+ * отзыв, промо, «Новые заведения», «Сэкономили». Остальное — на своих экранах меню.
  *
- * Ответ на приглашение друга — над всем: гость пришёл по ссылке и ждёт
+ * Ответ на приглашение друга — над картой: гость пришёл по ссылке и ждёт
  * подтверждения, что ссылка сработала.
  */
 export function Page(): ReactElement {
@@ -49,7 +50,14 @@ export function Page(): ReactElement {
 
   return (
     <main className="card">
-      <CardHeader />
+      {selected === null ? (
+        <CardHeader />
+      ) : (
+        <SelectedTop key={selected.tenantId} membership={selected}>
+          <VenueSwitch memberships={memberships} selected={selected.tenantId} onSelect={select} />
+          <HeadButtons />
+        </SelectedTop>
+      )}
 
       <InviteClaim onPartner={select} />
       <ActiveOrder />
@@ -66,23 +74,18 @@ export function Page(): ReactElement {
       ) : (
         <>
           <div className="card__first">
-            <VenueSwitch
-              memberships={memberships}
-              selected={selected?.tenantId ?? ''}
-              onSelect={select}
-            />
-            {selected === null ? <EmptyVenueCard /> : <VenueCard membership={selected} />}
-            <CodeSheet />
-            {selected === null ? null : (
-              // key — чтобы раскрытое приглашение и кнопка бота не переезжали
-              // к соседнему заведению при переключении.
-              <div className="card__venueExtras" key={selected.tenantId}>
-                <NeighbourGifts tenantId={selected.tenantId} vouchers={wallet.data.vouchers} />
-                <VenuePerks membership={selected} vouchers={wallet.data.vouchers} />
-                {selected.partner === true ? <VenuePartner tenantId={selected.tenantId} /> : null}
-                <RewardsList membership={selected} />
-                <VenueBotInviteButton tenantId={selected.tenantId} available={selected.venueBot} />
-              </div>
+            {selected === null ? (
+              <>
+                <EmptyVenueCard />
+                <CodeSheet />
+              </>
+            ) : (
+              // key — чтобы кнопка бота не переезжала к соседнему заведению.
+              <SelectedVenue
+                key={selected.tenantId}
+                membership={selected}
+                vouchers={wallet.data.vouchers}
+              />
             )}
           </div>
 
@@ -103,5 +106,53 @@ export function Page(): ReactElement {
         </>
       )}
     </main>
+  )
+}
+
+function SelectedTop({
+  membership,
+  children,
+}: {
+  membership: WalletMembership
+  children: ReactNode
+}): ReactElement {
+  const page = useVenuePage(membership.tenantId)
+
+  return (
+    <VenueTop membership={membership} page={page.face}>
+      {children}
+    </VenueTop>
+  )
+}
+
+function SelectedVenue({
+  membership,
+  vouchers,
+}: {
+  membership: WalletMembership
+  vouchers: readonly WalletVoucher[]
+}): ReactElement {
+  const t = useT()
+  const { tenantId, orderUrl } = membership
+  const { face: page } = useVenuePage(tenantId)
+
+  return (
+    <>
+      <VenueCard membership={membership} page={page} />
+      {/* Сайт заведения — если оно его задало. */}
+      {orderUrl ? (
+        <OrderLink
+          main
+          label={t(page?.vertical === 'RESTAURANT' ? 'order.menu' : 'order.action')}
+          url={orderUrl}
+          venueId={tenantId}
+        />
+      ) : null}
+      <NeighbourGifts tenantId={tenantId} vouchers={vouchers} />
+      <VenuePerks membership={membership} page={page} vouchers={vouchers} />
+      {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
+      <RewardsList membership={membership} />
+      <VenueBotInviteButton tenantId={tenantId} available={membership.venueBot} />
+    </>
   )
 }

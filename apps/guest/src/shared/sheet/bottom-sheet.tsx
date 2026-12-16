@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactElement, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useT } from '../i18n/i18n-context'
 
@@ -12,6 +13,9 @@ import { useT } from '../i18n/i18n-context'
  *
  * ЛИСТ МОДАЛЬНЫЙ ПО-НАСТОЯЩЕМУ: Tab ходит только по листу, страница под ним не
  * прокручивается, Escape и «Готово» закрывают и возвращают фокус на кнопку.
+ *
+ * РИСУЕТСЯ В КОНЦЕ СТРАНИЦЫ, а не там, где кнопка: карта заведения держит свой слой
+ * (`isolation`), и открытый с неё лист уходил под нижнее меню вместе с «Готово».
  */
 
 export function BottomSheet({
@@ -51,7 +55,7 @@ export function BottomSheet({
     }
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
       className="sheet"
       role="presentation"
@@ -80,7 +84,8 @@ export function BottomSheet({
           {t('code.done')}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

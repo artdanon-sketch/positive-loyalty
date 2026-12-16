@@ -7,6 +7,7 @@ import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { useSheet } from '../../../shared/sheet/use-sheet'
 import { PhoneQr } from '../../../shared/sheet/phone-qr'
 import { useTelegramBot } from '../../../shared/telegram/use-telegram-bot'
+import { QrIcon } from '../../../shared/icons'
 import { useReferral } from '../../card/hooks'
 
 /**
@@ -21,12 +22,13 @@ export function VenueQr({ membership }: { membership: WalletMembership }): React
     <>
       <button
         ref={trigger}
-        className="friend-venue__qr"
+        className="invite-card__qr"
         type="button"
         aria-haspopup="dialog"
         onClick={show}
       >
-        {t('friends.qr')}
+        <QrIcon />
+        <span className="visually-hidden">{t('friends.qr')}</span>
       </button>
       {open ? <InviteQr membership={membership} onClose={close} /> : null}
     </>
@@ -43,7 +45,6 @@ function InviteQr({
   const t = useT()
   const bot = useTelegramBot()
   const { tenantId, brandName } = membership
-  // Код приглашения заводится этим запросом — поэтому по нажатию, а не при открытии вкладки.
   const referral = useReferral(tenantId, true)
   const code = referral.data?.enabled === true ? referral.data.code : null
 

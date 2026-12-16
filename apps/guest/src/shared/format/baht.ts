@@ -73,19 +73,26 @@ type PointsForm = 'one' | 'few' | 'many' | 'other'
  * Форма слова «балл» для числа по правилам языка: 1 балл, 2 балла, 5 баллов,
  * 301,75 балла. В наших трёх языках других форм нет; на всякий случай — other.
  */
-export const pointsPlural = (minor: number, locale: Locale = 'ru'): PointsForm => {
+export const pointsPlural = (minor: number, locale: Locale = 'ru'): PointsForm =>
+  plural(minor / 100, locale)
+
+export const plural = (value: number, locale: Locale): PointsForm => {
   let rules = plurals.get(locale)
   if (rules === undefined) {
     rules = new Intl.PluralRules(INTL[locale])
     plurals.set(locale, rules)
   }
-  const form = rules.select(minor / 100)
+  const form = rules.select(value)
   return form === 'one' || form === 'few' || form === 'many' ? form : 'other'
 }
 
 /** 0.5 → «0,5» (ru) или «0.5». Знак процента — в строке перевода. */
 export const formatPercent = (value: number, locale: Locale = 'ru'): string =>
   cached(percent, locale, { maximumFractionDigits: 1 }).format(value)
+
+/** Рейтинг: 5 → «5,0», 4.9 → «4,9». */
+export const formatDecimal = (value: number, locale: Locale): string =>
+  value.toLocaleString(INTL[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** ISO-время → дата без времени в формате языка. */
 export const formatDate = (iso: string, locale: Locale = 'ru'): string =>

@@ -42,3 +42,6 @@ export const toneStyle = (tone: number): CSSProperties =>
     '--tone-glow': `var(--venue-${String(tone)}-glow)`,
     '--tone-mark': `var(--venue-${String(tone)}-mark)`,
   }) as CSSProperties
+
+/** Заголовок заведения на главной: им же подписана карта для читалки экрана. */
+export const venueTitleId = (tenantId: string): string => `venue-${tenantId}`

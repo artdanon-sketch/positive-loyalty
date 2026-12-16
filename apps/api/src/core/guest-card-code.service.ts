@@ -19,9 +19,12 @@ import { Injectable } from '@nestjs/common'
  * одним, не найдётся другим; тогда переносить в таблицу или Redis.
  *
  * ПЕРЕБОР (ревью круга 1, О1). Код — 20 бит, общий на весь остров, а удачная догадка
- * оформляет заведению чужого гостя. Поэтому четыре рубежа:
- *   • код выдаётся только по кнопке «Показать код» — живых кодов единицы, а не все,
- *     кто открыл карту посмотреть баллы;
+ * оформляет заведению чужого гостя. Поэтому рубежи:
+ *   • живой код есть только у того, чья карта сейчас на экране: вкладка в фоне его не
+ *     продлевает. До 16.12.2026 — ещё и только по кнопке; владелец утвердил код сразу на
+ *     карте, и живых кодов стало больше. При сотне открытых карт тридцать промахов одного
+ *     заведения угадывают чей-то код с шансом около 0,3 % — гостей станет тысячи, число
+ *     знаков или потолки пересмотреть;
  *   • код одноразовый: первая удачная находка его гасит, подсмотренный не годится
  *     в соседнем заведении. Своему заведению погашенный код ещё `REPEAT_WINDOW_MS`
  *     отвечает тем же гостем (круг 2, В7): кассир нажал «Найти» второй раз — гость
@@ -42,6 +45,8 @@ const GLOBAL_MISS_LIMIT = 200
 const MISS_WINDOW_MS = 10 * 60_000
 /** Сколько живёт один код с момента выдачи, даже если карта открыта дольше. */
 export const CARD_CODE_MAX_LIFETIME_MS = 10 * 60_000
+/** Осталось меньше — выдаём новый заранее: гостю у стойки нужен код, который доживёт до «Найти». */
+const REISSUE_LEFT_MS = 60_000
 /** Сколько после первой находки погашенный код ещё отвечает тому же заведению. */
 export const REPEAT_WINDOW_MS = 2 * 60_000
 
@@ -71,7 +76,8 @@ export class GuestCardCodeService {
   /**
    * Код гостя на `ttlSeconds` вперёд. Пока карта открыта, код ТОТ ЖЕ — продлевается
    * (меняющиеся цифры кассир не успел бы дослушать), но не дольше
-   * `CARD_CODE_MAX_LIFETIME_MS` с выдачи.
+   * `CARD_CODE_MAX_LIFETIME_MS` с выдачи. Под конец этого срока гость получает новый, а
+   * прежний доживает своё: кассир мог уже начать его набирать.
    */
   issue(guestId: string, ttlSeconds: number, now = Date.now()): string {
     this.sweep(now)
@@ -82,7 +88,11 @@ export class GuestCardCodeService {
     const live = current === undefined ? undefined : this.byCode.get(current)
 
     // Погашенный код снят из byGuest в resolve — здесь только живой.
-    if (live !== undefined && current !== undefined) {
+    if (
+      live !== undefined &&
+      current !== undefined &&
+      live.issuedAt + CARD_CODE_MAX_LIFETIME_MS - now > REISSUE_LEFT_MS
+    ) {
       live.expiresAt = expiry(live.issuedAt)
       return current
     }
@@ -97,6 +107,13 @@ export class GuestCardCodeService {
     this.byCode.set(code, { guestId, issuedAt: now, expiresAt: expiry(now) })
     this.byGuest.set(guestId, code)
     return code
+  }
+
+  /** Сколько код ещё проживёт, в целых секундах: приложение по ним прячет мёртвый QR. */
+  secondsLeft(code: string, now = Date.now()): number {
+    const expiresAt = this.byCode.get(code)?.expiresAt ?? now
+
+    return Math.max(1, Math.floor((expiresAt - now) / 1_000))
   }
 
   /**
@@ -118,7 +135,7 @@ export class GuestCardCodeService {
       if (live.used === undefined) {
         live.used = { tenantId, at: now }
         // Срок погашенного больше не продлевается: карта за ним не придёт.
-        this.byGuest.delete(live.guestId)
+        if (this.byGuest.get(live.guestId) === code) this.byGuest.delete(live.guestId)
         return { kind: 'found', guestId: live.guestId, repeat: false }
       }
       if (live.used.tenantId === tenantId && now - live.used.at <= REPEAT_WINDOW_MS) {

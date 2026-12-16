@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { earnedFrom, isFromFriend, shortName, sumSince } from './referral-earnings'
+import { circleOf, earnedFrom, isFromFriend, shortName, sumSince } from './referral-earnings'
 
 describe('«Заработано на друзьях»: расчёты', () => {
   it('ИМЯ ДРУГА — ПЕРВОЕ СЛОВО И ИНИЦИАЛ ВТОРОГО; БЕЗ ИМЕНИ — NULL', () => {
@@ -9,6 +9,10 @@ describe('«Заработано на друзьях»: расчёты', () => {
     expect(shortName('Maria Elena Sanchez')).toBe('Maria E.')
     expect(shortName('   ')).toBeNull()
     expect(shortName(null)).toBeNull()
+    // Касса заводит гостя по телефону — другу номер не показываем.
+    expect(shortName('+66 81 234 5678')).toBeNull()
+    expect(shortName('Анна 0812345678')).toBeNull()
+    expect(shortName('Anna 2')).toBe('Anna 2.')
   })
 
   it('ДРУГ ПРИНОСИТ РАЗОВУЮ НАГРАДУ И ПРОЦЕНТ СО СВОИХ ЧЕКОВ, НЕ ЧУЖИХ', () => {
@@ -17,6 +21,12 @@ describe('«Заработано на друзьях»: расчёты', () => {
     // id-префикс другого друга не должен совпасть.
     expect(isFromFriend('referral:f10', 'f1')).toBe(false)
     expect(isFromFriend('referral-share:f10:r9:1', 'f1')).toBe(false)
+  })
+
+  it('КРУГ — ИЗ КЛЮЧА, ДАЖЕ ЕСЛИ В НОМЕРЕ ЧЕКА ЕСТЬ ДВОЕТОЧИЯ', () => {
+    expect(circleOf('referral:f1')).toBe(0)
+    expect(circleOf('referral-share:f1:r9:1')).toBe(1)
+    expect(circleOf('referral-share:f2:kefir:2026:17:3')).toBe(3)
   })
 
   it('СУММА ПО ДРУГУ И ЗА ОКНО ДНЕЙ', () => {

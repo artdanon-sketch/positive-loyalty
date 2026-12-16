@@ -1,4 +1,7 @@
 import {
+  PartnerProgress,
+  VenueFriends,
+  VenuePage,
   AcceptReferralResult,
   ClaimedPromoCertificate,
   GuestMe,
@@ -106,6 +109,21 @@ export function fetchInvitePreview(
     `/guest/venues/${encodeURIComponent(tenantId)}/invite-preview${query}`,
     InvitePreviewDetail,
   )
+}
+
+/** Вывеска, рейтинг, ставки гостя и лестница статусов (docs/02, раздел 2.16). */
+export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<VenuePage> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/page`, VenuePage)
+}
+
+/** Выгода от приглашения и сколько принёс каждый круг друзей. */
+export function fetchVenueFriends(authGet: AuthGet, tenantId: string): Promise<VenueFriends> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/friends`, VenueFriends)
+}
+
+/** Полоса «12 из 15 новых гостей». Сервер без неё отвечает 404. */
+export function fetchPartnerProgress(authGet: AuthGet): Promise<PartnerProgress> {
+  return authGet('/guest/partner-progress', PartnerProgress)
 }
 
 /** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */

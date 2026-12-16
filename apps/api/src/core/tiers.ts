@@ -169,3 +169,25 @@ export const tierProgress = (
 
   return spentLeft === null && visitsLeft === null ? null : { next, spentLeft, visitsLeft }
 }
+
+/**
+ * Доля пути до статуса, 0…1 — для полоски. Условия — «любое из», поэтому берётся то, к
+ * которому гость ближе: полоска по одному из них соврала бы про второе.
+ */
+export const tierShare = (next: Tier, facts: TierFacts): number =>
+  Math.min(
+    1,
+    Math.max(
+      0,
+      ...next.conditions.map((condition) => {
+        const have =
+          condition.type === 'SPENT_TOTAL'
+            ? facts.spentTotal
+            : condition.type === 'VISITS_TOTAL'
+              ? facts.visitsTotal
+              : facts.referrals
+
+        return have / (condition.gt + 1)
+      }),
+    ),
+  )

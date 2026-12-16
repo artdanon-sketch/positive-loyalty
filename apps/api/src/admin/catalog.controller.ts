@@ -8,8 +8,12 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger'
-import { CreateCatalogItemInput, UpdateCatalogItemInput } from '@positive/contracts'
-import type { CatalogItem } from '@positive/contracts'
+import {
+  CreateCatalogItemInput,
+  UpdateCatalogItemInput,
+  UploadCatalogPictureInput,
+} from '@positive/contracts'
+import type { CatalogItem, CatalogPictureUploaded } from '@positive/contracts'
 
 import { Roles } from '../common/tenant/roles.decorator'
 
@@ -48,6 +52,21 @@ export class CatalogController {
     }
 
     return this.catalog.create(parsed.data)
+  }
+
+  @Post('pictures')
+  @ApiOperation({ summary: 'Загрузить фото файлом', description: 'Ответ — адрес от корня API.' })
+  @ApiCreatedResponse({ description: 'Фото сохранено' })
+  @ApiBadRequestResponse({ description: 'Не PNG, JPEG или WebP, больше 70 КБ' })
+  @ApiForbiddenResponse({ description: 'Только владелец' })
+  async addPicture(@Body() body: unknown): Promise<CatalogPictureUploaded> {
+    const parsed = UploadCatalogPictureInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw invalid(parsed.error.issues)
+    }
+
+    return this.catalog.addPicture(parsed.data)
   }
 
   @Patch(':id')
