@@ -1539,5 +1539,17 @@
   "bloggers.note": "Only cash payments count — not points or gift balance. The blogger's own orders don't count. A refund takes the earning back; if it was already paid, Due goes below zero and is covered by the next earnings.",
   "security.action.PARTNER_SAVED": "Blogger added or changed in POSitive",
   "security.action.PARTNER_CLAIMED": "Blogger opened the invitation",
-  "security.action.PARTNER_PAID": "Blogger payout marked"
+  "security.action.PARTNER_PAID": "Blogger payout marked",
+  "brand.title": "How guests see you",
+  "brand.hint": "The header of your page in the app and the first screen behind your link or table sign. Saved right away.",
+  "brand.logo": "Logo",
+  "brand.logoHint": "A PNG with a transparent background works best. A plain background blends into the header.",
+  "brand.cover": "Photo",
+  "brand.coverHint": "Landscape: the room, the view or a dish. Optional.",
+  "brand.color": "Header colour",
+  "brand.colorHint": "Taken from the logo automatically; you can change it.",
+  "brand.upload": "Upload",
+  "brand.replace": "Replace",
+  "brand.remove": "Remove",
+  "brand.invalid": "Couldn't read the picture. Use PNG, JPEG or WebP."
 }

@@ -3940,4 +3940,103 @@ a.login__submit {
 
 .blogger > .button {
   align-self: flex-start;
+/* «Как вас видит гость» — логотип, фото и цвет шапки приложения (settings/brand-settings.tsx). */
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: var(--sp-3) 0 var(--sp-4);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.brand__preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 390px;
+  height: 176px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.brand__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.brand__name {
+  color: var(--on-grad);
+  font-size: 28px;
+}
+
+.brand__logo {
+  max-width: 70%;
+  height: 132px;
+  object-fit: contain;
+}
+
+/* Ровный фон логотипа растворяется в шапке того же цвета. */
+.brand__logo--blend {
+  mask-image: radial-gradient(closest-side, black 80%, transparent);
+}
+
+.brand__logo--tile {
+  border-radius: 24px;
+}
+
+.brand__logo--corner {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  height: 64px;
+}
+
+.brand__logo--corner.brand__logo--blend {
+  border-radius: 16px;
+  mask-image: none;
+}
+
+.brand__rows {
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.brand__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.brand__text {
+  display: grid;
+  flex: 1;
+}
+
+.brand__pick {
+  cursor: pointer;
+}
+
+.brand__pick:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.brand__color {
+  width: 56px;
+  height: 40px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
 }
