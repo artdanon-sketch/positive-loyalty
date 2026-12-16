@@ -300,6 +300,7 @@
   "team.action.enable": "Switch on",
   "team.owner.noActions": "owners aren't edited here",
   "team.posLinked": "POSik sign-in without password · since",
+  "team.posUnlinkConfirm": "POSik sign-in will stop at once. Only an email and password can bring it back.",
   "team.posUnlink": "Unlink",
   "nav.settings": "Settings",
   "settings.title": "Program settings",

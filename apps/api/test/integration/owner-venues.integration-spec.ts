@@ -156,6 +156,12 @@ describe('Владелец сети: вход из POSik без пароля', (
     expect(await venuesOf(first.accessToken)).toEqual([kefir.tenantId])
   })
 
+  it('самый первый вход, несколько раз одновременно: все проходят, доступ один', async () => {
+    const answers = await Promise.all(Array.from({ length: 6 }, () => exchange(ticket(kefir))))
+    expect(answers.map((answer) => answer.status)).toEqual(Array(6).fill(200))
+    expect(await prisma.posOwnerAccess.count({ where: { tenantId: kefir.tenantId } })).toBe(1)
+  })
+
   it('билет без признака владельца сети сам ничего не открывает', async () => {
     await exchange(ticket(kefir, { own: undefined })).expect(403)
     await exchange(ticket(kefir, { own: 'true' })).expect(403)
