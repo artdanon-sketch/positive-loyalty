@@ -117,6 +117,35 @@ beforeAll(async () => {
     guest.scope,
   )
 
+  // В кошельке — спецпредложение со следующего дня: старые сборки показывают его обычным подарком.
+  await prisma.offer.create({
+    data: {
+      tenantId,
+      type: 'PROMO_ON_CHECK',
+      status: 'LIVE',
+      audience: {},
+      schedule: {},
+      limits: {},
+      reward: {
+        kind: 'GIFT_CODE',
+        gift: { kind: 'FIXED_OFF', amount: 15_000 },
+        validityDays: 2,
+        use: { startsInDays: 1, minCheck: 50_000 },
+      },
+      i18n: { title: { ru: 'Скидка ฿150' } },
+      grants: {
+        create: {
+          tenantId,
+          guestId: guest.guestId,
+          code: 'OLDAPPSPECIAL',
+          nonce: idempotencyKey('old-apps-special'),
+          startsAt: new Date(Date.now() + 3600_000),
+          expiresAt: new Date(Date.now() + 48 * 3600_000),
+        },
+      },
+    },
+  })
+
   // Гость — блогер: ровно то, чего старые сборки не знают.
   await request(app.getHttpServer() as Parameters<typeof request>[0])
     .put('/v1/pos/partners/OLDAPPS10')
