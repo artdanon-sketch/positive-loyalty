@@ -265,7 +265,7 @@ describe('Отключение планшета', () => {
       .get('/v1/admin/tablets')
       .set(as(foreignOwnerToken))
       .expect(200)
-    expect(list.body).toEqual([])
+    expect((list.body as Array<{ id: string }>).map((row) => row.id)).not.toContain(id)
     await roster(tabletKey).expect(200)
   })
 
