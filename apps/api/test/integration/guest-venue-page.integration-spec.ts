@@ -45,7 +45,14 @@ const setSettings = async (settings: object): Promise<void> => {
 
 const grant = async (membershipId: string, key: string, amount: number): Promise<void> => {
   await ledger.grant(
-    { membershipId, amount, idempotencyKey: key, refType: 'referral', refId: key, ...POS_ORIGIN },
+    {
+      membershipId,
+      amount,
+      idempotencyKey: key,
+      refType: 'referral',
+      refId: membershipId,
+      ...POS_ORIGIN,
+    },
     { tenantId },
   )
 }
