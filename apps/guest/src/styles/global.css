@@ -1893,3 +1893,108 @@ output {
   font: inherit;
   cursor: pointer;
 }
+
+/* ── «Я партнёр» и друзья: итог, ссылка, код ─────────────────────────────── */
+.venue__invite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+}
+
+.venue__inviteLabel {
+  font-size: 11px;
+  color: var(--tx-3);
+}
+
+.venue__inviteUrl {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surf-2);
+  color: var(--tx);
+  font: inherit;
+  font-size: 13px;
+}
+
+.venue__inviteCode {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.venue__inviteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.venue__inviteShare {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--grad);
+  color: var(--on-grad);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.venue__earnHero {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surf-2);
+}
+
+.venue__earnLabel {
+  font-size: 12px;
+  color: var(--tx-2);
+}
+
+.venue__earnValue {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--tx);
+}
+
+.venue__earnTitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.venue-card__tier {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: var(--venue-veil);
+  font-size: 12px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.venue__inviteLink {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mint);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
