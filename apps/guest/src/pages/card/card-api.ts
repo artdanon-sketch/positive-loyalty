@@ -5,6 +5,7 @@ import {
   GuestMessageView,
   GuestMessages,
   GuestCatalog,
+  GuestOrders,
   GuestHistory,
   GuestLogins,
   GuestNews,
@@ -227,6 +228,9 @@ export interface HistoryFilter {
   readonly tenantId?: string
   readonly group?: GuestHistoryGroup
 }
+
+export const fetchOrders = (authGet: AuthGet, offset: number): Promise<GuestOrders> =>
+  authGet(`/guest/orders?offset=${String(offset)}`, GuestOrders)
 
 export async function fetchHistory(
   authGet: AuthGet,

@@ -95,7 +95,7 @@ const SUPPORTED_LOCALES = new Set(['ru', 'en', 'th', 'zh'])
  * язык не выдумываем: незнакомому гостю лучше увидеть русский, чем пустые
  * строки локализации.
  */
-const toLocale = (raw: string | undefined): string => {
+export const toLocale = (raw: string | undefined): string => {
   const short = (raw ?? '').slice(0, 2).toLowerCase()
   return SUPPORTED_LOCALES.has(short) ? short : 'ru'
 }

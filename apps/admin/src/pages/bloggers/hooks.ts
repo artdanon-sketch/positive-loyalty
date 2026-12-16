@@ -4,7 +4,7 @@ import type { AdminPartnerList, PartnerPayoutInput, PartnerPayoutResult } from '
 
 import { useAuth } from '../../shared/auth/auth-context'
 
-/** Блогеры-партнёры заведения: цифры и «Выплачено». docs/02, раздел 5.6.12. */
+/** Блогеры-партнёры заведения: цифры и «Выплачено». docs/02, раздел 5.6.13. */
 
 const KEY = ['admin', 'bloggers'] as const
 

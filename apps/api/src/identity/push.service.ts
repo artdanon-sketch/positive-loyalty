@@ -4,8 +4,10 @@ import webpush from 'web-push'
 import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
 
+import { FcmService } from './fcm.service'
+
 /**
- * Уведомления в приложении гостя (Web Push). docs/02, раздел 2.10.
+ * Уведомления в приложении гостя: браузер — Web Push, APK — Firebase. docs/02, раздел 2.10.
  *
  * ЗАЧЕМ ЭТО ВООБЩЕ. Приложение на телефоне без уведомлений — закладка: гость
  * поставил карту и больше никогда её не откроет, потому что повода нет. До сих
@@ -31,6 +33,9 @@ export interface PushPayload {
 /** Результат отправки: null — дошло, строка — причина отказа. */
 export type PushOutcome = string | null
 
+/** Слать некуда: гость уведомлений не включал. Повторять бессмысленно. */
+export const NO_PUSH_DEVICE = 'Нет устройств с уведомлениями'
+
 @Injectable()
 export class PushService {
   private readonly logger = new Logger(PushService.name)
@@ -39,7 +44,10 @@ export class PushService {
   readonly enabled: boolean
   readonly publicKey: string
 
-  constructor(private readonly prisma: PrismaService) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fcm: FcmService,
+  ) {
     const env = getEnv()
 
     this.enabled =
@@ -51,6 +59,11 @@ export class PushService {
     }
   }
 
+  /** Есть хоть один способ доставить: браузеру или в APK. */
+  get available(): boolean {
+    return this.enabled || this.fcm.enabled
+  }
+
   /**
    * Отправить уведомление на все живые устройства гостя.
    *
@@ -59,26 +72,36 @@ export class PushService {
    * недоставленным.
    */
   async sendToGuest(guestId: string, payload: PushPayload): Promise<PushOutcome> {
-    if (!this.enabled) {
+    if (!this.available) {
       return 'Уведомления не настроены'
     }
 
-    // Владельцем базы: отправка идёт из фонового прохода, где гостевого
-    // контекста нет, — так же, как отправка в Telegram.
-    const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { guestId, goneAt: null },
-      select: { id: true, endpoint: true, p256dh: true, auth: true },
-    })
+    // Под контуром гостя: в бою API ходит в базу ролью positive_app, и без контура
+    // политика отдаёт пустой список — уведомления молча не уходили бы никому.
+    const { subscriptions, devices } = await this.prisma.forGuest(guestId, async (tx) => ({
+      subscriptions: this.enabled
+        ? await tx.pushSubscription.findMany({
+            where: { guestId, goneAt: null },
+            select: { id: true, endpoint: true, p256dh: true, auth: true },
+          })
+        : [],
+      devices: this.fcm.enabled
+        ? await tx.pushDevice.findMany({
+            where: { guestId, goneAt: null },
+            select: { id: true, token: true },
+          })
+        : [],
+    }))
 
-    if (subscriptions.length === 0) {
-      return 'Нет устройств с уведомлениями'
+    if (subscriptions.length === 0 && devices.length === 0) {
+      return NO_PUSH_DEVICE
     }
 
     let delivered = 0
     let lastError = 'Не доставлено'
 
     for (const subscription of subscriptions) {
-      const outcome = await this.deliver(subscription, payload)
+      const outcome = await this.deliver(guestId, subscription, payload)
 
       if (outcome === null) {
         delivered += 1
@@ -87,10 +110,28 @@ export class PushService {
       }
     }
 
+    for (const device of devices) {
+      const outcome = await this.fcm.send(device.token, payload)
+
+      if (outcome.ok) {
+        delivered += 1
+        continue
+      }
+
+      lastError = outcome.reason
+
+      if (outcome.gone) {
+        await this.prisma.forGuest(guestId, (tx) =>
+          tx.pushDevice.updateMany({ where: { id: device.id }, data: { goneAt: new Date() } }),
+        )
+      }
+    }
+
     return delivered > 0 ? null : lastError
   }
 
   private async deliver(
+    guestId: string,
     subscription: { id: string; endpoint: string; p256dh: string; auth: string },
     payload: PushPayload,
   ): Promise<PushOutcome> {
@@ -106,20 +147,24 @@ export class PushService {
         { TTL: 24 * 60 * 60 },
       )
 
-      await this.prisma.pushSubscription.update({
-        where: { id: subscription.id },
-        data: { lastSentAt: new Date() },
-      })
+      await this.prisma.forGuest(guestId, (tx) =>
+        tx.pushSubscription.updateMany({
+          where: { id: subscription.id },
+          data: { lastSentAt: new Date() },
+        }),
+      )
 
       return null
     } catch (error) {
       const status = this.statusOf(error)
 
       if (status === 404 || status === 410) {
-        await this.prisma.pushSubscription.update({
-          where: { id: subscription.id },
-          data: { goneAt: new Date() },
-        })
+        await this.prisma.forGuest(guestId, (tx) =>
+          tx.pushSubscription.updateMany({
+            where: { id: subscription.id },
+            data: { goneAt: new Date() },
+          }),
+        )
 
         return 'Подписка отозвана устройством'
       }

@@ -8,6 +8,7 @@ import { Page as GiftsPage } from '../pages/gifts/Page'
 import { Page as HistoryPage } from '../pages/history/Page'
 import { Page as MessagesPage } from '../pages/messages/Page'
 import { Page as NotificationsPage } from '../pages/notifications/Page'
+import { Page as OrdersPage } from '../pages/orders/Page'
 import { Page as ProfilePage } from '../pages/profile/Page'
 import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
@@ -64,6 +65,7 @@ export function AppRoutes(): ReactElement {
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/history" element={<HistoryPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/gifts" element={<GiftsPage />} />
           <Route path="/messages" element={<MessagesPage />} />

@@ -56,3 +56,6 @@ Thumbs.db
 
 # Заготовка, которую railway config pull оставляет после неудачной попытки.
 .railway-config-pull-*/
+
+# Firebase: ключи приложения приезжают в сборку из секрета Actions
+google-services.json

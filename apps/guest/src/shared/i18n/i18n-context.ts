@@ -4,6 +4,7 @@ import {
   formatBaht,
   formatBahtShort,
   formatDate,
+  formatDateTime,
   formatPercent,
   formatPoints,
   pointsPlural,
@@ -56,6 +57,8 @@ export interface Formatters {
   readonly points: (minor: number) => string
   readonly percent: (value: number) => string
   readonly date: (iso: string) => string
+  /** «17 дек., 18:30» — по Пхукету, где бы ни был телефон. */
+  readonly dateTime: (iso: string) => string
 }
 
 /** Числа и даты в формате текущего языка. */
@@ -72,6 +75,7 @@ export function useFormat(): Formatters {
       points: (minor) => `${formatPoints(minor, locale)} ${unit(minor)}`,
       percent: (value) => formatPercent(value, locale),
       date: (iso) => formatDate(iso, locale),
+      dateTime: (iso) => formatDateTime(iso, locale),
     }
   }, [locale])
 }
