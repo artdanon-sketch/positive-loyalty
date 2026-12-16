@@ -205,7 +205,7 @@ describe('Сайт присылает заказ', () => {
     const same = snapshot({ status: 'COOKING' })
     const answers = await Promise.all([send(same), send(same)])
     expect(answers.map((r) => r.status)).toEqual([200, 200])
-    expect(await owner.guestOrder.count({ where: { number } })).toBe(1)
+    expect(await owner.guestOrder.count({ where: { number, guestId: guest.guestId } })).toBe(1)
     expect(await kindsOf()).toEqual(['COOKING'])
   })
 
@@ -281,7 +281,9 @@ describe('Новость доходит до гостя — под ролью п
         data: { nextAt: new Date(Date.now() - 1000) },
       })
     }
-    const row = await owner.guestOrderNotice.findFirst({ where: { order: { number } } })
+    const row = await owner.guestOrderNotice.findFirst({
+      where: { order: { number, guestId: guest.guestId } },
+    })
     expect(row?.outcome).toBe('FAILED')
   })
 
@@ -289,7 +291,9 @@ describe('Новость доходит до гостя — под ролью п
     sendTelegram.mockRejectedValue(new Error('Forbidden: bot was blocked by the user'))
     await send(snapshot({ status: 'COOKING' })).expect(200)
     await notices.tick()
-    const row = await owner.guestOrderNotice.findFirst({ where: { order: { number } } })
+    const row = await owner.guestOrderNotice.findFirst({
+      where: { order: { number, guestId: guest.guestId } },
+    })
     expect(row?.outcome).toBe('NO_CHANNEL')
   })
 
