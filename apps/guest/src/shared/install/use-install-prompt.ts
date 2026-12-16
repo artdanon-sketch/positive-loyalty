@@ -55,8 +55,28 @@ const isIos = (): boolean => {
   return /iPhone|iPad|iPod/.test(ua) || iPadOs
 }
 
+/**
+ * Предложение установки, пойманное ДО того, как экран с кнопкой открылся.
+ *
+ * Браузер шлёт `beforeinstallprompt` один раз, вскоре после загрузки. Пока блок
+ * установки жил на главной, он слушал с первого кадра. С 16.12.2026 он в «Профиле»,
+ * а туда гость заходит позже — событие улетело бы в пустоту. Поэтому слушаем при
+ * загрузке модуля и отдаём пойманное первому, кто спросит.
+ */
+let pending: InstallEvent | null = null
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (raw) => {
+    raw.preventDefault()
+    pending = raw as InstallEvent
+  })
+  window.addEventListener('appinstalled', () => {
+    pending = null
+  })
+}
+
 export function useInstallPrompt(): InstallState {
-  const [event, setEvent] = useState<InstallEvent | null>(null)
+  const [event, setEvent] = useState<InstallEvent | null>(() => pending)
   const [done, setDone] = useState(false)
 
   useEffect(() => {
@@ -90,6 +110,8 @@ export function useInstallPrompt(): InstallState {
       return
     }
 
+    // Окно браузера показывается один раз: второй раз то же событие не сработает.
+    pending = null
     void event.prompt().then(
       () => {
         setEvent(null)

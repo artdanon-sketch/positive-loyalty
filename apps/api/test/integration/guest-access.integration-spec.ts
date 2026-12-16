@@ -623,6 +623,14 @@ describe('Код карты на кассе (круг 1, Б2)', () => {
       .expect(200)
     expect(repeat.body).toMatchObject({ guestId: body.guestId, membershipId: body.membershipId })
 
+    // QR гостевого приложения — те же шесть цифр (16.12.2026): сканер любой кассы шлёт
+    // их как token, и находится тот же гость.
+    const scanned = await request(server())
+      .get(`/v1/pos/guest?token=${code}`)
+      .set('Authorization', `Bearer ${cashier}`)
+      .expect(200)
+    expect(scanned.body).toMatchObject({ guestId: body.guestId, membershipId: body.membershipId })
+
     // Удачная находка — в журнале аудита: по нему виден перебор кодов. Повтор —
     // не новая находка.
     const audit = await prisma.auditLog.findMany({

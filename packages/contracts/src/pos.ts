@@ -90,7 +90,9 @@ export const cardCodeFromPhone = (phone: string): string | null =>
 
 export const PosGuestQuery = z
   .object({
-    token: z.string().min(8).max(512).optional(),
+    // min 6: гостевое приложение кладёт в QR шесть цифр кода карты (16.12.2026), и сканер
+    // любой кассы присылает их как token. Контроллер узнаёт их и ищет по коду карты.
+    token: z.string().min(6).max(512).optional(),
     // Тот же разбор номера, что у входа гостя: «+66 0812…» — это +66812….
     phone: z
       .string()

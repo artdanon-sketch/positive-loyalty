@@ -48,6 +48,17 @@ const PendingInviteSchema = z
 
 export type PendingInvite = z.infer<typeof PendingInviteSchema>
 
+/** Ссылка заведения (`src`) или друга (`ref`) из параметров адреса; null — не наша. */
+const inviteFromParams = (params: URLSearchParams): PendingInvite | null => {
+  const ref = params.get('ref')
+  const invite = PendingInviteSchema.safeParse({
+    kind: ref === null ? 'channel' : 'referral',
+    tenantId: params.get('venue'),
+    code: ref ?? params.get('src'),
+  })
+  return invite.success ? invite.data : null
+}
+
 const TELEGRAM_SEEN_KEY = 'positive.guest.telegram-start'
 
 /**
@@ -85,16 +96,10 @@ export const captureInvite = (
     return
   }
 
-  const ref = params.get('ref')
-  const invite = PendingInviteSchema.safeParse({
-    kind: ref === null ? 'channel' : 'referral',
-    tenantId: params.get('venue'),
-    code: ref ?? params.get('src'),
-  })
-
   // Битую ссылку не запоминаем: принять её нельзя, а объяснять гостю нечего.
-  if (invite.success) {
-    remember(invite.data)
+  const invite = inviteFromParams(params)
+  if (invite !== null) {
+    remember(invite)
   }
 
   params.delete('venue')
@@ -108,6 +113,22 @@ export const captureInvite = (
     `${location.pathname}${search === '' ? '' : `?${search}`}${location.hash}`,
   )
 }
+
+/**
+ * Ссылка заведения или приглашения, прочитанная сканером приложения или вставленная
+ * руками: тот же разбор, что у адреса при открытии (`?venue=…&src=…` или `&ref=…`).
+ * null — это не наша ссылка. Запомнить — `rememberInvite`; карта подхватит его сама
+ * и скажет «вы вступили» (`InviteClaim`).
+ */
+export const inviteFromLink = (raw: string): PendingInvite | null => {
+  try {
+    return inviteFromParams(new URL(raw.trim(), window.location.origin).searchParams)
+  } catch {
+    return null
+  }
+}
+
+export const rememberInvite = remember
 
 export const readInvite = (): PendingInvite | null => {
   try {

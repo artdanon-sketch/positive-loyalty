@@ -2,12 +2,21 @@ import type { ReactElement, ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { Page as CardPage } from '../pages/card/Page'
+import { Page as CardsPage } from '../pages/cards/Page'
+import { Page as FriendsPage } from '../pages/friends/Page'
+import { Page as GiftsPage } from '../pages/gifts/Page'
+import { Page as HistoryPage } from '../pages/history/Page'
+import { Page as MessagesPage } from '../pages/messages/Page'
+import { Page as NotificationsPage } from '../pages/notifications/Page'
+import { Page as ProfilePage } from '../pages/profile/Page'
+import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
 import { Page as VenuesPage } from '../pages/venues/Page'
 import { useSession } from '../shared/session/session-context'
 import { useT } from '../shared/i18n/i18n-context'
 import { useTelegramAutoLogin } from '../shared/telegram/use-telegram-auto-login'
 import { TelegramBack } from '../shared/telegram/telegram-back'
+import { AppShell } from './shell/app-shell'
 
 /**
  * Пока восстанавливается сессия — заставка, а не мигание экраном входа
@@ -41,19 +50,30 @@ export function AppRoutes(): ReactElement {
       <TelegramBack />
       <Routes>
         <Route path="/signin" element={<SignInPage />} />
+        {/* Пять вкладок нижнего меню и вложенные экраны — внутри каркаса с меню. */}
         <Route
-          path="/"
           element={
             <RequireGuest>
-              <CardPage />
+              <AppShell />
             </RequireGuest>
           }
-        />
+        >
+          <Route path="/" element={<CardPage />} />
+          <Route path="/venues" element={<VenuesPage />} />
+          <Route path="/cards" element={<CardsPage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/gifts" element={<GiftsPage />} />
+          <Route path="/messages" element={<MessagesPage />} />
+        </Route>
+        {/* Сканер — во весь экран, без меню: камере нужен экран, пальцу — рамка. */}
         <Route
-          path="/venues"
+          path="/scan"
           element={
             <RequireGuest>
-              <VenuesPage />
+              <ScanPage />
             </RequireGuest>
           }
         />

@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { DirectoryVenue, WalletVoucher } from '@positive/contracts'
-import { Link } from 'react-router-dom'
+import type { DirectoryVenue, VenueVertical, WalletVoucher } from '@positive/contracts'
 
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
-import { useGoBack } from '../../shared/navigation/go-back'
+import { openExternal } from '../../shared/native/open-external'
+import { useNavigate } from 'react-router-dom'
+import { EmptyState } from '../../shared/empty-state'
+import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
 import { fetchWallet } from '../card/card-api'
 import { CardError } from '../card/components/card-error'
@@ -16,6 +19,7 @@ import {
   WALLET_QUERY_KEY,
 } from '../card/hooks'
 import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
+import { filterVenues, mapUrl, venueRateText, VERTICAL_LABEL, VERTICALS } from './venue-filter'
 
 /**
  * «Заведения» — вступить в программу из приложения. docs/02, раздел 2.4.
@@ -27,10 +31,12 @@ import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
  * В списке — только заведения, сами включившие показ. Карточка в тоне карты
  * заведения (вид A+C): после вступления гость узнаёт её в чипах над картой.
  * Вступил — возвращаемся на карту, и она открыта на этом заведении.
+ *
+ * С 16.12.2026 — вкладка нижнего меню (у UDS — «Поиск»): строка поиска, категории по
+ * виду заведения (`vertical`, приходит с `detail=1`) и «На карте» у адреса.
  */
 export function Page(): ReactElement {
   const t = useT()
-  const goBack = useGoBack()
   const directory = useVenueDirectory()
   // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
   // Обычно он уже в кэше карты; нет (открыли список ссылкой) — загрузим один раз.
@@ -44,22 +50,46 @@ export function Page(): ReactElement {
       staleTime: Infinity,
     }).data?.vouchers ?? []
 
+  const [query, setQuery] = useState('')
+  const [vertical, setVertical] = useState<VenueVertical | null>(null)
+  const items = directory.data?.items ?? []
+  // Категории — только те, что есть в списке: пустой фильтр обещал бы заведения, которых нет.
+  const present = VERTICALS.filter((v) => items.some((item) => (item.vertical ?? 'OTHER') === v))
+  const shown = filterVenues(items, query, vertical)
+
   return (
-    <main className="card venues">
-      <header className="venues__head">
-        <Link
-          className="venues__back"
-          to="/"
-          onClick={(event) => {
-            event.preventDefault()
-            goBack()
-          }}
-        >
-          {t('venues.back')}
-        </Link>
-        <h1 className="venues__title">{t('venues.title')}</h1>
-        <p className="venues__subtitle">{t('venues.subtitle')}</p>
-      </header>
+    <main className="card screen venues">
+      <ScreenHead title={t('venues.title')} />
+      <p className="venues__subtitle">{t('venues.subtitle')}</p>
+
+      <input
+        className="search"
+        type="search"
+        value={query}
+        placeholder={t('venues.search')}
+        aria-label={t('venues.search')}
+        onChange={(event) => {
+          setQuery(event.target.value)
+        }}
+      />
+
+      {present.length > 1 ? (
+        <div className="chips" role="group" aria-label={t('venues.categories')}>
+          {[null, ...present].map((value) => (
+            <button
+              key={value ?? 'all'}
+              className="chip"
+              type="button"
+              aria-pressed={vertical === value}
+              onClick={() => {
+                setVertical(value)
+              }}
+            >
+              {t(value === null ? 'venues.category.all' : VERTICAL_LABEL[value])}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {directory.isPending ? (
         <p className="card__stateHint" role="status">
@@ -72,14 +102,13 @@ export function Page(): ReactElement {
             void directory.refetch()
           }}
         />
-      ) : directory.data.items.length === 0 ? (
-        <section className="card__state">
-          <h2 className="card__stateTitle">{t('venues.empty.title')}</h2>
-          <p className="card__stateHint">{t('venues.empty.text')}</p>
-        </section>
+      ) : items.length === 0 ? (
+        <EmptyState title={t('venues.empty.title')} text={t('venues.empty.text')} />
+      ) : shown.length === 0 ? (
+        <p className="card__stateHint">{t('venues.nothingFound')}</p>
       ) : (
         <ul className="venues__list">
-          {directory.data.items.map((venue) => (
+          {shown.map((venue) => (
             <li key={venue.tenantId}>
               <VenueTile
                 venue={venue}
@@ -102,19 +131,18 @@ function VenueTile({
 }): ReactElement {
   const t = useT()
   const format = useFormat()
-  const goBack = useGoBack()
+  const navigate = useNavigate()
   const join = useJoinFromList()
   const titleId = `venue-tile-${venue.tenantId}`
 
   const openCard = (): void => {
     rememberSelectedVenue(venue.tenantId)
-    // Назад, а не новый переход: иначе «назад» с карты вернул бы в «Заведения».
-    goBack()
+    // На главную с заменой записи: «Заведения» — вкладка, и «назад» с карты не должен
+    // возвращать в неё. Шаг назад по истории отсюда мог увести за пределы приложения.
+    void navigate('/', { replace: true })
   }
 
-  const rate = t(
-    venue.mode === 'DISCOUNT' ? 'venues.rate.discount' : 'venues.rate.cashback',
-  ).replace('{rate}', format.percent(venue.earnRate))
+  const rate = venueRateText(venue, t, format.percent)
 
   return (
     <section
@@ -132,7 +160,20 @@ function VenueTile({
         {venue.joined ? <span className="venue-card__tier">{t('venues.member')}</span> : null}
       </div>
 
-      {venue.address === null ? null : <p className="venue-tile__address">{venue.address}</p>}
+      {venue.address === null ? null : (
+        <p className="venue-tile__address">
+          {venue.address}{' '}
+          <button
+            className="venue-tile__map"
+            type="button"
+            onClick={() => {
+              void openExternal(mapUrl(venue))
+            }}
+          >
+            {t('venues.onMap')}
+          </button>
+        </p>
+      )}
 
       {gifts[0] === undefined ? null : (
         <p className="venue-tile__gift">

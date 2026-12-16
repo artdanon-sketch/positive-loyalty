@@ -9,6 +9,8 @@ import type {
   GuestMessages,
   GuestCatalog,
   GuestHistory,
+  GuestLogins,
+  GuestSavings,
   GuestNews,
   GuestNewsSeen,
   GuestNewsSeenInput,
@@ -38,6 +40,8 @@ import {
   fetchMessages,
   fetchGuestCatalog,
   fetchHistory,
+  fetchLogins,
+  fetchSavings,
   fetchNews,
   fetchPromos,
   fetchCardCode,
@@ -53,6 +57,7 @@ import {
   saveBirthday,
   saveProfile,
 } from './card-api'
+import type { HistoryFilter } from './card-api'
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
@@ -65,6 +70,8 @@ export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
 export const CATALOG_QUERY_KEY = ['guest', 'catalog'] as const
 export const DIRECTORY_QUERY_KEY = ['guest', 'venues'] as const
+export const SAVINGS_QUERY_KEY = ['guest', 'savings'] as const
+export const LOGINS_QUERY_KEY = ['guest', 'logins'] as const
 
 /**
  * Как часто открытая карта перечитывает баллы. Гость у стойки ждёт баллы за
@@ -105,7 +112,9 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
   const seen = useRef(total)
   useEffect(() => {
     if (seen.current !== undefined && total !== undefined && seen.current !== total) {
-      void queryClient.invalidateQueries({ queryKey: HISTORY_QUERY_KEY })
+      // Только первые страницы (offset 0): новая запись встаёт сверху, старые страницы
+      // не меняются, а перечитывать каждую загруженную — k запросов на каждое изменение.
+      void queryClient.invalidateQueries({ queryKey: [...HISTORY_QUERY_KEY, 0] })
       void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
     }
     seen.current = total
@@ -118,13 +127,13 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
  * Токен для кассы. Обновляется за полминуты до истечения: показать кассиру
  * просроченный код — значит заставить гостя тыкать «обновить» у стойки.
  */
-export function useQrToken(): UseQueryResult<GuestQrToken, Error> {
+export function useQrToken(enabled = true): UseQueryResult<GuestQrToken, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: QR_QUERY_KEY,
     queryFn: () => fetchQrToken(authGet),
-    enabled: session !== null,
+    enabled: enabled && session !== null,
     refetchInterval: (query) => {
       const ttl = query.state.data?.expiresIn
       return ttl === undefined ? false : Math.max(30, ttl - 30) * 1000
@@ -323,13 +332,43 @@ export function useGuestNews(): UseQueryResult<GuestNews, Error> {
  * История операций. Страница задаётся снаружи: «показать ещё» — это состояние
  * экрана, а не запроса, и запрос о нём знать не обязан.
  */
-export function useHistory(offset: number): UseQueryResult<GuestHistory, Error> {
+export function useHistory(
+  offset: number,
+  filter: HistoryFilter = {},
+): UseQueryResult<GuestHistory, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
-    queryKey: [...HISTORY_QUERY_KEY, offset],
-    queryFn: () => fetchHistory(authGet, offset),
+    queryKey: [...HISTORY_QUERY_KEY, offset, filter.tenantId ?? '', filter.group ?? ''],
+    queryFn: () => fetchHistory(authGet, offset, filter),
     enabled: session !== null,
+  })
+}
+
+/** Способы входа: меняются, только когда гость привяжет аккаунт, — без опроса. */
+export function useLogins(): UseQueryResult<GuestLogins, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: LOGINS_QUERY_KEY,
+    queryFn: () => fetchLogins(authGet),
+    enabled: session !== null,
+    staleTime: 5 * 60_000,
+  })
+}
+
+/**
+ * «Сэкономили за всё время». Цифра меняется только с оплатой баллами — опрашивать
+ * незачем; после покупки её обновит перезапуск или возврат на экран через минуту.
+ */
+export function useSavings(): UseQueryResult<GuestSavings, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: SAVINGS_QUERY_KEY,
+    queryFn: () => fetchSavings(authGet),
+    enabled: session !== null,
+    staleTime: 60_000,
   })
 }
 
@@ -352,13 +391,13 @@ export function useSaveProfile(): UseMutationResult<GuestMe, Error, UpdateGuestP
 }
 
 /** Список заведений, в которые можно вступить из приложения (docs/02, раздел 2.4). */
-export function useVenueDirectory(): UseQueryResult<GuestVenueDirectory, Error> {
+export function useVenueDirectory(enabled = true): UseQueryResult<GuestVenueDirectory, Error> {
   const { authGet, session } = useSession()
 
   return useQuery({
     queryKey: DIRECTORY_QUERY_KEY,
     queryFn: () => fetchVenueDirectory(authGet),
-    enabled: session !== null,
+    enabled: enabled && session !== null,
     staleTime: 60_000,
   })
 }

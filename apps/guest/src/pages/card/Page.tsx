@@ -1,31 +1,24 @@
 import type { ReactElement } from 'react'
 
-import { useT } from '../../shared/i18n/i18n-context'
-import { useSession } from '../../shared/session/session-context'
-import { SkinPicker } from '../../shared/theme/theme-toggle'
 import { BirthdayPrompt } from './components/birthday-prompt'
 import { CardError } from './components/card-error'
 import { CardHeader } from './components/card-header'
 import { CardLoading } from './components/card-loading'
 import { CodeSheet } from './components/code-sheet'
-import { HistoryList } from './components/history-list'
-import { InstallCard } from './components/install-card'
+import { EarnedStrip } from './components/earned-strip'
+import { HomeTiles } from './components/home-tiles'
 import { InviteClaim } from './components/invite-claim'
 import { NeighbourGifts } from './components/neighbour-gifts'
-import { NotifyCard } from './components/notify-card'
-import { ProfileCard } from './components/profile-card'
+import { NewVenuesStrip } from './components/new-venues-strip'
 import { PromoList } from './components/promo-list'
 import { ReviewPrompt } from './components/review-prompt'
-import { ReviewReplies } from './components/review-replies'
 import { RewardsList } from './components/rewards-list'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { EmptyVenueCard, VenueCard } from './components/venue-card'
-import { VenueMessage } from './components/venue-message'
-import { VenueNews } from './components/venue-news'
 import { VenuePerks } from './components/venue-perks'
 import { VenueSwitch } from './components/venue-switch'
-import { VoucherList } from './components/voucher-list'
-import { forgetSelectedVenue, useSelectedVenue, useWallet } from './hooks'
+import { SavingsCard } from '../profile/savings-card'
+import { useSelectedVenue, useWallet } from './hooks'
 
 /**
  * Карта гостя. docs/02, раздел 2.1 · вид «гибрид A+C» (владелец, 12.12.2026:
@@ -35,16 +28,17 @@ import { forgetSelectedVenue, useSelectedVenue, useWallet } from './hooks'
  * под ней кнопка «Показать код на кассе», ближайший подарок, друзья и промокод,
  * лента «За баллы». Гость открывает карту у стойки: баланс и код — под пальцем.
  *
- * НИЖЕ ПЕРВОГО ЭКРАНА — всё, что было и работало: подарки с кодами, день
- * рождения, отзыв, новости, сообщения заведению, промо, история, «О себе»,
- * установка и уведомления. Порядок прежний: сначала то, что нужно у стойки.
+ * НИЖЕ ПЕРВОГО ЭКРАНА (с 16.12.2026, по образцу UDS — владелец: «не хуже, а лучше и
+ * удобнее, с тем же набором функций»): плитки «Мои карты · Подарки · Сканер», лента
+ * «Начислили», день рождения, отзыв, промо, «Новые заведения» и «Сэкономили». Остальное
+ * переехало на свои экраны нижнего меню: новости и подарки с кодами — в «Уведомления»
+ * (колокольчик), сообщения, история, «О себе», установка, оформление и выход — в
+ * «Профиль». Главная больше не лента из пятнадцати блоков.
  *
  * Ответ на приглашение друга — над всем: гость пришёл по ссылке и ждёт
  * подтверждения, что ссылка сработала.
  */
 export function Page(): ReactElement {
-  const t = useT()
-  const session = useSession()
   const wallet = useWallet()
   const memberships = wallet.data?.memberships ?? []
   const [selected, select] = useSelectedVenue(memberships)
@@ -86,46 +80,22 @@ export function Page(): ReactElement {
             )}
           </div>
 
-          {/* Подарки с кодами — все, а не только выбранного заведения: партнёрский
-              подарок действует там, где гость ещё не бывал, и в переключателе его нет. */}
-          {wallet.data.vouchers.length > 0 ? <VoucherList vouchers={wallet.data.vouchers} /> : null}
+          <HomeTiles cards={memberships.length} gifts={wallet.data.vouchers.length} />
+          <EarnedStrip />
 
-          {/* День рождения — после подарков: вопрос задаётся один раз и не должен
-              отодвигать код для кассы. Без заведений спрашивать не о чем. */}
-          {memberships.length > 0 ? <BirthdayPrompt /> : null}
-
-          {/* Оценка визита и ответы заведений — ниже подарков и дня рождения:
-              гость у стойки сначала показывает код, отзыв пишет потом. */}
-          {memberships.length > 0 ? <ReviewPrompt /> : null}
-          <ReviewReplies />
-          <VenueNews />
-          <VenueMessage memberships={memberships} />
+          {/* День рождения и оценка визита — ниже карты и плиток: вопрос задаётся один
+              раз и не должен отодвигать код для кассы. Без заведений спрашивать не о чем. */}
+          {memberships.length > 0 ? (
+            <>
+              <BirthdayPrompt />
+              <ReviewPrompt />
+            </>
+          ) : null}
           <PromoList />
-          <HistoryList />
-          <ProfileCard />
-          <InstallCard />
-          <NotifyCard />
+          <NewVenuesStrip />
+          <SavingsCard hideZero />
         </>
       )}
-
-      <footer className="card__foot">
-        {/* Скин меняет фон и акценты приложения, а не цвет карты заведения —
-            так и подписан (ревью вида A+C). Выбор хранится как прежде. */}
-        <div className="card__look">
-          <span aria-hidden="true">{t('app.skin.title')}</span>
-          <SkinPicker />
-        </div>
-        <button
-          className="card__signout"
-          type="button"
-          onClick={() => {
-            forgetSelectedVenue()
-            session.signOut()
-          }}
-        >
-          {t('card.signOut')}
-        </button>
-      </footer>
     </main>
   )
 }

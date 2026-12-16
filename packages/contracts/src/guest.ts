@@ -291,6 +291,38 @@ export const GuestWallet = z
 
 export type GuestWallet = z.infer<typeof GuestWallet>
 
+/**
+ * «Сэкономили за всё время» — сколько баллов гость потратил на оплату чеков во всех
+ * заведениях, за вычетом отменённых оплат. Подарки за баллы не входят: это обмен. В минорных единицах (баллы = сатанги).
+ *
+ * Скидка заведений в режиме DISCOUNT сюда НЕ входит: в журнале её нет, она живёт
+ * только в чеке кассы. Считать её по ставке задним числом — выдумывать цифру.
+ */
+export const GuestSavings = z
+  .object({
+    saved: z.number().int().nonnegative(),
+  })
+  .strict()
+
+export type GuestSavings = z.infer<typeof GuestSavings>
+
+/**
+ * Чем гость может войти: телефон и привязанные аккаунты. Экран «Профиль → Способы входа».
+ * Отдельный ответ, а не поле `GuestMe`: строгая схема старых сборок APK уронила бы профиль.
+ * Ни номера, ни почты здесь нет — только «есть ли».
+ */
+export const GuestLoginMethod = z.enum(['PHONE', 'GOOGLE', 'TELEGRAM', 'LINE'])
+
+export type GuestLoginMethod = z.infer<typeof GuestLoginMethod>
+
+export const GuestLogins = z
+  .object({
+    methods: z.array(GuestLoginMethod.catch('PHONE')),
+  })
+  .strict()
+
+export type GuestLogins = z.infer<typeof GuestLogins>
+
 export const GuestMe = GuestProfile.extend({
   /** Маскированный телефон: «+66 •• •• 4821». Полный гостю не нужен — он свой знает. */
   /** null — гость вошёл через аккаунт и номер не оставлял. */
