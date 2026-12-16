@@ -10,6 +10,7 @@ import type {
   GuestReferralDetail,
   GuestReferralEarnings,
   InvitePreview,
+  InvitePreviewDetail,
   ReferralConfig,
 } from '@positive/contracts'
 import { NO_REFERRAL_LEVELS, ProgramConfig, REFERRAL_CODE_LENGTH } from '@positive/contracts'
@@ -18,6 +19,8 @@ import { PrismaService } from '../core/prisma.service'
 import { ReferralEarningsService } from '../core/referral-earnings.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { isUniqueViolation, randomCode } from '../core/random-code'
+import { entryEarnRate } from '../core/tiers'
+import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import { currentGuestId } from './current-guest'
 import { welcomeOffer } from '../core/welcome-offer'
 
@@ -110,6 +113,13 @@ export class GuestReferralService {
    * обещать по мёртвой ссылке нечего.
    */
   async preview(tenantId: string, code: string | null): Promise<InvitePreview> {
+    return (await this.readPreview(tenantId, code)).preview
+  }
+
+  private async readPreview(
+    tenantId: string,
+    code: string | null,
+  ): Promise<{ preview: InvitePreview; program: ProgramConfig | null }> {
     return this.prisma.forTenant(tenantId, async (tx) => {
       const tenant = await tx.tenant.findFirst({
         where: { id: tenantId },
@@ -140,12 +150,31 @@ export class GuestReferralService {
       const bonus = program.success ? program.data.welcomeBonus : null
 
       return {
-        tenantId,
-        brandName: tenant.brandName,
-        inviterName,
-        welcome: bonus === null ? null : welcomeOffer(bonus),
+        preview: {
+          tenantId,
+          brandName: tenant.brandName,
+          inviterName,
+          welcome: bonus === null ? null : welcomeOffer(bonus),
+        },
+        program: program.success ? program.data : null,
       }
     })
+  }
+
+  /** То же с вывеской и ставкой новичка — первый экран (`?detail=1`). */
+  async previewDetail(tenantId: string, code: string | null): Promise<InvitePreviewDetail> {
+    const { preview, program } = await this.readPreview(tenantId, code)
+    const brand = await this.prisma.tenantBrand.findUnique({
+      where: { tenantId },
+      select: BRAND_SELECT,
+    })
+
+    return {
+      ...preview,
+      brand: toVenueBrand(brand),
+      // Настройки не разбираются — ставку не обещаем: касса её тоже не прочтёт.
+      ...(program === null ? {} : { mode: program.mode, earnRate: entryEarnRate(program) }),
+    }
   }
 
   /** Код и счётчики — с итогом «заработано на друзьях» (`?detail=1`). */

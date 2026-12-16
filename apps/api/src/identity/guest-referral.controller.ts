@@ -25,6 +25,7 @@ import type {
   GuestReferralDetail,
   GuestReferralEarnings,
   InvitePreview,
+  InvitePreviewDetail,
 } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
@@ -121,9 +122,16 @@ export class GuestInvitePreviewController {
   async preview(
     @Param('tenantId', ParseUUIDPipe) tenantId: string,
     @Query('ref') ref?: string,
-  ): Promise<InvitePreview> {
+    @Query('detail') detail?: string,
+  ): Promise<InvitePreview | InvitePreviewDetail> {
+    const show = async (code: string | null): Promise<InvitePreview | InvitePreviewDetail> =>
+      // Без detail — прежний ответ: строгая схема стоящих сборок вывески не знает.
+      detail === '1'
+        ? this.referrals.previewDetail(tenantId, code)
+        : this.referrals.preview(tenantId, code)
+
     if (ref === undefined || ref === '') {
-      return this.referrals.preview(tenantId, null)
+      return show(null)
     }
 
     const code = ReferralCode.safeParse(ref)
@@ -133,6 +141,6 @@ export class GuestInvitePreviewController {
       })
     }
 
-    return this.referrals.preview(tenantId, code.data)
+    return show(code.data)
   }
 }
