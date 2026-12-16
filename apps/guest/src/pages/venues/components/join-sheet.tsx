@@ -1,16 +1,18 @@
 import type { ReactElement } from 'react'
-import type { ListedVenue } from '@positive/contracts'
+import type { GuestMe, ListedVenue } from '@positive/contracts'
 
 import { useErrorText } from '../../../shared/errors/error-text'
+import type { TranslationKey } from '../../../shared/i18n/dictionaries'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { openExternal } from '../../../shared/native/open-external'
 import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { OrderLink } from '../../card/components/order-link'
+import { useMe } from '../../card/hooks'
 import type { useJoinFromList } from '../../card/hooks'
 import { mapUrl, venueRateText } from '../venue-filter'
 import { KIND_LABEL, kindOf } from '../venue-kind'
 
-/** Новое заведение: что даёт, где оно и «Вступить». Про телефон и имя — до кнопки. */
+/** Новое заведение: что даёт, где оно и «Вступить». Что заведение увидит — до вступления. */
 export function JoinSheet({
   venue,
   join,
@@ -23,6 +25,7 @@ export function JoinSheet({
   const t = useT()
   const format = useFormat()
   const errorText = useErrorText()
+  const me = useMe()
 
   return (
     <BottomSheet
@@ -75,8 +78,22 @@ export function JoinSheet({
       >
         {join.isPending ? t('venues.joining') : t('venues.join')}
       </button>
-      <p className="sheet__hint">{t('venues.consent')}</p>
+      <p className="sheet__hint">{t(consentKey(me.data))}</p>
       {venue.orderUrl === null ? null : <OrderLink small url={venue.orderUrl} venueId={null} />}
     </BottomSheet>
   )
+}
+
+/**
+ * Обещаем ровно то, что заведение увидит: у вошедших через Telegram и Google телефона обычно
+ * нет. Профиль не прочитался или пуст — общая фраза «если вы их указали».
+ */
+function consentKey(me: GuestMe | undefined): TranslationKey {
+  const named = me?.displayName != null && me.displayName.trim() !== ''
+  const phoned = me?.phoneMasked != null
+
+  if (named && phoned) {
+    return 'venues.consent.both'
+  }
+  return named ? 'venues.consent.name' : phoned ? 'venues.consent.phone' : 'venues.consent'
 }

@@ -2457,8 +2457,8 @@ describe('Заведения: вступить из приложения', () =>
     fireEvent.click(row.getByRole('button', { name: `${t('venues.join')}: Kefir` }))
     const kefir = within(await screen.findByRole('dialog', { name: 'Kefir' }))
     expect(kefir.getByText('Раваи, Пхукет')).toBeInTheDocument()
-    // До нажатия гость знает, что заведение увидит его телефон и имя.
-    expect(kefir.getByText(t('venues.consent'))).toBeInTheDocument()
+    // До нажатия гость знает, что заведение увидит: в этой карте — только телефон.
+    expect(kefir.getByText(t('venues.consent.phone'))).toBeInTheDocument()
     fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
 
     // Вернулись на карту, и она открыта на Kefir.
@@ -2530,6 +2530,18 @@ describe('Заведения: вступить из приложения', () =>
     })
     expect(screen.getByRole('heading', { level: 1, name: t('venues.title') })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Kefir' })).toHaveFocus()
+  })
+
+  it('ВОШЁЛ ЧЕРЕЗ TELEGRAM, ТЕЛЕФОНА НЕТ — НЕ ПИШЕМ, ЧТО ЗАВЕДЕНИЕ ЕГО УВИДИТ', async () => {
+    stubApi({
+      '/v1/guest/me': () => json({ ...ME_RESPONSE, displayName: 'Анна', phoneMasked: null }),
+      '/v1/guest/venues': () => json(DIRECTORY),
+    })
+    render(<App />)
+    await openVenues()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kefir' }))
+
+    expect(await screen.findByText(t('venues.consent.name'))).toBeInTheDocument()
   })
 
   it('ЗАКРЫЛ ЛИСТ, ПОКА ВСТУПАЛ, — КАРТА ВСЁ РАВНО ОТКРЫВАЕТСЯ', async () => {
