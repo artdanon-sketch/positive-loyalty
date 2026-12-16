@@ -4080,3 +4080,26 @@ a.login__submit {
 form[aria-labelledby='catalog-form'] {
   scroll-margin-top: 84px;
 }
+
+/* Категория и точка на карте — под вывеской. */
+.brand__row:has(.place-input) {
+  flex-wrap: wrap;
+}
+
+.brand__row:has(.place-input) .brand__text {
+  flex-basis: 260px;
+}
+
+.place-kind {
+  max-width: 200px;
+}
+
+.place-input {
+  flex: 1 1 220px;
+}
+
+.place-point {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+}

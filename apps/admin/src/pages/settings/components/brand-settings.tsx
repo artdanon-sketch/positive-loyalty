@@ -7,6 +7,8 @@ import { useT } from '../../../shared/i18n'
 import { useBrand, useChangeBrand } from '../brand-hooks'
 import { prepareBrandImage } from '../brand-image'
 
+import { PlaceSettings } from './place-settings'
+
 /** Пока владелец водит по палитре, шлём не каждый оттенок, а тот, на котором остановился. */
 const COLOR_SAVE_MS = 500
 
@@ -138,6 +140,8 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
           )}
         </div>
       </div>
+
+      <PlaceSettings />
 
       {invalid || change.isError ? (
         <p className="state__hint state__hint--error" role="alert">
