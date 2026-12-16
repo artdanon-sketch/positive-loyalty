@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import type { DirectoryVenue, WalletMembership } from '@positive/contracts'
+import { formatBaht } from '../../../shared/format/baht'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { VenueInvite } from '../../card/components/venue-invite'
 import { VenueLogo } from '../../card/components/venue-logo'
+import { useReferralEarnings } from '../../card/hooks'
 
 export function FriendVenue({
   membership,
@@ -17,6 +19,8 @@ export function FriendVenue({
   const [open, setOpen] = useState(false)
   // Список уже без null: заведения, где приглашение ничего не даёт, сюда не попадают.
   const reward = membership.inviteReward ?? 0
+  // Кому заведение платит за друзей деньгами, тому «+50 вам» без ฿ читалось бы баллами.
+  const cash = useReferralEarnings(membership.tenantId, true).data?.mode === 'CASH'
 
   return (
     <section className="friend-venue" aria-label={membership.brandName}>
@@ -37,7 +41,10 @@ export function FriendVenue({
       <div className="friend-venue__pills">
         <span className="pill pill--good">
           {reward > 0
-            ? t('friends.you').replace('{amount}', format.pointsNumber(reward))
+            ? t('friends.you').replace(
+                '{amount}',
+                cash ? formatBaht(reward) : format.pointsNumber(reward),
+              )
             : t('friends.youPercent')}
         </span>
         {venue?.welcome == null ? null : (

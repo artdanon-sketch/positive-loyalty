@@ -134,6 +134,11 @@ model Tenant {
 
   memberships            Membership[]
   ledgerEntries          LedgerEntry[]
+  referralCashEntries    ReferralCashEntry[]
+  partners               Partner[]
+  partnerGuests          PartnerGuest[]
+  partnerSales           PartnerSale[]
+  partnerEntries         PartnerEntry[]
   staff                  Staff[]
   staffDevices           StaffDevice[]
   sessions               Session[]
@@ -229,32 +234,36 @@ model Guest {
 /// Пишется только внутри той же Serializable-транзакции, что и ledger-запись,
 /// и только из LedgerService. Ночной джоб reconcile сверяет кэш с суммой.
 model Membership {
-  id             String            @id @default(uuid())
-  guestId        String
-  tenantId       String
-  pointsBalance  Int               @default(0) // КЭШ. Источник истины — ledger
-  stampsCount    Int               @default(0)
-  tierId         String? // id статуса из Tenant.settings.tiers, не FK
-  firstVisitAt   DateTime?
-  lastVisitAt    DateTime?
-  visitsTotal    Int               @default(0)
-  spentTotal     Int               @default(0) // в минорных единицах (сатанги)
-  source         AcquisitionSource @default(ORGANIC)
+  id                 String             @id @default(uuid())
+  guestId            String
+  tenantId           String
+  pointsBalance      Int                @default(0) // КЭШ. Источник истины — ledger
+  stampsCount        Int                @default(0)
+  tierId             String? // id статуса из Tenant.settings.tiers, не FK
+  firstVisitAt       DateTime?
+  lastVisitAt        DateTime?
+  visitsTotal        Int                @default(0)
+  spentTotal         Int                @default(0) // в минорных единицах (сатанги)
+  source             AcquisitionSource  @default(ORGANIC)
   /// Участие, чья ссылка привела этого гостя, — в том же заведении. docs/11, У6.
-  referredById   String?
+  referredById       String?
   /// Код приглашения гостя в этом заведении. Появляется при первом открытии
   /// «Пригласить друга»; уникален в пределах заведения.
-  referralCode   String?
+  referralCode       String?
   /// Источник, по ссылке которого гость вступил. Первое касание: потом не меняется. docs/11, У7.
-  channelId      String?
+  channelId          String?
   /// Когда гость стал гостем заведения. У строк, заведённых до миграции, — момент миграции.
-  createdAt      DateTime          @default(now())
-  isControlGroup Boolean           @default(false) // 5% без начислений — доказательство ROI
+  createdAt          DateTime           @default(now())
+  isControlGroup     Boolean            @default(false) // 5% без начислений — доказательство ROI
   /// Статус назначен владельцем вручную: после чека не пересчитывается. docs/11, У3.
-  tierManual     Boolean           @default(false)
+  tierManual         Boolean            @default(false)
   /// Заметка заведения о госте: аллергии, предпочтения. До 1000 знаков — проверяет контракт.
   /// Гостю не показывается. docs/11, У5.
-  note           String?
+  note               String?
+  /// Чем гость получает награду за приглашённых друзей: баллами или деньгами.
+  /// Выбирает заведение каждому гостю отдельно — владелец 07.12.2026: «и так и так,
+  /// в зависимости кому что я выберу». Деньги копятся в ReferralCashEntry.
+  referralRewardMode ReferralRewardMode @default(POINTS)
 
   guest         Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -264,6 +273,9 @@ model Membership {
   referredBy    Membership?          @relation("MembershipReferrals", fields: [referredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   referrals     Membership[]         @relation("MembershipReferrals")
   channel       AcquisitionChannel?  @relation(fields: [channelId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  referralCash  ReferralCashEntry[]
+  partner       Partner?
+  partnerGuest  PartnerGuest?
 
   @@unique([guestId, tenantId])
   @@unique([tenantId, referralCode])
@@ -275,6 +287,61 @@ model Membership {
   @@index([tenantId, lastVisitAt])
   @@index([tenantId, referredById])
   @@index([tenantId, channelId])
+}
+
+/// Награда за друзей баллами или деньгами — у каждого гостя своя. docs/02, раздел 5.6.9.
+enum ReferralRewardMode {
+  POINTS
+  CASH
+}
+
+enum ReferralCashType {
+  /// Начислено: друг впервые купил или процент с его покупки.
+  EARN
+  /// Чек друга отменён — начисление забрано.
+  REVERSAL
+  /// Заведение выплатило деньги и отметило «Выплачено».
+  PAYOUT
+}
+
+/// Деньги за приглашённых друзей — у гостя с наградой CASH. docs/02, раздел 5.6.9.
+///
+/// ОТДЕЛЬНО ОТ ЖУРНАЛА БАЛЛОВ, А НЕ ЕЩЁ ОДИН ТИП В НЁМ: баллы — долг заведения
+/// товаром, их баланс уходит в чек; эти деньги — долг наличными, их гасит только
+/// выплата. Смешай их — и «к выплате» начнёт тратиться на кассе.
+///
+/// Append-only, как LedgerEntry: UPDATE/DELETE/TRUNCATE роняет триггер. К выплате =
+/// сумма `amount` (EARN плюсом, REVERSAL и PAYOUT минусом).
+///
+/// Ключи EARN совпадают с ключами баллов (`referral:…`, `referral-share:…`): одна
+/// награда за друга и один процент с чека — в одной из двух таблиц, не в обеих.
+model ReferralCashEntry {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  /// Кто получает деньги — пригласивший.
+  membershipId       String
+  type               ReferralCashType
+  /// Минорные единицы со знаком: EARN > 0, REVERSAL и PAYOUT < 0.
+  amount             Int
+  idempotencyKey     String           @unique
+  /// Чья покупка принесла начисление (EARN, REVERSAL).
+  friendMembershipId String?
+  /// Номер чека друга (процент с покупки).
+  receiptId          String?
+  reversalOfId       String?          @unique
+  /// Сотрудник, отметивший выплату.
+  actorId            String?
+  /// Как выплатили: «наличными», «переводом на KBank».
+  comment            String?
+  createdAt          DateTime         @default(now())
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership         @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversalOf ReferralCashEntry? @relation("ReferralCashReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy ReferralCashEntry? @relation("ReferralCashReversal")
+
+  @@index([tenantId, membershipId, createdAt])
+  @@index([tenantId, receiptId])
 }
 
 /// Журнал операций с баллами. Append-only: единственная разрешённая операция — INSERT.
@@ -1413,7 +1480,7 @@ model VenueBotLink {
 
 /// Билет «Заказать»: гость нажал кнопку в приложении — сайт заведения получает
 /// адрес с `#lt=<билет>` и меняет билет на имя и телефон гостя
-/// (`POST /integrations/site/order-ticket/redeem`). docs/02, раздел 5.6.11.
+/// (`POST /integrations/site/order-ticket/redeem`). docs/02, раздел 5.6.12.
 ///
 /// Живёт 120 секунд, обменивается один раз: повтор ловит сама база — обмен
 /// идёт одним UPDATE … WHERE "usedAt" IS NULL в функции redeem_order_ticket.
@@ -1767,6 +1834,7 @@ model AcquisitionChannel {
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   memberships Membership[]
+  partner     Partner?
 
   @@unique([tenantId, code])
   @@index([tenantId, isActive])
@@ -2092,6 +2160,156 @@ model NewsView {
 
   @@unique([newsId, guestId])
   @@index([tenantId, seenAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Партнёры-блогеры. docs/02, разделы 3.11 и 5.6.13 · контракт POSitive ↔ Loyalty v1.
+//
+// Блогер приводит гостей, POSitive шлёт продажи по его промокоду, здесь блогер
+// получает ставку. Деньги — только дописываются (PartnerEntry, append-only), как
+// ReferralCashEntry: начисление, отмена, выплата.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum PartnerPayout {
+  MONEY
+  POINTS
+}
+
+enum PartnerEntryType {
+  /// Начислено с оплаченного чека приведённого гостя.
+  EARN
+  /// Чек вернули или отменили — начисление снято соразмерно.
+  REVERSAL
+  /// Заведение выплатило и отметило «Выплачено».
+  PAYOUT
+}
+
+enum PartnerSaleSource {
+  /// POSitive прислал продажу по промокоду (`POST /v1/pos/partners/sales`).
+  SALE
+  /// Чек гостя источника блогера пришёл через `transactions/commit`.
+  COMMIT
+}
+
+/// Блогер-партнёр заведения. Промокод — ключ POSitive, источник — его ссылка и QR.
+model Partner {
+  id              String        @id @default(uuid())
+  tenantId        String
+  /// Промокод POSitive в верхнем регистре: ANNA10.
+  promoCode       String
+  name            String
+  /// SHA-256 от телефона блогера с солью заведения. Самого номера не храним:
+  /// он нужен только чтобы узнать блогера и не засчитать его собственный заказ.
+  phoneHash       String?
+  /// Участие блогера — после одноразового приглашения или найденное по телефону.
+  membershipId    String?       @unique
+  /// Личный источник: гости, вступившие по его ссылке, — его гости.
+  channelId       String        @unique
+  /// Процент в сотых долях: 12.5 % = 1250.
+  pctBp           Int
+  /// Фикс за первый заказ приведённого гостя, минорные.
+  firstOrderFixed Int           @default(0)
+  /// Сколько месяцев гость приносит блогеру; null — бессрочно.
+  months          Int?
+  /// Потолок начисления за одного гостя, минорные; null — без потолка.
+  cap             Int?
+  payout          PartnerPayout @default(MONEY)
+  holdDays        Int           @default(7)
+  /// Выключен — новые гости не привязываются, привязанные считаются до конца срока.
+  isActive        Boolean       @default(true)
+  /// SHA-256 одноразового приглашения; после привязки — null.
+  claimTokenHash  String?       @unique
+  claimedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership?        @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  channel    AcquisitionChannel @relation(fields: [channelId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guests     PartnerGuest[]
+  sales      PartnerSale[]
+  entries    PartnerEntry[]
+
+  @@unique([tenantId, promoCode])
+  @@unique([tenantId, phoneHash])
+}
+
+/// Гость блогера: «кто привёл первым — навсегда». Участие или телефон — по одному на заведение.
+model PartnerGuest {
+  id           String   @id @default(uuid())
+  tenantId     String
+  partnerId    String
+  membershipId String?  @unique
+  /// Гость без участия, узнанный по телефону с заказа: та же соль, что у Partner.
+  phoneHash    String?
+  /// С этого момента считаются `months`.
+  firstAt      DateTime
+  createdAt    DateTime @default(now())
+
+  tenant     Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  partner    Partner       @relation(fields: [partnerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership?   @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sales      PartnerSale[]
+
+  @@unique([tenantId, phoneHash])
+  @@index([tenantId, partnerId])
+}
+
+/// Один чек — одно решение по блогеру. Ключ — UUID чека POSitive до первого «:».
+model PartnerSale {
+  id             String            @id @default(uuid())
+  tenantId       String
+  receiptKey     String
+  /// null — промокода нет в заведении (`unknown_code`).
+  partnerId      String?
+  /// null — анонимная продажа по коду или чек не засчитан.
+  partnerGuestId String?
+  source         PartnerSaleSource
+  /// credited | self | other_partner | expired | inactive | unknown_code
+  status         String
+  paidMoney      Int
+  /// Возвращено накопленно; не больше paidMoney.
+  refundedMoney  Int               @default(0)
+  /// Попытка чека: отменённый целиком и проведённый снова (`<uuid>:1`) — следующая.
+  epoch          Int               @default(0)
+  /// Полный номер чека последнего commit — повтор того же commit не открывает попытку.
+  lastReceiptId  String?
+  paidAt         DateTime
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  partner      Partner?       @relation(fields: [partnerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  partnerGuest PartnerGuest?  @relation(fields: [partnerGuestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries      PartnerEntry[]
+
+  @@unique([tenantId, receiptKey])
+  @@index([tenantId, partnerId])
+}
+
+/// Деньги блогера. Append-only: начисления, отмены и выплаты только дописываются.
+model PartnerEntry {
+  id             String           @id @default(uuid())
+  tenantId       String
+  partnerId      String
+  type           PartnerEntryType
+  /// Минорные со знаком: EARN > 0, REVERSAL и PAYOUT < 0.
+  amount         Int
+  idempotencyKey String           @unique
+  saleId         String?
+  /// С этого момента сумма «к выплате»; до него — «на выдержке».
+  availableAt    DateTime
+  /// Сотрудник, отметивший выплату.
+  actorId        String?
+  comment        String?
+  createdAt      DateTime         @default(now())
+
+  tenant  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  partner Partner      @relation(fields: [partnerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sale    PartnerSale? @relation(fields: [saleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, partnerId, availableAt])
+  @@index([tenantId, saleId])
 }
 
 /// Заказ гостя на сайте заведения — последний присланный снимок. docs/02, раздел 5.6.12.

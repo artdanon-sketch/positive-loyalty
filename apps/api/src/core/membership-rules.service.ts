@@ -6,6 +6,7 @@ import { giftKey, readGiftAttempts } from './first-purchase-gifts'
 import { IdempotencyKeyReusedError } from './ledger.errors'
 import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
+import { ReferralCashService } from './referral-cash.service'
 import { REFERRAL_REWARD_KEY_PREFIX, referralRewardKey } from './referral-shares'
 import { checkRates, needsReferrals, resolveTier } from './tiers'
 import { welcomeAwaiting } from './welcome-offer'
@@ -82,6 +83,7 @@ export class MembershipRulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly cash: ReferralCashService,
   ) {}
 
   /** Статус и ставки для чека — внутри транзакции вызывающего. */
@@ -301,6 +303,9 @@ export class MembershipRulesService {
    * Контрольной группе баллов не положено — и за друзей тоже (docs/01, раздел 4.2).
    * Правило действует на момент покупки: выключили приглашения до первого чека
    * друга — награды нет.
+   *
+   * БАЛЛАМИ ИЛИ ДЕНЬГАМИ — как выбрало заведение этому пригласившему
+   * (`referralRewardMode`). Лимит считает награды обоими способами.
    */
   async grantReferral(
     tenantId: string,
@@ -315,11 +320,21 @@ export class MembershipRulesService {
     }
 
     const state = await this.prisma.forTenant(tenantId, async (tx) => {
-      const [attempts, inviter, rewarded] = await Promise.all([
-        readGiftAttempts(tx, tenantId, referralRewardKey(friend.id)),
+      const base = referralRewardKey(friend.id)
+      const [attempts, cashAttempts, inviter, rewarded, rewardedCash] = await Promise.all([
+        readGiftAttempts(tx, tenantId, base),
+        // Награда деньгами — те же попытки, но в таблице денег.
+        tx.referralCashEntry.findMany({
+          where: {
+            tenantId,
+            type: 'EARN',
+            OR: [{ idempotencyKey: base }, { idempotencyKey: { startsWith: `${base}:` } }],
+          },
+          select: { id: true, reversedBy: { select: { id: true } } },
+        }),
         tx.membership.findFirst({
           where: { id: inviterId, tenantId },
-          select: { isControlGroup: true },
+          select: { isControlGroup: true, referralRewardMode: true },
         }),
         // Только разовые награды: проценты с покупок друзей лимит не съедают.
         // Отменённые тоже не съедают: друг, чью покупку отменили, никого не привёл.
@@ -333,19 +348,43 @@ export class MembershipRulesService {
             reversedBy: { is: null },
           },
         }),
+        tx.referralCashEntry.count({
+          where: {
+            tenantId,
+            membershipId: inviterId,
+            type: 'EARN',
+            idempotencyKey: { startsWith: REFERRAL_REWARD_KEY_PREFIX },
+            reversedBy: { is: null },
+          },
+        }),
       ])
 
-      return { attempts, inviter, rewarded }
+      return {
+        next: attempts.next + cashAttempts.length,
+        active: attempts.active !== null || cashAttempts.some((c) => c.reversedBy === null),
+        inviter,
+        rewarded: rewarded + rewardedCash,
+      }
     })
 
-    const idempotencyKey = giftKey(referralRewardKey(friend.id), state.attempts.next)
+    const idempotencyKey = giftKey(referralRewardKey(friend.id), state.next)
 
     if (
-      state.attempts.active !== null ||
+      state.active ||
       state.inviter === null ||
       state.inviter.isControlGroup ||
       state.rewarded >= referral.limit
     ) {
+      return
+    }
+
+    if (state.inviter.referralRewardMode === 'CASH') {
+      await this.cash.earn(tenantId, {
+        membershipId: inviterId,
+        amount: referral.reward,
+        idempotencyKey,
+        friendMembershipId: friend.id,
+      })
       return
     }
 

@@ -18,6 +18,13 @@ export function formatBaht(minor: number): string {
   return `${bahtFormat.format(minor / 100)} ฿`
 }
 
+const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
+
+/** 12.5 → «12,5» — процент с одной десятой, той же локалью, что деньги. */
+export function formatPercent(value: number): string {
+  return percentFormat.format(value)
+}
+
 /** Знаковая сумма для журнала: +34,50 ฿ / −22,75 ฿. Минус типографский. */
 export function formatSignedBaht(minor: number): string {
   if (minor > 0) {

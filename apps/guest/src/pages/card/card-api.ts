@@ -10,10 +10,12 @@ import {
   GuestLogins,
   GuestNews,
   GuestNewsSeen,
+  GuestPartner,
   GuestCardCodeResult,
   GuestQrToken,
   GuestReferral,
   GuestReferralDetail,
+  GuestReferralEarnings,
   InvitePreview,
   GuestReview,
   GuestReviews,
@@ -21,6 +23,7 @@ import {
   GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
+  PartnerClaimResult,
   PromoCertificateList,
 } from '@positive/contracts'
 import type {
@@ -101,6 +104,17 @@ export function fetchInvitePreview(tenantId: string, code: string | null): Promi
   )
 }
 
+/** «Заработано на друзьях»: сумма, к выплате, друзья (docs/02, раздел 5.6.9). */
+export function fetchReferralEarnings(
+  authGet: AuthGet,
+  tenantId: string,
+): Promise<GuestReferralEarnings> {
+  return authGet(
+    `/guest/venues/${encodeURIComponent(tenantId)}/referral/earnings`,
+    GuestReferralEarnings,
+  )
+}
+
 /** Стать гостем заведения по приглашению друга. */
 export function acceptReferral(
   authPost: AuthPost,
@@ -118,6 +132,24 @@ export function acceptReferral(
  * Стать гостем заведения по ссылке источника: табличка, Instagram (docs/02, раздел 2.6).
  * Без кода — кнопкой «Вступить» в списке заведений (раздел 2.4).
  */
+/** Стать партнёром по одноразовому приглашению (docs/02, раздел 2.15). */
+export function claimPartner(
+  authPost: AuthPost,
+  tenantId: string,
+  token: string,
+): Promise<PartnerClaimResult> {
+  return authPost(
+    `/guest/venues/${encodeURIComponent(tenantId)}/partner/claim`,
+    { token },
+    PartnerClaimResult,
+  )
+}
+
+/** «Я партнёр»: промокод, ссылка, гости и деньги блогера. */
+export function fetchGuestPartner(authGet: AuthGet, tenantId: string): Promise<GuestPartner> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/partner`, GuestPartner)
+}
+
 export function joinVenue(
   authPost: AuthPost,
   tenantId: string,

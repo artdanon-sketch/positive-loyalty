@@ -22,9 +22,16 @@ const ERRORS: Partial<Record<string, TranslationKey>> = {
   SELF_REFERRAL: 'invite.claim.self',
   INVITE_NOT_FOUND: 'invite.claim.notFound',
   CHANNEL_NOT_FOUND: 'invite.claim.linkNotFound',
+  CLAIM_NOT_FOUND: 'invite.claim.partnerNotFound',
+  ALREADY_PARTNER: 'invite.claim.alreadyPartner',
 }
 
-export function InviteClaim(): ReactElement | null {
+export function InviteClaim({
+  onPartner,
+}: {
+  /** Гость стал блогером: карта открывается на этом заведении — «Я партнёр» там. */
+  onPartner: (tenantId: string) => void
+}): ReactElement | null {
   const t = useT()
   const [invite] = useState(readInvite)
   const [dismissed, setDismissed] = useState(false)
@@ -43,8 +50,14 @@ export function InviteClaim(): ReactElement | null {
 
     started.current = true
     clearInvite()
-    mutate(invite)
-  }, [invite, mutate])
+    mutate(invite, {
+      onSuccess: (claimed) => {
+        if (claimed.promoCode !== undefined) {
+          onPartner(claimed.tenantId)
+        }
+      },
+    })
+  }, [invite, mutate, onPartner])
 
   if (invite === null || dismissed || isIdle) {
     return null
@@ -61,7 +74,11 @@ export function InviteClaim(): ReactElement | null {
       ? t((error instanceof ApiError ? ERRORS[error.code] : undefined) ?? 'invite.claim.failed')
       : data === undefined
         ? null
-        : t(data.joined ? joinedKey : 'invite.claim.already').replace('{venue}', data.brandName)
+        : data.promoCode !== undefined
+          ? t('invite.claim.partner')
+              .replace('{venue}', data.brandName)
+              .replace('{code}', data.promoCode)
+          : t(data.joined ? joinedKey : 'invite.claim.already').replace('{venue}', data.brandName)
   const welcome =
     data?.joined === true && invite.kind === 'referral' && preview.isSuccess
       ? welcomeText(preview.data, t, format.points)

@@ -7,6 +7,7 @@ import { LedgerService } from '../core/ledger.service'
 import { MEMBERSHIP_RULES_SELECT, MembershipRulesService } from '../core/membership-rules.service'
 import type { MembershipSnapshot, ReferralFacts } from '../core/membership-rules.service'
 import { PrismaService } from '../core/prisma.service'
+import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import { signAccessToken, verifyGuestQrToken } from '../common/tenant/access-token'
 import { getEnv } from '../common/config/env'
@@ -54,6 +55,7 @@ export class PosWebhookService {
     private readonly ledger: LedgerService,
     private readonly rules: MembershipRulesService,
     private readonly shares: ReferralSharesService,
+    private readonly partners: PartnerService,
   ) {}
 
   /**
@@ -327,6 +329,13 @@ export class PosWebhookService {
       config,
     )
 
+    // Блогеру — с покупки гостя его источника, тем же ключом чека, что у кассы.
+    await this.partners.fromCommit(tenantId, {
+      membershipId: membership.id,
+      receiptId: envelope.receipt.id,
+      paidMoney: envelope.receipt.total,
+    })
+
     await this.rules.refreshTier(tenantId, membership.id, config)
     await this.rules.refreshInviterTier(tenantId, membership, config)
 
@@ -373,6 +382,7 @@ export class PosWebhookService {
     const buyerId = legs[0]?.membershipId
     if (buyerId !== undefined) {
       await this.shares.takeBack(tenantId, buyerId, envelope.receipt.id)
+      await this.partners.refundFromCommit(tenantId, envelope.receipt.id, Number.MAX_SAFE_INTEGER)
       // И подарки первой покупки, если других покупок у гостя не осталось.
       await this.rules.takeBackFirstPurchaseGifts(
         tenantId,
