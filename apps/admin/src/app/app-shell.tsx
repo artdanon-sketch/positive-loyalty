@@ -240,7 +240,8 @@ function TillShell(): ReactElement {
         <span className="till-top__venue">{me.data?.venue ?? t('app.brand')}</span>
         <ThemeToggle />
         <button className="till-top__who" type="button" onClick={auth.logout}>
-          {name} · {t(readTabletKey() === null ? 'till.logout' : 'till.change')}
+          <span className="till-top__name">{name}</span> ·{' '}
+          <span>{t(readTabletKey() === null ? 'till.logout' : 'till.change')}</span>
         </button>
       </header>
 

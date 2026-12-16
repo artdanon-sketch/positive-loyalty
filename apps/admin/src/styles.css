@@ -790,6 +790,12 @@ a.login__submit {
   text-decoration: none;
 }
 
+/* Ссылка-кнопка «Подключить планшет»: без цвета браузер красил её синим. */
+a.login__submit:not(.button--primary) {
+  border: 1px solid var(--line-2);
+  color: var(--tx);
+}
+
 /* ── Заставка восстановления сессии ────────────────────────────────────── */
 
 .splash {
@@ -4268,8 +4274,9 @@ a.login__submit {
 }
 
 .till-top__who {
-  max-width: 46vw;
-  overflow: hidden;
+  display: flex;
+  gap: 5px;
+  max-width: 52vw;
   padding: 10px 14px;
   border: 0;
   border-radius: 999px;
@@ -4278,9 +4285,22 @@ a.login__submit {
   font: inherit;
   font-size: 14px;
   font-weight: 650;
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Имя сжимается, «выйти» — никогда: на телефоне иначе не видно, что это кнопка. */
+.till-top__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.till .button:not(.button--primary, .button--ghost) {
+  border: 1px solid var(--line-2);
+  background: var(--surf);
+  color: var(--tx);
 }
 
 .till-grid {
@@ -4567,7 +4587,7 @@ a.login__submit {
   font-weight: 700;
 }
 
-.gift {
+.till-gift {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4577,24 +4597,24 @@ a.login__submit {
   background: var(--surf);
 }
 
-.gift--off {
+.till-gift--off {
   background: none;
   color: var(--tx-2);
 }
 
-.gift__text {
+.till-gift__text {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.gift__text small {
+.till-gift__text small {
   display: block;
   color: var(--tx-2);
   font-size: 13px;
 }
 
-.gift__give,
+.till-gift__give,
 .recent__void {
   min-height: 44px;
   padding: 8px 15px;
@@ -4759,7 +4779,9 @@ a.login__submit {
     align-items: start;
   }
 
+  /* Сверху и всегда на одном месте: под экраном разной высоты они прыгали бы под пальцем. */
   .till-tabs {
+    order: -1;
     align-self: flex-start;
     min-width: 460px;
   }

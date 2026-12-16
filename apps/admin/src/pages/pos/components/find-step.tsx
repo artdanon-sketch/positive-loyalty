@@ -102,6 +102,9 @@ export function FindStep({
             type="tel"
             inputMode={wide ? 'none' : 'tel'}
             autoComplete="off"
+            // Планшет: можно сразу набирать, а сканер-клавиатура попадёт в поле. На телефоне
+            // фокус поднял бы системную клавиатуру поверх камеры.
+            autoFocus={wide}
             placeholder={t('pos.phone.label')}
             value={value}
             onChange={(event) => {

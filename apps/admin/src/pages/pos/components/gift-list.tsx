@@ -142,8 +142,11 @@ export function GiftList({
 
       <ul className="gifts__list">
         {gifts.map((grant) => (
-          <li className={grant.availableNow ? 'gift' : 'gift gift--off'} key={grant.grantId}>
-            <span className="gift__text">
+          <li
+            className={grant.availableNow ? 'till-gift' : 'till-gift till-gift--off'}
+            key={grant.grantId}
+          >
+            <span className="till-gift__text">
               <b>{grant.title ?? t('pos.offers.untitled')}</b>
               <small>
                 {grant.availableNow
@@ -153,7 +156,7 @@ export function GiftList({
             </span>
             {grant.availableNow ? (
               <button
-                className="gift__give"
+                className="till-gift__give"
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -166,8 +169,8 @@ export function GiftList({
           </li>
         ))}
         {items.map((item) => (
-          <li className={item.affordable ? 'gift' : 'gift gift--off'} key={item.id}>
-            <span className="gift__text">
+          <li className={item.affordable ? 'till-gift' : 'till-gift till-gift--off'} key={item.id}>
+            <span className="till-gift__text">
               <b>{item.name}</b>
               <small>
                 {item.affordable
@@ -179,7 +182,7 @@ export function GiftList({
             </span>
             {item.affordable ? (
               <button
-                className="gift__give"
+                className="till-gift__give"
                 type="button"
                 disabled={busy}
                 onClick={() => {
