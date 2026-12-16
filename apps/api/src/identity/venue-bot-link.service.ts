@@ -83,26 +83,25 @@ export class VenueBotLinkService {
    * различать причины наружу значит помогать подбирать код.
    */
   async claim(tenantId: string, code: string, chatId: string): Promise<{ guestId: string } | null> {
-    const link = await this.prisma.venueBotLink.findFirst({
-      where: { codeHash: hash(code), tenantId, usedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true, guestId: true },
-    })
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      // Ссылка закрыта контуром гостя, а гостя мы и узнаём из неё — поэтому функция базы.
+      const [link] = await tx.$queryRaw<Array<{ guestId: string }>>`
+        SELECT "guestId" FROM claim_venue_bot_link(${hash(code)}::text)
+      `
 
-    if (link === null) {
-      return null
-    }
+      if (link === undefined) {
+        return null
+      }
 
-    await this.prisma.$transaction([
-      this.prisma.venueBotLink.update({ where: { id: link.id }, data: { usedAt: new Date() } }),
       // Повторное подключение того же гостя обновляет чат, а не заводит второй:
       // гость мог сменить телефон и запустить бота заново.
-      this.prisma.venueBotChat.upsert({
+      await tx.venueBotChat.upsert({
         where: { tenantId_guestId: { tenantId, guestId: link.guestId } },
         create: { tenantId, guestId: link.guestId, chatId },
         update: { chatId, blockedAt: null },
-      }),
-    ])
+      })
 
-    return { guestId: link.guestId }
+      return { guestId: link.guestId }
+    })
   }
 }

@@ -3,6 +3,7 @@ import webpush from 'web-push'
 
 import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 
 import { FcmService } from './fcm.service'
 
@@ -62,6 +63,20 @@ export class PushService {
   /** Есть хоть один способ доставить: браузеру или в APK. */
   get available(): boolean {
     return this.enabled || this.fcm.enabled
+  }
+
+  /**
+   * У кого из этих гостей есть живое устройство. Только внутри контура заведения и только
+   * о его участниках: самих подписок заведение не видит.
+   */
+  async reachable(tx: Prisma.TransactionClient, guestIds: readonly string[]): Promise<string[]> {
+    if (!this.available || guestIds.length === 0) {
+      return []
+    }
+    const rows = await tx.$queryRaw<Array<{ guestId: string }>>`
+      SELECT "guestId" FROM guests_with_device(${[...guestIds]}::text[], ${this.enabled}::boolean, ${this.fcm.enabled}::boolean)
+    `
+    return rows.map((row) => row.guestId)
   }
 
   /**

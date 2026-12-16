@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 
 import { getEnv } from '../common/config/env'
+import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 
 import { parseStart, type TelegramApi } from './telegram-api'
@@ -86,13 +87,20 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       return
     }
 
-    let bots: Array<{ tenantId: string; token: string }>
+    const bots: Array<{ tenantId: string; token: string }> = []
 
     try {
-      bots = await this.prisma.venueBot.findMany({
-        where: { isActive: true },
-        select: { tenantId: true, token: true },
-      })
+      for (const tenantId of await backgroundTenants(this.prisma, 'VENUE_BOTS')) {
+        const bot = await this.prisma.forTenant(tenantId, (tx) =>
+          tx.venueBot.findFirst({
+            where: { tenantId, isActive: true },
+            select: { tenantId: true, token: true },
+          }),
+        )
+        if (bot !== null) {
+          bots.push(bot)
+        }
+      }
     } catch (error) {
       this.logger.warn(
         `Список ботов не прочитан: ${error instanceof Error ? error.message : 'неизвестно'}`,

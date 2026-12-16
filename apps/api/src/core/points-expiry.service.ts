@@ -3,7 +3,9 @@ import { parseProgramConfig } from '@positive/contracts'
 
 import { LedgerService } from './ledger.service'
 import { expiringPoints, expiryCutoff, expiryKey } from './points-expiry'
+import { backgroundTenants } from './background-tenants'
 import { PrismaService } from './prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 
 /**
  * Сгорание баллов. docs/02, раздел 5.6.8.
@@ -44,23 +46,20 @@ export class PointsExpiryService {
   ) {}
 
   async tick(now: Date = new Date()): Promise<ExpiryTickResult> {
-    // Владельцем базы: разгребатель работает за все заведения сразу.
-    const tenants = await this.prisma.tenant.findMany({
-      where: { settings: { path: ['pointsExpireDays'], not: 'null' } },
-      select: { id: true, settings: true },
-    })
-
     let burned = 0
     let points = 0
 
-    for (const tenant of tenants) {
-      const days = this.expiryDays(tenant.settings)
+    for (const tenantId of await backgroundTenants(this.prisma, 'POINTS_EXPIRY', now)) {
+      const tenant = await this.prisma.forTenant(tenantId, (tx) =>
+        tx.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
+      )
+      const days = this.expiryDays(tenant?.settings)
 
       if (days === null) {
         continue
       }
 
-      const result = await this.forTenant(tenant.id, days, now)
+      const result = await this.forTenant(tenantId, days, now)
       burned += result.burned
       points += result.points
     }
@@ -81,18 +80,22 @@ export class PointsExpiryService {
   private async forTenant(tenantId: string, days: number, now: Date): Promise<ExpiryTickResult> {
     const cutoff = expiryCutoff(now, days)
 
-    const candidates = await this.prisma.membership.findMany({
-      where: { tenantId, pointsBalance: { gt: 0 } },
-      orderBy: { id: 'asc' },
-      take: BATCH,
-      select: { id: true, pointsBalance: true },
-    })
+    const candidates = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.membership.findMany({
+        where: { tenantId, pointsBalance: { gt: 0 } },
+        orderBy: { id: 'asc' },
+        take: BATCH,
+        select: { id: true, pointsBalance: true },
+      }),
+    )
 
     let burned = 0
     let points = 0
 
     for (const membership of candidates) {
-      const amount = await this.amountFor(membership.id, membership.pointsBalance, cutoff)
+      const amount = await this.prisma.forTenant(tenantId, (tx) =>
+        this.amountFor(tx, membership.id, membership.pointsBalance, cutoff),
+      )
 
       if (amount <= 0) {
         continue
@@ -121,9 +124,14 @@ export class PointsExpiryService {
   }
 
   /** Сколько сгорает на этом участии: всё старое минус всё потраченное. */
-  private async amountFor(membershipId: string, balance: number, cutoff: Date): Promise<number> {
+  private async amountFor(
+    tx: Prisma.TransactionClient,
+    membershipId: string,
+    balance: number,
+    cutoff: Date,
+  ): Promise<number> {
     const [earned, spent] = await Promise.all([
-      this.prisma.ledgerEntry.aggregate({
+      tx.ledgerEntry.aggregate({
         where: {
           membershipId,
           amount: { gt: 0 },
@@ -133,7 +141,7 @@ export class PointsExpiryService {
         },
         _sum: { amount: true },
       }),
-      this.prisma.ledgerEntry.aggregate({
+      tx.ledgerEntry.aggregate({
         where: { membershipId, amount: { lt: 0 } },
         _sum: { amount: true },
       }),

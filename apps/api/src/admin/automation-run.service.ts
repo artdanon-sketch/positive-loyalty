@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { AutomationKind } from '@positive/contracts'
 
+import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 import { audienceOf, newcomers } from './automation.service'
 import { parseGift } from './broadcast-gift.service'
@@ -29,9 +30,6 @@ import { GuestAudienceService } from './guest-audience.service'
  * пустыми строками.
  */
 
-/** Сколько сценариев берём за проход: их по три на заведение, спешить некуда. */
-const BATCH = 10
-
 const DAY_MS = 24 * 60 * 60 * 1000
 
 const TITLES: Readonly<Record<AutomationKind, string>> = {
@@ -57,22 +55,32 @@ export class AutomationRunService {
   async tick(now: Date = new Date()): Promise<AutomationTickResult> {
     const since = new Date(now.getTime() - DAY_MS)
 
-    // Владельцем базы: разгребатель работает за все заведения сразу.
-    const due = await this.prisma.automationRule.findMany({
-      where: {
-        enabled: true,
-        OR: [{ lastRunAt: null }, { lastRunAt: { lt: since } }],
-      },
-      orderBy: { lastRunAt: 'asc' },
-      take: BATCH,
-      select: { id: true, tenantId: true, kind: true, threshold: true, text: true, gift: true },
-    })
-
     let started = 0
 
-    for (const rule of due) {
-      const created = await this.start(rule, now)
-      started += created ? 1 : 0
+    for (const tenantId of await backgroundTenants(this.prisma, 'AUTOMATIONS', now)) {
+      const due = await this.prisma.forTenant(tenantId, (tx) =>
+        tx.automationRule.findMany({
+          where: {
+            tenantId,
+            enabled: true,
+            OR: [{ lastRunAt: null }, { lastRunAt: { lt: since } }],
+          },
+          orderBy: { lastRunAt: 'asc' },
+          select: {
+            id: true,
+            tenantId: true,
+            kind: true,
+            threshold: true,
+            text: true,
+            gift: true,
+          },
+        }),
+      )
+
+      for (const rule of due) {
+        const created = await this.start(rule, now)
+        started += created ? 1 : 0
+      }
     }
 
     return { started }

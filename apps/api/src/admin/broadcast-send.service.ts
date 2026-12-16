@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { BroadcastGift } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
+import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 import { PushService } from '../identity/push.service'
@@ -15,9 +16,13 @@ import { BroadcastGiftService, parseGift } from './broadcast-gift.service'
  * ПОРЦИЯМИ И В ФОНЕ. Запрос владельца не ждёт тысячу обращений к Telegram:
  * «отправить» создаёт список получателей, а сюда приходит фоновый проход.
  *
- * ОДИН ПОЛУЧАТЕЛЬ — ОДНА СТРОКА, и она обновляется сразу после ответа Telegram.
- * Проход, упавший посередине, не отправит уже отправленное второй раз: следующий
- * возьмёт только тех, кто остался в PENDING.
+ * ОДИН ПОЛУЧАТЕЛЬ — ОДНА СТРОКА, И БЕРУТ ЕЁ ОДИН РАЗ (`claimedAt`). Отметка ставится до
+ * отправки, итог — сразу после ответа. Выкатка поднимает новый процесс, пока старый ещё
+ * шлёт, а убить могут и посередине порции: без отметки гость получал бы сообщение дважды.
+ * Взятый и брошенный получатель уходит в «не дошло» — лишнее молчание дешевле повтора.
+ *
+ * ПРОТУХШЕЕ НЕ ОТПРАВЛЯЕМ. «Сегодня вечером», пришедшее завтра, хуже неприсланного:
+ * рассылка, не ушедшая за сутки, останавливается, и владелец видит это в архиве.
  *
  * СВОЙ БОТ ЗАВЕДЕНИЯ — ПЕРВЫЙ ИЗ КАНАЛОВ. Сообщение от «Kata Beach Kitchen»
  * читают иначе, чем сообщение от «POSitive Loyalty»: от имени отправителя
@@ -47,6 +52,18 @@ const BATCH = 20
 /** Сколько рассылок берём за проход: обычно работает одна, но очередь не должна вставать. */
 const BROADCASTS_PER_TICK = 3
 
+/** Сколько ждём после назначенного времени, прежде чем признать рассылку протухшей. */
+const STALE_MS = 24 * 60 * 60 * 1000
+
+/** Порция из двадцати уходит за секунды: взятый десять минут назад уже не наш. */
+const ABANDONED_MS = 10 * 60 * 1000
+
+/** От чьего имени шлём: имя заведения и ключ его бота, если бот свой. */
+interface VenueSender {
+  readonly brandName: string
+  readonly botToken: string | null
+}
+
 export interface BroadcastTickResult {
   readonly sent: number
   readonly failed: number
@@ -64,52 +81,85 @@ export class BroadcastSendService {
     private readonly gifts: BroadcastGiftService,
   ) {}
 
-  /**
-   * Один проход: отправить то, что созрело.
-   *
-   * Заведения берутся из самих рассылок, а не перебором всех: заведение без
-   * рассылок не должно стоить ни одного запроса.
-   */
+  /** Один проход: отправить то, что созрело. Заведения без рассылок не стоят ни одного запроса. */
   async tick(now: Date = new Date()): Promise<BroadcastTickResult> {
-    // Ни общего бота, ни ключей уведомлений, ни своего бота хоть у одного
-    // заведения — слать нечем. Это состояние среды, а не сбой: сообщения ждут
-    // канала. Подарки при этом выдаются — они от канала не зависят.
-    //
-    // Бота заведения проверяем здесь же: без этого заведение со своим ботом
-    // молча не рассылало бы ничего на сервере, где общий бот не настроен.
-    const canDeliver = this.telegram.enabled || this.push.enabled || (await this.anyVenueBot())
+    let sent = 0
+    let failed = 0
 
-    // Владельцем базы, без tenant-контекста: разгребатель работает за все заведения
-    // сразу. Дальше каждая рассылка обрабатывается внутри forTenant своего заведения.
-    const due = await this.prisma.broadcast.findMany({
-      where: {
-        status: { in: ['SCHEDULED', 'SENDING'] },
-        sendAt: { lte: now },
-        // Без канала браться стоит только за рассылки с подарком.
-        ...(canDeliver ? {} : { NOT: { gift: { equals: Prisma.AnyNull } } }),
-      },
-      orderBy: [{ sendAt: 'asc' }, { id: 'asc' }],
-      take: BROADCASTS_PER_TICK,
-      select: { id: true, tenantId: true, text: true, gift: true },
-    })
+    for (const tenantId of await backgroundTenants(this.prisma, 'BROADCASTS', now)) {
+      try {
+        const result = await this.tickTenant(tenantId, now)
+        sent += result.sent
+        failed += result.failed
+      } catch (error) {
+        // Сломанная рассылка одного заведения не должна останавливать остальные.
+        this.logger.warn(
+          `Рассылки заведения ${tenantId} не отправлены: ${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
+
+    return { sent, failed }
+  }
+
+  private async tickTenant(tenantId: string, now: Date): Promise<BroadcastTickResult> {
+    const venue = await this.venue(tenantId)
+    // Ни общего бота, ни уведомлений, ни своего бота — слать нечем. Это состояние среды,
+    // а не сбой: сообщения ждут канала. Подарки при этом выдаются — они от него не зависят.
+    const canDeliver = this.telegram.enabled || this.push.available || venue.botToken !== null
+
+    await this.stopStale(tenantId, now)
+
+    const due = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.broadcast.findMany({
+        where: {
+          tenantId,
+          status: { in: ['SCHEDULED', 'SENDING'] },
+          sendAt: { lte: now },
+          // Без канала браться стоит только за рассылки с подарком.
+          ...(canDeliver ? {} : { NOT: { gift: { equals: Prisma.AnyNull } } }),
+        },
+        orderBy: [{ sendAt: 'asc' }, { id: 'asc' }],
+        take: BROADCASTS_PER_TICK,
+        select: { id: true, text: true, gift: true },
+      }),
+    )
 
     let sent = 0
     let failed = 0
 
     for (const broadcast of due) {
       const result = await this.send(
-        broadcast.tenantId,
+        tenantId,
         broadcast.id,
         broadcast.text,
         parseGift(broadcast.gift),
         now,
         canDeliver,
+        venue,
       )
       sent += result.sent
       failed += result.failed
     }
 
     return { sent, failed }
+  }
+
+  /** Остановить то, что не ушло за сутки после своего времени. */
+  private async stopStale(tenantId: string, now: Date): Promise<void> {
+    const { count } = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.broadcast.updateMany({
+        where: {
+          tenantId,
+          status: { in: ['SCHEDULED', 'SENDING'] },
+          sendAt: { lt: new Date(now.getTime() - STALE_MS) },
+        },
+        data: { status: 'CANCELLED', stopReason: 'STALE', finishedAt: now },
+      }),
+    )
+    if (count > 0) {
+      this.logger.warn(`Рассылок остановлено, не ушли за сутки: ${String(count)}, ${tenantId}`)
+    }
   }
 
   private async send(
@@ -119,6 +169,7 @@ export class BroadcastSendService {
     gift: BroadcastGift | null,
     now: Date,
     canDeliver: boolean,
+    venue: VenueSender,
   ): Promise<BroadcastTickResult> {
     await this.prisma.forTenant(tenantId, async (tx) =>
       tx.broadcast.updateMany({
@@ -137,7 +188,7 @@ export class BroadcastSendService {
     }
 
     const pending = await this.prisma.forTenant(tenantId, async (tx) =>
-      this.batch(tx, tenantId, broadcastId),
+      this.batch(tx, tenantId, broadcastId, now),
     )
 
     if (pending.length === 0) {
@@ -150,21 +201,10 @@ export class BroadcastSendService {
     let sent = 0
     let failed = 0
 
-    const brandName = await this.brandName(tenantId)
-    const venueBot = await this.venueBot(tenantId)
-
     for (const recipient of pending) {
       // Свой бот заведения — первым: сообщение от кафе читают иначе, чем
       // сообщение от сервиса.
-      const viaVenue = venueBot !== null && recipient.venueChatId !== null
-
-      const outcome = viaVenue
-        ? await this.deliverVia(venueBot, recipient.venueChatId ?? '', text)
-        : recipient.chatId === null
-          ? await this.push.sendToGuest(recipient.guestId, { title: brandName, body: text })
-          : await this.deliver(recipient.chatId, text)
-
-      const channel = viaVenue ? 'VENUE_BOT' : recipient.chatId === null ? 'PUSH' : 'TELEGRAM'
+      const { channel, outcome } = await this.deliverTo(tenantId, venue, recipient, text)
 
       await this.prisma.forTenant(tenantId, async (tx) =>
         tx.broadcastRecipient.updateMany({
@@ -186,6 +226,33 @@ export class BroadcastSendService {
     return { sent, failed }
   }
 
+  /** Выбрать канал и отправить: бот заведения, общий бот, уведомление на устройство. */
+  private async deliverTo(
+    tenantId: string,
+    venue: VenueSender,
+    recipient: { guestId: string; chatId: string | null; venueChatId: string | null },
+    text: string,
+  ): Promise<{ channel: string; outcome: string | null }> {
+    // Свой бот заведения — первым: сообщение от кафе читают иначе, чем
+    // сообщение от сервиса.
+    if (venue.botToken !== null && recipient.venueChatId !== null) {
+      return {
+        channel: 'VENUE_BOT',
+        outcome: await this.deliverVia(tenantId, venue.botToken, recipient.venueChatId, text),
+      }
+    }
+    if (recipient.chatId !== null) {
+      return { channel: 'TELEGRAM', outcome: await this.deliver(recipient.chatId, text) }
+    }
+    return {
+      channel: 'PUSH',
+      outcome: await this.push.sendToGuest(recipient.guestId, {
+        title: venue.brandName,
+        body: text,
+      }),
+    }
+  }
+
   /**
    * Очередная порция: получатели, которым ещё не слали, вместе с каналом.
    *
@@ -196,13 +263,33 @@ export class BroadcastSendService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     broadcastId: string,
+    now: Date,
   ): Promise<
     Array<{ id: string; guestId: string; chatId: string | null; venueChatId: string | null }>
   > {
-    const rows = await tx.broadcastRecipient.findMany({
-      where: { tenantId, broadcastId, delivery: 'PENDING' },
+    // Взяли и пропали: процесс перезапустили посреди порции. Дошло ли — неизвестно,
+    // второй раз не шлём.
+    await tx.broadcastRecipient.updateMany({
+      where: {
+        tenantId,
+        broadcastId,
+        delivery: 'PENDING',
+        claimedAt: { lt: new Date(now.getTime() - ABANDONED_MS) },
+      },
+      data: { delivery: 'FAILED', error: 'Сервер перезапустился во время отправки' },
+    })
+
+    const free = { tenantId, broadcastId, delivery: 'PENDING', claimedAt: null } as const
+    const next = await tx.broadcastRecipient.findMany({
+      where: free,
       orderBy: { id: 'asc' },
       take: BATCH,
+      select: { id: true },
+    })
+    // Условие повторено в UPDATE: соседний процесс мог взять тех же строкой раньше.
+    const rows = await tx.broadcastRecipient.updateManyAndReturn({
+      where: { ...free, id: { in: next.map((row) => row.id) } },
+      data: { claimedAt: now },
       select: { id: true, guestId: true },
     })
 
@@ -219,13 +306,7 @@ export class BroadcastSendService {
             select: { guestId: true, externalId: true },
           })
         : Promise.resolve([]),
-      this.push.enabled
-        ? tx.pushSubscription.findMany({
-            where: { guestId: { in: guestIds }, goneAt: null },
-            select: { guestId: true },
-            distinct: ['guestId'],
-          })
-        : Promise.resolve([]),
+      this.push.reachable(tx, guestIds),
       // Чаты у бота самого заведения: им пишем в первую очередь.
       tx.venueBotChat.findMany({
         where: { tenantId, guestId: { in: guestIds }, blockedAt: null },
@@ -235,7 +316,7 @@ export class BroadcastSendService {
 
     const chats = new Map(identities.map((identity) => [identity.guestId, identity.externalId]))
     const ownChats = new Map(venueChats.map((chat) => [chat.guestId, chat.chatId]))
-    const withDevice = new Set(devices.map((device) => device.guestId))
+    const withDevice = new Set(devices)
 
     // Гость мог отвязать Telegram и снести приложение между созданием рассылки
     // и отправкой — это не ошибка доставки, а исчезнувший канал.
@@ -276,19 +357,15 @@ export class BroadcastSendService {
     )
   }
 
-  /** Есть ли хоть одно заведение со своим ботом: иначе слать действительно нечем. */
-  private async anyVenueBot(): Promise<boolean> {
-    return (await this.prisma.venueBot.count({ where: { isActive: true } })) > 0
-  }
-
-  /** Ключ бота заведения. null — своего бота нет, шлём как раньше. */
-  private async venueBot(tenantId: string): Promise<string | null> {
-    const bot = await this.prisma.venueBot.findFirst({
-      where: { tenantId, isActive: true },
-      select: { token: true },
+  /** Имя заведения — заголовок уведомления: гость должен видеть, от кого оно. */
+  private venue(tenantId: string): Promise<VenueSender> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const [tenant, bot] = await Promise.all([
+        tx.tenant.findUnique({ where: { id: tenantId }, select: { brandName: true } }),
+        tx.venueBot.findFirst({ where: { tenantId, isActive: true }, select: { token: true } }),
+      ])
+      return { brandName: tenant?.brandName ?? 'POSitive', botToken: bot?.token ?? null }
     })
-
-    return bot?.token ?? null
   }
 
   /**
@@ -297,7 +374,12 @@ export class BroadcastSendService {
    * Отказ «гость заблокировал бота» помечает чат: писать в него дальше значит
    * копить «не доставлено» на пустом месте.
    */
-  private async deliverVia(token: string, chatId: string, text: string): Promise<string | null> {
+  private async deliverVia(
+    tenantId: string,
+    token: string,
+    chatId: string,
+    text: string,
+  ): Promise<string | null> {
     try {
       await this.venueApi.for(token).sendMessage(chatId, text)
 
@@ -306,24 +388,16 @@ export class BroadcastSendService {
       const message = error instanceof Error ? error.message : String(error)
 
       if (message.includes('blocked') || message.includes('bot was blocked')) {
-        await this.prisma.venueBotChat.updateMany({
-          where: { chatId },
-          data: { blockedAt: new Date() },
-        })
+        await this.prisma.forTenant(tenantId, (tx) =>
+          tx.venueBotChat.updateMany({
+            where: { tenantId, chatId },
+            data: { blockedAt: new Date() },
+          }),
+        )
       }
 
       return message.slice(0, 200)
     }
-  }
-
-  /** Имя заведения — заголовок уведомления: гость должен видеть, от кого оно. */
-  private async brandName(tenantId: string): Promise<string> {
-    const tenant = await this.prisma.tenant.findUnique({
-      where: { id: tenantId },
-      select: { brandName: true },
-    })
-
-    return tenant?.brandName ?? 'POSitive'
   }
 
   /**

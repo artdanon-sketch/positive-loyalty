@@ -75,6 +75,8 @@ beforeAll(async () => {
     .useValue({
       enabled: false,
       publicKey: '',
+      available: false,
+      reachable: () => Promise.resolve([]),
       sendToGuest: vi.fn(() => Promise.resolve('нет устройств')),
     })
     .compile()
