@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
@@ -44,12 +45,7 @@ export function SignInWays({
     // Пока сервер не ответил, кнопок не показываем: мигнуть и убрать хуже, чем показать на
     // полсекунды позже, — палец уже летит к экрану. Место под них занято.
     return server.isError && !open.loading ? (
-      <Offline
-        onRetry={() => {
-          open.retry()
-          void server.refetch()
-        }}
-      />
+      <Offline />
     ) : (
       <div className="gate__ways gate__ways--waiting" />
     )
@@ -102,17 +98,27 @@ export function SignInWays({
 }
 
 /** Сервер не ответил: причина и кнопка. Вернётся связь — спросим и сами. */
-function Offline({ onRetry }: { readonly onRetry: () => void }): ReactElement {
+function Offline(): ReactElement {
   const t = useT()
+  const client = useQueryClient()
 
   return (
     <div className="gate__ways">
       <p className="gate__note" role="alert">
         {t('signin.error.network')}
       </p>
-      <button className="gate__way" type="button" onClick={onRetry}>
-        {t('card.error.retry')}
-      </button>
+      <div className="gate__more">
+        <button
+          className="gate__way"
+          type="button"
+          onClick={() => {
+            // Всё, что есть на экране: без связи не пришли и заведение, и подарок.
+            void client.refetchQueries({ type: 'active' })
+          }}
+        >
+          {t('card.error.retry')}
+        </button>
+      </div>
     </div>
   )
 }

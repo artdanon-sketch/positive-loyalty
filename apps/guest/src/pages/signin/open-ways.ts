@@ -56,8 +56,6 @@ const botInTime = (): Promise<string | null> =>
 export interface OpenWaysState extends OpenWays {
   /** Ещё не знаем, какой будет главная кнопка. */
   readonly loading: boolean
-  /** Спросить заново — когда связь пропадала. */
-  readonly retry: () => void
 }
 
 /**
@@ -95,8 +93,5 @@ export function useOpenWays(pending: PendingInvite | null): OpenWaysState {
       apk.data === undefined
         ? null
         : { openUrl: androidOpenUrl(apk.data.apkUrl, invite), apkUrl: apk.data.apkUrl },
-    retry: () => {
-      void bot.refetch()
-    },
   }
 }
