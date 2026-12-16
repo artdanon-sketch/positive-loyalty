@@ -1335,6 +1335,8 @@
   "settings.ownStats.hint": "Today's shift takings and the average guest rating for the month — in their profile at the till.",
   "settings.invite.label": "Cashier can invite a guest",
   "settings.invite.hint": "Your QR on the till screen: the guest signs up at the counter instead of hunting for the table card. They join through your first active source — the cashier sees its name next to the QR.",
+  "settings.alongsidePos.label": "Add points here even with POSitive POS",
+  "settings.alongsidePos.hint": "A fallback for when POSitive POS is down. Normally off: the till adds points itself, so one receipt is never counted twice.",
   "pos.tags.add": "+ tag",
   "news.field.image": "Image (link)",
   "news.image.hint": "A link to an already hosted image, https only. File upload comes later.",
@@ -1555,6 +1557,17 @@
   "security.action.PARTNER_SAVED": "Blogger added or changed in POSitive",
   "security.action.PARTNER_CLAIMED": "Blogger opened the invitation",
   "security.action.PARTNER_PAID": "Blogger payout marked",
-  "settings.alongsidePos.label": "Add points here even with POSitive POS",
-  "settings.alongsidePos.hint": "A fallback for when POSitive POS is down. Normally off: the till adds points itself, so one receipt is never counted twice."
+  "brand.title": "How guests see you",
+  "brand.hint": "The header of your page in the app and the first screen behind your link or table sign. Saved right away.",
+  "brand.logo": "Logo",
+  "brand.logoHint": "A PNG with a transparent background works best. A plain background blends into the header.",
+  "brand.cover": "Photo",
+  "brand.coverHint": "Landscape: the room, the view or a dish. Optional.",
+  "brand.color": "Header colour",
+  "brand.colorHint": "Taken from the logo automatically; you can change it.",
+  "brand.colorReset": "Reset",
+  "brand.upload": "Upload",
+  "brand.replace": "Replace",
+  "brand.remove": "Remove",
+  "brand.invalid": "Couldn't read the picture. Use PNG, JPEG or WebP."
 }
