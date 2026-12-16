@@ -2050,6 +2050,8 @@ model Broadcast {
   createdAt  DateTime        @default(now())
   startedAt  DateTime?
   finishedAt DateTime?
+  /// Почему остановлена, не дойдя до конца: BEFORE_FIX | STALE. null — не останавливали.
+  stopReason String?
 
   tenant     Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recipients BroadcastRecipient[]
@@ -2076,6 +2078,8 @@ model BroadcastRecipient {
   giftAt      DateTime?
   /// Подарок не выдан намеренно: гость в контрольной группе или шаблон сертификата выключен.
   giftSkipped Boolean           @default(false)
+  /// Взят в отправку. Взятого второй раз не берут — см. broadcast-send.service.ts.
+  claimedAt   DateTime?
   createdAt   DateTime          @default(now())
 
   tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)

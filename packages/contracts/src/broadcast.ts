@@ -116,8 +116,15 @@ export const AdminBroadcast = z
     total: z.number().int().nonnegative(),
     /** Доставлено. */
     sent: z.number().int().nonnegative(),
-    /** Не доставлено: Telegram отказал. */
+    /** Не доставлено: канал отказал или сервер перезапустился посреди отправки. */
     failed: z.number().int().nonnegative(),
+    /** Ещё в очереди. У остановленной рассылки — те, кому так и не ушло. */
+    pending: z.number().int().nonnegative(),
+    /**
+     * Почему остановлена (`status: CANCELLED`): `STALE` — не ушла за сутки,
+     * `BEFORE_FIX` — застряла до 16.12.2026, пока отправка не работала.
+     */
+    stopReason: z.string().nullable(),
     /** Пропущено по усталости. */
     tired: z.number().int().nonnegative(),
     /** Пропущено: некуда слать. */

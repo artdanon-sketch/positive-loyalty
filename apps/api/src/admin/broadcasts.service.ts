@@ -14,6 +14,7 @@ import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
+import { PushService } from '../identity/push.service'
 import { assertGiftUsable, parseGift } from './broadcast-gift.service'
 import { GuestAudienceService } from './guest-audience.service'
 
@@ -69,6 +70,7 @@ export class BroadcastsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly audience: GuestAudienceService,
+    private readonly push: PushService,
   ) {}
 
   /** Сколько нашлось и сколько из них реально получит сообщение. */
@@ -103,7 +105,8 @@ export class BroadcastsService {
     options: CreateOptions = {},
   ): Promise<AdminBroadcast> {
     // Прошедшее время означает «сейчас»: владелец нажал «отправить», а не «ждать».
-    const sendAt = input.sendAt === undefined ? new Date() : new Date(input.sendAt)
+    // Записываем честное «сейчас»: вчерашняя дата сочлась бы протухшей и не ушла.
+    const sendAt = new Date(Math.max(Date.now(), Date.parse(input.sendAt ?? '') || 0))
 
     const row = await this.prisma.forTenant(tenantId, async (tx) => {
       await assertGiftUsable(tx, tenantId, input.gift)
@@ -212,11 +215,7 @@ export class BroadcastsService {
       }),
       // Устройства с живой подпиской на уведомления: приложение на телефоне
       // тоже канал, и гость, поставивший карту, больше не «некуда слать».
-      tx.pushSubscription.findMany({
-        where: { guestId: { in: guestIds }, goneAt: null },
-        select: { guestId: true },
-        distinct: ['guestId'],
-      }),
+      this.push.reachable(tx, guestIds),
       // Чаты с ботом самого заведения: гость, запустивший его, достижим
       // даже без общего Telegram и без уведомлений.
       tx.venueBotChat.findMany({
@@ -239,7 +238,7 @@ export class BroadcastsService {
       memberships,
       reachable: new Set([
         ...identities.map((identity) => identity.guestId),
-        ...devices.map((device) => device.guestId),
+        ...devices,
         ...venueChats.map((chat) => chat.guestId),
       ]),
       tired: new Set(
@@ -268,6 +267,7 @@ export class BroadcastsService {
         createdAt: true,
         createdBy: true,
         finishedAt: true,
+        stopReason: true,
       },
     })
 
@@ -311,6 +311,8 @@ export class BroadcastsService {
       total: counts.reduce((sum, item) => sum + item._count._all, 0),
       sent: of('SENT'),
       failed: of('FAILED'),
+      pending: of('PENDING'),
+      stopReason: row.stopReason,
       tired: of('SKIPPED_FATIGUE'),
       unreachable: of('SKIPPED_NO_CHANNEL'),
       gift,
