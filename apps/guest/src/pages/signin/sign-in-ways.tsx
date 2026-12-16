@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { ApiError } from '../../shared/api/api-client'
-import { fetchServerLogins, type ServerLogins } from '../../shared/api/server-logins'
+import { useServerLogins } from '../../shared/api/server-logins'
 import { env } from '../../shared/config/env'
 import { isNativeApp } from '../../shared/config/platform'
 import { useT } from '../../shared/i18n/i18n-context'
@@ -35,41 +35,41 @@ export function SignInWays({
   readonly telegramLabel: string
 }): ReactElement {
   const t = useT()
-  const [logins, setLogins] = useState<ServerLogins | null>(null)
+  const server = useServerLogins()
   const [more, setMore] = useState(false)
+  const { telegramUrl, android } = open
+  const logins = server.data
 
-  useEffect(() => {
-    let alive = true
-
-    void fetchServerLogins().then((result) => {
-      if (alive) {
-        setLogins(result)
-      }
-    })
-
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  // Пока сервер не ответил, не показываем ничего: мигнуть кнопкой и убрать её хуже, чем
-  // показать на полсекунды позже, — палец уже летит к экрану. Место под кнопки занято.
-  if (logins === null || open.loading) {
+  if (logins === undefined && telegramUrl === null) {
+    // Пока сервер не ответил, кнопок не показываем: мигнуть и убрать хуже, чем показать на
+    // полсекунды позже, — палец уже летит к экрану. Место под них занято.
+    return server.isError && !open.loading ? (
+      <Offline
+        onRetry={() => {
+          open.retry()
+          void server.refetch()
+        }}
+      />
+    ) : (
+      <div className="gate__ways gate__ways--waiting" />
+    )
+  }
+  if (open.loading) {
     return <div className="gate__ways gate__ways--waiting" />
   }
 
-  const telegramUrl = open.ways?.telegramUrl ?? null
-  const android = open.ways?.android ?? null
+  const telegram = logins?.telegram === true
+  const phone = logins?.phone === true
+  const google = logins?.google === true && googleWorksHere()
   // Открыть карту прямо в Telegram нельзя — главной становится кнопка входа через бота.
-  const botIsMain = telegramUrl === null && logins.telegram
-  const botIsExtra = telegramUrl !== null && logins.telegram
-  const google = logins.google && googleWorksHere()
+  const botIsMain = telegramUrl === null && telegram
+  const botIsExtra = telegramUrl !== null && telegram
   // Без ссылки Google виден сразу (макет 2); по ссылке — за «Нет Telegram?», чтобы подарок
   // и одна кнопка не спорили со списком.
   const googleAside = google && invited && telegramUrl !== null
-  const hidden = googleAside || botIsExtra || logins.phone
-  const expanded =
-    more || (telegramUrl === null && !botIsMain) || (logins.phone && telegramUrl === null)
+  // Нет ссылки в Telegram — прятать остальное не за чем.
+  const expanded = more || telegramUrl === null
+  const hidden = !expanded && (googleAside || botIsExtra || phone)
 
   return (
     <div className="gate__ways">
@@ -87,17 +87,32 @@ export function SignInWays({
 
       {google && (!googleAside || expanded) ? <GoogleWay /> : null}
       {expanded && botIsExtra ? <TelegramButton disabled={false} stay /> : null}
-      {expanded && logins.phone ? <PhoneForm /> : null}
+      {expanded && phone ? <PhoneForm /> : null}
 
       <MoreWays
         android={android}
-        label={
-          hidden && !expanded ? t(telegramUrl === null ? 'gate.other' : 'gate.noTelegram') : null
-        }
+        hasMore={hidden}
+        invited={invited}
         onMore={() => {
           setMore(true)
         }}
       />
+    </div>
+  )
+}
+
+/** Сервер не ответил: причина и кнопка. Вернётся связь — спросим и сами. */
+function Offline({ onRetry }: { readonly onRetry: () => void }): ReactElement {
+  const t = useT()
+
+  return (
+    <div className="gate__ways">
+      <p className="gate__note" role="alert">
+        {t('signin.error.network')}
+      </p>
+      <button className="gate__way" type="button" onClick={onRetry}>
+        {t('card.error.retry')}
+      </button>
     </div>
   )
 }
@@ -144,29 +159,31 @@ function GoogleWay(): ReactElement {
  */
 function MoreWays({
   android,
-  label,
+  hasMore,
+  invited,
   onMore,
 }: {
   readonly android: OpenWays['android']
-  /** null — прятать уже нечего. */
-  readonly label: string | null
+  /** Есть способы, спрятанные за «Нет Telegram?». */
+  readonly hasMore: boolean
+  readonly invited: boolean
   readonly onMore: () => void
 }): ReactElement | null {
   const t = useT()
   const [appTried, setAppTried] = useState(false)
 
-  if (android === null && label === null) {
+  if (android === null && !hasMore) {
     return null
   }
 
   return (
     <>
       <div className="gate__more">
-        {label === null ? null : (
+        {hasMore ? (
           <button className="gate__way" type="button" onClick={onMore}>
-            {label}
+            {t('gate.noTelegram')}
           </button>
-        )}
+        ) : null}
         {android === null ? null : (
           <a
             className="gate__way"
@@ -181,7 +198,8 @@ function MoreWays({
       </div>
       {android !== null && appTried ? (
         <p className="gate__note" role="status">
-          {t('open.appAgain')} <a href={android.apkUrl}>{t('open.appDownload')}</a>
+          {t(invited ? 'open.appAgain' : 'open.appAgainPlain')}{' '}
+          <a href={android.apkUrl}>{t('open.appDownload')}</a>
         </p>
       ) : null}
     </>

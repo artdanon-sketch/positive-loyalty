@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { resetServerLoginsCache } from '../shared/api/server-logins'
 import { dictionaries } from '../shared/i18n/dictionaries'
 import type { TranslationKey } from '../shared/i18n/dictionaries'
 import { App } from './App'
@@ -225,7 +224,6 @@ const openNotifications = async (): Promise<void> => {
 }
 
 beforeEach(() => {
-  resetServerLoginsCache()
   build.installed = null
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
@@ -258,8 +256,31 @@ describe('Гостевое приложение', () => {
     ).toBeInTheDocument()
     expect(screen.queryByLabelText(t('signin.phone'))).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('signin.getCode') })).not.toBeInTheDocument()
-    // Прятать нечего — и кнопки «Другой способ» нет.
-    expect(screen.queryByRole('button', { name: t('gate.other') })).not.toBeInTheDocument()
+    // Прятать нечего — и кнопки «Нет Telegram?» нет.
+    expect(screen.queryByRole('button', { name: t('gate.noTelegram') })).not.toBeInTheDocument()
+  })
+
+  it('ОТКРЫЛИ БЕЗ СВЯЗИ — НЕ ПУСТОЙ ЭКРАН: ПРИЧИНА И «ПОПРОБОВАТЬ СНОВА»', async () => {
+    let online = false
+    stubApi({
+      '/health': () => {
+        if (!online) throw new TypeError('Failed to fetch')
+        return json({
+          ...HEALTH_WITH_PHONE,
+          logins: { google: false, telegram: true, phone: false },
+        })
+      },
+    })
+    render(<App />)
+
+    expect(await screen.findByText(t('signin.error.network'))).toBeVisible()
+    online = true
+    fireEvent.click(screen.getByRole('button', { name: t('card.error.retry') }))
+
+    expect(
+      await screen.findByRole('button', { name: t('signin.telegram.button') }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(t('signin.error.network'))).not.toBeInTheDocument()
   })
 
   it('ПЕРВЫЙ ЭКРАН: ЗАВЕДЕНИЯ И ОДНА ГЛАВНАЯ КНОПКА; ЦВЕТ И ТЕМА — В ПРОФИЛЕ', async () => {

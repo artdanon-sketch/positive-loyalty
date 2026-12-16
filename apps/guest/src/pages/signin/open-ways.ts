@@ -42,34 +42,30 @@ export const androidOpenUrl = (apkUrl: string, invite: VenueLink | null): string
   )
 }
 
-/** Дольше не держим гостя без кнопок входа: не успели узнать способы — обычный вход. */
-const ANSWER_MS = 1_500
+/** Дольше не держим гостя без главной кнопки: не узнали имя бота — обычный вход. */
+const BOT_MS = 1_500
 
-const quietly = async <T>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
-
-const findWays = async (invite: VenueLink | null): Promise<OpenWays> => {
-  // Приложение — только для Android: в магазинах его нет, на iPhone ставить нечего.
-  const android = /android/i.test(navigator.userAgent)
-  const [bot, apk] = await Promise.all([
+const botInTime = (): Promise<string | null> =>
+  Promise.race([
     fetchTelegramBot(),
-    android ? quietly(apiRequest('/app-releases/guest', AppReleaseResponse)) : null,
+    new Promise<null>((resolve) => {
+      window.setTimeout(resolve, BOT_MS, null)
+    }),
   ])
 
-  return {
-    telegramUrl: bot === null ? null : telegramLink(bot, invite),
-    android:
-      apk === null ? null : { openUrl: androidOpenUrl(apk.apkUrl, invite), apkUrl: apk.apkUrl },
-  }
-}
-
-export interface OpenWaysState {
+export interface OpenWaysState extends OpenWays {
+  /** Ещё не знаем, какой будет главная кнопка. */
   readonly loading: boolean
-  readonly ways: OpenWays | null
+  /** Спросить заново — когда связь пропадала. */
+  readonly retry: () => void
 }
 
 /**
  * Чем ещё открыть карту — только в браузере: в приложении и в Telegram гость уже выбрал.
- * `null` — предложить нечего. Приглашение, если оно есть, едет любым путём.
+ * Приглашение, если оно есть, едет любым путём.
+ *
+ * ССЫЛКУ НА ПРИЛОЖЕНИЕ НЕ ЖДЁМ: про сборку сервер сам спрашивает GitHub, и медленный ответ
+ * отнял бы у гостя главную кнопку. Пришла позже — появится рядом.
  *
  * Блогеру не предлагаем: его токен одноразовый, в ссылку Telegram не входит, а
  * приложение со старыми экранами его потеряло бы. Входит в браузере — карта та же.
@@ -77,24 +73,30 @@ export interface OpenWaysState {
 export function useOpenWays(pending: PendingInvite | null): OpenWaysState {
   const invite = pending?.kind === 'partner' ? null : pending
   const enabled = pending?.kind !== 'partner' && !isNativeApp() && !insideTelegram()
-  const query = useQuery({
-    queryKey: ['open-ways', invite],
-    queryFn: () =>
-      Promise.race([
-        findWays(invite),
-        new Promise<null>((resolve) => {
-          window.setTimeout(resolve, ANSWER_MS, null)
-        }),
-      ]),
-    enabled,
+  const shared = {
+    retry: false,
+    staleTime: Infinity,
     // Без сети TanStack Query запрос придержал бы — а с ним и кнопки входа.
     networkMode: 'always',
-    staleTime: Infinity,
+  } as const
+  const bot = useQuery({ ...shared, queryKey: ['open-ways', 'bot'], queryFn: botInTime, enabled })
+  const apk = useQuery({
+    ...shared,
+    queryKey: ['open-ways', 'apk'],
+    queryFn: () => apiRequest('/app-releases/guest', AppReleaseResponse),
+    // Только для Android: в магазинах приложения нет, на iPhone ставить нечего.
+    enabled: enabled && /android/i.test(navigator.userAgent),
   })
-  const ways = query.data ?? null
 
   return {
-    loading: enabled && query.isPending,
-    ways: ways === null || (ways.telegramUrl === null && ways.android === null) ? null : ways,
+    loading: enabled && bot.isPending,
+    telegramUrl: bot.data == null ? null : telegramLink(bot.data, invite),
+    android:
+      apk.data === undefined
+        ? null
+        : { openUrl: androidOpenUrl(apk.data.apkUrl, invite), apkUrl: apk.data.apkUrl },
+    retry: () => {
+      void bot.refetch()
+    },
   }
 }

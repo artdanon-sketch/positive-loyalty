@@ -419,6 +419,7 @@
   "open.telegram": "เปิดใน Telegram",
   "open.app": "แอป Android",
   "open.appAgain": "ติดตั้งแล้วใช่ไหม แตะ “แอป Android” อีกครั้ง คำเชิญยังอยู่ ดาวน์โหลดไม่ได้?",
+  "open.appAgainPlain": "ติดตั้งแล้วใช่ไหม แตะ “แอป Android” อีกครั้ง ดาวน์โหลดไม่ได้?",
   "open.appDownload": "ดาวน์โหลดไฟล์",
   "profile.link.hint": "เชื่อมต่อวิธีเข้าสู่ระบบที่สอง เพื่อให้แอปและ Telegram ใช้บัตรเดียวกัน",
   "profile.link.telegram": "เชื่อมต่อ Telegram",
@@ -452,6 +453,5 @@
   "gate.telegram.gift": "รับใน Telegram",
   "gate.telegramStay": "เข้าด้วย Telegram และใช้ต่อที่นี่",
   "gate.note": "เปิดได้ทันที ไม่ต้องลงทะเบียน",
-  "gate.noTelegram": "ไม่มี Telegram?",
-  "gate.other": "วิธีอื่น"
+  "gate.noTelegram": "ไม่มี Telegram?"
 }

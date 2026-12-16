@@ -1548,6 +1548,7 @@
   "brand.coverHint": "Landscape: the room, the view or a dish. Optional.",
   "brand.color": "Header colour",
   "brand.colorHint": "Taken from the logo automatically; you can change it.",
+  "brand.colorReset": "Reset",
   "brand.upload": "Upload",
   "brand.replace": "Replace",
   "brand.remove": "Remove",

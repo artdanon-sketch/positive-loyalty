@@ -1,4 +1,6 @@
 import { HealthResponse } from '@positive/contracts'
+import { useQuery } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 
 import { getApiUrl } from '../config/api-url'
 
@@ -15,7 +17,8 @@ import { getApiUrl } from '../config/api-url'
  * без единой ошибки. Здесь такого не будет — источник один.
  *
  * Ответ спрашивается один раз за запуск приложения: настройки сервера не
- * меняются, пока его не перезапустят.
+ * меняются, пока его не перезапустят. НЕУДАЧУ НЕ ЗАПОМИНАЕМ: страница, открытая
+ * в момент обрыва связи, иначе осталась бы без единой кнопки входа навсегда.
  */
 
 /** Признак берётся строго по имени: неизвестный ключ — это «выключено». */
@@ -27,8 +30,8 @@ export interface ServerLogins {
   readonly phone: boolean
 }
 
-/** Ничего не работает — безопасная позиция, если сервер не ответил. */
-const NOTHING: ServerLogins = { google: false, telegram: false, phone: false }
+/** Дольше не ждём: «нет связи» с кнопкой «ещё раз» полезнее пустого экрана. */
+const TIMEOUT_MS = 5_000
 
 /**
  * `/health` живёт вне версии API — по адресу сервера, а не по `/v1`.
@@ -36,35 +39,41 @@ const NOTHING: ServerLogins = { google: false, telegram: false, phone: false }
  */
 const healthUrl = (): string => `${getApiUrl().replace(/\/v\d+$/, '')}/health`
 
-let cache: Promise<ServerLogins> | null = null
+const fetchServerLogins = async (): Promise<ServerLogins> => {
+  const abort = new AbortController()
+  const timer = setTimeout(() => {
+    abort.abort()
+  }, TIMEOUT_MS)
 
-export function fetchServerLogins(): Promise<ServerLogins> {
-  cache ??= fetch(healthUrl(), { headers: { Accept: 'application/json' } })
-    .then(async (response) => {
-      if (!response.ok) {
-        return NOTHING
-      }
-
-      const parsed = HealthResponse.safeParse(await response.json())
-
-      if (!parsed.success) {
-        return NOTHING
-      }
-
-      const logins = parsed.data.logins
-
-      return {
-        google: known(logins, 'google'),
-        telegram: known(logins, 'telegram'),
-        phone: known(logins, 'phone'),
-      }
+  try {
+    const response = await fetch(healthUrl(), {
+      headers: { Accept: 'application/json' },
+      signal: abort.signal,
     })
-    .catch(() => NOTHING)
 
-  return cache
+    if (!response.ok) {
+      throw new Error(`health: ${String(response.status)}`)
+    }
+
+    const { logins } = HealthResponse.parse(await response.json())
+
+    return {
+      google: known(logins, 'google'),
+      telegram: known(logins, 'telegram'),
+      phone: known(logins, 'phone'),
+    }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
-/** Сброс между тестами: адрес сервера в них меняется, а обещание кэшируется. */
-export function resetServerLoginsCache(): void {
-  cache = null
-}
+export const useServerLogins = (): UseQueryResult<ServerLogins, Error> =>
+  useQuery({
+    queryKey: ['server-logins'],
+    queryFn: fetchServerLogins,
+    retry: false,
+    staleTime: Infinity,
+    // Без сети TanStack Query запрос придержал бы: ни ответа, ни ошибки.
+    networkMode: 'always',
+    refetchOnReconnect: true,
+  })

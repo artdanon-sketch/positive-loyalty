@@ -1,6 +1,7 @@
 /**
  * Каким цветом писать поверх цвета заведения: владелец выберет и жёлтый, и чёрный.
- * Яркость по WCAG; порог — где тёмный и белый текст читаются примерно одинаково.
+ * Яркость по WCAG; порог 0,3 — ниже него у белого текста контраст не меньше 3 : 1,
+ * этого хватает крупному названию.
  */
 export function inkOn(color: string): 'dark' | 'light' {
   const channel = (from: number): number => {
@@ -10,5 +11,5 @@ export function inkOn(color: string): 'dark' | 'light' {
   }
   const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
 
-  return luminance > 0.4 ? 'dark' : 'light'
+  return luminance > 0.3 ? 'dark' : 'light'
 }

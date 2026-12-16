@@ -118,10 +118,12 @@ export class GuestVenuesService {
   }
 
   private async loadShowcase(): Promise<VenueShowcase> {
-    const rows = await this.prisma.forGuest(
+    const found = await this.prisma.forGuest(
       randomUUID(),
       async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
     )
+    // То же правило, что у списка: с неразборчивыми настройками вступить нельзя — не зовём.
+    const rows = found.filter((row) => this.toVenue(row) !== null)
     const brands = new Map(
       (
         await this.prisma.tenantBrand.findMany({

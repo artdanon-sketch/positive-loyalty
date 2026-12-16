@@ -1196,7 +1196,7 @@
 
 .gate__tile .venue-face__name {
   padding: 0 8px;
-  font-size: 15px;
+  font-size: 13px;
   letter-spacing: -0.01em;
 }
 
@@ -1358,7 +1358,9 @@
 }
 
 .venue-face__name {
+  max-width: 100%;
   padding: 0 18px;
+  overflow-wrap: anywhere;
   font-size: clamp(28px, 9vw, 44px);
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -1376,7 +1378,13 @@
 /* Ровный фон логотипа растворяется в шапке того же цвета: прямоугольника не видно. */
 .venue-face__logo--blend {
   width: auto;
-  mask-image: radial-gradient(closest-side, black 80%, transparent);
+  max-width: 78%;
+  mask-image:
+    linear-gradient(to right, transparent, black 5%, black 95%, transparent),
+    linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+  /* Chrome до 120 знает только приставку; без пересечения края просто не растворятся. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .venue-face__logo--tile {

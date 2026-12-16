@@ -419,6 +419,7 @@
   "open.telegram": "Open in Telegram",
   "open.app": "Android app",
   "open.appAgain": "Installed it? Tap “Android app” again — your invitation is kept. Didn't download?",
+  "open.appAgainPlain": "Installed it? Tap “Android app” again. Didn't download?",
   "open.appDownload": "Download the file",
   "profile.link.hint": "Connect a second sign-in so the app and Telegram show the same card.",
   "profile.link.telegram": "Connect Telegram",
@@ -452,6 +453,5 @@
   "gate.telegram.gift": "Claim in Telegram",
   "gate.telegramStay": "Sign in with Telegram and stay here",
   "gate.note": "Opens right away, no sign-up",
-  "gate.noTelegram": "No Telegram?",
-  "gate.other": "Another way"
+  "gate.noTelegram": "No Telegram?"
 }

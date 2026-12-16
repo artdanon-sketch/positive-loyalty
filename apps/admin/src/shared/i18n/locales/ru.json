@@ -1548,6 +1548,7 @@
   "brand.coverHint": "Горизонтальное: зал, вид или блюдо. Не обязательно.",
   "brand.color": "Цвет шапки",
   "brand.colorHint": "Берём из логотипа сами, можно поменять.",
+  "brand.colorReset": "Сбросить",
   "brand.upload": "Загрузить",
   "brand.replace": "Заменить",
   "brand.remove": "Убрать",

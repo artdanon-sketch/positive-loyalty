@@ -419,6 +419,7 @@
   "open.telegram": "Открыть в Telegram",
   "open.app": "Приложение для Android",
   "open.appAgain": "Установили? Нажмите «Приложение для Android» ещё раз — приглашение сохранится. Не скачалось?",
+  "open.appAgainPlain": "Установили? Нажмите «Приложение для Android» ещё раз. Не скачалось?",
   "open.appDownload": "Скачать файл",
   "profile.link.hint": "Подключите второй вход, чтобы в приложении и в Telegram была одна карта.",
   "profile.link.telegram": "Подключить Telegram",
@@ -452,6 +453,5 @@
   "gate.telegram.gift": "Забрать в Telegram",
   "gate.telegramStay": "Войти через Telegram и остаться здесь",
   "gate.note": "Откроется сразу, регистрации нет",
-  "gate.noTelegram": "Нет Telegram?",
-  "gate.other": "Другой способ"
+  "gate.noTelegram": "Нет Telegram?"
 }

@@ -95,7 +95,7 @@ export function Page(): ReactElement {
 
       <div className="gate__body">
         {text !== null ? (
-          <section className="gate__gift" aria-label={t('invite.claim.label')}>
+          <div className="gate__gift">
             <h1 className={text.big === null ? 'gate__title' : 'gate__lead'}>{text.lead}</h1>
             {text.big === null ? null : (
               <p className="gate__big" data-numeric="">
@@ -103,7 +103,7 @@ export function Page(): ReactElement {
               </p>
             )}
             <p className="gate__sub">{text.sub}</p>
-          </section>
+          </div>
         ) : waiting ? (
           <div className="gate__gift" />
         ) : (

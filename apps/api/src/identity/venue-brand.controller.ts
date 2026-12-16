@@ -19,16 +19,29 @@ import { GuestVenuesService } from './guest-venues.service'
 
 const YEAR_SECONDS = 365 * 24 * 60 * 60
 
+/** Картинок в памяти: 60 × 70 КБ — до 4 МБ. Дальше вытесняется самая давняя. */
+const KEPT = 60
+
+interface Picture {
+  readonly hash: string
+  readonly type: string
+  readonly bytes: Buffer
+}
+
 /**
  * Картинки заведения. Публичные: это вывеска, её видно до входа. docs/02, раздел 5.6.14.
  *
  * В адресе номер версии (`?v=`), поэтому телефон хранит картинку год и больше не спрашивает.
  * Адрес без верного номера — короткий кэш: иначе старая картинка застряла бы навсегда.
+ *
+ * БАЙТЫ ДЕРЖИМ В ПАМЯТИ: маршрут открыт всем, а соединения с базой — общие с кассой.
  */
 @ApiTags('guest')
 @Controller('venues')
 @Public()
 export class VenueBrandController {
+  private readonly kept = new Map<string, Picture>()
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly venues: GuestVenuesService,
@@ -55,44 +68,80 @@ export class VenueBrandController {
     @Res() response: Response,
   ): Promise<void> {
     const parsed = BrandImageKind.safeParse(kind)
-    const [bytes, type, hash] = parsed.success ? await this.load(tenantId, parsed.data) : []
+    const picture = parsed.success ? await this.picture(tenantId, parsed.data, version) : null
 
-    if (bytes == null || type == null) {
+    if (picture === null) {
       throw new NotFoundException({
         error: { code: 'NOT_FOUND', message: 'Картинка не загружена' },
       })
     }
 
-    response.setHeader('Content-Type', type)
+    response.setHeader('Content-Type', picture.type)
     response.setHeader(
       'Cache-Control',
-      version === hash
+      version === picture.hash
         ? `public, max-age=${String(YEAR_SECONDS)}, immutable`
         : 'public, max-age=60',
     )
     // helmet запрещает чужим страницам показывать наши ответы; картинке это и нужно.
     response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    response.end(Buffer.from(bytes))
+    response.end(picture.bytes)
   }
 
-  /** Читаем только запрошенную картинку: вторая может быть в три раза тяжелее. */
-  private async load(tenantId: string, kind: BrandImageKind) {
-    const where = { tenantId }
+  /** Номер версии совпал с тем, что в памяти, — в базу не ходим вовсе; иначе сверяем номер. */
+  private async picture(
+    tenantId: string,
+    kind: BrandImageKind,
+    version: string | undefined,
+  ): Promise<Picture | null> {
+    const key = `${tenantId}:${kind}`
+    const kept = this.kept.get(key)
 
-    if (kind === 'logo') {
-      const row = await this.prisma.tenantBrand.findUnique({
-        where,
-        select: { logo: true, logoType: true, logoHash: true },
-      })
-
-      return [row?.logo, row?.logoType, row?.logoHash] as const
+    if (kept !== undefined && kept.hash === version) {
+      return kept
     }
 
     const row = await this.prisma.tenantBrand.findUnique({
-      where,
-      select: { cover: true, coverType: true, coverHash: true },
+      where: { tenantId },
+      select: { logoHash: true, coverHash: true },
     })
+    const hash = (kind === 'logo' ? row?.logoHash : row?.coverHash) ?? null
 
-    return [row?.cover, row?.coverType, row?.coverHash] as const
+    if (hash === null) {
+      this.kept.delete(key)
+      return null
+    }
+    if (kept?.hash === hash) {
+      return kept
+    }
+
+    const loaded = await this.load(tenantId, kind)
+    if (loaded !== null) {
+      this.kept.delete(key)
+      this.kept.set(key, loaded)
+      const [oldest] = this.kept.keys()
+      if (this.kept.size > KEPT && oldest !== undefined) {
+        this.kept.delete(oldest)
+      }
+    }
+
+    return loaded
+  }
+
+  /** Читаем только запрошенную картинку: вторая может быть в три раза тяжелее. */
+  private async load(tenantId: string, kind: BrandImageKind): Promise<Picture | null> {
+    const where = { tenantId }
+    const [bytes, type, hash] =
+      kind === 'logo'
+        ? await this.prisma.tenantBrand
+            .findUnique({ where, select: { logo: true, logoType: true, logoHash: true } })
+            .then((row) => [row?.logo, row?.logoType, row?.logoHash] as const)
+        : await this.prisma.tenantBrand
+            .findUnique({ where, select: { cover: true, coverType: true, coverHash: true } })
+            .then((row) => [row?.cover, row?.coverType, row?.coverHash] as const)
+
+    return bytes == null || type == null || hash == null
+      ? null
+      : { bytes: Buffer.from(bytes), type, hash }
   }
 }

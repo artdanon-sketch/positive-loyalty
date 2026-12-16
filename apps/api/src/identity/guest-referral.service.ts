@@ -113,6 +113,13 @@ export class GuestReferralService {
    * обещать по мёртвой ссылке нечего.
    */
   async preview(tenantId: string, code: string | null): Promise<InvitePreview> {
+    return (await this.readPreview(tenantId, code)).preview
+  }
+
+  private async readPreview(
+    tenantId: string,
+    code: string | null,
+  ): Promise<{ preview: InvitePreview; program: ProgramConfig | null }> {
     return this.prisma.forTenant(tenantId, async (tx) => {
       const tenant = await tx.tenant.findFirst({
         where: { id: tenantId },
@@ -143,32 +150,30 @@ export class GuestReferralService {
       const bonus = program.success ? program.data.welcomeBonus : null
 
       return {
-        tenantId,
-        brandName: tenant.brandName,
-        inviterName,
-        welcome: bonus === null ? null : welcomeOffer(bonus),
+        preview: {
+          tenantId,
+          brandName: tenant.brandName,
+          inviterName,
+          welcome: bonus === null ? null : welcomeOffer(bonus),
+        },
+        program: program.success ? program.data : null,
       }
     })
   }
 
   /** То же с вывеской и ставкой новичка — первый экран (`?detail=1`). */
   async previewDetail(tenantId: string, code: string | null): Promise<InvitePreviewDetail> {
-    const preview = await this.preview(tenantId, code)
-    const [tenant, brand] = await Promise.all([
-      this.prisma.forTenant(tenantId, async (tx) =>
-        tx.tenant.findFirst({ where: { id: tenantId }, select: { settings: true } }),
-      ),
-      this.prisma.tenantBrand.findUnique({ where: { tenantId }, select: BRAND_SELECT }),
-    ])
-    const program = ProgramConfig.safeParse(tenant?.settings ?? {})
+    const { preview, program } = await this.readPreview(tenantId, code)
+    const brand = await this.prisma.tenantBrand.findUnique({
+      where: { tenantId },
+      select: BRAND_SELECT,
+    })
 
     return {
       ...preview,
       brand: toVenueBrand(brand),
       // Настройки не разбираются — ставку не обещаем: касса её тоже не прочтёт.
-      ...(program.success
-        ? { mode: program.data.mode, earnRate: entryEarnRate(program.data) }
-        : {}),
+      ...(program === null ? {} : { mode: program.mode, earnRate: entryEarnRate(program) }),
     }
   }
 

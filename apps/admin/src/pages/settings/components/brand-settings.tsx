@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import type { BrandImageKind, VenueBrand } from '@positive/contracts'
+import { inkOn, type BrandImageKind, type VenueBrand } from '@positive/contracts'
 
 import { getApiUrl } from '../../../shared/config/api-url'
 import { useT } from '../../../shared/i18n'
 import { useBrand, useChangeBrand } from '../brand-hooks'
 import { prepareBrandImage } from '../brand-image'
+
+/** Пока владелец водит по палитре, шлём не каждый оттенок, а тот, на котором остановился. */
+const COLOR_SAVE_MS = 500
 
 /**
  * «Как вас видит гость»: логотип, фото и цвет шапки приложения. docs/03, раздел 9.
@@ -18,6 +21,9 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
   const brand = useBrand()
   const change = useChangeBrand()
   const [invalid, setInvalid] = useState(false)
+  // Выбранный, но ещё не сохранённый цвет: шапка ниже меняется сразу.
+  const [draft, setDraft] = useState<string | null>(null)
+  const saving = useRef<number | undefined>(undefined)
 
   if (brand.data === undefined) {
     return brand.isError ? (
@@ -39,6 +45,16 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
   }
 
   const { data } = brand
+  const saveColor = (color: string | null): void => {
+    change.mutate(
+      { kind: 'color', color },
+      {
+        onSettled: () => {
+          setDraft((latest) => (latest === color ? null : latest))
+        },
+      },
+    )
+  }
 
   return (
     <section className="brand" aria-labelledby="brand-title">
@@ -47,7 +63,7 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
       </h3>
       <p className="field__hint">{t('brand.hint')}</p>
 
-      <BrandPreview brand={data} name={name} />
+      <BrandPreview brand={{ ...data, color: draft ?? data.color }} name={name} />
 
       <div className="brand__rows">
         {(['logo', 'cover'] as const).map((kind) => (
@@ -94,18 +110,32 @@ export function BrandSettingsSection({ name }: { name: string }): ReactElement |
             <small className="field__hint">{t('brand.colorHint')}</small>
           </span>
           <input
-            // Новый цвет с сервера (из логотипа) — новое начальное значение.
-            key={data.color ?? 'none'}
             aria-label={t('brand.color')}
             className="brand__color"
-            defaultValue={data.color ?? '#6d28d9'}
             type="color"
-            onBlur={(event) => {
-              if (event.target.value !== data.color) {
-                change.mutate({ kind: 'color', color: event.target.value })
-              }
+            value={draft ?? data.color ?? '#6d28d9'}
+            onChange={(event) => {
+              const color = event.target.value
+              setDraft(color)
+              // Таймер не гасим при уходе со страницы: выбранное должно сохраниться.
+              window.clearTimeout(saving.current)
+              saving.current = window.setTimeout(saveColor, COLOR_SAVE_MS, color)
             }}
           />
+          {data.color === null ? null : (
+            <button
+              className="button"
+              disabled={change.isPending}
+              type="button"
+              onClick={() => {
+                window.clearTimeout(saving.current)
+                setDraft(null)
+                saveColor(null)
+              }}
+            >
+              {t('brand.colorReset')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -123,7 +153,13 @@ function BrandPreview({ brand, name }: { brand: VenueBrand; name: string }): Rea
   const src = (path: string): string => `${getApiUrl()}${path}`
 
   return (
-    <div className="brand__preview" style={{ background: brand.color ?? 'var(--grad)' }}>
+    <div
+      className="brand__preview"
+      style={{
+        background: brand.color ?? 'var(--grad)',
+        color: brand.color !== null && inkOn(brand.color) === 'dark' ? '#0b0f16' : '#fff',
+      }}
+    >
       {brand.cover === null ? null : (
         <img alt="" className="brand__cover" src={src(brand.cover.path)} />
       )}

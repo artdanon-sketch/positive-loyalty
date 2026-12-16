@@ -3977,8 +3977,11 @@ a.login__submit {
 }
 
 .brand__name {
-  color: var(--on-grad);
+  max-width: 100%;
+  padding: 0 18px;
+  overflow-wrap: anywhere;
   font-size: 28px;
+  text-align: center;
 }
 
 .brand__logo {
@@ -3989,7 +3992,12 @@ a.login__submit {
 
 /* Ровный фон логотипа растворяется в шапке того же цвета. */
 .brand__logo--blend {
-  mask-image: radial-gradient(closest-side, black 80%, transparent);
+  mask-image:
+    linear-gradient(to right, transparent, black 5%, black 95%, transparent),
+    linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+  /* Chrome до 120 знает только приставку; без пересечения края просто не растворятся. */
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .brand__logo--tile {

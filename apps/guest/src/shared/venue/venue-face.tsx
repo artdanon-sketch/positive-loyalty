@@ -1,10 +1,8 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
-import type { VenueBrand } from '@positive/contracts'
+import { inkOn, type VenueBrand } from '@positive/contracts'
 
 import { toneStyle, venueTone } from '../../pages/card/venue-tone'
 import { getApiUrl } from '../config/api-url'
-
-import { inkOn } from './brand-ink'
 
 const src = (path: string): string => `${getApiUrl()}${path}`
 

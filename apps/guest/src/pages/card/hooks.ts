@@ -271,6 +271,9 @@ export function useInvitePreview(
     enabled: invite !== null,
     retry: false,
     staleTime: 5 * 60_000,
+    // Без сети — сразу обычный вход, а не вечно пустая шапка; появится — спросим снова.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   })
 }
 

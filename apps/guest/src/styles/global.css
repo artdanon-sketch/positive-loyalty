@@ -478,7 +478,6 @@ output {
 }
 
 /* Ответ на приглашение — строкой над картой. */
-/* Друг по ссылке: куда и кто зовёт — над формой входа (круг 3, В1). */
 .invite-claim__body {
   display: flex;
   flex-direction: column;
@@ -632,30 +631,6 @@ output {
   place-content: center;
   justify-items: center;
   gap: 12px;
-}
-
-/* ── Вход через аккаунт ──────────────────────────────────────────────────────
- *
- * Разделитель между двумя способами входа. Нужен не для красоты: без него
- * кнопка Google читается как ещё одно поле формы телефона, и гость нажимает
- * её, уже начав вводить номер.
- */
-.signin__divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 4px 0;
-  color: var(--tx-3);
-  font-size: 13px;
-}
-
-.signin__divider::before,
-.signin__divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.25;
 }
 
 /* Кнопку рисует скрипт Google, её внутренности нам не принадлежат.
