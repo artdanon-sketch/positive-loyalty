@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto'
+
 import { Injectable, Logger } from '@nestjs/common'
 import { orderUrlFrom, ProgramConfig, Tier, VenueVertical } from '@positive/contracts'
-import type { DirectoryVenue, GuestVenueDirectory } from '@positive/contracts'
+import type { DirectoryVenue, GuestVenueDirectory, VenueShowcase } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
+import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import { welcomeOffer } from '../core/welcome-offer'
 
 import { currentGuestId } from './current-guest'
@@ -63,9 +66,14 @@ const present = (row: DirectoryRow): Record<string, unknown> =>
 const VERTICAL_OR_OTHER = VenueVertical.catch('OTHER')
 const parseVertical = (value: unknown): VenueVertical => VERTICAL_OR_OTHER.parse(value)
 
+/** Экран входа открывают часто, а список меняется раз в недели. */
+const SHOWCASE_MS = 5 * 60_000
+const SHOWCASE_MAX = 6
+
 @Injectable()
 export class GuestVenuesService {
   private readonly logger = new Logger(GuestVenuesService.name)
+  private shown: { readonly until: number; readonly value: Promise<VenueShowcase> } | null = null
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -90,6 +98,49 @@ export class GuestVenuesService {
               },
             ]
       }),
+    }
+  }
+
+  /**
+   * Заведения на экране входа. Тот же список с согласия заведения, но до входа: гостя ещё
+   * нет, поэтому спрашиваем от имени никого — «уже участник» у такого всегда «нет».
+   */
+  async showcase(now = Date.now()): Promise<VenueShowcase> {
+    if (this.shown === null || now >= this.shown.until) {
+      this.shown = { until: now + SHOWCASE_MS, value: this.loadShowcase() }
+      // Неудачу не запоминаем: следующий гость спросит заново.
+      this.shown.value.catch(() => {
+        this.shown = null
+      })
+    }
+
+    return this.shown.value
+  }
+
+  private async loadShowcase(): Promise<VenueShowcase> {
+    const rows = await this.prisma.forGuest(
+      randomUUID(),
+      async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
+    )
+    const brands = new Map(
+      (
+        await this.prisma.tenantBrand.findMany({
+          where: { tenantId: { in: rows.map((row) => row.id) } },
+          select: BRAND_SELECT,
+        })
+      ).map((row) => [row.tenantId, row]),
+    )
+    const items = rows.map((row) => ({
+      tenantId: row.id,
+      brandName: row.brandName,
+      brand: toVenueBrand(brands.get(row.id)),
+    }))
+
+    return {
+      items: [
+        ...items.filter((item) => item.brand.logo !== null),
+        ...items.filter((item) => item.brand.logo === null),
+      ].slice(0, SHOWCASE_MAX),
     }
   }
 

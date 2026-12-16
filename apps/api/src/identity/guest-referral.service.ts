@@ -10,6 +10,7 @@ import type {
   GuestReferralDetail,
   GuestReferralEarnings,
   InvitePreview,
+  InvitePreviewDetail,
   ReferralConfig,
 } from '@positive/contracts'
 import { NO_REFERRAL_LEVELS, ProgramConfig, REFERRAL_CODE_LENGTH } from '@positive/contracts'
@@ -18,6 +19,8 @@ import { PrismaService } from '../core/prisma.service'
 import { ReferralEarningsService } from '../core/referral-earnings.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { isUniqueViolation, randomCode } from '../core/random-code'
+import { entryEarnRate } from '../core/tiers'
+import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import { currentGuestId } from './current-guest'
 import { welcomeOffer } from '../core/welcome-offer'
 
@@ -146,6 +149,27 @@ export class GuestReferralService {
         welcome: bonus === null ? null : welcomeOffer(bonus),
       }
     })
+  }
+
+  /** То же с вывеской и ставкой новичка — первый экран (`?detail=1`). */
+  async previewDetail(tenantId: string, code: string | null): Promise<InvitePreviewDetail> {
+    const preview = await this.preview(tenantId, code)
+    const [tenant, brand] = await Promise.all([
+      this.prisma.forTenant(tenantId, async (tx) =>
+        tx.tenant.findFirst({ where: { id: tenantId }, select: { settings: true } }),
+      ),
+      this.prisma.tenantBrand.findUnique({ where: { tenantId }, select: BRAND_SELECT }),
+    ])
+    const program = ProgramConfig.safeParse(tenant?.settings ?? {})
+
+    return {
+      ...preview,
+      brand: toVenueBrand(brand),
+      // Настройки не разбираются — ставку не обещаем: касса её тоже не прочтёт.
+      ...(program.success
+        ? { mode: program.data.mode, earnRate: entryEarnRate(program.data) }
+        : {}),
+    }
   }
 
   /** Код и счётчики — с итогом «заработано на друзьях» (`?detail=1`). */
