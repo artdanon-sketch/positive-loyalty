@@ -472,3 +472,73 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ============================================================
+   Скин программы кассира (16.12.2026, вид утверждён владельцем).
+
+   Тёплый, как карта гостя A+C: кассир и гость смотрят на одно и то же. Ставится
+   атрибутами data-skin="till" и data-theme на самом экране кассы, а не на <html>:
+   у владельца она открыта внутри мятного бэк-офиса. Поэтому блоки полные — всё,
+   что в :root посчитано для другой темы, переопределено здесь.
+   ============================================================ */
+
+[data-skin='till'] {
+  color-scheme: light;
+
+  --bg: #fbf7f2;
+  --surf: #ffffff;
+  --surf-2: #f3ece4;
+  --surf-3: #ebe1d6;
+  --line: #efe6db;
+  --line-2: #cdbdab;
+  --tx: #1b1b1f;
+  --tx-2: #55545a;
+  --tx-3: #756c64;
+  --mint: #c8402a;
+  --cyan: #b45309;
+  --grad: linear-gradient(135deg, #ff8a3d, #ffb238);
+  --on-grad: #2a1100;
+  --good: #0f7c67;
+  --bad: #c2352b;
+  --tint: rgba(27, 27, 31, 0.045);
+
+  --till-card: linear-gradient(150deg, #c2500f 0%, #c62a4b 55%, #8f2575 100%);
+  --till-card-ink: #ffffff;
+  --till-card-chip: rgba(0, 0, 0, 0.22);
+  --till-earn: #0f7c67;
+  --till-earn-ink: #ffffff;
+  --till-earn-text: #0f7c67;
+  --till-dark: #1c1530;
+  --till-dark-ink: #ffffff;
+  --till-bad: #fff1ee;
+  --till-bad-line: #ffc9bd;
+  --till-calm: #e9f8f1;
+  --till-calm-line: #c9eedc;
+}
+
+[data-theme='dark'][data-skin='till'] {
+  color-scheme: dark;
+
+  --bg: #1d1512;
+  --surf: #2b201b;
+  --surf-2: #352821;
+  --surf-3: #40302a;
+  --line: #40302a;
+  --line-2: #6a5246;
+  --tx: #fbf3ec;
+  --tx-2: #d2c2b7;
+  --tx-3: #b09d90;
+  --mint: #ff9a5c;
+  --cyan: #ffbf5c;
+  --good: #3fd69c;
+  --bad: #ff9a8d;
+  --tint: rgba(255, 255, 255, 0.06);
+
+  --till-earn-text: #5fd9b4;
+  --till-dark: #f7ede4;
+  --till-dark-ink: #1c1530;
+  --till-bad: #46231d;
+  --till-bad-line: #7d4036;
+  --till-calm: #1c3a31;
+  --till-calm-line: #2f6b5a;
+}

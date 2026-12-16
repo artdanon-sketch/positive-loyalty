@@ -4214,3 +4214,562 @@ a.login__submit {
   background: none;
   cursor: pointer;
 }
+
+/* ── Программа кассира ─────────────────────────────────────────────────────
+   Вид утверждён владельцем 16.12.2026. Своя палитра — скин `till`
+   (packages/ui/tokens.css). Порядок экрана решает ширина: от 900 px — два столбца
+   и клавиатура на экране (use-wide.ts), уже — один.
+   ------------------------------------------------------------------------- */
+
+.till {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 1120px;
+  color: var(--tx);
+}
+
+.app-shell--till {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.app-shell--till .app-main {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 14px;
+}
+
+/* У владельца касса стоит внутри бэк-офиса: свой фон держит её отдельным листом. */
+.app-body .till {
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--bg);
+}
+
+.till-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surf);
+}
+
+.till-top__venue {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.till-top__who {
+  max-width: 46vw;
+  overflow: hidden;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surf-2);
+  color: var(--tx);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.till-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.till-grid__side,
+.till-grid__main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.till-label {
+  margin: 0;
+  color: var(--tx-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.till-back {
+  align-self: flex-start;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Карта гостя — как его собственная в телефоне: кассир и гость видят одно. */
+.till-card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--till-card);
+  color: var(--till-card-ink);
+}
+
+.till-card--plain {
+  border: 1px solid var(--line);
+  background: var(--surf);
+  color: var(--tx);
+}
+
+.till-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.till-card__name {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.till-card__tier {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--till-card-chip);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.till-card__points {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.till-card__points b {
+  font-size: 44px;
+  font-weight: 850;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.till-card__meta {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.till-card .guest-tags {
+  margin-top: 10px;
+}
+
+.till-input,
+.till-sum {
+  width: 100%;
+  border: 2px solid var(--mint);
+  border-radius: 16px;
+  background: var(--surf);
+  color: var(--tx);
+}
+
+.till-input {
+  padding: 14px 16px;
+  font: inherit;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.till-input::placeholder {
+  color: var(--tx-3);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.till-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 16px;
+}
+
+.till-sum span {
+  color: var(--tx-2);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.till-sum__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-size: 34px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.till-input:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.till-sum:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.keypad__key {
+  min-height: 58px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.keypad__key:active {
+  background: var(--surf-2);
+}
+
+.till-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 18px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.till-action small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.till-action b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.till-action--center {
+  justify-content: center;
+  text-align: center;
+}
+
+.till-action--earn {
+  background: var(--till-earn);
+  color: var(--till-earn-ink);
+}
+
+.till-action--dark {
+  background: var(--till-dark);
+  color: var(--till-dark-ink);
+}
+
+.till-action--plain {
+  border-color: var(--line-2);
+  background: var(--surf);
+  color: var(--tx);
+}
+
+/* Недоступная кнопка обязана выглядеть недоступной: прежняя «Посчитать» горела
+   как живая и молча не нажималась. */
+.till-action:disabled {
+  background: var(--surf-3);
+  color: var(--tx-2);
+  cursor: default;
+}
+
+.till-part {
+  align-self: center;
+  padding: 8px;
+}
+
+.till-details {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.till-details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.till-details dt {
+  color: var(--tx-2);
+}
+
+.till-details dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gifts,
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gifts__list,
+.recent ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gifts__done {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--till-calm);
+  font-weight: 700;
+}
+
+.gift {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+}
+
+.gift--off {
+  background: none;
+  color: var(--tx-2);
+}
+
+.gift__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.gift__text small {
+  display: block;
+  color: var(--tx-2);
+  font-size: 13px;
+}
+
+.gift__give,
+.recent__void {
+  min-height: 44px;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--till-dark);
+  color: var(--till-dark-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.recent {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surf);
+}
+
+.recent li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 15px;
+}
+
+.recent__time,
+.recent__note {
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.recent__guest {
+  flex: 1;
+  min-width: 90px;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent__points {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.recent__void {
+  border: 1px solid var(--line-2);
+  background: none;
+  color: var(--tx);
+}
+
+.problem {
+  padding: 13px 15px;
+  border: 1px solid var(--till-bad-line);
+  border-radius: 16px;
+  background: var(--till-bad);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.problem--calm {
+  border-color: var(--till-calm-line);
+  background: var(--till-calm);
+}
+
+.problem__title {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 17px;
+}
+
+.till-done {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(460px, 100%);
+  margin: 0 auto;
+  padding: 24px 0;
+}
+
+.till-done p {
+  margin: 0;
+  text-align: center;
+}
+
+.till-done__name {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.till-done__title {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.till-done__big {
+  color: var(--till-earn-text);
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.till-done__text {
+  color: var(--tx-2);
+  font-size: 16px;
+}
+
+.till-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surf);
+}
+
+.till-tabs__tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--tx-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.till-tabs__tab--on {
+  background: var(--surf-2);
+  color: var(--tx);
+}
+
+.till .scanner {
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.till .scanner__video {
+  aspect-ratio: 4 / 3;
+}
+
+.till .scanner__frame {
+  inset: 10% 50% auto auto;
+  width: 46%;
+  transform: translateX(50%);
+  border: 4px solid var(--qr-paper);
+}
+
+@media (min-width: 900px) {
+  .till-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .till-tabs {
+    align-self: flex-start;
+    min-width: 460px;
+  }
+}
+
+/* Телефон: вкладки у большого пальца и всегда на месте. */
+@media (max-width: 899px) {
+  .till-tabs {
+    position: sticky;
+    bottom: 8px;
+    z-index: 4;
+  }
+}

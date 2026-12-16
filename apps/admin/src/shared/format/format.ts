@@ -68,3 +68,17 @@ export function formatDate(iso: string | null): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
+
+const pointsFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+
+/** Баллы: 54800 → «548», 3150 → «31,5». Один балл — один бат, но это не деньги: без «฿». */
+export function formatPoints(minor: number): string {
+  return pointsFormat.format(minor / 100)
+}
+
+const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
+
+/** Время на часах устройства: «21:40». */
+export function formatTime(at: number): string {
+  return timeFormat.format(new Date(at))
+}

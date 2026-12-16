@@ -55,7 +55,7 @@ import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
 import { evaluateOffers } from '../rules/rules-engine'
 import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
-import { assertNotCountedByPos } from './counted-by-pos'
+import { assertNotCountedByPos, posCountsReceipts } from './counted-by-pos'
 import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
 import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
@@ -1290,6 +1290,9 @@ export class PosService {
       showOwnHistory: cashierRules.showOwnHistory,
       showOwnStats: cashierRules.showOwnStats,
       allowInvite: cashierRules.allowInvite,
+      posCounts: await this.prisma.forTenant(tenantId, async (tx) =>
+        posCountsReceipts(tx, tenantId, cashierRules),
+      ),
     }
   }
 
