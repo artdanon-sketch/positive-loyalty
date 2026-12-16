@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 
 import { formatBaht } from '../../../shared/format/baht'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { insideTelegram, telegramShare } from '../../../shared/telegram/mini-app'
 import { useGuestPartner } from '../hooks'
 
 /**
@@ -52,14 +53,19 @@ export function VenuePartner({ tenantId }: { tenantId: string }): ReactElement {
 
   const data = partner.data
   const { totals } = data
-  const canShare = 'share' in navigator
+  const systemShare = 'share' in navigator
+  const canShare = insideTelegram() || systemShare
 
   const share = async (): Promise<void> => {
     if (data.joinUrl === '') {
       return
     }
 
-    if (canShare) {
+    if (insideTelegram() && telegramShare(data.joinUrl, '')) {
+      return
+    }
+
+    if (systemShare) {
       try {
         await navigator.share({ url: data.joinUrl })
       } catch {

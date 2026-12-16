@@ -6,7 +6,7 @@ import { fetchServerLogins } from '../../shared/api/server-logins'
 import type { ServerLogins } from '../../shared/api/server-logins'
 import { isNativeApp } from '../../shared/config/platform'
 import { useT } from '../../shared/i18n/i18n-context'
-import { isNativeGoogleAvailable } from '../../shared/native/google-sign-in'
+import { googleWorksHere } from '../../shared/native/google-available'
 
 import { GoogleButton } from './GoogleButton'
 import { NativeGoogleButton } from './NativeGoogleButton'
@@ -72,7 +72,7 @@ export function SocialSection({
   // в старом APK модуля нет, и кнопки нет вовсе.
   const clientId = env.VITE_GOOGLE_CLIENT_ID ?? ''
   const native = isNativeApp()
-  const google = logins.google && clientId !== '' && (!native || isNativeGoogleAvailable())
+  const google = logins.google && googleWorksHere()
   const telegram = logins.telegram
 
   if (!google && !telegram) {

@@ -128,7 +128,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
           await this.bot.api.sendMessage(start.chatId, reply.text)
         } else {
           await this.bot.api.sendMessageWithButton(start.chatId, reply.text, {
-            text: 'Это я, войти',
+            text: reply.approveLabel,
             data: reply.approveData,
           })
         }

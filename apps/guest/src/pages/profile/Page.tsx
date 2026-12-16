@@ -22,6 +22,7 @@ import {
 import { nameInitial } from '../card/venue-tone'
 import { releaseNativeDevice } from '../../shared/push/native-push'
 import { SavingsCard } from './savings-card'
+import { LinkLogins } from './components/link-logins'
 import { MenuLink } from './components/menu-link'
 
 /**
@@ -85,6 +86,7 @@ export function Page(): ReactElement {
             </li>
           ))}
         </ul>
+        {logins.isSuccess ? <LinkLogins methods={logins.data.methods} /> : null}
       </section>
 
       <nav className="menu" aria-label={t('profile.menu')}>

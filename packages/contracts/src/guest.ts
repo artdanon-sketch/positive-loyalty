@@ -441,3 +441,16 @@ export const TelegramClaimResult = z
   .strict()
 
 export type TelegramClaimResult = z.infer<typeof TelegramClaimResult>
+
+/**
+ * Привязка второго способа входа к карте вошедшего гостя. docs/02, раздел 1.3.2.
+ * `READY` — привязан (или уже был привязан); у Google других ответов не бывает.
+ */
+export const GuestLinkLoginResult = z.object({ state: TelegramLoginState })
+
+export type GuestLinkLoginResult = z.infer<typeof GuestLinkLoginResult>
+
+/** Имя бота для ссылки «Открыть в Telegram»; null — бота нет или Telegram не ответил. */
+export const TelegramBotName = z.object({ botUsername: z.string().min(1).nullable() })
+
+export type TelegramBotName = z.infer<typeof TelegramBotName>

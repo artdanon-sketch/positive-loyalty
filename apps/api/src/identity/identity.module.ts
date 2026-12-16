@@ -15,6 +15,7 @@ import { GuestPartnerController } from './guest-partner.controller'
 import { GuestPartnerService } from './guest-partner.service'
 import { GuestReviewsController } from './guest-reviews.controller'
 import { GuestReviewsService } from './guest-reviews.service'
+import { GuestLoginsController } from './guest-logins.controller'
 import { GuestMessagesController } from './guest-messages.controller'
 import { GuestMessagesService } from './guest-messages.service'
 import { TelegramApiFactory } from './telegram-api.factory'
@@ -53,6 +54,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestAuthController,
     GuestSocialController,
     GuestController,
+    GuestLoginsController,
     GuestReferralController,
     GuestPartnerController,
     GuestInvitePreviewController,

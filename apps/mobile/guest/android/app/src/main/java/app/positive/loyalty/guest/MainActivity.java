@@ -1,51 +1,58 @@
 package app.positive.loyalty.guest;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.webkit.WebView;
-import android.widget.Toast;
 
-import androidx.activity.OnBackPressedCallback;
+import org.json.JSONObject;
 
-import com.getcapacitor.BridgeActivity;
+import app.positive.loyalty.shell.ShellActivity;
 
-public class MainActivity extends BridgeActivity {
-    /** Окно второго нажатия «назад» на главном экране, мс. */
-    private static final long EXIT_WINDOW_MS = 2000;
-
-    private long lastBackOnRoot = 0;
-
+/** Всё общее — обновление экранов и «назад» — в ShellActivity (apps/mobile/shared). */
+public class MainActivity extends ShellActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         // Свой модуль регистрируется ДО super.onCreate: мост собирает список
         // модулей при создании, и зарегистрированный позже веб-часть не увидит.
         registerPlugin(GoogleSignInPlugin.class);
         super.onCreate(savedInstanceState);
+    }
 
-        // «Назад» — шаг назад внутри карты, а не выход (владелец 15.12.2026: «если
-        // делаю назад — должно происходить действие назад, а не выход из приложения»).
-        // Без этого обработчика Android закрывал приложение с любого экрана: плагина
-        // @capacitor/app в оболочке нет, и историю вебвью никто не листал. Лист кода
-        // и «Заведения» кладут шаг в историю (apps/guest), поэтому goBack их закрывает.
-        // На главном экране выход — только вторым нажатием за 2 секунды.
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                WebView web = getBridge() == null ? null : getBridge().getWebView();
-                if (web != null && web.canGoBack()) {
-                    web.goBack();
-                    return;
-                }
+    /** Зовётся и при запуске (BridgeActivity.load), и когда приложение уже открыто. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
 
-                long now = SystemClock.elapsedRealtime();
-                if (now - lastBackOnRoot < EXIT_WINDOW_MS) {
-                    finish();
-                    return;
-                }
+        Uri link = intent == null ? null : intent.getData();
+        if (getBridge() == null || link == null || !"positive-loyalty".equals(link.getScheme())) {
+            return;
+        }
 
-                lastBackOnRoot = now;
-                Toast.makeText(MainActivity.this, R.string.back_again_to_exit, Toast.LENGTH_SHORT).show();
+        // Одноразово: ни пересозданный экран, ни запуск из «Недавних» (Android повторяет там
+        // первое намерение) не должны принимать то же приглашение снова.
+        intent.setData(null);
+        String query = link.getEncodedQuery();
+        if (query == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            return;
+        }
+
+        // Тот же вид адреса, что у ссылки в браузере: разбирает его pending-invite.ts.
+        String page = getBridge().getLocalUrl() + "/?" + query;
+        WebView web = getBridge().getWebView();
+        web.post(() -> {
+            if (web.getProgress() == 100 && web.getUrl() != null) {
+                // Карта уже открыта — заменяем страницу, а не кладём поверх: «назад» после
+                // приглашения должно выходить, а не возвращать на прежний экран.
+                web.evaluateJavascript("location.replace(" + JSONObject.quote(page) + ")", null);
+            } else {
+                web.loadUrl(page);
             }
         });
+    }
+
+    @Override
+    protected int exitHint() {
+        return R.string.back_again_to_exit;
     }
 }

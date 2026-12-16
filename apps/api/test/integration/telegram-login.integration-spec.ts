@@ -123,6 +123,20 @@ describe('Вход через Telegram: подтверждение кнопко�
     expect(await login.approve(press(VICTIM, fresh.nonce))).toContain('устарела')
   })
 
+  it('ПРИВЯЗКА — ДРУГОЙ ВОПРОС: БОТ ГОВОРИТ О КАРТЕ, А НЕ О ВХОДЕ', async () => {
+    const attempt = await newAttempt()
+    await prisma.telegramLoginRequest.update({
+      where: { id: attempt.id },
+      data: { linkGuestId: '7b2f6c1e-3a54-4d0f-9a57-2f1f6f0f7a11' },
+    })
+
+    const reply = await login.confirm(start(VICTIM, attempt.nonce))
+
+    expect(reply.approveLabel).toBe('Подключить мой Telegram')
+    expect(reply.text).toContain('привяжут к чужой карте')
+    expect(await login.approve(press(VICTIM, attempt.nonce))).toContain('подключён')
+  })
+
   it('БОТ, ОТКРЫТЫЙ БЕЗ ССЫЛКИ, ПРОСТО ОБЪЯСНЯЕТ, КАК ВОЙТИ', async () => {
     const reply = await login.confirm(start(VICTIM, null))
     expect(reply.approveData).toBeNull()

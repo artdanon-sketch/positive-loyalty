@@ -1,8 +1,16 @@
-import { AppReleaseResponse, type AndroidApp } from '@positive/contracts'
+import {
+  AppReleaseResponse,
+  findAppUpdate,
+  WebReleaseResponse,
+  type AndroidApp,
+  type AppUpdate,
+} from '@positive/contracts'
 
 import { requestJson } from '../api/http'
 import { isNativeApp } from '../config/platform'
 import { PRODUCT } from '../config/product'
+
+import { shellState } from './live-update'
 
 /**
  * Новая сборка приложений «Владелец» и «Касса» для Android: откуда узнаём и что запомнили.
@@ -23,12 +31,25 @@ export function installedBuild(): number | null {
 }
 
 /** null — без сети, сборку не публиковали, сервер старый: плашка молчит, а не ругается. */
-export async function fetchLatestRelease(): Promise<AppReleaseResponse | null> {
+const quietly = async <T>(
+  path: string,
+  schema: { parse: (data: unknown) => T },
+): Promise<T | null> => {
   try {
-    return AppReleaseResponse.parse(await requestJson<unknown>(`/app-releases/${APP}`))
+    return schema.parse(await requestJson<unknown>(path))
   } catch {
     return null
   }
+}
+
+/** Чем обновиться; null — нечем. В старом APK модуля обновления нет — там остаётся APK. */
+export async function findUpdate(installed: number): Promise<AppUpdate | null> {
+  return findAppUpdate({
+    installed,
+    shell: await shellState(),
+    fetchWeb: () => quietly(`/app-releases/${APP}/web`, WebReleaseResponse),
+    fetchApk: () => quietly(`/app-releases/${APP}`, AppReleaseResponse),
+  })
 }
 
 /** Свой ключ у каждого приложения: на одном телефоне могут стоять оба. */
