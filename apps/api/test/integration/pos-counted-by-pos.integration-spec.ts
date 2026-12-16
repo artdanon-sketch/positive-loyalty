@@ -71,9 +71,11 @@ const commit = (token: string, previewId: string, receiptId = receipt()) =>
     .set('Authorization', `Bearer ${token}`)
     .send({ previewId, receiptId })
 
+const previewIdOf = (response: request.Response): string =>
+  (response.body as { previewId: string }).previewId
+
 const sale = async (token: string, membershipId: string, amount?: number) => {
-  const { body } = await preview(token, membershipId, amount).expect(200)
-  return commit(token, (body as { previewId: string }).previewId)
+  return commit(token, previewIdOf(await preview(token, membershipId, amount).expect(200)))
 }
 
 const balance = async (membershipId: string): Promise<number> =>
@@ -149,11 +151,11 @@ describe('Запасной путь', () => {
 
   it('касса посчитала между предрасчётом и проведением — проведение отказывает', async () => {
     const place = await venue({ linked: true, alongside: true })
-    const { body } = await preview(place.cashier, place.membershipId).expect(200)
+    const previewId = previewIdOf(await preview(place.cashier, place.membershipId).expect(200))
 
     await sale(place.till, place.membershipId)
 
-    const late = await commit(place.cashier, (body as { previewId: string }).previewId)
+    const late = await commit(place.cashier, previewId)
     expect(late.status).toBe(409)
     expect(await balance(place.membershipId)).toBe(4_500)
   })
@@ -174,8 +176,7 @@ describe('Запасной путь', () => {
 
   it('повтор своего чека по-прежнему возвращает первый ответ', async () => {
     const place = await venue({ linked: true, alongside: true })
-    const { body } = await preview(place.cashier, place.membershipId).expect(200)
-    const { previewId } = body as { previewId: string }
+    const previewId = previewIdOf(await preview(place.cashier, place.membershipId).expect(200))
     const id = receipt()
 
     await commit(place.cashier, previewId, id).expect(200)
