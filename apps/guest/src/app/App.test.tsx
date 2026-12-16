@@ -1633,8 +1633,11 @@ describe('Плашка «Доступна новая версия» (прило�
     stubApi(release(11))
     render(<App />)
 
-    const banner = await screen.findByText(t('update.ready'))
-    expect(screen.getByRole('link', { name: t('update.action') })).toHaveAttribute('href', APK_URL)
+    const banner = await screen.findByText(t('update.install'))
+    expect(screen.getByRole('link', { name: t('update.download') })).toHaveAttribute(
+      'href',
+      APK_URL,
+    )
 
     fireEvent.click(screen.getByRole('button', { name: t('update.later') }))
 
@@ -1652,7 +1655,7 @@ describe('Плашка «Доступна новая версия» (прило�
     await waitFor(() => {
       expect(askedRelease()).toBe(true)
     })
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
   })
 
   it('стоит та же сборка — плашки нет', async () => {
@@ -1663,7 +1666,7 @@ describe('Плашка «Доступна новая версия» (прило�
     await waitFor(() => {
       expect(askedRelease()).toBe(true)
     })
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
   })
 
   it('сборку не публиковали или нет сети — молчит', async () => {
@@ -1678,7 +1681,7 @@ describe('Плашка «Доступна новая версия» (прило�
     await waitFor(() => {
       expect(askedRelease()).toBe(true)
     })
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
   })
 
   it('в вебе не спрашивает сервер и не показывается никогда', async () => {
@@ -1687,7 +1690,44 @@ describe('Плашка «Доступна новая версия» (прило�
 
     await screen.findByRole('heading', { level: 1, name: t('signin.title') })
     expect(fetchCalls().some(([input]) => pathOf(input).includes('/app-releases'))).toBe(false)
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
+  })
+  it('НОВЫЕ ЭКРАНЫ СТАВЯТСЯ ОДНОЙ КНОПКОЙ, БЕЗ APK; НЕ СКАЧАЛОСЬ — МОЖНО ПОВТОРИТЬ', async () => {
+    build.installed = 10
+    const web = {
+      app: 'guest',
+      build: 11,
+      shell: 1,
+      sha256: 'a'.repeat(64),
+      signature: 'ab'.repeat(256),
+      url: 'https://example.test/positive-guest-web-11.zip',
+    }
+    const live = {
+      state: vi.fn(() => Promise.resolve({ shell: 1, failedBuild: 0 })),
+      ready: vi.fn(() => Promise.resolve()),
+      update: vi
+        .fn<(release: unknown) => Promise<void>>()
+        .mockRejectedValueOnce(new Error('NETWORK'))
+        // Удалось — страницу сменит оболочка, обещание можно не завершать.
+        .mockReturnValueOnce(new Promise(() => undefined)),
+    }
+    vi.stubGlobal('Capacitor', {
+      isPluginAvailable: (name: string) => name === 'LiveUpdate',
+      Plugins: { LiveUpdate: live },
+    })
+    stubApi({ '/v1/app-releases/guest/web': () => json(web) })
+    render(<App />)
+
+    const action = await screen.findByRole('button', { name: t('update.action') })
+    expect(screen.getByText(t('update.ready'))).toBeVisible()
+    expect(live.ready).toHaveBeenCalledWith({ build: 10 })
+
+    fireEvent.click(action)
+    expect(await screen.findByText(t('update.failed'))).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: t('update.action') }))
+    expect(await screen.findByRole('button', { name: t('update.loading') })).toBeDisabled()
+    expect(live.update).toHaveBeenLastCalledWith(web)
   })
 })
 

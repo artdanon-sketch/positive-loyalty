@@ -3,7 +3,7 @@ import type { Server } from 'node:http'
 import type { INestApplication } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
-import { AppReleaseResponse } from '@positive/contracts'
+import { AppReleaseResponse, WebReleaseResponse } from '@positive/contracts'
 import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,6 +16,14 @@ const MANIFEST = {
   app: 'guest',
   build: 57,
   apkUrl: `${RELEASES_BASE}/android-guest/positive-guest-57.apk`,
+}
+
+const WEB = {
+  app: 'guest',
+  build: 58,
+  shell: 1,
+  sha256: '0f'.repeat(32),
+  signature: 'ab'.repeat(256),
 }
 
 const json = (payload: unknown, status = 200): Response =>
@@ -67,6 +75,28 @@ describe('GET /app-releases/:app', () => {
     const response = await request(server).get('/app-releases/owner').expect(404)
 
     expect((response.body as { error: { code: string } }).error.code).toBe('RELEASE_NOT_FOUND')
+  })
+
+  it('экраны без APK — своим адресом и без токена', async () => {
+    // `commit` кладёт CI для себя — телефону он не уходит.
+    github.mockResolvedValue(json({ ...WEB, commit: 'abc' }))
+
+    const response = await request(server).get('/app-releases/guest/web').expect(200)
+
+    expect(WebReleaseResponse.parse(response.body)).toEqual({
+      ...WEB,
+      url: `${RELEASES_BASE}/android-guest/positive-guest-web-58.zip`,
+    })
+    expect(github.mock.calls[0]?.[0]).toBe(`${RELEASES_BASE}/android-guest/positive-guest-web.json`)
+    await request(server).get('/app-releases/ios/web').expect(400)
+  })
+
+  it('описание чужого приложения или без подписи — 404', async () => {
+    github.mockResolvedValueOnce(json(WEB))
+    await request(server).get('/app-releases/owner/web').expect(404)
+
+    github.mockResolvedValueOnce(json({ ...WEB, signature: '' }))
+    await request(server).get('/app-releases/guest/web').expect(404)
   })
 })
 

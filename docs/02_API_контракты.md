@@ -96,6 +96,24 @@ GET /v1/app-releases/guest
 
 Схема — `AppReleaseResponse` в `packages/contracts/src/app-release.ts`. Источник — файл `latest.json`, который CI (`android.yml`) кладёт рядом с APK в GitHub Release с постоянным тегом `android-<app>`. Сервер — посредник (почему — в `apps/api/src/app-releases/app-releases.service.ts`). Ответ кэшируется на 10 минут, неудача — на минуту; при сбое GitHub отдаётся последний удачный ответ. Ссылка принимается только по точному шаблону `…/releases/download/android-<app>/positive-<app>-<build>.apk` с тем же номером, что в `build`. Тенантных данных нет — кросс-тенантного теста не требуется.
 
+**Экраны без APK (16.12.2026).** Обновляются кнопкой, без установки; как устроено — `apps/mobile/README.md`.
+
+```http
+GET /v1/app-releases/guest/web
+```
+
+```json
+{
+  "app": "guest",
+  "build": 163,
+  "shell": 1,
+  "sha256": "9f2c…",
+  "signature": "4be1…"
+}
+```
+
+Коды и кэш те же. Схема — `WebReleaseResponse`, источник — `positive-<app>-web.json` в том же релизе. `shell` — какая оболочка нужна этим экранам: у телефона старее — приложение предлагает APK. Подпись проверяет телефон, сервер лишь посредник. Отдельный адрес, а не поля в ответе выше: стоящие на телефонах сборки разбирают его строгой схемой.
+
 ---
 
 ## 1. Аутентификация

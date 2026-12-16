@@ -5318,8 +5318,11 @@ describe('Плашка «Доступна новая версия» (прило�
     })
     render(<App />)
 
-    const banner = await screen.findByText(t('update.ready'))
-    expect(screen.getByRole('link', { name: t('update.action') })).toHaveAttribute('href', APK_URL)
+    const banner = await screen.findByText(t('update.install'))
+    expect(screen.getByRole('link', { name: t('update.download') })).toHaveAttribute(
+      'href',
+      APK_URL,
+    )
 
     fireEvent.click(screen.getByRole('button', { name: t('update.later') }))
 
@@ -5338,7 +5341,7 @@ describe('Плашка «Доступна новая версия» (прило�
     await waitFor(() => {
       expect(asked(handler)).toBe(true)
     })
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
   })
 
   it('в вебе не спрашивает сервер и не показывается', async () => {
@@ -5349,6 +5352,43 @@ describe('Плашка «Доступна новая версия» (прило�
 
     await screen.findByRole('heading', { level: 1, name: t('login.title') })
     expect(asked(handler)).toBe(false)
-    expect(screen.queryByText(t('update.ready'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('update.install'))).not.toBeInTheDocument()
+  })
+  it('НОВЫЕ ЭКРАНЫ СТАВЯТСЯ ОДНОЙ КНОПКОЙ, БЕЗ APK; НЕ СКАЧАЛОСЬ — МОЖНО ПОВТОРИТЬ', async () => {
+    build.installed = 4
+    const web = {
+      app: 'owner',
+      build: 5,
+      shell: 1,
+      sha256: 'a'.repeat(64),
+      signature: 'ab'.repeat(256),
+      url: 'https://example.test/positive-owner-web-5.zip',
+    }
+    const live = {
+      state: vi.fn(() => Promise.resolve({ shell: 1, failedBuild: 0 })),
+      ready: vi.fn(() => Promise.resolve()),
+      update: vi
+        .fn<(release: unknown) => Promise<void>>()
+        .mockRejectedValueOnce(new Error('NETWORK'))
+        // Удалось — страницу сменит оболочка, обещание можно не завершать.
+        .mockReturnValueOnce(new Promise(() => undefined)),
+    }
+    vi.stubGlobal('Capacitor', {
+      isPluginAvailable: (name: string) => name === 'LiveUpdate',
+      Plugins: { LiveUpdate: live },
+    })
+    stubApi({ '/v1/app-releases/owner/web': () => json(web) })
+    render(<App />)
+
+    const action = await screen.findByRole('button', { name: t('update.action') })
+    expect(screen.getByText(t('update.ready'))).toBeVisible()
+    expect(live.ready).toHaveBeenCalledWith({ build: 4 })
+
+    fireEvent.click(action)
+    expect(await screen.findByText(t('update.failed'))).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: t('update.action') }))
+    expect(await screen.findByRole('button', { name: t('update.loading') })).toBeDisabled()
+    expect(live.update).toHaveBeenLastCalledWith(web)
   })
 })

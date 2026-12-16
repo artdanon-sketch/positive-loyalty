@@ -1,47 +1,11 @@
 package app.positive.loyalty.cashier;
 
-import android.os.Bundle;
-import android.os.SystemClock;
-import android.webkit.WebView;
-import android.widget.Toast;
+import app.positive.loyalty.shell.ShellActivity;
 
-import androidx.activity.OnBackPressedCallback;
-
-import com.getcapacitor.BridgeActivity;
-
-/**
- * «Назад» — шаг назад по экранам, а не выход: тот же обработчик, что у карты гостя
- * (apps/mobile/guest, владелец 15.12.2026). Плагина @capacitor/app в оболочке нет, и без
- * обработчика Android закрывал приложение с любого экрана. Выход с первого экрана —
- * вторым нажатием за 2 секунды.
- */
-public class MainActivity extends BridgeActivity {
-    private static final long EXIT_WINDOW_MS = 2000;
-
-    private long lastBackOnRoot = 0;
-
+/** Всё общее — обновление экранов и «назад» — в ShellActivity (apps/mobile/shared). */
+public class MainActivity extends ShellActivity {
     @Override
-    public void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                WebView web = getBridge() == null ? null : getBridge().getWebView();
-                if (web != null && web.canGoBack()) {
-                    web.goBack();
-                    return;
-                }
-
-                long now = SystemClock.elapsedRealtime();
-                if (now - lastBackOnRoot < EXIT_WINDOW_MS) {
-                    finish();
-                    return;
-                }
-
-                lastBackOnRoot = now;
-                Toast.makeText(MainActivity.this, R.string.back_again_to_exit, Toast.LENGTH_SHORT).show();
-            }
-        });
+    protected int exitHint() {
+        return R.string.back_again_to_exit;
     }
 }
