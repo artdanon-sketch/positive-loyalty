@@ -36,6 +36,7 @@ public abstract class ShellActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // До super.onCreate: мост выбирает папку и собирает список модулей при создании.
         registerPlugin(LiveUpdatePlugin.class);
+        registerPlugin(ScreenPlugin.class);
         File folder = LiveUpdatePlugin.bundles(this).start();
         if (folder != null) {
             bridgeBuilder.setServerPath(new ServerPath(ServerPath.PathType.BASE_PATH, folder.getPath()));

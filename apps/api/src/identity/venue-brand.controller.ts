@@ -28,6 +28,20 @@ interface Picture {
   readonly bytes: Buffer
 }
 
+const NO_PICTURE = { error: { code: 'NOT_FOUND', message: 'Картинка не загружена' } }
+
+/** `forever` — адрес указывает ровно на эту картинку и другой по нему не будет. */
+const send = (response: Response, picture: Picture, forever: boolean): void => {
+  response.setHeader('Content-Type', picture.type)
+  response.setHeader(
+    'Cache-Control',
+    forever ? `public, max-age=${String(YEAR_SECONDS)}, immutable` : 'public, max-age=60',
+  )
+  // helmet запрещает чужим страницам показывать наши ответы; картинке это и нужно.
+  response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+  response.end(picture.bytes)
+}
+
 /**
  * Картинки заведения. Публичные: это вывеска, её видно до входа. docs/02, раздел 5.6.14.
  *
@@ -71,21 +85,47 @@ export class VenueBrandController {
     const picture = parsed.success ? await this.picture(tenantId, parsed.data, version) : null
 
     if (picture === null) {
-      throw new NotFoundException({
-        error: { code: 'NOT_FOUND', message: 'Картинка не загружена' },
-      })
+      throw new NotFoundException(NO_PICTURE)
     }
 
-    response.setHeader('Content-Type', picture.type)
-    response.setHeader(
-      'Cache-Control',
-      version === picture.hash
-        ? `public, max-age=${String(YEAR_SECONDS)}, immutable`
-        : 'public, max-age=60',
-    )
-    // helmet запрещает чужим страницам показывать наши ответы; картинке это и нужно.
-    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
-    response.end(picture.bytes)
+    send(response, picture, version === picture.hash)
+  }
+
+  /** Фото награды: адрес — по самому фото, поэтому кэш вечный. docs/02, раздел 5.17. */
+  @Get(':tenantId/picture/:hash')
+  @ApiOperation({ summary: 'Фото награды' })
+  @ApiOkResponse({ description: 'Сама картинка: PNG, JPEG или WebP' })
+  @ApiNotFoundResponse({ description: 'Такой картинки нет' })
+  async catalogPicture(
+    @Param('tenantId', ParseUUIDPipe) tenantId: string,
+    @Param('hash') hash: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const key = `${tenantId}:${hash}`
+    const kept = this.kept.get(key)
+    const row =
+      kept ??
+      (await this.prisma.catalogPicture.findUnique({
+        where: { tenantId_hash: { tenantId, hash } },
+        select: { hash: true, type: true, bytes: true },
+      }))
+
+    if (row === null) {
+      throw new NotFoundException(NO_PICTURE)
+    }
+
+    const picture = kept ?? { hash: row.hash, type: row.type, bytes: Buffer.from(row.bytes) }
+    this.keep(key, picture)
+    send(response, picture, true)
+  }
+
+  private keep(key: string, picture: Picture): void {
+    this.kept.delete(key)
+    this.kept.set(key, picture)
+    const [oldest] = this.kept.keys()
+    if (this.kept.size > KEPT && oldest !== undefined) {
+      this.kept.delete(oldest)
+    }
   }
 
   /** Номер версии совпал с тем, что в памяти, — в базу не ходим вовсе; иначе сверяем номер. */
@@ -117,12 +157,7 @@ export class VenueBrandController {
 
     const loaded = await this.load(tenantId, kind)
     if (loaded !== null) {
-      this.kept.delete(key)
-      this.kept.set(key, loaded)
-      const [oldest] = this.kept.keys()
-      if (this.kept.size > KEPT && oldest !== undefined) {
-        this.kept.delete(oldest)
-      }
+      this.keep(key, loaded)
     }
 
     return loaded

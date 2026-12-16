@@ -58,16 +58,18 @@ export function EarnedStrip(): ReactElement | null {
       </div>
       <ul className="strip__row">
         {earned.map((entry) => (
-          <li className="earned" key={entry.id}>
-            <span className="earned__venue">
-              <VenueLogo tenantId={entry.tenantId} name={entry.venue} size="sm" />
-              <b>{entry.venue}</b>
-            </span>
-            <span className="earned__label">{historyLabel(entry, t)}</span>
-            <span className="earned__date">{format.date(entry.at)}</span>
-            <b className="earned__points" data-numeric="">
-              {signedPoints(entry.points, locale)}
-            </b>
+          <li key={entry.id}>
+            <Link className="earned" to="/history">
+              <span className="earned__venue">
+                <VenueLogo tenantId={entry.tenantId} name={entry.venue} size="sm" />
+                <b>{entry.venue}</b>
+              </span>
+              <span className="earned__label">{historyLabel(entry, t)}</span>
+              <span className="earned__date">{format.date(entry.at)}</span>
+              <b className="earned__points" data-numeric="">
+                {signedPoints(entry.points, locale)}
+              </b>
+            </Link>
           </li>
         ))}
       </ul>

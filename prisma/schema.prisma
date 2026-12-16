@@ -151,6 +151,7 @@ model Tenant {
   catalogItems           CatalogItem[]
   venueBot               VenueBot?
   brand                  TenantBrand?
+  catalogPictures       CatalogPicture[]
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
@@ -1607,6 +1608,20 @@ model CatalogItem {
 
   @@index([tenantId, sortOrder])
   @@index([tenantId, isActive])
+}
+
+/// Фото наград, загруженные файлом: миграция 20261217170000. Строки не меняются.
+model CatalogPicture {
+  tenantId  String
+  /// Начало SHA-256 картинки.
+  hash      String
+  type      String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tenantId, hash])
 }
 
 model SaleKind {

@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useMemo } from 'react'
 import {
   formatBaht,
   formatBahtShort,
+  formatDecimal,
+  plural,
   formatDate,
   formatDateTime,
   formatPercent,
@@ -57,6 +59,10 @@ export interface Formatters {
   readonly points: (minor: number) => string
   readonly percent: (value: number) => string
   readonly date: (iso: string) => string
+  /** 4.9 → «4,9». */
+  readonly decimal: (value: number) => string
+  /** «128 отзывов», «4 человека» — число со словом в нужной форме. */
+  readonly count: (what: 'reviews' | 'people', n: number) => string
   /** «17 дек., 18:30» — по Пхукету, где бы ни был телефон. */
   readonly dateTime: (iso: string) => string
 }
@@ -74,6 +80,9 @@ export function useFormat(): Formatters {
       pointsUnit: unit,
       points: (minor) => `${formatPoints(minor, locale)} ${unit(minor)}`,
       percent: (value) => formatPercent(value, locale),
+      decimal: (value) => formatDecimal(value, locale),
+      count: (what, n) =>
+        dictionaries[locale][`${what}.${plural(n, locale)}` as const].replace('{n}', String(n)),
       date: (iso) => formatDate(iso, locale),
       dateTime: (iso) => formatDateTime(iso, locale),
     }

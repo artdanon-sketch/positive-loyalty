@@ -14,7 +14,18 @@ import { useOrderSite } from '../order-site'
  * `venueId` — заведение, где гость участник; `null` — билета не будет (список
  * «Заведения» до вступления), открывается голый адрес.
  */
-export function OrderLink({ venueId, url }: { venueId: string | null; url: string }): ReactElement {
+export function OrderLink({
+  venueId,
+  url,
+  main = false,
+  label,
+}: {
+  venueId: string | null
+  url: string
+  /** Главная: крупная тёмная кнопка под картой, а не вторая на плитке. */
+  main?: boolean
+  label?: string
+}): ReactElement {
   const t = useT()
   const { open, pending } = useOrderSite(venueId, url)
 
@@ -29,14 +40,14 @@ export function OrderLink({ venueId, url }: { venueId: string | null; url: strin
 
   return (
     <a
-      className="venue-card__order"
+      className={main ? 'order-main' : 'venue-card__order'}
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       aria-busy={pending}
       onClick={onClick}
     >
-      {t('order.action')}
+      {label ?? t('order.action')}
     </a>
   )
 }

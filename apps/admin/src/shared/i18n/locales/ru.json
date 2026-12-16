@@ -1378,7 +1378,7 @@
   "catalog.field.priceHint": "Можно оставить пустым, если позиция только за баллы.",
   "catalog.field.points": "Цена в баллах, ฿",
   "catalog.field.pointsHint": "Пусто — за баллы не отдаёте, гость этой позиции не увидит.",
-  "catalog.field.image": "Картинка (ссылка)",
+  "catalog.field.image": "или ссылка на картинку",
   "catalog.problem.name": "Назовите позицию",
   "catalog.problem.price": "Нужна хотя бы одна цена — в батах или в баллах",
   "catalog.problem.image": "Ссылка на картинку должна начинаться с https://",
@@ -1601,5 +1601,13 @@
   "brand.upload": "Загрузить",
   "brand.replace": "Заменить",
   "brand.remove": "Убрать",
-  "brand.invalid": "Не получилось прочитать картинку. Нужна PNG, JPEG или WebP."
+  "brand.invalid": "Не получилось прочитать картинку. Нужна PNG, JPEG или WebP.",
+  "catalog.edit": "Изменить",
+  "catalog.editItem": "Изменить: {name}",
+  "catalog.editing": "Изменить «{name}»",
+  "catalog.save": "Сохранить",
+  "catalog.cancel": "Отменить",
+  "catalog.field.photo": "Фото",
+  "catalog.field.photoHint": "PNG, JPEG или WebP. Гость видит середину снимка: блюдо — в центр.",
+  "catalog.photo.loading": "Загружаем…"
 }
