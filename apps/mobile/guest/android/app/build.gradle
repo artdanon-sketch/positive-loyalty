@@ -36,6 +36,11 @@ android {
             }
         }
     }
+    // Обновление экранов без APK — один код на три приложения (apps/mobile/shared).
+    // Тесты общего кода — здесь, у гостя (src/test, src/androidTest).
+    sourceSets {
+        main.java.srcDirs += '../../../shared/android/java'
+    }
     buildTypes {
         release {
             minifyEnabled false

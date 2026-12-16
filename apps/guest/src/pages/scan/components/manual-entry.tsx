@@ -7,12 +7,15 @@ import { classifyScan } from '../scanner-support'
 
 export function ManualEntry({
   initialCode,
+  autoFocus,
   error,
   onLink,
   onError,
   onDone,
 }: {
   initialCode: string | null
+  /** Клавиатура сразу; под сканером Telegram она бы только мешала. */
+  autoFocus: boolean
   error: string | null
   onLink: (raw: string) => void
   onError: (message: string | null) => void
@@ -74,7 +77,7 @@ export function ManualEntry({
         <input
           className="field__input"
           value={value}
-          autoFocus
+          autoFocus={autoFocus}
           autoCapitalize="characters"
           autoComplete="off"
           placeholder={t('scan.manualPlaceholder')}

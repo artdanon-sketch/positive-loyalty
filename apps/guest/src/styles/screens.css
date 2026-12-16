@@ -1146,3 +1146,58 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Выбор «чем открыть карту» по ссылке друга или табличке (pages/signin/open-choice.tsx).
+   Кнопка Telegram — фирменная, остальные способы спокойнее: равные, но не спорят. */
+.open-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.open-choice .signin__telegram {
+  text-decoration: none;
+}
+
+.open-choice__way {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.logins__link {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.logins__hint {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.scan__telegram {
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--grad);
+  color: var(--on-grad);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

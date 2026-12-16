@@ -3775,8 +3775,15 @@ a.login__submit {
   border-radius: var(--r-sm-lg);
   background: var(--grad);
   color: var(--on-grad);
+  border: 0;
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.update-banner__action:disabled {
+  opacity: 0.6;
 }
 
 .update-banner__later {

@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { rememberInvite } from '../../shared/invite/pending-invite'
 import { ScreenHead } from '../../shared/navigation/screen-head'
+import { telegramCanScan, telegramScan } from '../../shared/telegram/mini-app'
 import { rememberSelectedVenue } from '../card/hooks'
 import { classifyScan, getDetector } from './scanner-support'
 import { Camera } from './components/camera'
@@ -23,6 +24,8 @@ import { ManualEntry } from './components/manual-entry'
  * сразу ручной ввод, без пустой чёрной рамки. В APK камере нужно разрешение
  * CAMERA в манифесте — оно приезжает только с новой сборкой APK.
  *
+ * ВНУТРИ TELEGRAM — сканер самого Telegram: камеру во вебвью дают не все его версии.
+ *
  * `?manual=1` — сразу ручной ввод: так открывает строка «Ввести промокод» профиля.
  */
 
@@ -30,7 +33,12 @@ export function Page(): ReactElement {
   const t = useT()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const [manual, setManual] = useState(params.get('manual') === '1' || getDetector() === undefined)
+  // В Telegram сканирует сам Telegram: его окно всплывает поверх, под ним — ручной ввод.
+  const [telegramScanner] = useState(telegramCanScan)
+  const wantsManual = params.get('manual') === '1'
+  const [manual, setManual] = useState(
+    telegramScanner || wantsManual || getDetector() === undefined,
+  )
   const [code, setCode] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -49,12 +57,33 @@ export function Page(): ReactElement {
     }
   }
 
+  const openTelegramScanner = (): void => {
+    telegramScan(t('scan.hint'), handle)
+  }
+
+  const opened = useRef(false)
+  useEffect(() => {
+    if (telegramScanner && !wantsManual && !opened.current) {
+      opened.current = true
+      openTelegramScanner()
+    }
+  })
+
   return (
     <main className={`scan${manual ? ' scan--manual' : ''}`}>
       <ScreenHead title={t('scan.title')} back />
 
+      {telegramScanner ? (
+        <button className="scan__telegram" type="button" onClick={openTelegramScanner}>
+          {t('scan.camera')}
+        </button>
+      ) : null}
+
       {manual ? (
         <ManualEntry
+          // Код прочитан, пока ввод уже на экране (сканер Telegram), — начать с него.
+          key={code ?? ''}
+          autoFocus={!telegramScanner}
           initialCode={code}
           error={error}
           onLink={handle}

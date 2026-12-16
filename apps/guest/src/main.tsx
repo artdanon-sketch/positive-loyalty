@@ -6,6 +6,8 @@ import './styles/global.css'
 import './styles/screens.css'
 import { App } from './app/App'
 import { registerServiceWorker } from './shared/install/service-worker'
+import { loadTelegram } from './shared/telegram/load-script'
+import { applyTelegramLook } from './shared/telegram/telegram-look'
 
 const rootElement = document.getElementById('root')
 
@@ -16,8 +18,12 @@ if (rootElement === null) {
 // Регистрация до первой отрисовки не нужна: поток заступает после загрузки.
 registerServiceWorker()
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+// Вне Telegram обещание выполняется сразу: первый экран никого не ждёт.
+void loadTelegram().then(() => {
+  applyTelegramLook()
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

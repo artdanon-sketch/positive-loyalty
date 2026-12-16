@@ -1,5 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { AppReleaseResponse, type AndroidApp } from '@positive/contracts'
+import {
+  AppReleaseResponse,
+  WebReleaseManifest,
+  type AndroidApp,
+  type WebReleaseResponse,
+} from '@positive/contracts'
+import type { ZodType } from 'zod'
 
 /**
  * Где лежат APK: GitHub Release с постоянным тегом на каждое приложение
@@ -15,6 +21,9 @@ import { AppReleaseResponse, type AndroidApp } from '@positive/contracts'
  * - Наш API приложение и так знает (адрес меняется на экране входа), CORS для
  *   оболочки Capacitor уже открыт. Сервер ходит на GitHub раз в 10 минут на приложение.
  * Скачивание самого APK идёт по прямой ссылке в системном браузере — там CORS не участвует.
+ *
+ * Рядом лежат и экраны отдельно от APK: `positive-<app>-web-<N>.zip` и его описание
+ * `positive-<app>-web.json`. Архив скачивает оболочка сама и верит его подписи, а не нам.
  *
  * Репозиторий публичный, вход не нужен ни серверу, ни телефону.
  */
@@ -43,21 +52,21 @@ const FRESH_MS = 10 * 60_000
 const FAILED_MS = 60_000
 const TIMEOUT_MS = 5_000
 
-interface Cached {
+interface Cached<T> {
   /** Неудача укорачивает срок: пересчитывается, когда пришёл ответ. */
   until: number
-  readonly value: Promise<AppReleaseResponse | null>
+  readonly value: Promise<T | null>
 }
 
-@Injectable()
-export class AppReleasesService {
-  private readonly logger = new Logger(AppReleasesService.name)
-  private readonly cache = new Map<AndroidApp, Cached>()
-  /** Последний удачный ответ: GitHub прилёг — телефоны получают его, а не тишину. */
-  private readonly lastGood = new Map<AndroidApp, AppReleaseResponse>()
+/** Один файл выпуска: кэш на каждое приложение и последний удачный ответ. */
+class CachedFile<T> {
+  private readonly cache = new Map<AndroidApp, Cached<T>>()
+  /** GitHub прилёг — телефоны получают последний удачный ответ, а не тишину. */
+  private readonly lastGood = new Map<AndroidApp, T>()
 
-  /** null — сборку ни разу не удалось прочитать: приложение промолчит. */
-  latest(app: AndroidApp, now = Date.now()): Promise<AppReleaseResponse | null> {
+  constructor(private readonly download: (app: AndroidApp) => Promise<T | null>) {}
+
+  get(app: AndroidApp, now: number): Promise<T | null> {
     const hit = this.cache.get(app)
 
     if (hit !== undefined && now < hit.until) {
@@ -66,7 +75,7 @@ export class AppReleasesService {
 
     // Обещание в кэше сразу, до ответа: десять одновременных запусков приложения
     // дают один поход на GitHub, а не десять.
-    const entry: Cached = {
+    const entry: Cached<T> = {
       until: now + FRESH_MS,
       value: this.download(app).then((fresh) => {
         if (fresh !== null) {
@@ -81,12 +90,50 @@ export class AppReleasesService {
 
     return entry.value
   }
+}
 
-  private async download(app: AndroidApp): Promise<AppReleaseResponse | null> {
-    const folder = `${RELEASES_BASE}/android-${app}/`
+@Injectable()
+export class AppReleasesService {
+  private readonly logger = new Logger(AppReleasesService.name)
+  private readonly apk = new CachedFile((app) =>
+    // Ссылка обязана вести на APK этой же сборки в релизе этого приложения: плашка
+    // отправляет человека ставить файл, и это единственное место, откуда мы согласны его брать.
+    this.download(
+      app,
+      'latest.json',
+      AppReleaseResponse,
+      (release) => Number(apkUrlPattern(app).exec(release.apkUrl)?.[1]) === release.build,
+    ),
+  )
+  private readonly web = new CachedFile(async (app): Promise<WebReleaseResponse | null> => {
+    const manifest = await this.download(app, `positive-${app}-web.json`, WebReleaseManifest)
 
+    return (
+      manifest && {
+        ...manifest,
+        url: `${RELEASES_BASE}/android-${app}/positive-${app}-web-${String(manifest.build)}.zip`,
+      }
+    )
+  })
+
+  /** null — сборку ни разу не удалось прочитать: приложение промолчит. */
+  latest(app: AndroidApp, now = Date.now()): Promise<AppReleaseResponse | null> {
+    return this.apk.get(app, now)
+  }
+
+  /** То же для экранов, которые ставятся без APK. */
+  latestWeb(app: AndroidApp, now = Date.now()): Promise<WebReleaseResponse | null> {
+    return this.web.get(app, now)
+  }
+
+  private async download<T extends { app: AndroidApp }>(
+    app: AndroidApp,
+    file: string,
+    schema: ZodType<T>,
+    trusted: (release: T) => boolean = () => true,
+  ): Promise<T | null> {
     try {
-      const response = await fetch(`${folder}latest.json`, {
+      const response = await fetch(`${RELEASES_BASE}/android-${app}/${file}`, {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
 
@@ -95,22 +142,17 @@ export class AppReleasesService {
         return null
       }
 
-      const parsed = AppReleaseResponse.safeParse(await response.json())
+      const parsed = schema.safeParse(await response.json())
 
-      // Ссылка обязана вести на APK этой же сборки в релизе этого приложения: плашка
-      // отправляет человека ставить файл, и это единственное место, откуда мы согласны его брать.
-      const fileBuild = parsed.success
-        ? apkUrlPattern(app).exec(parsed.data.apkUrl)?.[1]
-        : undefined
-      if (!parsed.success || parsed.data.app !== app || Number(fileBuild) !== parsed.data.build) {
-        this.logger.warn(`latest.json приложения ${app} не прошёл проверку`)
+      if (!parsed.success || parsed.data.app !== app || !trusted(parsed.data)) {
+        this.logger.warn(`${file} приложения ${app} не прошёл проверку`)
         return null
       }
 
       return parsed.data
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'неизвестная ошибка'
-      this.logger.warn(`GitHub не отдал latest.json приложения ${app}: ${reason}`)
+      this.logger.warn(`GitHub не отдал ${file} приложения ${app}: ${reason}`)
       return null
     }
   }
