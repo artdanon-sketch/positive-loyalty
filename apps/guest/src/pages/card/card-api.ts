@@ -131,8 +131,8 @@ export function joinVenue(
 
 /** Заведения, в которые можно вступить из приложения (docs/02, раздел 2.4). */
 export function fetchVenueDirectory(authGet: AuthGet): Promise<GuestVenueDirectory> {
-  // detail=1 — адрес «Заказать»; API старше карты параметр не читает (как у кошелька).
-  return authGet('/guest/venues?detail=1', GuestVenueDirectory)
+  // detail=2 — адрес «Заказать» и вид заведения; detail=1 вида не отдаёт (APK 151).
+  return authGet('/guest/venues?detail=2', GuestVenueDirectory)
 }
 
 /** Профиль гостя: здесь нужен ради дня рождения (docs/02, раздел 2.7). */

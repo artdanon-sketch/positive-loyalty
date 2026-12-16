@@ -69,7 +69,7 @@ export class GuestVenuesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(detail = false): Promise<GuestVenueDirectory> {
+  async list(detail: 0 | 1 | 2 = 0): Promise<GuestVenueDirectory> {
     const rows = await this.prisma.forGuest(
       currentGuestId(),
       async (tx) => tx.$queryRaw<DirectoryRow[]>`SELECT * FROM guest_venue_directory()`,
@@ -82,13 +82,12 @@ export class GuestVenuesService {
         return venue === null
           ? []
           : [
-              detail
-                ? {
-                    ...venue,
-                    orderUrl: orderUrlFrom(row.ordering),
-                    vertical: parseVertical(row.vertical),
-                  }
-                : venue,
+              {
+                ...venue,
+                ...(detail >= 1 ? { orderUrl: orderUrlFrom(row.ordering) } : {}),
+                // Только с 2: строгая схема сборок с detail=1 (APK 151) вида не знает.
+                ...(detail === 2 ? { vertical: parseVertical(row.vertical) } : {}),
+              },
             ]
       }),
     }

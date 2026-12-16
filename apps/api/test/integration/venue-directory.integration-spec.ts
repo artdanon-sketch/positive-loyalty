@@ -247,15 +247,33 @@ describe('Список для гостя', () => {
     })
   })
 
-  it('detail=1 — вид заведения для категорий; без detail ответ прежний (строгая схема старых APK)', async () => {
+  it('detail=2 — вид заведения; detail=1 и без detail — прежние ответы (строгая схема APK 151 и старше)', async () => {
     const detailed = await request(server())
-      .get('/v1/guest/venues?detail=1')
+      .get('/v1/guest/venues?detail=2')
       .set('Authorization', guest(newcomerId))
       .expect(200)
     const venue = GuestVenueDirectory.parse(detailed.body).items.find(
       (item) => item.tenantId === listedId,
     )
     expect(venue?.vertical).toBe('RESTAURANT')
+
+    // Ровно те поля, что знает APK 151: лишнее закрыло бы гостю экран «Заведения».
+    const installed = await request(server())
+      .get('/v1/guest/venues?detail=1')
+      .set('Authorization', guest(newcomerId))
+      .expect(200)
+    for (const item of (installed.body as { items: object[] }).items) {
+      expect(Object.keys(item).sort()).toEqual([
+        'address',
+        'brandName',
+        'earnRate',
+        'joined',
+        'mode',
+        'orderUrl',
+        'tenantId',
+        'welcome',
+      ])
+    }
 
     const plain = await directory(newcomerId).expect(200)
     const first = (plain.body as { items: Array<Record<string, unknown>> }).items[0]
