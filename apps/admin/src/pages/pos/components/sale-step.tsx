@@ -361,9 +361,11 @@ export function SaleStep({
                   </small>
                 </span>
                 <b>
-                  {preview.discount > 0
-                    ? `−${formatBaht(preview.discount)}`
-                    : `+${formatPoints(preview.pointsToEarn)}`}
+                  {guest.isControlGroup
+                    ? ''
+                    : preview.discount > 0
+                      ? `−${formatBaht(preview.discount)}`
+                      : `+${formatPoints(preview.pointsToEarn)}`}
                 </b>
               </button>
 
@@ -418,7 +420,7 @@ export function SaleStep({
                 </>
               ) : null}
 
-              <SaleDetails guest={guest} preview={preview} />
+              <SaleDetails guest={guest} preview={preview} redeemable={maxRedeem > 0} />
             </>
           )}
         </form>
@@ -435,9 +437,12 @@ export function SaleStep({
 function SaleDetails({
   guest,
   preview,
+  redeemable,
 }: {
   guest: PosGuest
   preview: PreviewResult
+  /** Есть кнопка «Списать»: тогда «баланс после» зависит от выбора и его не показываем. */
+  redeemable: boolean
 }): ReactElement {
   const t = useT()
   // Сравнение, а не само поле: сервер до подарка в предрасчёте его не присылал.
@@ -458,10 +463,14 @@ function SaleDetails({
             <dd>+{formatPoints(welcome)}</dd>
           </div>
         ) : null}
-        <div>
-          <dt>{t('pos.confirm.balanceAfter')}</dt>
-          <dd>{formatPoints(preview.balanceAtPreview + preview.pointsToEarn + welcome)}</dd>
-        </div>
+        {/* «Станет на карте» — только когда списания нет: иначе число зависит от того,
+            нажмёт кассир «Начислить» или «Списать», и обещало бы не тот баланс. */}
+        {redeemable ? null : (
+          <div>
+            <dt>{t('pos.confirm.balanceAfter')}</dt>
+            <dd>{formatPoints(preview.balanceAtPreview + preview.pointsToEarn + welcome)}</dd>
+          </div>
+        )}
       </dl>
       <OfferLines applied={preview.appliedOffers} skipped={preview.skippedOffers} />
       {guest.isControlGroup ? <Problem tone="calm">{t('pos.confirm.control')}</Problem> : null}

@@ -52,6 +52,8 @@ export function useSalePreview(
       }),
     enabled: sale !== null,
     // Расчёт живёт десять минут и одного гостя: помнить его дальше экрана незачем.
+    // Прежние числа во время дозапроса НЕ держим (placeholderData): previewId обязан
+    // отвечать показанной сумме, иначе чек проведётся по старой.
     gcTime: 0,
     retry: false,
     networkMode: 'always',
