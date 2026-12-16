@@ -5,7 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.SystemClock;
 
 import androidx.test.core.app.ActivityScenario;
@@ -35,6 +38,7 @@ public class LiveUpdateTest {
 
     private final Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
     private ActivityScenario<MainActivity> scenario;
+    private Activity opened;
 
     @Test
     public void updatesKeepsLoginAndRollsBack() throws Exception {
@@ -73,6 +77,32 @@ public class LiveUpdateTest {
         assertFalse(bundles().onTrial());
         waitForScreen();
         assertSameApp();
+    }
+
+    /** «Открыть в приложении» со страницы приглашения: закрытое приложение и уже открытое. */
+    @Test
+    public void opensInviteFromBrowserLink() throws Exception {
+        // Не ActivityScenario: он узнаёт экран по намерению, а приложение стирает из него ссылку.
+        opened = InstrumentationRegistry.getInstrumentation().startActivitySync(invite("7KQ2MX4P"));
+        waitForInvite("7KQ2MX4P");
+        waitForScreen();
+
+        app.startActivity(invite("K7MXP2QA"));
+        waitForInvite("K7MXP2QA");
+        waitForScreen();
+        opened.finish();
+    }
+
+    private Intent invite(String code) {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse(
+            "positive-loyalty://open?venue=7b2f6c1e-3a54-4d0f-9a57-2f1f6f0f7a11&ref=" + code
+        )).setPackage(app.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    private void waitForInvite(String code) throws Exception {
+        waitFor("приглашение " + code, () ->
+            String.valueOf(js("localStorage.getItem('positive.guest.invite')")).contains(code)
+        );
     }
 
     /** Файл выпуска отдаётся через переадресацию на другой сервер — её надо пройти. */
@@ -146,12 +176,16 @@ public class LiveUpdateTest {
     private String js(String code) throws Exception {
         AtomicReference<String> result = new AtomicReference<>();
         CountDownLatch done = new CountDownLatch(1);
-        scenario.onActivity(activity ->
+        ActivityScenario.ActivityAction<MainActivity> ask = activity ->
             activity.getBridge().getWebView().evaluateJavascript(code, value -> {
                 result.set(value);
                 done.countDown();
-            })
-        );
+            });
+        if (opened == null) {
+            scenario.onActivity(ask);
+        } else {
+            opened.runOnUiThread(() -> ask.perform((MainActivity) opened));
+        }
         assertTrue("Страница не ответила: " + code, done.await(20, TimeUnit.SECONDS));
         return result.get();
     }

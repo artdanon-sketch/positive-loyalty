@@ -19,6 +19,7 @@ export class TelegramBotService {
   private readonly logger = new Logger(TelegramBotService.name)
   private cachedUsername: string | null = null
   private pending: Promise<string> | null = null
+  private silentUntil = 0
 
   /** Ключ не задан — вход через Telegram выключен целиком, а не «наполовину». */
   get enabled(): boolean {
@@ -58,5 +59,23 @@ export class TelegramBotService {
       })
 
     return this.pending
+  }
+
+  /** То же имя для ссылок, которые показывают, только если они работают: иначе null. */
+  async usernameOrNull(): Promise<string | null> {
+    if (!this.enabled || Date.now() < this.silentUntil) {
+      return null
+    }
+
+    try {
+      return await this.username()
+    } catch (error) {
+      // Минуту не спрашиваем: страница по ссылке ждёт ответа, а Telegram молчит до 10 секунд.
+      this.silentUntil = Date.now() + 60_000
+      this.logger.warn(
+        `Имя бота не получено: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+      return null
+    }
   }
 }

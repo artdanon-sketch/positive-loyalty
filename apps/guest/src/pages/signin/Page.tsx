@@ -8,10 +8,13 @@ import { fetchServerLogins } from '../../shared/api/server-logins'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n/i18n-context'
 import { LanguageSwitch } from '../../shared/i18n/language-switch'
+import { readInvite } from '../../shared/invite/pending-invite'
 import { useSession } from '../../shared/session/session-context'
 import { LookControls } from '../../shared/theme/theme-toggle'
 
 import { InviteBanner } from './invite-banner'
+import { OpenChoice } from './open-choice'
+import { useOpenWays } from './open-ways'
 import { SocialSection } from './SocialSection'
 
 /**
@@ -44,6 +47,9 @@ export function Page(): ReactElement {
   const [serverOpen, setServerOpen] = useState(false)
   const pressTimer = useRef<number | null>(null)
   const [phoneOn, setPhoneOn] = useState(false)
+  const [invite] = useState(readInvite)
+  const open = useOpenWays(invite)
+  const [inBrowser, setInBrowser] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -170,98 +176,107 @@ export function Page(): ReactElement {
 
       <InviteBanner />
 
-      <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
-        <h1 className="signin__title">{t('signin.title')}</h1>
+      {open.loading ? null : open.ways !== null && !inBrowser ? (
+        <OpenChoice
+          ways={open.ways}
+          onBrowser={() => {
+            setInBrowser(true)
+          }}
+        />
+      ) : (
+        <form className="signin__card" onSubmit={requestId === null ? onRequest : onVerify}>
+          <h1 className="signin__title">{t('signin.title')}</h1>
 
-        {requestId === null && !phoneOn ? (
-          <p className="signin__hint">{t('signin.hint.social')}</p>
-        ) : requestId === null ? (
-          <>
-            <p className="signin__hint">{t('signin.hint.phone')}</p>
+          {requestId === null && !phoneOn ? (
+            <p className="signin__hint">{t('signin.hint.social')}</p>
+          ) : requestId === null ? (
+            <>
+              <p className="signin__hint">{t('signin.hint.phone')}</p>
 
-            <label className="signin__field">
-              <span className="signin__label">{t('signin.phone')}</span>
-              <input
-                className="signin__input"
-                name="phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phone}
-                onChange={(event) => {
-                  setPhone(event.target.value)
-                }}
-                required
-                minLength={9}
-              />
-            </label>
-          </>
-        ) : (
-          <>
-            <p className="signin__hint">
-              {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
-            </p>
-
-            <label className="signin__field">
-              <span className="signin__label">{t('signin.code')}</span>
-              <input
-                className="signin__input signin__input--code"
-                name="code"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(event) => {
-                  setCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                }}
-                required
-                minLength={6}
-                maxLength={6}
-              />
-            </label>
-
-            {devCode !== null ? (
-              <p className="signin__dev">
-                {t('signin.devCode')} <b>{devCode}</b>
+              <label className="signin__field">
+                <span className="signin__label">{t('signin.phone')}</span>
+                <input
+                  className="signin__input"
+                  name="phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(event) => {
+                    setPhone(event.target.value)
+                  }}
+                  required
+                  minLength={9}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <p className="signin__hint">
+                {t('signin.hint.code')} {t('signin.sentTo')} <b>{phone}</b>
               </p>
-            ) : null}
 
-            <button
-              className="signin__back"
-              type="button"
-              onClick={() => {
-                setRequestId(null)
-                setCode('')
-                setDevCode(null)
-                setError(null)
-              }}
-            >
-              {t('signin.changePhone')}
+              <label className="signin__field">
+                <span className="signin__label">{t('signin.code')}</span>
+                <input
+                  className="signin__input signin__input--code"
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+                  }}
+                  required
+                  minLength={6}
+                  maxLength={6}
+                />
+              </label>
+
+              {devCode !== null ? (
+                <p className="signin__dev">
+                  {t('signin.devCode')} <b>{devCode}</b>
+                </p>
+              ) : null}
+
+              <button
+                className="signin__back"
+                type="button"
+                onClick={() => {
+                  setRequestId(null)
+                  setCode('')
+                  setDevCode(null)
+                  setError(null)
+                }}
+              >
+                {t('signin.changePhone')}
+              </button>
+            </>
+          )}
+
+          {error !== null ? (
+            <p className="signin__error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          {serverOpen ? <ServerSetting initiallyOpen /> : null}
+
+          {requestId === null && !phoneOn ? null : (
+            <button className="signin__submit" type="submit" disabled={pending}>
+              {pending
+                ? t('signin.pending')
+                : requestId === null
+                  ? t('signin.getCode')
+                  : t('signin.submit')}
             </button>
-          </>
-        )}
+          )}
 
-        {error !== null ? (
-          <p className="signin__error" role="alert">
-            {error}
-          </p>
-        ) : null}
-
-        {serverOpen ? <ServerSetting initiallyOpen /> : null}
-
-        {requestId === null && !phoneOn ? null : (
-          <button className="signin__submit" type="submit" disabled={pending}>
-            {pending
-              ? t('signin.pending')
-              : requestId === null
-                ? t('signin.getCode')
-                : t('signin.submit')}
-          </button>
-        )}
-
-        {requestId === null ? (
-          <SocialSection onGoogleToken={onGoogle} disabled={pending} alone={!phoneOn} />
-        ) : null}
-      </form>
+          {requestId === null ? (
+            <SocialSection onGoogleToken={onGoogle} disabled={pending} alone={!phoneOn} />
+          ) : null}
+        </form>
+      )}
     </div>
   )
 }

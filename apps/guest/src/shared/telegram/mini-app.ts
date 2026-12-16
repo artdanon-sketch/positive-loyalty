@@ -12,9 +12,11 @@
  * Один модуль с честными типами избавляет остальной код от `any` и от вопроса
  * «а вдруг здесь undefined».
  *
- * СКРИПТ TELEGRAM МЫ НЕ ПОДКЛЮЧАЕМ. Объект `window.Telegram.WebApp` вставляет
- * сам клиент Telegram при открытии; снаружи его не будет — и это ровно тот
- * признак, по которому мы отличаем «открыто в Telegram» от «открыто в браузере».
+ * ОБЪЕКТ `window.Telegram.WebApp` СОЗДАЁТ СКРИПТ TELEGRAM, а не клиент: клиент лишь
+ * кладёт данные в адрес. До 16.12.2026 здесь было написано обратное, скрипт не
+ * подключался, и внутри Telegram карта жила как в обычном браузере — без входа, темы и
+ * «назад». Подключаем его только внутри Telegram (load-script.ts), поэтому наличие
+ * объекта и есть признак «открыто в Telegram».
  */
 
 interface TelegramWebApp {
@@ -25,6 +27,13 @@ interface TelegramWebApp {
   ready?: () => void
   expand?: () => void
   openLink?: (url: string) => void
+  openTelegramLink?: (url: string) => void
+  isVersionAtLeast?: (version: string) => boolean
+  readonly platform?: string
+  setHeaderColor?: (color: string) => void
+  setBackgroundColor?: (color: string) => void
+  disableVerticalSwipes?: () => void
+  showScanQrPopup?: (params: { text?: string }, onText: (text: string) => boolean) => void
 }
 
 interface TelegramBackButton {
@@ -57,6 +66,23 @@ export function telegramInitData(): string | null {
 }
 
 /**
+ * Кто открыл карту — id из подписанных данных. Только чтобы узнать «тот же ли это человек»:
+ * верить этому значению нельзя, подпись проверяет сервер.
+ */
+export function telegramUserId(): string | null {
+  try {
+    const user: unknown = JSON.parse(
+      new URLSearchParams(telegramInitData() ?? '').get('user') ?? 'null',
+    )
+    const id = user !== null && typeof user === 'object' && 'id' in user ? user.id : null
+
+    return typeof id === 'number' ? String(id) : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Параметр ссылки `t.me/<бот>?startapp=<параметр>`, с которой открыли карту.
  *
  * Клиент кладёт его в два места: в `initDataUnsafe.start_param` и в адрес страницы
@@ -85,12 +111,27 @@ export function insideTelegram(): boolean {
  * Без `ready()` клиент держит заставку поверх страницы; без `expand()` окно
  * открывается на половину экрана, и карта с QR-кодом оказывается за сгибом.
  * Обе команды необязательные: на старом клиенте их может не быть.
+ * Жест «смахнуть вниз» отключаем: список заведений листают, а не закрывают им карту.
  */
 export function telegramReady(): void {
   const app = webApp()
 
   app?.ready?.()
   app?.expand?.()
+  if (app?.isVersionAtLeast?.('7.7') === true) {
+    app.disableVerticalSwipes?.()
+  }
+}
+
+/** Шапка и подложка Telegram — в цвет карты, а не серой полосой над ней. */
+export function telegramPaint(color: string): void {
+  const app = webApp()
+
+  // Произвольный цвет шапки клиенты понимают с 6.9; раньше — только свои ключи темы.
+  if (app?.isVersionAtLeast?.('6.9') === true && /^#[0-9a-f]{6}$/i.test(color)) {
+    app.setHeaderColor?.(color)
+    app.setBackgroundColor?.(color)
+  }
 }
 
 /** Тема мессенджера: гостю привычнее видеть карту в том же виде, что и чат. */
@@ -116,6 +157,48 @@ export function telegramOpenLink(url: string): boolean {
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * «Поделиться» внутри Telegram: выбор чата самим Telegram. Системного окна
+ * (`navigator.share`) во вебвью Telegram на Android нет. `false` — не в Telegram.
+ */
+export function telegramShare(url: string, text: string): boolean {
+  const app = webApp()
+  if (typeof app?.openTelegramLink !== 'function') {
+    return false
+  }
+  try {
+    app.openTelegramLink(
+      `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`,
+    )
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Есть ли у Telegram свой сканер QR: телефоны с клиентом 6.4+. На компьютере его нет. */
+export function telegramCanScan(): boolean {
+  const app = webApp()
+
+  return (
+    typeof app?.showScanQrPopup === 'function' &&
+    app.isVersionAtLeast?.('6.4') === true &&
+    (app.platform === 'android' || app.platform === 'android_x' || app.platform === 'ios')
+  )
+}
+
+/** Открыть сканер Telegram. Первый прочитанный код закрывает его. */
+export function telegramScan(hint: string, onText: (text: string) => void): void {
+  try {
+    webApp()?.showScanQrPopup?.({ text: hint }, (text) => {
+      onText(text)
+      return true
+    })
+  } catch {
+    // Сканер уже открыт — второго не нужно.
   }
 }
 

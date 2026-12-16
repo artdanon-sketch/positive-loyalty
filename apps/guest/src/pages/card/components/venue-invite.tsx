@@ -4,6 +4,7 @@ import type { WalletMembership } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { inviteLink } from '../../../shared/invite/invite-link'
+import { insideTelegram, telegramShare } from '../../../shared/telegram/mini-app'
 import { useReferral } from '../hooks'
 
 /**
@@ -44,18 +45,26 @@ export function VenueInvite({
       ? { ...referral.data, code: referral.data.code }
       : null
   const link = ready === null ? null : inviteLink(membership.tenantId, ready.code)
-  const canShare = 'share' in navigator
+  const inTelegram = insideTelegram()
+  const systemShare = 'share' in navigator
+  const canShare = inTelegram || systemShare
 
   const share = async (): Promise<void> => {
     if (link === null) {
       return
     }
 
-    if (canShare) {
+    const text = t('invite.shareText').replace('{venue}', membership.brandName)
+
+    if (inTelegram && telegramShare(link, text)) {
+      return
+    }
+
+    if (systemShare) {
       try {
         await navigator.share({
           title: membership.brandName,
-          text: t('invite.shareText').replace('{venue}', membership.brandName),
+          text,
           url: link,
         })
       } catch {
