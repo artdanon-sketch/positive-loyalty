@@ -268,6 +268,28 @@ describe('Функции базы не открывают чужого', () => {
   })
 })
 
+describe('Участие гостя заказа с сайта (membership_here)', () => {
+  it('чужое участие превращается в своё; не участник и запрос без контура — пусто', async () => {
+    const kefir = await createMembershipFixture(owner)
+    const there = await createTenant(owner)
+    const stranger = await createTenant(owner)
+    const own = await owner.membership.create({
+      data: { guestId: kefir.guestId, tenantId: there },
+    })
+    const role = app.get(PrismaService)
+    const ask = (tenantId: string): Promise<unknown[]> =>
+      role.forTenant(
+        tenantId,
+        (tx) => tx.$queryRaw<unknown[]>`SELECT * FROM membership_here(${kefir.membershipId}::text)`,
+      )
+    expect(await ask(there)).toEqual([{ membershipId: own.id }])
+    expect(await ask(stranger)).toEqual([])
+    expect(
+      await role.$queryRaw`SELECT * FROM membership_here(${kefir.membershipId}::text)`,
+    ).toEqual([])
+  })
+})
+
 describe('Остальные фоновые задачи', () => {
   it('автосценарий находит тех, кто вступил и не купил', async () => {
     const guest = await createMembershipFixture(owner)

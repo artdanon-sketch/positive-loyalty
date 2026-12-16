@@ -103,12 +103,16 @@ export const PosGuestQuery = z
       )
       .optional(),
     code: GuestCardCode.optional(),
+    /** Участие из заказа с сайта: гость пришёл из приложения, и сайт прислал его подписанную карту. */
+    membershipId: z.uuid().optional(),
   })
   .strict()
   .refine(
     (value) =>
-      [value.token, value.phone, value.code].filter((part) => part !== undefined).length === 1,
-    'Нужен ровно один параметр: token, phone или code',
+      [value.token, value.phone, value.code, value.membershipId].filter(
+        (part) => part !== undefined,
+      ).length === 1,
+    'Нужен ровно один параметр: token, phone, code или membershipId',
   )
 
 export type PosGuestQuery = z.infer<typeof PosGuestQuery>
