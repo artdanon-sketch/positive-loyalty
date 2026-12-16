@@ -115,7 +115,7 @@ export class AuthController {
 
     return this.authService.staffPosTicketLogin(
       parsed.data.ticket,
-      parsed.data.others ?? [],
+      parsed.data.others,
       requestMeta(ip, userAgent),
     )
   }

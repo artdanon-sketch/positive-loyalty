@@ -66,16 +66,14 @@ export const StaffPosTicketLoginInput = z
   .object({
     ticket: z.string().min(32).max(4096),
     /** Билеты остальных заведений того же владельца сети: каждый подписан своим ключом связки. */
-    others: z.array(z.string().min(32).max(4096)).max(50).optional(),
+    others: z.array(z.string().min(32).max(4096)).max(50).default([]),
   })
   .strict()
 
 export type StaffPosTicketLoginInput = z.infer<typeof StaffPosTicketLoginInput>
 
 /** Заведение владельца сети в переключателе бэк-офиса. */
-export const OwnerVenue = z
-  .object({ tenantId: z.string(), brandName: z.string(), current: z.boolean() })
-  .strict()
+export const OwnerVenue = z.object({ tenantId: z.string(), brandName: z.string() }).strict()
 
 export type OwnerVenue = z.infer<typeof OwnerVenue>
 

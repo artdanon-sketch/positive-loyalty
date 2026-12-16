@@ -8,12 +8,12 @@ import jwt from 'jsonwebtoken'
  * Владелец: «в POSik есть переход в бэк-офис лояльности и опять требует пароль —
  * давай если я захожу через POSik, пароль чтобы не требовался».
  *
- * Сервер POSitive выписывает JWT (HS256) на минуту тому, кто вошёл в POSik и
- * имеет там право на лояльность. Мы меняем его на обычную сессию сотрудника,
- * связанного с этим человеком (`Staff.posUserId`), внутри заведения, связанного
- * с этой точкой кассы (`PosLink`). Связку человек ставит сам, один раз войдя
- * паролем (`AuthService.staffPosLink`). Сам билет живёт в адресе только до
- * первого обмена.
+ * Сервер POSitive выписывает JWT (HS256) на минуту владельцу сети, вошедшему в
+ * POSik, — по билету на каждую его точку. Мы меняем билет на обычную сессию
+ * владельца заведения, связанного с точкой (`PosLink`); доступ человека записан в
+ * `PosOwnerAccess` (`AuthService.confirmNetworkOwner`). Пароль — запасной путь, когда
+ * выбрать владельца сами не можем (`AuthService.staffPosLink`). Сам билет живёт в
+ * адресе только до первого обмена.
  *
  * КЛЮЧ ПОДПИСИ — ИЗ ДВУХ СЕКРЕТОВ. `HMAC(POS_LOYALTY_TICKET_SECRET, ключ связки)`.
  *  • Только общий секрет — и владелец аккаунта POSitive, вписавший в свою точку
@@ -38,7 +38,7 @@ const CLOCK_TOLERANCE_SECONDS = 5
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export interface PosTicketClaims {
-  /** Человек в POSitive (`user.id`) — ключ связки `Staff.posUserId`. */
+  /** Человек в POSitive (`user.id`). */
   readonly posUserId: string
   /** Точка POSitive, из которой нажали кнопку. Для аудита. */
   readonly posVenueId: string
@@ -123,6 +123,8 @@ export interface PosLinkClaims {
   readonly posVenueId: string
   /** `jti` билета: привязка создаёт сессию с этим id, второй раз пропуск не сработает. */
   readonly jti: string
+  /** Билет был владельца сети: после пароля человек получит и переключатель заведений. */
+  readonly isNetworkOwner: boolean
 }
 
 const POS_LINK_AUDIENCE = 'positive-loyalty-pos-link'
@@ -159,5 +161,6 @@ export const verifyPosLinkToken = (token: string, accessSecret: string): PosLink
     posUserId: str(raw, 'posUserId'),
     posVenueId: str(raw, 'posVenueId'),
     jti: str(raw, 'jti'),
+    isNetworkOwner: raw['isNetworkOwner'] === true,
   }
 }

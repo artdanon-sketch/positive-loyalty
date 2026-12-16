@@ -413,14 +413,7 @@ body {
 
 /* Переключатель заведения владельца сети — сразу под названием продукта */
 .venue-switcher {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
   padding: 0 8px;
-}
-
-.venue-switcher select {
-  width: 100%;
 }
 
 .app-nav {

@@ -159,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     async (ticket: string, others: readonly string[]): Promise<void> => {
       const tokens = await requestJson<AuthTokens>('/auth/staff/pos-ticket', {
         method: 'POST',
-        body: JSON.stringify(others.length > 0 ? { ticket, others } : { ticket }),
+        body: JSON.stringify({ ticket, others }),
       })
       applyTokens(tokens)
     },

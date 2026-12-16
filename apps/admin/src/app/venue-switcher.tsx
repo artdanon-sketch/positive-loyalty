@@ -14,7 +14,7 @@ import { useT } from '../shared/i18n'
  */
 export function VenueSwitcher(): ReactElement | null {
   const t = useT()
-  const { authFetch, switchVenue } = useAuth()
+  const { authFetch, session, switchVenue } = useAuth()
   const venues = useQuery({
     queryKey: ['owner-venues'],
     queryFn: () => authFetch<OwnerVenue[]>('/auth/staff/venues'),
@@ -26,15 +26,13 @@ export function VenueSwitcher(): ReactElement | null {
     return null
   }
 
-  const current = list.find((venue) => venue.current)?.tenantId ?? ''
-
   return (
-    <div className="venue-switcher">
+    <div className="field venue-switcher">
       <select
         className="field__input"
         aria-label={t('venues.label')}
         // Пока идёт переход, показываем выбранное: иначе список «отпрыгивает» назад.
-        value={change.isPending ? change.variables : current}
+        value={change.isPending ? change.variables : session?.subject.tenantId}
         disabled={change.isPending}
         onChange={(event) => {
           change.mutate(event.target.value)

@@ -12,6 +12,7 @@ import jwt from 'jsonwebtoken'
 
 import { getEnv } from '../common/config/env'
 import { signAccessToken } from '../common/tenant/access-token'
+import { liveOwnerAccess, ownerAccessUntil } from '../common/tenant/owner-access'
 import type { Prisma } from '../generated/prisma/client'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
@@ -82,6 +83,26 @@ const linkExpired = (): UnauthorizedException =>
         'Ссылка для привязки устарела. Нажмите «Бэк-офис лояльности» в POSik ещё раз — пароль понадобится один раз.',
     },
   })
+
+/** Строка сотрудника, которой открывают сессию. */
+interface SignInRow {
+  readonly id: string
+  readonly displayName: string
+  readonly role: Role
+}
+
+/** Чем открыта сессия: билетом (`sessionId` = jti) и каким владельцем сети. */
+interface SessionOrigin {
+  readonly sessionId?: string
+  readonly posOwnerId?: string | null
+}
+
+/** Кто просит переключатель — всё из подписанного токена. */
+export interface OwnerSession {
+  readonly tenantId: string
+  readonly staffId: string
+  readonly posOwnerId: string | null
+}
 
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
@@ -272,13 +293,30 @@ export class AuthService {
   private async passwordSession(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    staff: { id: string; displayName: string; role: Role },
+    staff: SignInRow,
     extra: Prisma.StaffUpdateInput = {},
-    sessionId?: string,
+    session: SessionOrigin = {},
+  ): Promise<AuthTokens> {
+    return this.openSession(
+      tx,
+      tenantId,
+      staff,
+      { pinFailedAttempts: 0, pinLockedUntil: null, ...extra },
+      session,
+    )
+  }
+
+  /** Новая сессия без устройства: пароль, билет POSik, переключатель заведений. */
+  private async openSession(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    staff: SignInRow,
+    extra: Prisma.StaffUpdateInput = {},
+    session: SessionOrigin = {},
   ): Promise<AuthTokens> {
     await tx.staff.update({
       where: { id: staff.id },
-      data: { pinFailedAttempts: 0, pinLockedUntil: null, lastSeenAt: new Date(), ...extra },
+      data: { lastSeenAt: new Date(), ...extra },
     })
 
     return this.issueTokens(tx, {
@@ -286,11 +324,10 @@ export class AuthService {
       staffId: staff.id,
       displayName: staff.displayName,
       role: staff.role,
-      // Вход по почте не привязан к устройству: сессия без deviceId.
       deviceId: null,
       familyId: randomUUID(),
       parentId: null,
-      sessionId,
+      ...session,
     })
   }
 
@@ -340,8 +377,8 @@ export class AuthService {
    * Вход из POSik по одноразовому билету — без пароля (`pos-ticket.ts`).
    *
    * Заведение — по связке кассы из билета, человек — по связке `Staff.posUserId`
-   * внутри этого заведения, никогда по почте. У ВЛАДЕЛЬЦА СЕТИ связка ставится сама
-   * (`linkNetworkOwner`): первый вариант просил один раз пароль, а у владельца его
+   * внутри этого заведения, никогда по почте. ВЛАДЕЛЬЦА СЕТИ пускаем сразу
+   * (`confirmNetworkOwner`): первый вариант просил один раз пароль, а у владельца его
    * не было вовсе — только PIN, и форма стала тупиком (16.12.2026).
    *
    * `others` — билеты остальных его заведений: по ним готовится переключатель.
@@ -357,13 +394,13 @@ export class AuthService {
     meta: RequestMeta,
   ): Promise<AuthTokens> {
     const { tenantId, merchantId, claims } = await this.openPosTicket(ticket)
-    await this.linkNetworkOwner(tenantId, claims, meta)
+    const owner = await this.confirmNetworkOwner(tenantId, claims, meta)
 
     for (const other of others) {
       try {
         const opened = await this.openPosTicket(other)
         if (opened.claims.posUserId === claims.posUserId) {
-          await this.linkNetworkOwner(opened.tenantId, opened.claims, meta)
+          await this.confirmNetworkOwner(opened.tenantId, opened.claims, meta)
         }
       } catch (error) {
         // Соседнее заведение не должно мешать войти в то, чью кнопку нажали.
@@ -374,9 +411,11 @@ export class AuthService {
       }
     }
 
-    const staff = await this.prisma.forTenant(tenantId, (tx) =>
-      tx.staff.findFirst({ where: { tenantId, isActive: true, posUserId: claims.posUserId } }),
-    )
+    const staff =
+      owner ??
+      (await this.prisma.forTenant(tenantId, (tx) =>
+        tx.staff.findFirst({ where: { tenantId, isActive: true, posUserId: claims.posUserId } }),
+      ))
 
     if (staff === null) {
       throw new ForbiddenException({
@@ -390,6 +429,7 @@ export class AuthService {
               posUserId: claims.posUserId,
               posVenueId: claims.posVenueId,
               jti: claims.jti,
+              isNetworkOwner: claims.isNetworkOwner,
             }),
           },
         },
@@ -398,21 +438,16 @@ export class AuthService {
 
     let tokens: AuthTokens
     try {
-      tokens = await this.prisma.forTenant(tenantId, async (tx) => {
-        await tx.staff.update({ where: { id: staff.id }, data: { lastSeenAt: new Date() } })
-
-        return this.issueTokens(tx, {
+      tokens = await this.prisma.forTenant(tenantId, (tx) =>
+        this.openSession(
+          tx,
           tenantId,
-          staffId: staff.id,
-          displayName: staff.displayName,
-          role: staff.role,
-          deviceId: null,
-          familyId: randomUUID(),
-          parentId: null,
+          staff,
+          {},
           // jti — id первой сессии: повторный обмен упрётся в первичный ключ.
-          sessionId: claims.jti,
-        })
-      })
+          { sessionId: claims.jti, posOwnerId: owner === null ? null : claims.posUserId },
+        ),
+      )
     } catch (error) {
       // Единственная уникальная вставка этой транзакции — сессия с id = jti (`staff.update` ключей не трогает).
       if (isUniqueViolation(error)) {
@@ -476,58 +511,60 @@ export class AuthService {
   }
 
   /**
-   * Связать владельца сети POSitive с владельцем этого заведения — без пароля.
+   * Подтвердить владельца сети в этом заведении — без пароля. Возвращает строку
+   * владельца, которой он работает, или null: дальше решит связка по паролю.
    *
    * ЧЕМ ПОДТВЕРЖДЕНО: билет подписан ключом связки, который владелец заведения сам
    * отдал своей кассе, и в нём POSitive ручается, что человек — владелец сети (`own`).
+   * Каждый билет продлевает доступ (`ownerAccessUntil`).
    *
-   * Связываем, только если выбирать не из кого: активный владелец в заведении РОВНО
-   * ОДИН, он ни с кем не связан и связку с него не снимали руками. Во всех остальных
-   * случаях молча ничего не делаем — дальше решит форма пароля. Владельца не заводим.
+   * Строку владельца берём, только если выбирать не из кого: активный владелец в
+   * заведении РОВНО ОДИН. Отозванный в «Команде» билетом не возвращается. Владельца
+   * сами не заводим.
    */
-  private async linkNetworkOwner(
+  private async confirmNetworkOwner(
     tenantId: string,
     claims: PosTicketClaims,
     meta: RequestMeta,
-  ): Promise<void> {
+  ): Promise<SignInRow | null> {
     if (!claims.isNetworkOwner) {
-      return
+      return null
     }
 
-    const linkedId = await this.prisma
-      .forTenant(tenantId, async (tx) => {
-        const already = await tx.staff.count({ where: { tenantId, posUserId: claims.posUserId } })
+    const { owner, isNew } = await this.prisma.forTenant(tenantId, async (tx) => {
+      const access = await tx.posOwnerAccess.findUnique({
+        where: { tenantId_posUserId: { tenantId, posUserId: claims.posUserId } },
+        include: { staff: true },
+      })
+      if (access !== null && access.revokedAt !== null) {
+        return { owner: null, isNew: false }
+      }
+
+      let row: SignInRow | undefined
+      if (access?.staff.isActive === true && access.staff.role === 'OWNER') {
+        row = access.staff
+      } else {
         const owners = await tx.staff.findMany({
           where: { tenantId, role: 'OWNER', isActive: true },
-          select: { id: true },
           take: 2,
         })
-        const owner = owners[0]
-        if (already > 0 || owner === undefined || owners.length > 1) {
-          return null
-        }
-        // Условие — в самой записи: между чтением и записью связку мог поставить другой вход.
-        const { count } = await tx.staff.updateMany({
-          where: { id: owner.id, tenantId, posUserId: null, posUserUnlinkedAt: null },
-          data: { posUserId: claims.posUserId, posUserLinkedAt: new Date() },
-        })
-        return count === 1 ? owner.id : null
-      })
-      .catch((error: unknown) => {
-        // Параллельный вход того же человека успел первым — связка уже стоит.
-        if (isUniqueViolation(error)) {
-          return null
-        }
-        throw error
-      })
+        row = owners.length === 1 ? owners[0] : undefined
+      }
+      if (row === undefined) {
+        return { owner: null, isNew: false }
+      }
 
-    if (linkedId !== null) {
+      await this.grantOwnerAccess(tx, tenantId, claims.posUserId, row.id)
+      return { owner: row, isNew: access?.staffId !== row.id }
+    })
+
+    if (owner !== null && isNew) {
       await this.audit.write({
         action: 'POS_USER_LINKED',
         actorType: 'SYSTEM',
         tenantId,
         entityType: 'Staff',
-        entityId: linkedId,
+        entityId: owner.id,
         newValue: {
           posUserId: claims.posUserId,
           posVenueId: claims.posVenueId,
@@ -536,28 +573,46 @@ export class AuthService {
         ...meta,
       })
     }
+
+    return owner
+  }
+
+  /** Открыть или продлить доступ владельца сети к строке владельца заведения. */
+  private async grantOwnerAccess(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    posUserId: string,
+    staffId: string,
+  ): Promise<void> {
+    const grant = { staffId, expiresAt: ownerAccessUntil(), revokedAt: null }
+    await tx.posOwnerAccess.upsert({
+      where: { tenantId_posUserId: { tenantId, posUserId } },
+      create: { tenantId, posUserId, ...grant },
+      update: grant,
+    })
   }
 
   /**
-   * Заведения владельца сети — по сотруднику из токена (`owner_network_venues`).
-   * Одно своё есть всегда; чужих здесь не бывает: функция не принимает ни почты,
-   * ни номера человека, только того, кто уже вошёл.
+   * Заведения владельца сети — для переключателя. Вошёл паролем или PIN — человека
+   * POSitive в сессии нет, и список пуст: пароль одного заведения не открывает сеть.
    */
-  async ownerVenues(tenantId: string, staffId: string): Promise<OwnerVenue[]> {
-    return (await this.networkVenues(tenantId, staffId)).map((venue) => ({
-      tenantId: venue.tenantId,
-      brandName: venue.brandName,
-      current: venue.tenantId === tenantId,
+  async ownerVenues(session: OwnerSession): Promise<OwnerVenue[]> {
+    return (await this.networkVenues(session)).map(({ tenantId, brandName }) => ({
+      tenantId,
+      brandName,
     }))
   }
 
-  private networkVenues(
-    tenantId: string,
-    staffId: string,
-  ): Promise<Array<{ tenantId: string; staffId: string; brandName: string }>> {
-    return this.prisma.$queryRaw`
-      SELECT * FROM owner_network_venues(${tenantId}::text, ${staffId}::text)
-    `
+  private async networkVenues({
+    tenantId,
+    staffId,
+    posOwnerId,
+  }: OwnerSession): Promise<Array<{ tenantId: string; staffId: string; brandName: string }>> {
+    return posOwnerId === null
+      ? []
+      : this.prisma.$queryRaw`
+          SELECT * FROM owner_network_venues(${tenantId}::text, ${staffId}::text, ${posOwnerId}::text)
+        `
   }
 
   /**
@@ -565,11 +620,11 @@ export class AuthService {
    * Токен по-прежнему на одно заведение — изоляция по tenantId и RLS не меняется.
    */
   async switchVenue(
-    from: { tenantId: string; staffId: string },
+    session: OwnerSession,
     targetTenantId: string,
     meta: RequestMeta,
   ): Promise<AuthTokens> {
-    const venue = (await this.networkVenues(from.tenantId, from.staffId)).find(
+    const venue = (await this.networkVenues(session)).find(
       (item) => item.tenantId === targetTenantId,
     )
     if (venue === undefined) {
@@ -580,19 +635,8 @@ export class AuthService {
     }
 
     const tokens = await this.prisma.forTenant(venue.tenantId, async (tx) => {
-      const staff = await tx.staff.update({
-        where: { id: venue.staffId },
-        data: { lastSeenAt: new Date() },
-      })
-      return this.issueTokens(tx, {
-        tenantId: venue.tenantId,
-        staffId: staff.id,
-        displayName: staff.displayName,
-        role: staff.role,
-        deviceId: null,
-        familyId: randomUUID(),
-        parentId: null,
-      })
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: venue.staffId } })
+      return this.openSession(tx, venue.tenantId, staff, {}, { posOwnerId: session.posOwnerId })
     })
 
     await this.audit.write({
@@ -602,7 +646,7 @@ export class AuthService {
       tenantId: venue.tenantId,
       entityType: 'Staff',
       entityId: venue.staffId,
-      newValue: { fromTenantId: from.tenantId },
+      newValue: { fromTenantId: session.tenantId, posUserId: session.posOwnerId },
       ...meta,
     })
 
@@ -652,8 +696,23 @@ export class AuthService {
       })
     }
 
+    // Владелец сети паролем подтвердил строку владельца — получает доступ владельца сети
+    // (и возвращает отозванный), а не место единственного человека этой строки.
+    const asOwner = claims.isNetworkOwner && staff.role === 'OWNER'
+
     const linked = await this.prisma
       .forTenant(tenantId, async (tx) => {
+        // id сессии = jti билета: пропуск одноразовый, как и сам билет.
+        const sessionId = claims.jti
+        if (asOwner) {
+          await this.grantOwnerAccess(tx, tenantId, claims.posUserId, staff.id)
+          const origin = { sessionId, posOwnerId: claims.posUserId }
+          return {
+            replaced: null,
+            tokens: await this.passwordSession(tx, tenantId, staff, {}, origin),
+          }
+        }
+
         // Одна связка на заведение: у прежнего сотрудника снимаем ДО записи — иначе UNIQUE.
         const previous = await tx.staff.findFirst({
           where: { tenantId, posUserId: claims.posUserId, id: { not: staff.id } },
@@ -666,20 +725,10 @@ export class AuthService {
           })
         }
 
+        const link = { posUserId: claims.posUserId, posUserLinkedAt: new Date() }
         return {
           replaced: previous?.id ?? null,
-          // id сессии = jti билета: пропуск одноразовый, как и сам билет.
-          tokens: await this.passwordSession(
-            tx,
-            tenantId,
-            staff,
-            {
-              posUserId: claims.posUserId,
-              posUserLinkedAt: new Date(),
-              posUserUnlinkedAt: null,
-            },
-            claims.jti,
-          ),
+          tokens: await this.passwordSession(tx, tenantId, staff, link, { sessionId }),
         }
       })
       .catch((error: unknown) => {
@@ -704,7 +753,7 @@ export class AuthService {
       entityId: staff.id,
       // Что связка вытеснила: у другого сотрудника — этого человека, у этого — другого человека.
       oldValue:
-        replaced === null && staff.posUserId === null
+        asOwner || (replaced === null && staff.posUserId === null)
           ? null
           : { staffId: replaced, posUserId: staff.posUserId },
       newValue: { posUserId: claims.posUserId, posVenueId: claims.posVenueId },
@@ -791,7 +840,15 @@ export class AuthService {
         session.staffId === null
           ? null
           : await tx.staff.findFirst({
-              where: { id: session.staffId, tenantId: claims.tenantId, isActive: true },
+              where: {
+                id: session.staffId,
+                tenantId: claims.tenantId,
+                isActive: true,
+                // Доступ владельца сети отозван или истёк — сессия дальше не живёт.
+                ...(session.posOwnerId === null
+                  ? {}
+                  : { posOwnerAccesses: liveOwnerAccess(session.posOwnerId) }),
+              },
             })
 
       if (staff === null) {
@@ -811,6 +868,7 @@ export class AuthService {
         deviceId: session.deviceId,
         familyId: session.familyId,
         parentId: session.id,
+        posOwnerId: session.posOwnerId,
       })
 
       return { outcome: 'OK' as const, tokens }
@@ -868,6 +926,8 @@ export class AuthService {
        * так что строка переживает минуту жизни билета с запасом.
        */
       sessionId?: string
+      /** Владелец сети, вошедший билетом: переживает ротацию, даёт переключатель. */
+      posOwnerId?: string | null
     },
   ): Promise<AuthTokens> {
     const sessionId = input.sessionId ?? randomUUID()
@@ -890,12 +950,18 @@ export class AuthService {
         parentId: input.parentId,
         refreshTokenHash: hashToken(refreshToken),
         deviceId: input.deviceId,
+        posOwnerId: input.posOwnerId ?? null,
         expiresAt: new Date(Date.now() + REFRESH_TTL_SECONDS * 1_000),
       },
     })
 
     const accessToken = signAccessToken(
-      { tenantId: input.tenantId, actorId: input.staffId, role: input.role },
+      {
+        tenantId: input.tenantId,
+        actorId: input.staffId,
+        role: input.role,
+        posOwnerId: input.posOwnerId ?? null,
+      },
       this.secret,
       STAFF_ACCESS_TTL_SECONDS,
     )

@@ -29,14 +29,16 @@ const tokens = (tenantId: string, role = 'OWNER') => ({
 })
 
 const VENUES = [
-  { tenantId: KEFIR, brandName: 'Kefir', current: true },
-  { tenantId: SUSHI, brandName: 'Thainuki', current: false },
+  { tenantId: KEFIR, brandName: 'Kefir' },
+  { tenantId: SUSHI, brandName: 'Thainuki' },
 ]
+
+const urlOf = (input: RequestInfo | URL): string =>
+  input instanceof Request ? input.url : input.toString()
 
 const stub = (routes: Record<string, (init?: RequestInit) => Response>) => {
   const handler = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : input.toString()
-    const path = url.replace(/^https?:\/\/[^/]+\/v1/, '')
+    const path = urlOf(input).replace(/^https?:\/\/[^/]+\/v1/, '')
     return Promise.resolve(
       routes[path]?.(init) ?? json({ error: { code: 'X', message: 'x' } }, 404),
     )
@@ -46,10 +48,7 @@ const stub = (routes: Record<string, (init?: RequestInit) => Response>) => {
 }
 
 const callsTo = (handler: ReturnType<typeof stub>, path: string): number =>
-  handler.mock.calls.filter(([input]) => {
-    const url = input instanceof Request ? input.url : input.toString()
-    return url.endsWith(path)
-  }).length
+  handler.mock.calls.filter(([input]) => urlOf(input).endsWith(path)).length
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -73,9 +72,7 @@ describe('Переключатель заведения', () => {
     await waitFor(() => {
       expect(window.localStorage.getItem(REFRESH)).toBe(`refresh-${SUSHI}`)
     })
-    const body = api.mock.calls.find(([input]) =>
-      (input instanceof Request ? input.url : input.toString()).endsWith('/switch'),
-    )?.[1]?.body
+    const body = api.mock.calls.find(([input]) => urlOf(input).endsWith('/switch'))?.[1]?.body
     expect(body).toBe(JSON.stringify({ tenantId: SUSHI }))
   })
 

@@ -8,6 +8,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
+import { hashPin } from '../../src/auth/pin'
 import { POS_TICKET_AUDIENCE, POS_TICKET_ISSUER, posTicketKey } from '../../src/auth/pos-ticket'
 import { resetEnvCache } from '../../src/common/config/env'
 import { signAccessToken, verifyAccessToken } from '../../src/common/tenant/access-token'
@@ -101,9 +102,22 @@ const switchTo = (token: string, tenantId: string) =>
     .set('Authorization', `Bearer ${token}`)
     .send({ tenantId })
 
-const posUserOf = async (staffId: string): Promise<string | null | undefined> =>
-  (await prisma.staff.findUnique({ where: { id: staffId }, select: { posUserId: true } }))
-    ?.posUserId
+const accessOf = (venue: Venue) =>
+  prisma.posOwnerAccess.findUnique({
+    where: { tenantId_posUserId: { tenantId: venue.tenantId, posUserId: person } },
+  })
+
+const PASSWORD = 'пароль-владельца'
+
+/** Владельцу — почта и пароль; возвращает почту. */
+const givePassword = async (venue: Venue): Promise<string> => {
+  const email = `${randomUUID()}@owner.example`
+  await prisma.staff.update({
+    where: { id: venue.ownerId },
+    data: { email, passwordHash: await hashPin(PASSWORD) },
+  })
+  return email
+}
 
 beforeAll(async () => {
   process.env['ACCESS_TOKEN_SECRET'] = SECRET
@@ -128,40 +142,87 @@ beforeEach(async () => {
 })
 
 describe('Владелец сети: вход из POSik без пароля', () => {
-  it('первый же билет пускает: связывается с единственным владельцем, никого не заводит', async () => {
+  it('первый же билет пускает строкой единственного владельца, никого не заводит', async () => {
     const tokens = await signIn(ticket(kefir))
     expect(tokens.subject).toMatchObject({ staffId: kefir.ownerId, role: 'OWNER' })
-    expect(await posUserOf(kefir.ownerId)).toBe(person)
+    expect((await accessOf(kefir))?.staffId).toBe(kefir.ownerId)
     expect(await prisma.staff.count({ where: { tenantId: kefir.tenantId } })).toBe(2)
   })
 
-  it('билет без признака владельца сети сам ничего не связывает', async () => {
+  it('второй владелец сети входит рядом с первым и не вытесняет его', async () => {
+    const first = await signIn(ticket(kefir))
+    const second = await signIn(ticket(kefir, { sub: randomUUID() }))
+    expect(second.subject.staffId).toBe(kefir.ownerId)
+    expect(await venuesOf(first.accessToken)).toEqual([kefir.tenantId])
+  })
+
+  it('билет без признака владельца сети сам ничего не открывает', async () => {
     await exchange(ticket(kefir, { own: undefined })).expect(403)
     await exchange(ticket(kefir, { own: 'true' })).expect(403)
-    expect(await posUserOf(kefir.ownerId)).toBeNull()
+    expect(await accessOf(kefir)).toBeNull()
   })
 
-  it('владелец уже связан с другим человеком или владельцев двое — сам не выбирает', async () => {
-    await prisma.staff.update({ where: { id: kefir.ownerId }, data: { posUserId: 'другой' } })
-    await exchange(ticket(kefir)).expect(403)
-    expect(await posUserOf(kefir.ownerId)).toBe('другой')
-
+  it('владельцев в заведении двое — сам не выбирает, просит пароль', async () => {
     await prisma.staff.create({
-      data: { tenantId: sushi.tenantId, role: 'OWNER', displayName: 'Второй' },
+      data: { tenantId: kefir.tenantId, role: 'OWNER', displayName: 'Второй' },
     })
-    await exchange(ticket(sushi)).expect(403)
+    await exchange(ticket(kefir)).expect(403)
   })
 
-  it('«Отвязать» в «Команде» действует: следующий билет связку не возвращает', async () => {
-    const { accessToken } = await signIn(ticket(kefir))
+  it('«Отвязать» закрывает сразу: токен, refresh и новый билет; новому владельцу не мешает', async () => {
+    const tokens = await signIn(ticket(kefir))
+    const bearer = `Bearer ${tokens.accessToken}`
     await request(server())
       .delete(`/v1/admin/staff/${kefir.ownerId}/pos-link`)
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', bearer)
       .expect(200)
+
+    await request(server()).get('/v1/admin/staff').set('Authorization', bearer).expect(401)
+    await request(server())
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: tokens.refreshToken })
+      .expect(401)
     const response = await exchange(ticket(kefir)).expect(403)
     expect((response.body as { error: { code: string } }).error.code).toBe(
       'POS_TICKET_LINK_REQUIRED',
     )
+    await exchange(ticket(kefir, { sub: randomUUID() })).expect(200)
+  })
+
+  it('отозванный возвращается паролем — снова владельцем сети, с переключателем', async () => {
+    await signIn(ticket(kefir), [ticket(sushi)])
+    await prisma.posOwnerAccess.updateMany({
+      where: { tenantId: kefir.tenantId },
+      data: { revokedAt: new Date() },
+    })
+    const email = await givePassword(kefir)
+    const refused = await exchange(ticket(kefir)).expect(403)
+    const { linkToken } = (refused.body as { error: { details: { linkToken: string } } }).error
+      .details
+    const linked = await request(server())
+      .post('/v1/auth/staff/pos-link')
+      .send({ linkToken, email, password: PASSWORD })
+      .expect(200)
+    expect(await venuesOf((linked.body as Tokens).accessToken)).toEqual(
+      [kefir.tenantId, sushi.tenantId].sort(),
+    )
+  })
+
+  it('без новых билетов доступ кончается сам; новый билет продлевает', async () => {
+    const { accessToken, refreshToken } = await signIn(ticket(kefir))
+    const until = (await accessOf(kefir))?.expiresAt.getTime() ?? 0
+    expect(Math.round((until - Date.now()) / 86_400_000)).toBe(30)
+
+    await prisma.posOwnerAccess.updateMany({
+      where: { tenantId: kefir.tenantId },
+      data: { expiresAt: new Date(Date.now() - 1_000) },
+    })
+    await request(server())
+      .get('/v1/auth/staff/venues')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(401)
+    await request(server()).post('/v1/auth/refresh').send({ refreshToken }).expect(401)
+    await signIn(ticket(kefir))
   })
 })
 
@@ -175,52 +236,50 @@ describe('Переключатель заведений', () => {
     expect(second.subject).toMatchObject({ staffId: sushi.ownerId, tenantId: sushi.tenantId })
     // Токен по-прежнему на ОДНО заведение: изоляция держится на нём же.
     expect(verifyAccessToken(second.accessToken, SECRET).tenantId).toBe(sushi.tenantId)
-    await request(server())
+    // После ротации это всё ещё сессия владельца сети: обратно — без POSik.
+    const renewed = await request(server())
       .post('/v1/auth/refresh')
       .send({ refreshToken: second.refreshToken })
       .expect(200)
-    // И обратно — без POSik.
-    await switchTo(second.accessToken, kefir.tenantId).expect(200)
+    await switchTo((renewed.body as Tokens).accessToken, kefir.tenantId).expect(200)
   })
 
   it('чужое заведение не видно и не открывается, даже с верным номером', async () => {
-    await prisma.staff.update({
-      where: { id: stranger.ownerId },
-      data: { posUserId: 'чужой-человек' },
-    })
+    await signIn(ticket(stranger, { sub: randomUUID() }))
     const { accessToken } = await signIn(ticket(kefir), [ticket(sushi)])
     expect(await venuesOf(accessToken)).not.toContain(stranger.tenantId)
     await switchTo(accessToken, stranger.tenantId).expect(404)
     await switchTo(accessToken, randomUUID()).expect(404)
   })
 
-  it('двое несвязанных владельцев (пусто = пусто) друг друга не видят', async () => {
-    const token = signAccessToken(
-      { tenantId: kefir.tenantId, actorId: kefir.ownerId, role: 'OWNER' },
-      SECRET,
-    )
-    expect(await venuesOf(token)).toEqual([kefir.tenantId])
-    await switchTo(token, sushi.tenantId).expect(404)
+  it('двое на одной строке владельца: заведения первого второму не видны', async () => {
+    await signIn(ticket(kefir), [ticket(sushi)])
+    const partner = await signIn(ticket(kefir, { sub: randomUUID() }))
+    expect(await venuesOf(partner.accessToken)).toEqual([kefir.tenantId])
+    await switchTo(partner.accessToken, sushi.tenantId).expect(404)
+  })
+
+  it('вход по паролю одного заведения сеть не открывает', async () => {
+    await signIn(ticket(kefir), [ticket(sushi)])
+    const email = await givePassword(kefir)
+    const response = await request(server())
+      .post('/v1/auth/staff/login')
+      .send({ email, password: PASSWORD })
+      .expect(200)
+    const { accessToken } = response.body as Tokens
+    expect(await venuesOf(accessToken)).toEqual([])
+    await switchTo(accessToken, sushi.tenantId).expect(404)
   })
 
   it('билет соседа с чужим ключом связки или на другого человека заведение не добавляет', async () => {
     const { accessToken } = await signIn(ticket(kefir), [
       ticket(sushi, {}, kefir.linkSecret),
-      ticket(stranger, { sub: 'другой-человек' }),
+      ticket(stranger, { sub: randomUUID() }),
       'мусор-вместо-билета-мусор-вместо-билета',
     ])
     expect(await venuesOf(accessToken)).toEqual([kefir.tenantId])
-    expect(await posUserOf(sushi.ownerId)).toBeNull()
-    expect(await posUserOf(stranger.ownerId)).toBeNull()
-  })
-
-  it('совпавшая почта заведения не роднит', async () => {
-    const { accessToken } = await signIn(ticket(kefir, { email: 'same@owner.example' }))
-    await prisma.staff.update({
-      where: { id: stranger.ownerId },
-      data: { email: `${randomUUID()}@owner.example` },
-    })
-    await switchTo(accessToken, stranger.tenantId).expect(404)
+    expect(await accessOf(sushi)).toBeNull()
+    expect(await accessOf(stranger)).toBeNull()
   })
 
   it('связка кассы отозвана — заведение пропадает из переключателя', async () => {
@@ -244,9 +303,8 @@ describe('Переключатель заведений', () => {
     await switchTo(accessToken, sushi.tenantId).expect(404)
   })
 
-  it('менеджер видит только своё: переключателя для него нет, даже со связкой POSik', async () => {
-    await prisma.staff.update({ where: { id: kefir.managerId }, data: { posUserId: person } })
-    await prisma.staff.update({ where: { id: sushi.ownerId }, data: { posUserId: person } })
+  it('менеджер видит только своё: переключателя для него нет', async () => {
+    await signIn(ticket(kefir), [ticket(sushi)])
     const token = signAccessToken(
       { tenantId: kefir.tenantId, actorId: kefir.managerId, role: 'MANAGER' },
       SECRET,
@@ -272,7 +330,7 @@ describe('Переключатель заведений', () => {
 describe('Права базы', () => {
   it('роль приложения вызывает функцию, посторонний — нет', async () => {
     const rows = await prisma.$queryRaw<Array<{ app: boolean; open: boolean }>>`
-      SELECT has_function_privilege('positive_app', 'owner_network_venues(text,text)', 'execute') AS app,
+      SELECT has_function_privilege('positive_app', 'owner_network_venues(text,text,text)', 'execute') AS app,
              EXISTS (
                SELECT 1 FROM pg_proc p, aclexplode(p.proacl) a
                WHERE p.proname = 'owner_network_venues' AND a.grantee = 0

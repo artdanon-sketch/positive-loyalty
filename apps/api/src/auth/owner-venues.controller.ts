@@ -26,7 +26,7 @@ import { Roles } from '../common/tenant/roles.decorator'
 import { TenantContext } from '../common/tenant/tenant-context'
 
 import { requestMeta } from './auth.controller'
-import { AuthService } from './auth.service'
+import { AuthService, type OwnerSession } from './auth.service'
 
 /**
  * Переключатель заведений владельца сети (16.12.2026, «один вход — три заведения»).
@@ -46,8 +46,7 @@ export class OwnerVenuesController {
   @ApiOperation({ summary: 'Заведения владельца сети — для переключателя' })
   @ApiOkResponse({ description: 'Своё заведение и остальные того же владельца' })
   async list(): Promise<OwnerVenue[]> {
-    const { tenantId, staffId } = currentOwner()
-    return this.authService.ownerVenues(tenantId, staffId)
+    return this.authService.ownerVenues(currentOwner())
   }
 
   @Post('switch')
@@ -76,12 +75,12 @@ export class OwnerVenuesController {
 }
 
 /** Владелец — строка сотрудника. Токен без сотрудника сюда не подходит. */
-const currentOwner = (): { tenantId: string; staffId: string } => {
-  const { tenantId, actorId } = TenantContext.getOrThrow()
+const currentOwner = (): OwnerSession => {
+  const { tenantId, actorId, posOwnerId } = TenantContext.getOrThrow()
   if (actorId === null) {
     throw new UnauthorizedException({
       error: { code: 'UNAUTHORIZED', message: 'Нужен вход владельца' },
     })
   }
-  return { tenantId, staffId: actorId }
+  return { tenantId, staffId: actorId, posOwnerId: posOwnerId ?? null }
 }
