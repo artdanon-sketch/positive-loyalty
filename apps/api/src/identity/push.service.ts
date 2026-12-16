@@ -34,6 +34,12 @@ export interface PushPayload {
 /** Результат отправки: null — дошло, строка — причина отказа. */
 export type PushOutcome = string | null
 
+/**
+ * Сколько ждём службу доставки. Адрес приходит от гостя: сервер, который принял соединение
+ * и молчит, без срока остановил бы рассылки всех заведений до перезапуска.
+ */
+const DELIVERY_TIMEOUT_MS = 10_000
+
 /** Слать некуда: гость уведомлений не включал. Повторять бессмысленно. */
 export const NO_PUSH_DEVICE = 'Нет устройств с уведомлениями'
 
@@ -151,15 +157,17 @@ export class PushService {
     payload: PushPayload,
   ): Promise<PushOutcome> {
     try {
-      await webpush.sendNotification(
-        {
-          endpoint: subscription.endpoint,
-          keys: { p256dh: subscription.p256dh, auth: subscription.auth },
-        },
-        JSON.stringify(payload),
-        // Уведомление живёт сутки: сообщение «зайдите сегодня», пришедшее
-        // через неделю, хуже неприсланного.
-        { TTL: 24 * 60 * 60 },
+      await withDeadline(
+        webpush.sendNotification(
+          {
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+          },
+          JSON.stringify(payload),
+          // Уведомление живёт сутки: сообщение «зайдите сегодня», пришедшее
+          // через неделю, хуже неприсланного.
+          { TTL: 24 * 60 * 60, timeout: DELIVERY_TIMEOUT_MS },
+        ),
       )
 
       await this.prisma.forGuest(guestId, (tx) =>
@@ -201,5 +209,22 @@ export class PushService {
     const status = error.statusCode
 
     return typeof status === 'number' ? status : null
+  }
+}
+
+/** Свой срок поверх `timeout` библиотеки: тот считает тишину, а не всю отправку. */
+const withDeadline = async (work: Promise<unknown>): Promise<void> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    await Promise.race([
+      work,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('Служба доставки не ответила за 10 секунд'))
+        }, DELIVERY_TIMEOUT_MS)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
   }
 }

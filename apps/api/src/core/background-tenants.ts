@@ -1,3 +1,5 @@
+import type { Logger } from '@nestjs/common'
+
 import type { PrismaService } from './prisma.service'
 
 /** Фоновые задачи, которые идут по всем заведениям. Условия — в функции базы. */
@@ -20,4 +22,26 @@ export const backgroundTenants = async (
     SELECT "tenantId" FROM background_tenants(${job}::text, ${now}::timestamptz)
   `
   return rows.map((row) => row.tenantId)
+}
+
+/**
+ * Пройти по заведениям с работой. Ошибка одного не останавливает остальные: задача,
+ * упавшая на первом заведении, иначе молча не дошла бы до второго.
+ */
+export const forEachBackgroundTenant = async (
+  prisma: PrismaService,
+  logger: Logger,
+  job: BackgroundJob,
+  now: Date,
+  work: (tenantId: string) => Promise<void>,
+): Promise<void> => {
+  for (const tenantId of await backgroundTenants(prisma, job, now)) {
+    try {
+      await work(tenantId)
+    } catch (error) {
+      logger.warn(
+        `${job}: заведение ${tenantId} пропущено: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+  }
 }

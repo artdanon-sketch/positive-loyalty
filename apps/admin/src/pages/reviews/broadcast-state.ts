@@ -16,7 +16,7 @@ export interface BroadcastState {
 }
 
 export function broadcastState(
-  item: Pick<AdminBroadcast, 'status' | 'sent' | 'failed' | 'stopReason'>,
+  item: Pick<AdminBroadcast, 'status' | 'sent' | 'gifted' | 'failed' | 'stopReason'>,
 ): BroadcastState {
   switch (item.status) {
     case 'SCHEDULED':
@@ -24,8 +24,16 @@ export function broadcastState(
     case 'SENDING':
       return { label: 'broadcasts.state.sending', tone: 'neutral', hint: null }
     case 'CANCELLED':
+      // Часть гостей уже получила сообщение или подарок: «отправьте заново» пришло бы им дважды.
+      if (item.sent > 0 || item.gifted > 0) {
+        return {
+          label: 'broadcasts.state.stoppedHalfway',
+          tone: 'bad',
+          hint: 'broadcasts.stop.halfway',
+        }
+      }
       return {
-        label: item.sent > 0 ? 'broadcasts.state.stoppedHalfway' : 'broadcasts.state.notSent',
+        label: 'broadcasts.state.notSent',
         tone: 'bad',
         hint:
           item.stopReason === 'BEFORE_FIX' ? 'broadcasts.stop.beforeFix' : 'broadcasts.stop.stale',

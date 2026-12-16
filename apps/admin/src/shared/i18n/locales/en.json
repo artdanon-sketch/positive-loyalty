@@ -1492,6 +1492,7 @@
   "broadcasts.state.stoppedHalfway": "Stopped halfway",
   "broadcasts.stop.beforeFix": "It got stuck while sending was broken (before 16 Dec 2026). We stopped it so guests would not get an old message. Send it again if you still need it.",
   "broadcasts.stop.stale": "It did not go out within a day, so we stopped it: yesterday’s “see you tonight” is worse than silence. Send it again if you still need it.",
-  "broadcasts.stop.failed": "A guest may have blocked the bot or removed the app. We do not resend to these guests.",
+  "broadcasts.stop.halfway": "It did not reach everyone within a day, so we stopped it. Some guests already got the message or the gift: sending it to everyone again would give it to them twice.",
+  "broadcasts.stop.failed": "Usually the guest blocked the bot or removed the app; sometimes the connection was lost. We do not resend to these guests.",
   "broadcasts.stop.nobody": "The guests found have no Telegram or app notifications, or were already messaged four times this month."
 }

@@ -3,7 +3,7 @@ import { parseProgramConfig } from '@positive/contracts'
 
 import { LedgerService } from './ledger.service'
 import { expiringPoints, expiryCutoff, expiryKey } from './points-expiry'
-import { backgroundTenants } from './background-tenants'
+import { forEachBackgroundTenant } from './background-tenants'
 import { PrismaService } from './prisma.service'
 import type { Prisma } from '../generated/prisma/client'
 
@@ -49,20 +49,26 @@ export class PointsExpiryService {
     let burned = 0
     let points = 0
 
-    for (const tenantId of await backgroundTenants(this.prisma, 'POINTS_EXPIRY', now)) {
-      const tenant = await this.prisma.forTenant(tenantId, (tx) =>
-        tx.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
-      )
-      const days = this.expiryDays(tenant?.settings)
+    await forEachBackgroundTenant(
+      this.prisma,
+      this.logger,
+      'POINTS_EXPIRY',
+      now,
+      async (tenantId) => {
+        const tenant = await this.prisma.forTenant(tenantId, (tx) =>
+          tx.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } }),
+        )
+        const days = this.expiryDays(tenant?.settings)
 
-      if (days === null) {
-        continue
-      }
+        if (days === null) {
+          return
+        }
 
-      const result = await this.forTenant(tenantId, days, now)
-      burned += result.burned
-      points += result.points
-    }
+        const result = await this.forTenant(tenantId, days, now)
+        burned += result.burned
+        points += result.points
+      },
+    )
 
     return { burned, points }
   }

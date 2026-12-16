@@ -181,6 +181,30 @@ describe('Рассылка не уходит дважды и не уходит �
     expect((await owner.broadcast.findUniqueOrThrow({ where: { id } })).status).toBe('SENT')
   })
 
+  it('ОСТАНОВКА СЕРВЕРА посреди порции: остальных досылает следующий процесс', async () => {
+    const tenantId = await createTenant(owner)
+    const chats: string[] = []
+    for (let i = 0; i < 3; i += 1) {
+      chats.push(await linkTelegram((await createMembershipFixture(owner, { tenantId })).guestId))
+    }
+    common.mockImplementationOnce(() => {
+      sender.stop()
+      return Promise.resolve()
+    })
+
+    const { id } = await broadcast(tenantId)
+    try {
+      await sender.tick()
+      expect(common).toHaveBeenCalledTimes(1)
+      expect((await recipientsOf(id)).filter((row) => row.claimedAt !== null)).toHaveLength(1)
+    } finally {
+      Object.assign(sender, { stopping: false })
+    }
+    await sender.tick()
+
+    expect(common.mock.calls.map(([to]) => to).sort()).toEqual(chats.sort())
+  })
+
   it('НЕ УШЛА ЗА СУТКИ — останавливается, гость ничего не получает', async () => {
     const guest = await createMembershipFixture(owner)
     await linkTelegram(guest.guestId)
@@ -338,6 +362,63 @@ describe('Остальные фоновые задачи', () => {
     await app.get(StaffRewardsService).tick()
 
     expect(await owner.staffReward.count({ where: { staffId: staff.id } })).toBe(1)
+  })
+
+  it('ДОЗРЕВАНИЕ не встаёт за гостями, которые не вернулись', async () => {
+    const tenantId = await createTenant(owner)
+    await owner.tenant.update({
+      where: { id: tenantId },
+      data: { settings: { staffReward: { enabled: true, basis: 'PER_NEW_GUEST', value: 2000 } } },
+    })
+    const staffId = randomUUID()
+    const receipt = (guest: MembershipFixture, createdAt: Date): Promise<{ id: string }> =>
+      owner.ledgerEntry.create({
+        data: {
+          tenantId,
+          guestId: guest.guestId,
+          membershipId: guest.membershipId,
+          type: 'EARN',
+          refType: 'receipt',
+          amount: 1000,
+          basisAmount: 20000,
+          balanceAfter: 1000,
+          source: 'SYSTEM',
+          actorType: 'SYSTEM',
+          idempotencyKey: `receipt-${randomUUID()}`,
+          createdAt,
+        },
+        select: { id: true },
+      })
+    const reward = async (daysAgo: number): Promise<{ id: string; guest: MembershipFixture }> => {
+      const guest = await createMembershipFixture(owner, { tenantId })
+      const createdAt = new Date(Date.now() - daysAgo * DAY)
+      const { id } = await owner.staffReward.create({
+        data: {
+          tenantId,
+          staffId,
+          ledgerEntryId: (await receipt(guest, createdAt)).id,
+          membershipId: guest.membershipId,
+          basis: 'PER_NEW_GUEST',
+          amount: 2000,
+          createdAt,
+        },
+      })
+      return { id, guest }
+    }
+    for (let i = 0; i < 26; i += 1) {
+      await reward(10)
+    }
+    const returned = await reward(5)
+    await receipt(returned.guest, new Date())
+
+    await app.get(StaffRewardsService).tick()
+
+    expect(
+      await owner.staffReward.findMany({
+        where: { tenantId, state: 'VESTED' },
+        select: { id: true },
+      }),
+    ).toEqual([{ id: returned.id }])
   })
 
   it('гость запустил бота заведения — чат привязан; код второй раз не срабатывает', async () => {

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { AutomationKind } from '@positive/contracts'
 
-import { backgroundTenants } from '../core/background-tenants'
+import { forEachBackgroundTenant } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 import { audienceOf, newcomers } from './automation.service'
 import { parseGift } from './broadcast-gift.service'
@@ -57,31 +57,37 @@ export class AutomationRunService {
 
     let started = 0
 
-    for (const tenantId of await backgroundTenants(this.prisma, 'AUTOMATIONS', now)) {
-      const due = await this.prisma.forTenant(tenantId, (tx) =>
-        tx.automationRule.findMany({
-          where: {
-            tenantId,
-            enabled: true,
-            OR: [{ lastRunAt: null }, { lastRunAt: { lt: since } }],
-          },
-          orderBy: { lastRunAt: 'asc' },
-          select: {
-            id: true,
-            tenantId: true,
-            kind: true,
-            threshold: true,
-            text: true,
-            gift: true,
-          },
-        }),
-      )
+    await forEachBackgroundTenant(
+      this.prisma,
+      this.logger,
+      'AUTOMATIONS',
+      now,
+      async (tenantId) => {
+        const due = await this.prisma.forTenant(tenantId, (tx) =>
+          tx.automationRule.findMany({
+            where: {
+              tenantId,
+              enabled: true,
+              OR: [{ lastRunAt: null }, { lastRunAt: { lt: since } }],
+            },
+            orderBy: { lastRunAt: 'asc' },
+            select: {
+              id: true,
+              tenantId: true,
+              kind: true,
+              threshold: true,
+              text: true,
+              gift: true,
+            },
+          }),
+        )
 
-      for (const rule of due) {
-        const created = await this.start(rule, now)
-        started += created ? 1 : 0
-      }
-    }
+        for (const rule of due) {
+          const created = await this.start(rule, now)
+          started += created ? 1 : 0
+        }
+      },
+    )
 
     return { started }
   }

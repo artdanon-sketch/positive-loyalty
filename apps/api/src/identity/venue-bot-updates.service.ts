@@ -32,6 +32,8 @@ const WAIT_SECONDS = 25
 const REFRESH_MS = 60_000
 
 interface Runner {
+  /** Владелец заменил бота — опрос старого надо бросить, хотя заведение то же. */
+  readonly token: string
   readonly stop: AbortController
   readonly task: Promise<void>
 }
@@ -109,10 +111,10 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       return
     }
 
-    const alive = new Set(bots.map((bot) => bot.tenantId))
+    const alive = new Map(bots.map((bot) => [bot.tenantId, bot.token]))
 
     for (const [tenantId, runner] of this.runners) {
-      if (!alive.has(tenantId)) {
+      if (alive.get(tenantId) !== runner.token) {
         runner.stop.abort()
         this.runners.delete(tenantId)
       }
@@ -122,6 +124,7 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       if (!this.runners.has(bot.tenantId)) {
         const stop = new AbortController()
         this.runners.set(bot.tenantId, {
+          token: bot.token,
           stop,
           task: this.poll(bot.tenantId, bot.token, stop),
         })

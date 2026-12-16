@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { BroadcastGift } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
-import { backgroundTenants } from '../core/background-tenants'
+import { forEachBackgroundTenant } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 import { PushService } from '../identity/push.service'
@@ -16,10 +16,11 @@ import { BroadcastGiftService, parseGift } from './broadcast-gift.service'
  * ПОРЦИЯМИ И В ФОНЕ. Запрос владельца не ждёт тысячу обращений к Telegram:
  * «отправить» создаёт список получателей, а сюда приходит фоновый проход.
  *
- * ОДИН ПОЛУЧАТЕЛЬ — ОДНА СТРОКА, И БЕРУТ ЕЁ ОДИН РАЗ (`claimedAt`). Отметка ставится до
- * отправки, итог — сразу после ответа. Выкатка поднимает новый процесс, пока старый ещё
- * шлёт, а убить могут и посередине порции: без отметки гость получал бы сообщение дважды.
- * Взятый и брошенный получатель уходит в «не дошло» — лишнее молчание дешевле повтора.
+ * ОДИН ПОЛУЧАТЕЛЬ — ОДНА СТРОКА, И БЕРУТ ЕЁ ОДИН РАЗ (`claimedAt`). Отметка ставится прямо
+ * перед отправкой, итог — сразу после ответа. Выкатка поднимает новый процесс, пока старый
+ * ещё шлёт, а убить могут и посередине: без отметки гость получал бы сообщение дважды.
+ * Взятый и брошенный уходит в «не дошло» — лишнее молчание дешевле повтора. Берём ПО ОДНОМУ,
+ * а не порцией: иначе остановка стоила бы сообщения всем двадцати, кому ещё и не слали.
  *
  * ПРОТУХШЕЕ НЕ ОТПРАВЛЯЕМ. «Сегодня вечером», пришедшее завтра, хуже неприсланного:
  * рассылка, не ушедшая за сутки, останавливается, и владелец видит это в архиве.
@@ -55,7 +56,7 @@ const BROADCASTS_PER_TICK = 3
 /** Сколько ждём после назначенного времени, прежде чем признать рассылку протухшей. */
 const STALE_MS = 24 * 60 * 60 * 1000
 
-/** Порция из двадцати уходит за секунды: взятый десять минут назад уже не наш. */
+/** Одна отправка — секунды: взятый десять минут назад брошен. */
 const ABANDONED_MS = 10 * 60 * 1000
 
 /** От чьего имени шлём: имя заведения и ключ его бота, если бот свой. */
@@ -72,6 +73,7 @@ export interface BroadcastTickResult {
 @Injectable()
 export class BroadcastSendService {
   private readonly logger = new Logger(BroadcastSendService.name)
+  private stopping = false
 
   constructor(
     private readonly prisma: PrismaService,
@@ -81,23 +83,21 @@ export class BroadcastSendService {
     private readonly gifts: BroadcastGiftService,
   ) {}
 
+  /** Сервер останавливают: нового получателя не берём, начатого досылаем. */
+  stop(): void {
+    this.stopping = true
+  }
+
   /** Один проход: отправить то, что созрело. Заведения без рассылок не стоят ни одного запроса. */
   async tick(now: Date = new Date()): Promise<BroadcastTickResult> {
     let sent = 0
     let failed = 0
 
-    for (const tenantId of await backgroundTenants(this.prisma, 'BROADCASTS', now)) {
-      try {
-        const result = await this.tickTenant(tenantId, now)
-        sent += result.sent
-        failed += result.failed
-      } catch (error) {
-        // Сломанная рассылка одного заведения не должна останавливать остальные.
-        this.logger.warn(
-          `Рассылки заведения ${tenantId} не отправлены: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
+    await forEachBackgroundTenant(this.prisma, this.logger, 'BROADCASTS', now, async (tenantId) => {
+      const result = await this.tickTenant(tenantId, now)
+      sent += result.sent
+      failed += result.failed
+    })
 
     return { sent, failed }
   }
@@ -202,8 +202,13 @@ export class BroadcastSendService {
     let failed = 0
 
     for (const recipient of pending) {
-      // Свой бот заведения — первым: сообщение от кафе читают иначе, чем
-      // сообщение от сервиса.
+      if (this.stopping) {
+        break
+      }
+      if (!(await this.claim(tenantId, recipient.id))) {
+        continue
+      }
+
       const { channel, outcome } = await this.deliverTo(tenantId, venue, recipient, text)
 
       await this.prisma.forTenant(tenantId, async (tx) =>
@@ -224,6 +229,17 @@ export class BroadcastSendService {
     }
 
     return { sent, failed }
+  }
+
+  /** Взять получателя. false — его уже взял соседний процесс. */
+  private async claim(tenantId: string, recipientId: string): Promise<boolean> {
+    const { count } = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.broadcastRecipient.updateMany({
+        where: { id: recipientId, tenantId, delivery: 'PENDING', claimedAt: null },
+        data: { claimedAt: new Date() },
+      }),
+    )
+    return count === 1
   }
 
   /** Выбрать канал и отправить: бот заведения, общий бот, уведомление на устройство. */
@@ -278,19 +294,10 @@ export class BroadcastSendService {
       data: { delivery: 'FAILED', error: 'Сервер перезапустился во время отправки' },
     })
 
-    const free = { tenantId, broadcastId, delivery: 'PENDING', claimedAt: null } as const
-    const next = await tx.broadcastRecipient.findMany({
-      where: free,
+    const rows = await tx.broadcastRecipient.findMany({
+      where: { tenantId, broadcastId, delivery: 'PENDING', claimedAt: null },
       orderBy: { id: 'asc' },
       take: BATCH,
-      select: { id: true },
-    })
-    // Условие повторено в UPDATE: соседний процесс мог взять тех же мигом раньше.
-    const rows = await tx.broadcastRecipient.updateManyAndReturn({
-      where: { ...free, id: { in: next.map((row) => row.id) } },
-      // Настоящее «сейчас», а не начало прохода: при медленном канале порция берётся через
-      // минуты после него, и соседний процесс счёл бы её брошенной.
-      data: { claimedAt: new Date() },
       select: { id: true, guestId: true },
     })
 
@@ -330,7 +337,7 @@ export class BroadcastSendService {
 
     if (gone.length > 0) {
       await tx.broadcastRecipient.updateMany({
-        where: { id: { in: gone }, tenantId },
+        where: { id: { in: gone }, tenantId, delivery: 'PENDING', claimedAt: null },
         data: { delivery: 'SKIPPED_NO_CHANNEL' },
       })
     }
