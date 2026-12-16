@@ -42,7 +42,7 @@ import { requestMeta } from './auth.controller'
 import { AuthService } from './auth.service'
 import { TabletsService } from './tablets.service'
 
-/** Планшеты заведения — владелец подключает и отключает. docs/02, раздел 1.2.1. */
+/** Планшеты заведения — владелец подключает и отключает. docs/02, раздел 1.4.4. */
 @ApiTags('admin')
 @Controller('admin/tablets')
 @Roles('OWNER')
@@ -107,7 +107,7 @@ export class TabletAuthController {
       throw invalid(parsed.error.issues[0]?.message ?? 'Некорректный запрос')
     }
 
-    return this.tablets.pair(parsed.data.code, requestMeta(ip, userAgent))
+    return this.tablets.pair(parsed.data, requestMeta(ip, userAgent))
   }
 
   // POST, а не GET: ключ планшета не должен попадать в адрес и журналы запросов.

@@ -14,7 +14,7 @@ import { PrismaService } from '../../src/core/prisma.service'
 import { createTenant } from './ledger-test-context'
 
 /**
- * Планшет программы кассира: код → ключ → имя и PIN. docs/02, раздел 1.2.1.
+ * Планшет программы кассира: код → ключ → имя и PIN. docs/02, раздел 1.4.4.
  *
  * Сторожится граница: код одноразовый и срочный, ключ ничего не даёт без PIN,
  * планшет видит людей только своего заведения, а отключённый планшет теряет
@@ -149,6 +149,19 @@ describe('Подключение планшета', () => {
     const { code } = await invite()
 
     await pair(`${code.slice(0, 4).toLowerCase()} · ${code.slice(4)}`).expect(200)
+  })
+
+  it('подключили тот же планшет заново — прежний ключ гаснет, чужой не трогается', async () => {
+    const old = await paired()
+    const foreign = await paired(foreignOwnerToken)
+
+    for (const replaces of [old.tabletKey, foreign.tabletKey]) {
+      const { code } = await invite()
+      await request(server()).post('/v1/auth/tablet/pair').send({ code, replaces }).expect(200)
+    }
+
+    expect(codeOf((await roster(old.tabletKey).expect(401)).body)).toBe('TABLET_REVOKED')
+    await roster(foreign.tabletKey).expect(200)
   })
 
   it('выдаёт код только владелец', async () => {

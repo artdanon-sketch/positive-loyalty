@@ -2,14 +2,13 @@ import type { TabletRoster } from '@positive/contracts'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { ApiError, requestJson } from '../../../shared/api/http'
 import { useAuth } from '../../../shared/auth/auth-context'
 import { useT } from '../../../shared/i18n'
 
 /**
- * Вход на подключённом планшете: своё имя и PIN. docs/02, раздел 1.2.1.
+ * Вход на подключённом планшете: своё имя и PIN. docs/02, раздел 1.4.4.
  *
  * КЛАВИАТУРА СВОЯ. Системная на планшете закрывает половину экрана и прячет имя,
  * под которым входят. Настоящее поле остаётся: с обычной клавиатуры PIN набирается так же.
@@ -42,6 +41,8 @@ export function TabletLogin({
       }),
     // Владелец задал кассиру PIN — человек появляется без перезапуска планшета.
     refetchInterval: 60_000,
+    // Без сети запрос обязан упасть, а не встать на паузу: иначе «Загрузка» навсегда.
+    networkMode: 'always',
     retry: false,
   })
 
@@ -145,7 +146,6 @@ function PinPad({
 }): ReactElement {
   const t = useT()
   const auth = useAuth()
-  const navigate = useNavigate()
 
   const [pin, setPin] = useState('')
   const [pending, setPending] = useState(false)
@@ -164,9 +164,7 @@ function PinPad({
     setError(null)
     void auth
       .loginByTablet(tabletKey, person.id, pin)
-      .then(() => {
-        void navigate('/pos', { replace: true })
-      })
+      // Дальше ведёт сама страница входа: с появлением сессии она уходит на кассу.
       .catch((cause: unknown) => {
         setPin('')
         setError(cause instanceof ApiError ? cause.message : t('login.error.network'))

@@ -99,7 +99,7 @@ export function useUnlinkStaffPos(): UseMutationResult<StaffMember, Error, strin
 
 const TABLETS_KEY = ['admin', 'tablets'] as const
 
-/** Подключённые планшеты программы кассира. docs/02, раздел 1.2.1. */
+/** Подключённые планшеты программы кассира. docs/02, раздел 1.4.4. */
 export function useTablets(): UseQueryResult<TillTablet[], Error> {
   const { authFetch } = useAuth()
 

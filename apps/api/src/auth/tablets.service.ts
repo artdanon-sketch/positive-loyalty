@@ -11,6 +11,7 @@ import { TABLET_CODE_ALPHABET, TABLET_CODE_LENGTH } from '@positive/contracts'
 import type {
   CreateTabletInput,
   CreateTabletResult,
+  PairTabletInput,
   PairTabletResult,
   TabletRoster,
   TillTablet,
@@ -25,7 +26,7 @@ import type { RequestMeta } from './auth.service'
 
 /**
  * Планшеты программы кассира: подключить кодом, показать имена, отключить.
- * docs/02, раздел 1.2.1.
+ * docs/02, раздел 1.4.4.
  *
  * КОД ЖИВЁТ ДЕСЯТЬ МИНУТ И СРАБАТЫВАЕТ ОДИН РАЗ. Восемь знаков из 31 — почти триллион
  * вариантов: за десять минут его не перебрать, а диктовать ещё можно. Обменивается
@@ -167,7 +168,7 @@ export class TabletsService {
   }
 
   /** Обменять одноразовый код на ключ. Двое с одним кодом: ключ получит первый. */
-  async pair(code: string, meta: RequestMeta): Promise<PairTabletResult> {
+  async pair({ code, replaces }: PairTabletInput, meta: RequestMeta): Promise<PairTabletResult> {
     const codeHash = hashTabletSecret(code)
     const tenantId = await this.tenantOf(codeHash)
 
@@ -203,7 +204,17 @@ export class TabletsService {
           pairedAt: now,
         },
       })
-      return count === 0 ? null : found.id
+      if (count === 0) {
+        return null
+      }
+      if (replaces !== undefined) {
+        // Тот же планшет подключили заново: прежний ключ — этого заведения — больше не нужен.
+        await tx.tillTablet.updateMany({
+          where: { tenantId, keyHash: hashTabletSecret(replaces), revokedAt: null },
+          data: { revokedAt: now },
+        })
+      }
+      return found.id
     })
 
     if (id === null) {

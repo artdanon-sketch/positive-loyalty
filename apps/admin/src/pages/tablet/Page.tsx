@@ -6,12 +6,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, requestJson } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
-import { tabletCodeFrom, writeTabletKey } from '../../shared/tablet/tablet-key'
+import { readTabletKey, tabletCodeFrom, writeTabletKey } from '../../shared/tablet/tablet-key'
 import { QrScanner } from '../pos/components/qr-scanner'
 import { isScannerSupported } from '../pos/components/scanner-support'
 
 /**
- * Подключить этот планшет к заведению. docs/02, раздел 1.2.1.
+ * Подключить этот планшет к заведению. docs/02, раздел 1.4.4.
  *
  * Сюда приводит QR из «Команды»: код — после `#`, на сервер страниц он не уходит.
  * В приложении «POSitive Касса» камера телефона открыла бы браузер, а не приложение,
@@ -42,9 +42,10 @@ export function TabletPage(): ReactElement {
     event.preventDefault()
     setPending(true)
     setError(null)
+    const previous = readTabletKey()
     void requestJson<PairTabletResult>('/auth/tablet/pair', {
       method: 'POST',
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(previous === null ? { code } : { code, replaces: previous }),
     })
       .then(({ tabletKey }) => {
         if (!writeTabletKey(tabletKey)) {

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /**
- * Планшет программы кассира. docs/02, раздел 1.2.1.
+ * Планшет программы кассира. docs/02, раздел 1.4.4.
  *
  * Код устройства у кассира свой на каждого человека, и владелец, не знавший его,
  * не мог открыть программу вовсе (16.12.2026: «я не знаю логин и пароль»). Планшет —
@@ -47,7 +47,13 @@ export const TillTablet = z
   .strict()
 export type TillTablet = z.infer<typeof TillTablet>
 
-export const PairTabletInput = z.object({ code: TabletCode }).strict()
+export const PairTabletInput = z
+  .object({
+    code: TabletCode,
+    /** Прежний ключ этого же планшета: подключили заново — старый гаснет. */
+    replaces: TabletKey.optional(),
+  })
+  .strict()
 export type PairTabletInput = z.infer<typeof PairTabletInput>
 
 export const PairTabletResult = z.object({ tabletKey: z.string() }).strict()
