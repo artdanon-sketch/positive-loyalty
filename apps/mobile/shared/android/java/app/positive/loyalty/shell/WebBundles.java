@@ -71,7 +71,7 @@ public final class WebBundles {
     }
 
     private static final String ACTIVE = "active";
-    private static final String CONFIRMED = "confirmed";
+    /** Запусков на испытательном сроке; 0 — сборка уже показала первый экран. */
     private static final String TRIES = "tries";
     private static final String PREVIOUS = "previous";
     private static final String FAILED = "failed";
@@ -102,7 +102,7 @@ public final class WebBundles {
             forget();
             return null;
         }
-        if (active != 0 && !isConfirmed()) {
+        if (onTrial()) {
             int tries = store.get(TRIES) + 1;
             store.put(TRIES, tries);
             if (tries > MAX_TRIES) {
@@ -118,8 +118,12 @@ public final class WebBundles {
         return active == 0 ? null : folder(active);
     }
 
-    /** Проверить и распаковать. Действующую сборку не трогает — это делает activate(). */
-    public synchronized void unpack(File zip, Manifest manifest, PublicKey key)
+    /**
+     * Проверить и распаковать. Действующую сборку не трогает — это делает activate().
+     * Без общего замка: архив распаковывается в своём потоке, и экран ждать его не должен.
+     * Две установки разом не пускает LiveUpdatePlugin.
+     */
+    public void unpack(File zip, Manifest manifest, PublicKey key)
         throws RejectedException, IOException, GeneralSecurityException {
         if (!app.equals(manifest.app)) {
             throw new RejectedException("Сборка другого приложения: " + manifest.app);
@@ -154,10 +158,9 @@ public final class WebBundles {
 
     /** Сделать распакованную сборку действующей — пока на испытательном сроке. */
     public synchronized File activate(int build) {
-        if (isConfirmed()) {
+        if (!onTrial()) {
             store.put(PREVIOUS, store.get(ACTIVE));
         }
-        store.put(CONFIRMED, 0);
         store.put(TRIES, 1);
         store.put(ACTIVE, build);
         return folder(build);
@@ -165,10 +168,10 @@ public final class WebBundles {
 
     /** Страница показала первый экран: сборка рабочая, прежние файлы больше не нужны. */
     public synchronized void confirm(int build) {
-        if (build != store.get(ACTIVE) || isConfirmed()) {
+        if (build != store.get(ACTIVE) || !onTrial()) {
             return;
         }
-        store.put(CONFIRMED, 1);
+        store.put(TRIES, 0);
         store.put(PREVIOUS, 0);
         store.put(FAILED, 0);
 
@@ -187,12 +190,12 @@ public final class WebBundles {
         int broken = store.get(ACTIVE);
         int previous = store.get(PREVIOUS);
 
+        // Порядок важен: пока не записан ACTIVE, сломанная остаётся на испытательном сроке,
+        // и приложение, убитое посреди отката, откатится при следующем запуске.
         store.put(FAILED, broken);
-        store.put(PREVIOUS, 0);
+        store.put(ACTIVE, previous != 0 && usable(previous) ? previous : 0);
         store.put(TRIES, 0);
-        boolean back = previous != 0 && usable(previous);
-        store.put(ACTIVE, back ? previous : 0);
-        store.put(CONFIRMED, back ? 1 : 0);
+        store.put(PREVIOUS, 0);
         deleteTree(folder(broken));
 
         return current();
@@ -200,20 +203,12 @@ public final class WebBundles {
 
     /** Действующая сборка ещё не показала первый экран. */
     public synchronized boolean onTrial() {
-        return store.get(ACTIVE) != 0 && !isConfirmed();
+        return store.get(ACTIVE) != 0 && store.get(TRIES) > 0;
     }
 
     /** Номер сборки, которая не запустилась: предлагать её второй раз незачем. 0 — не было. */
     public synchronized int failedBuild() {
         return store.get(FAILED);
-    }
-
-    public int apkBuild() {
-        return apkBuild;
-    }
-
-    private boolean isConfirmed() {
-        return store.get(CONFIRMED) == 1;
     }
 
     private boolean usable(int build) {
@@ -222,7 +217,6 @@ public final class WebBundles {
 
     private void forget() {
         store.put(ACTIVE, 0);
-        store.put(CONFIRMED, 0);
         store.put(TRIES, 0);
         store.put(PREVIOUS, 0);
         deleteTree(root);

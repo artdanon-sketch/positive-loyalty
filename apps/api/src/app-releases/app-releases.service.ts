@@ -1,5 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { AppReleaseResponse, WebReleaseResponse, type AndroidApp } from '@positive/contracts'
+import {
+  AppReleaseResponse,
+  WebReleaseManifest,
+  type AndroidApp,
+  type WebReleaseResponse,
+} from '@positive/contracts'
 import type { ZodType } from 'zod'
 
 /**
@@ -100,9 +105,16 @@ export class AppReleasesService {
       (release) => Number(apkUrlPattern(app).exec(release.apkUrl)?.[1]) === release.build,
     ),
   )
-  private readonly web = new CachedFile((app) =>
-    this.download(app, `positive-${app}-web.json`, WebReleaseResponse),
-  )
+  private readonly web = new CachedFile(async (app): Promise<WebReleaseResponse | null> => {
+    const manifest = await this.download(app, `positive-${app}-web.json`, WebReleaseManifest)
+
+    return (
+      manifest && {
+        ...manifest,
+        url: `${RELEASES_BASE}/android-${app}/positive-${app}-web-${String(manifest.build)}.zip`,
+      }
+    )
+  })
 
   /** null — сборку ни разу не удалось прочитать: приложение промолчит. */
   latest(app: AndroidApp, now = Date.now()): Promise<AppReleaseResponse | null> {

@@ -24,6 +24,12 @@
 
         </activity>
 
+        <!-- Версия оболочки — всего, что приезжает только с APK: модули, разрешения, Capacitor.
+             ⚠ Поменял здесь то, без чего новым экранам не работать, — подними на 1 в том же PR:
+             старым телефонам предложат установку, а не экраны, которым не на чем работать.
+             Читают LiveUpdatePlugin и scripts/pack-web.sh. -->
+        <meta-data android:name="positive.shell" android:value="1" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

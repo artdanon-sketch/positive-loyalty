@@ -13,7 +13,9 @@ WEB=$3
 OUT=$4
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-SHELL_VERSION=$("$HERE/shell-version.sh")
+MANIFEST="$HERE/../$APP/android/app/src/main/AndroidManifest.xml"
+SHELL_VERSION=$(sed -nE 's/.*"positive\.shell" android:value="([0-9]+)".*/\1/p' "$MANIFEST")
+[[ "$SHELL_VERSION" =~ ^[0-9]+$ ]] || { echo "Нет meta-data positive.shell в $MANIFEST" >&2; exit 1; }
 FILE="positive-$APP-web-$BUILD.zip"
 
 mkdir -p "$OUT"
@@ -38,7 +40,8 @@ openssl pkcs12 -in "$TMP/key.p12" -passin pass:android -nodes -nocerts -out "$TM
 SIGNATURE=$(printf 'positive-web:%s:%s:%s:%s' "$APP" "$BUILD" "$SHELL_VERSION" "$SHA" \
   | openssl dgst -sha256 -sign "$TMP/key.pem" | od -An -v -tx1 | tr -d ' \n')
 
-printf '{"app":"%s","build":%s,"shell":%s,"sha256":"%s","signature":"%s"}\n' \
-  "$APP" "$BUILD" "$SHELL_VERSION" "$SHA" "$SIGNATURE" > "$OUT/positive-$APP-web.json"
+# commit — для CI: по нему видно, менялось ли приложение с прошлого выпуска.
+printf '{"app":"%s","build":%s,"shell":%s,"sha256":"%s","signature":"%s","commit":"%s"}\n' \
+  "$APP" "$BUILD" "$SHELL_VERSION" "$SHA" "$SIGNATURE" "${GITHUB_SHA:-}" > "$OUT/positive-$APP-web.json"
 
 echo "$FILE: $(stat -c %s "$OUT/$FILE") байт, оболочка $SHELL_VERSION"

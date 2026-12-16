@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState, type ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 
-import { shouldOfferUpdate } from '@positive/contracts'
+import { shouldOfferUpdate, type WebReleaseResponse } from '@positive/contracts'
 
 import { useT } from '../i18n'
 import { findUpdate, getDismissedBuild, installedBuild, setDismissedBuild } from './app-update'
-import { installWebRelease, reportReady } from './live-update'
+import { installWebRelease } from './live-update'
 
 /** Чаще незачем: сборки выходят раз в дни, а сервер и так держит ответ 10 минут. */
 const EVERY_MS = 3 * 60 * 60_000
@@ -28,12 +28,6 @@ export function UpdateBanner(): ReactElement | null {
   const [dismissed, setDismissed] = useState(getDismissedBuild)
   const [progress, setProgress] = useState<'idle' | 'loading' | 'failed'>('idle')
 
-  useEffect(() => {
-    if (installed !== null) {
-      reportReady(installed)
-    }
-  }, [installed])
-
   // Опрос — средствами TanStack Query: при запуске, при возврате в приложение
   // (не чаще раза в час — staleTime) и раз в три часа. Таймер в фоне не идёт.
   const { data: update } = useQuery({
@@ -54,23 +48,9 @@ export function UpdateBanner(): ReactElement | null {
     setDismissed(update.build)
   }
 
-  if (update.kind === 'apk') {
-    return (
-      <div className="update-banner" role="status">
-        <span className="update-banner__text">{t('update.install')}</span>
-        <a className="update-banner__action" href={update.apkUrl}>
-          {t('update.download')}
-        </a>
-        <button className="update-banner__later" type="button" onClick={later}>
-          {t('update.later')}
-        </button>
-      </div>
-    )
-  }
-
-  const install = (): void => {
+  const install = (release: WebReleaseResponse): void => {
     setProgress('loading')
-    installWebRelease(update.release).catch(() => {
+    installWebRelease(release).catch(() => {
       setProgress('failed')
     })
   }
@@ -78,16 +58,30 @@ export function UpdateBanner(): ReactElement | null {
   return (
     <div className="update-banner" role="status">
       <span className="update-banner__text">
-        {t(progress === 'failed' ? 'update.failed' : 'update.ready')}
+        {t(
+          update.kind === 'apk'
+            ? 'update.install'
+            : progress === 'failed'
+              ? 'update.failed'
+              : 'update.ready',
+        )}
       </span>
-      <button
-        className="update-banner__action"
-        disabled={progress === 'loading'}
-        type="button"
-        onClick={install}
-      >
-        {t(progress === 'loading' ? 'update.loading' : 'update.action')}
-      </button>
+      {update.kind === 'apk' ? (
+        <a className="update-banner__action" href={update.apkUrl}>
+          {t('update.download')}
+        </a>
+      ) : (
+        <button
+          className="update-banner__action"
+          disabled={progress === 'loading'}
+          type="button"
+          onClick={() => {
+            install(update.release)
+          }}
+        >
+          {t(progress === 'loading' ? 'update.loading' : 'update.action')}
+        </button>
+      )}
       {progress === 'loading' ? null : (
         <button className="update-banner__later" type="button" onClick={later}>
           {t('update.later')}

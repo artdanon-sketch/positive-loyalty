@@ -54,18 +54,31 @@ export const shouldOfferUpdate = (
  * Отдельный адрес, а не новые поля в `AppReleaseResponse`: у той схемы `.strict()`, и
  * сборки, стоящие на телефонах, от лишнего поля перестали бы видеть обновления.
  */
-export const WebReleaseResponse = z
-  .object({
-    app: AndroidApp,
-    /** Тот же счёт, что у APK: номер запуска Actions. */
-    build: z.number().int().positive(),
-    /** Какая оболочка нужна этим экранам — `LiveUpdatePlugin.SHELL`. */
-    shell: z.number().int().positive(),
-    sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    /** Подпись ключом APK. Проверяет её телефон, а не сервер: сервер лишь посредник. */
-    signature: z.string().regex(/^(?:[0-9a-f]{2})+$/),
-  })
-  .strict()
+const WebReleaseFields = {
+  app: AndroidApp,
+  /** Тот же счёт, что у APK: номер запуска Actions. */
+  build: z.number().int().positive(),
+  /** Какая оболочка нужна этим экранам — `positive.shell` в AndroidManifest.xml. */
+  shell: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /** Подпись ключом APK. Проверяет её телефон, а не сервер: сервер лишь посредник. */
+  signature: z.string().regex(/^(?:[0-9a-f]{2})+$/),
+}
+
+/** Описание сборки, как его кладёт CI. */
+export const WebReleaseManifest = z.object(WebReleaseFields)
+
+export type WebReleaseManifest = z.infer<typeof WebReleaseManifest>
+
+/**
+ * ⚠ Без `.strict()` намеренно: этот ответ читают сборки, уже стоящие на телефонах. Строгая
+ * схема на первом же новом поле оставила бы их без обновлений навсегда.
+ */
+export const WebReleaseResponse = z.object({
+  ...WebReleaseFields,
+  /** Откуда скачать архив. Даёт сервер, а не APK: переедет хранилище — телефоны не заметят. */
+  url: z.url({ protocol: /^https$/ }),
+})
 
 export type WebReleaseResponse = z.infer<typeof WebReleaseResponse>
 
