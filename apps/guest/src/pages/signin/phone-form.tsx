@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { GUEST_PHONE_E164, normalizeGuestPhone } from '@positive/contracts'
 
-import { ApiError } from '../../shared/api/api-client'
+import { useErrorText } from '../../shared/errors/error-text'
 import { useT } from '../../shared/i18n/i18n-context'
 import { useSession } from '../../shared/session/session-context'
 
@@ -21,6 +21,7 @@ import { useSession } from '../../shared/session/session-context'
  */
 export function PhoneForm(): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const session = useSession()
   const [phone, setPhone] = useState('+66')
   const [code, setCode] = useState('')
@@ -29,8 +30,7 @@ export function PhoneForm(): ReactElement {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const describe = (cause: unknown): string =>
-    cause instanceof ApiError ? cause.message : t('signin.error.network')
+  const describe = (cause: unknown): string => errorText(cause)
 
   const onRequest = (event: FormEvent): void => {
     event.preventDefault()

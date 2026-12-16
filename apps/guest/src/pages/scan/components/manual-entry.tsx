@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { ApiError } from '../../../shared/api/api-client'
+import { useErrorText } from '../../../shared/errors/error-text'
 import { useT } from '../../../shared/i18n/i18n-context'
 import { useClaimInvite, useVenueDirectory } from '../../card/hooks'
 import { classifyScan } from '../scanner-support'
@@ -22,6 +23,7 @@ export function ManualEntry({
   onDone: (tenantId: string) => void
 }): ReactElement {
   const t = useT()
+  const errorText = useErrorText()
   const claim = useClaimInvite()
   const [value, setValue] = useState(initialCode ?? '')
   const [tenantId, setTenantId] = useState('')
@@ -51,7 +53,7 @@ export function ManualEntry({
           // Не нашёлся как приглашение друга — пробуем как код источника. Остальные
           // отказы (нет связи, слишком часто, своя ссылка) говорим как есть.
           if (!(error instanceof ApiError && error.status === 404)) {
-            onError(error.message)
+            onError(errorText(error))
             return
           }
           claim.mutate(

@@ -635,6 +635,90 @@ describe('Приглашение и «Я партнёр»', () => {
   })
 })
 
+describe('Продажа обогнала блогера: unknown_code — не ответ навсегда', () => {
+  const send = async (
+    at: Venue,
+    code: string,
+    receiptId: string,
+    key: string = randomUUID(),
+  ): Promise<PartnerSaleResult> =>
+    (
+      await request(server())
+        .post('/v1/pos/partners/sales')
+        .set('Authorization', `Bearer ${at.link}`)
+        .set('Idempotency-Key', key)
+        .send({ promoCode: code, receiptId, paidMoney: 10_000, paidAt: new Date().toISOString() })
+        .expect(200)
+    ).body as PartnerSaleResult
+
+  const refund = async (at: Venue, receiptId: string, refundedMoney: number): Promise<void> => {
+    await request(server())
+      .post(`/v1/pos/partners/sales/${receiptId}/refund`)
+      .set('Authorization', `Bearer ${at.link}`)
+      .send({ refundedMoney })
+      .expect(200)
+  }
+
+  it('ТОТ ЖЕ ЧЕК С ТЕМ ЖЕ КЛЮЧОМ ПОСЛЕ ПОЯВЛЕНИЯ БЛОГЕРА — ОДНО НАЧИСЛЕНИЕ', async () => {
+    const at = await venue()
+    const code = promo()
+    const receiptId = randomUUID()
+    const key = `partner-sale:${receiptId}`
+    const unknown = { status: 'unknown_code', accrued: 0 }
+
+    expect(await send(at, code, receiptId, key)).toEqual(unknown)
+    expect(await send(at, code, receiptId, key)).toEqual(unknown)
+
+    await putPartner(at, code, { name: 'Анна' }).expect(200)
+
+    // Три одновременно: касса повторила, пока первый ответ ещё шёл.
+    const results = await Promise.all([1, 2, 3].map(() => send(at, code, receiptId, key)))
+    expect(results).toEqual(Array(3).fill({ status: 'credited', accrued: 1_000 }))
+    expect(await summary(at, code)).toMatchObject({ orders: 1, revenue: 10_000, accrued: 1_000 })
+  })
+
+  it('возврат, пришедший до блогера, учтён — начислено только с остатка', async () => {
+    const at = await venue()
+    const code = promo()
+    const receiptId = randomUUID()
+
+    await send(at, code, receiptId)
+    await refund(at, receiptId, 4_000)
+    await putPartner(at, code, { name: 'Анна' }).expect(200)
+
+    expect(await send(at, code, receiptId)).toEqual({ status: 'credited', accrued: 600 })
+    await refund(at, receiptId, 4_000)
+    expect(await summary(at, code)).toMatchObject({ orders: 1, revenue: 6_000, accrued: 600 })
+  })
+
+  it.each(['сначала касса, потом промокод', 'сначала промокод, потом касса'])(
+    'гость другого блогера, %s: неизвестный код его начисление не трогает',
+    async (order) => {
+      const at = await venue()
+      const bob = await anna(at)
+      const guest = await joinedVia(at, bob.partnerId)
+      const receiptId = randomUUID()
+      const late = promo()
+
+      if (order.startsWith('сначала касса')) {
+        await sell(at, guest, 10_000, receiptId)
+        expect((await send(at, late, receiptId)).status).toBe('unknown_code')
+      } else {
+        expect((await send(at, late, receiptId)).status).toBe('unknown_code')
+        await sell(at, guest, 10_000, receiptId)
+      }
+
+      expect(await summary(at, bob.code)).toMatchObject({ orders: 1, accrued: 1_000 })
+
+      // Блогер промокода появился: решает продажа, начисление одно.
+      await putPartner(at, late, { name: 'Вера' }).expect(200)
+      expect(await send(at, late, receiptId)).toEqual({ status: 'credited', accrued: 1_000 })
+      expect(await summary(at, bob.code)).toMatchObject({ orders: 0, accrued: 0 })
+      expect(await summary(at, late)).toMatchObject({ orders: 1, accrued: 1_000 })
+    },
+  )
+})
+
 describe('Соседнее заведение', () => {
   it('промокод соседа — unknown_code; сводки и выплаты соседа не видно', async () => {
     const kefir = await venue()

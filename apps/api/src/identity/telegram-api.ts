@@ -52,6 +52,8 @@ const Update = z.object({
     .object({
       from: Sender.optional(),
       chat: z.object({ id: z.number().int(), type: z.string() }),
+      /** Когда отправлено, секунды Unix. */
+      date: z.number().int().optional(),
       text: z.string().optional(),
     })
     .optional(),
@@ -323,9 +325,32 @@ export class TelegramApi {
     )
   }
 
-  /** Заменяет текст сообщения и убирает кнопку: нажать второй раз нельзя. */
-  async editMessageText(chatId: string, messageId: number, text: string): Promise<void> {
-    await this.call('editMessageText', { chat_id: chatId, message_id: messageId, text }, 10_000)
+  /**
+   * Заменяет текст сообщения и убирает прежнюю кнопку: нажать второй раз нельзя.
+   * С `card` на её место встаёт кнопка, открывающая карту внутри Telegram.
+   */
+  async editMessageText(
+    chatId: string,
+    messageId: number,
+    text: string,
+    card?: { readonly text: string; readonly url: string },
+  ): Promise<void> {
+    await this.call(
+      'editMessageText',
+      {
+        chat_id: chatId,
+        message_id: messageId,
+        text,
+        ...(card === undefined
+          ? {}
+          : {
+              reply_markup: {
+                inline_keyboard: [[{ text: card.text, web_app: { url: card.url } }]],
+              },
+            }),
+      },
+      10_000,
+    )
   }
 
   /**

@@ -4,6 +4,8 @@ import { GUEST_ORDERS_PAGE } from '@positive/contracts'
 
 import { EmptyState } from '../../shared/empty-state'
 import { useT } from '../../shared/i18n/i18n-context'
+import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useOrders } from '../card/hooks'
 import { OrderCard } from './components/order-card'
@@ -48,19 +50,23 @@ function OrdersChunk({
 }): ReactElement {
   const t = useT()
   const orders = useOrders(offset)
+  const trouble = useTrouble(orders)
 
-  if (orders.isPending) {
+  // Список уже на экране, а очередной опрос не удался — показываем, что есть.
+  if (trouble !== null) {
+    return (
+      <Trouble
+        error={trouble}
+        onRetry={() => {
+          void orders.refetch()
+        }}
+      />
+    )
+  }
+  if (orders.data === undefined) {
     return (
       <p className="history__hint" role="status">
         {t('orders.loading')}
-      </p>
-    )
-  }
-  // Список уже на экране, а очередной опрос не удался — показываем, что есть.
-  if (orders.data === undefined) {
-    return (
-      <p className="history__hint history__hint--error" role="alert">
-        {orders.error?.message}
       </p>
     )
   }

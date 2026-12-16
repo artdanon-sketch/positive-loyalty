@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 
 import { getEnv } from '../common/config/env'
+import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 
 import { parseStart, type TelegramApi } from './telegram-api'
@@ -31,6 +32,8 @@ const WAIT_SECONDS = 25
 const REFRESH_MS = 60_000
 
 interface Runner {
+  /** Владелец заменил бота — опрос старого надо бросить, хотя заведение то же. */
+  readonly token: string
   readonly stop: AbortController
   readonly task: Promise<void>
 }
@@ -86,13 +89,20 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       return
     }
 
-    let bots: Array<{ tenantId: string; token: string }>
+    const bots: Array<{ tenantId: string; token: string }> = []
 
     try {
-      bots = await this.prisma.venueBot.findMany({
-        where: { isActive: true },
-        select: { tenantId: true, token: true },
-      })
+      for (const tenantId of await backgroundTenants(this.prisma, 'VENUE_BOTS')) {
+        const bot = await this.prisma.forTenant(tenantId, (tx) =>
+          tx.venueBot.findFirst({
+            where: { tenantId, isActive: true },
+            select: { tenantId: true, token: true },
+          }),
+        )
+        if (bot !== null) {
+          bots.push(bot)
+        }
+      }
     } catch (error) {
       this.logger.warn(
         `Список ботов не прочитан: ${error instanceof Error ? error.message : 'неизвестно'}`,
@@ -101,10 +111,10 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       return
     }
 
-    const alive = new Set(bots.map((bot) => bot.tenantId))
+    const alive = new Map(bots.map((bot) => [bot.tenantId, bot.token]))
 
     for (const [tenantId, runner] of this.runners) {
-      if (!alive.has(tenantId)) {
+      if (alive.get(tenantId) !== runner.token) {
         runner.stop.abort()
         this.runners.delete(tenantId)
       }
@@ -114,6 +124,7 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
       if (!this.runners.has(bot.tenantId)) {
         const stop = new AbortController()
         this.runners.set(bot.tenantId, {
+          token: bot.token,
           stop,
           task: this.poll(bot.tenantId, bot.token, stop),
         })

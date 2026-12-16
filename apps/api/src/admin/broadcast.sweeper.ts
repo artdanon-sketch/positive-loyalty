@@ -22,7 +22,7 @@ const SWEEP_INTERVAL_MS = 15_000
 export class BroadcastSweeper implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BroadcastSweeper.name)
   private timer: NodeJS.Timeout | null = null
-  private running = false
+  private current: Promise<void> | null = null
 
   constructor(private readonly sender: BroadcastSendService) {}
 
@@ -34,27 +34,26 @@ export class BroadcastSweeper implements OnModuleInit, OnModuleDestroy {
     }
 
     this.timer = setInterval(() => {
-      void this.run()
+      // Проход не накладывается сам на себя: медленный Telegram растянул бы его дольше
+      // интервала, и два прохода шли бы по одной рассылке.
+      this.current ??= this.run().finally(() => {
+        this.current = null
+      })
     }, SWEEP_INTERVAL_MS)
 
     this.timer.unref()
   }
 
-  onModuleDestroy(): void {
+  /** Дождаться начатой отправки: иначе её итог не запишется и гость уйдёт в «не дошло». */
+  async onModuleDestroy(): Promise<void> {
     if (this.timer !== null) {
       clearInterval(this.timer)
     }
+    this.sender.stop()
+    await this.current
   }
 
   private async run(): Promise<void> {
-    // Проход не накладывается сам на себя: медленный Telegram растянул бы его
-    // дольше интервала, и два прохода взяли бы одних и тех же получателей.
-    if (this.running) {
-      return
-    }
-
-    this.running = true
-
     try {
       const result = await this.sender.tick()
 
@@ -66,8 +65,6 @@ export class BroadcastSweeper implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(
         `Проход рассылок не удался: ${error instanceof Error ? error.message : String(error)}`,
       )
-    } finally {
-      this.running = false
     }
   }
 }

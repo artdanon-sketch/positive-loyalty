@@ -226,6 +226,7 @@ const openNotifications = async (): Promise<void> => {
 beforeEach(() => {
   build.installed = null
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
 })
 
@@ -275,7 +276,7 @@ describe('Гостевое приложение', () => {
 
     expect(await screen.findByText(t('signin.error.network'))).toBeVisible()
     online = true
-    fireEvent.click(screen.getByRole('button', { name: t('card.error.retry') }))
+    fireEvent.click(screen.getByRole('button', { name: t('trouble.other.action') }))
 
     expect(
       await screen.findByRole('button', { name: t('signin.telegram.button') }),
@@ -633,7 +634,7 @@ describe('Гостевое приложение', () => {
 
   it('сеть упала на refresh — токен остаётся, следующее открытие войдёт без кода (ревью, Ж2)', async () => {
     window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
-    stubApi()
+    stubApi({ '/v1/auth/otp/refresh': () => json(AUTH_RESPONSE) })
     const base = fetch
     vi.stubGlobal(
       'fetch',
@@ -643,10 +644,30 @@ describe('Гостевое приложение', () => {
           : base(input, init),
       ),
     )
+    window.localStorage.setItem(
+      'positive.guest.lastCard',
+      JSON.stringify({
+        owner: AUTH_RESPONSE.guest.id,
+        at: Date.now() - 60_000,
+        venues: [{ name: 'Kefir', points: 24_000 }],
+        code: { value: '482173', until: Date.now() + 60_000 },
+      }),
+    )
     render(<App />)
 
-    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    // Вход у гостя есть — просить войти заново было бы неправдой. Баланс и живой код — с
+    // прошлого раза.
+    expect(await screen.findByRole('heading', { name: t('trouble.offline.title') })).toBeVisible()
+    expect(screen.getByText('240 баллов')).toBeVisible()
+    expect(screen.getByText('482 173')).toBeVisible()
     expect(window.localStorage.getItem('positive.guest.refresh')).toBe('stored-refresh')
+
+    // Связь вернулась — карта открывается сама.
+    vi.stubGlobal('fetch', base)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+    expect(await screen.findByRole('region', { name: 'Kata Beach Kitchen' })).toBeInTheDocument()
   })
 
   it('сервер отверг refresh — токен стирается', async () => {
@@ -657,8 +678,11 @@ describe('Гостевое приложение', () => {
     })
     render(<App />)
 
-    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    // Не молча на вход: вход истёк — так и говорим.
+    expect(await screen.findByRole('heading', { name: t('trouble.session.title') })).toBeVisible()
     expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: t('trouble.session.action') }))
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
   })
 
   it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
@@ -718,10 +742,10 @@ describe('Гостевое приложение', () => {
     expect(screen.getByRole('heading', { level: 1, name: t('signin.title') })).toBeInTheDocument()
   })
 
-  it('ошибка кошелька показывает текст сервера и кнопку повтора', async () => {
+  it('СЕРВЕР УПАЛ: КАРТИНКА И ОБЪЯСНЕНИЕ, ТЕКСТ СЕРВЕРА — ТОЛЬКО В ЖУРНАЛ', async () => {
     stubApi({
       '/v1/guest/wallet': () =>
-        json({ error: { code: 'UNKNOWN', message: 'Кошелёк временно недоступен' } }, 500),
+        json({ error: { code: 'INTERNAL', message: 'relation "Wallet" does not exist' } }, 500),
     })
     render(<App />)
 
@@ -729,10 +753,120 @@ describe('Гостевое приложение', () => {
 
     // У запросов включён retry: 1 (мобильная сеть на острове рвётся), поэтому
     // ошибка доезжает до экрана после повторной попытки — ждём дольше обычного.
-    expect(await screen.findByRole('alert', {}, { timeout: 5_000 })).toHaveTextContent(
-      'Кошелёк временно недоступен',
+    const trouble = await screen.findByRole('alert', {}, { timeout: 5_000 })
+    expect(trouble).toHaveTextContent(t('trouble.server.title'))
+    expect(trouble).toHaveTextContent(t('trouble.auto'))
+    expect(document.body).not.toHaveTextContent('relation')
+
+    const ref = /Номер ошибки ([0-9A-Z]{4})/.exec(trouble.textContent)?.[1]
+    const report = fetchCalls().find(([input]) => pathOf(input) === '/v1/client-errors')
+    expect(JSON.parse(report?.[1]?.body as string)).toMatchObject({
+      ref,
+      app: 'guest',
+      kind: 'server',
+      detail: 'GET /guest/wallet 500 INTERNAL',
+    })
+  })
+
+  it('СЕРВЕР ЛЕЖИТ: ПОВТОР НЕ МИГАЕТ ЗАСТАВКОЙ, А ОЖИЛ — КАРТА ОТКРЫВАЕТСЯ', async () => {
+    let down = true
+    stubApi({
+      '/v1/guest/wallet': () =>
+        down ? json({ error: { code: 'INTERNAL', message: 'x' } }, 500) : json(WALLET_RESPONSE),
+    })
+    render(<App />)
+    await signIn()
+
+    const trouble = await screen.findByRole('alert', {}, { timeout: 5_000 })
+    fireEvent.click(within(trouble).getByRole('button', { name: t('trouble.server.action') }))
+    await waitFor(() => {
+      const asked = fetchCalls().filter(([input]) => pathOf(input).startsWith('/v1/guest/wallet'))
+      expect(asked.length).toBeGreaterThan(2)
+    })
+    // Тот же экран, а не новый: иначе паузы между попытками начинались бы заново.
+    expect(trouble).toBeInTheDocument()
+
+    down = false
+    expect(
+      await screen.findByRole('region', { name: 'Kata Beach Kitchen' }, { timeout: 9_000 }),
+    ).toBeInTheDocument()
+  }, 20_000)
+
+  it('СВЯЗЬ ПРОПАЛА ПОСРЕДИ РАБОТЫ — «СВЯЗЬ ПОТЕРЯЛАСЬ», А НЕ ВЕЧНАЯ ЗАГРУЗКА', async () => {
+    stubApi()
+    const base = fetch
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
     )
-    expect(screen.getByRole('button', { name: t('card.error.retry') })).toBeInTheDocument()
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    await goTab('nav.venues')
+    expect(
+      await screen.findByRole('heading', { name: t('trouble.offline.title') }, { timeout: 5_000 }),
+    ).toBeVisible()
+    // Баланс — тот, что только что был на карте.
+    expect(screen.getByText(/301,75/)).toBeVisible()
+
+    vi.restoreAllMocks()
+    vi.stubGlobal('fetch', base)
+    act(() => {
+      window.dispatchEvent(new Event('online'))
+    })
+  }, 15_000)
+
+  it('НОВОЕ ПОЛЕ В ОТВЕТЕ СЕРВЕРА КАРТУ НЕ РОНЯЕТ (сбой 16.12.2026)', async () => {
+    const [kata, ...rest] = WALLET_RESPONSE.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({ ...WALLET_RESPONSE, memberships: [{ ...kata, partnerBadge: true }, ...rest] }),
+    })
+    render(<App />)
+    await signIn()
+
+    expect(await screen.findByRole('region', { name: 'Kata Beach Kitchen' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('ОТВЕТ НЕ РАЗОБРАТЬ, А НОВАЯ СБОРКА ЕСТЬ — «ОБНОВИТЬ», А НЕ «ПОПРОБОВАТЬ СНОВА»', async () => {
+    build.installed = 10
+    stubApi({
+      '/v1/guest/wallet': () => json({ totalPoints: 'много' }),
+      '/v1/app-releases/guest': () =>
+        json({ app: 'guest', build: 11, apkUrl: 'https://github.com/x/y/releases/a.apk' }),
+    })
+    render(<App />)
+    await signIn()
+
+    const trouble = within(await screen.findByRole('alert', {}, { timeout: 5_000 }))
+    expect(await trouble.findByText(t('trouble.update.title'))).toBeVisible()
+    expect(trouble.getByRole('link', { name: t('update.download') })).toBeVisible()
+    expect(trouble.queryByRole('button', { name: t('trouble.other.action') })).toBeNull()
+    expect(document.body).not.toHaveTextContent('invalid_type')
+  })
+
+  it('В БРАУЗЕРЕ «ОБНОВИТЬ» — ПЕРЕЗАГРУЗКА, НО ОДИН РАЗ: НЕ ПОМОГЛО — ЧЕСТНО «НЕ ТАК»', async () => {
+    const broken = { '/v1/guest/wallet': () => json({ totalPoints: 'без новой сборки' }) }
+    stubApi(broken)
+    const { unmount } = render(<App />)
+    await signIn()
+    expect(
+      await screen.findByRole('button', { name: t('trouble.update.action') }, { timeout: 5_000 }),
+    ).toBeVisible()
+    const ref = /[0-9A-Z]{4}$/.exec(screen.getByRole('alert').textContent)?.[0] ?? ''
+    unmount()
+
+    window.sessionStorage.setItem('positive.guest.reloadedFor', ref)
+    render(<App />)
+    expect(
+      await screen.findByRole('button', { name: t('trouble.other.action') }, { timeout: 5_000 }),
+    ).toBeVisible()
   })
 
   it('ПОКАЗЫВАЕТ ПОДАРОК С КОДОМ, ЗАВЕДЕНИЕМ И СРОКОМ', async () => {
@@ -2200,10 +2334,10 @@ describe('Заведения: вступить из приложения', () =>
 
     // Запрос повторяется один раз сам (query-provider) — ошибка появляется после него.
     expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent(
-      'Сервер недоступен',
+      t('trouble.server.title'),
     )
     fail = false
-    fireEvent.click(screen.getByRole('button', { name: t('card.error.retry') }))
+    fireEvent.click(screen.getByRole('button', { name: t('trouble.server.action') }))
     expect(await screen.findByRole('region', { name: 'Kefir' })).toBeInTheDocument()
   })
 })
@@ -2270,7 +2404,9 @@ describe('«Заказать» и «От соседей»', () => {
     expect(neighbours.getByText('Покажите код администратору')).toBeInTheDocument()
 
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
-    expect(fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2')).toBe(true)
+    expect(
+      fetchCalls().some(([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1'),
+    ).toBe(true)
   })
 
   it('нажатие «Заказать» берёт билет и открывает сайт с ним; без билета — голый адрес', async () => {

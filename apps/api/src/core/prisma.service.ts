@@ -1,5 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common'
-import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common'
+import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common'
 import { PrismaPg } from '@prisma/adapter-pg'
 
 import { getEnv } from '../common/config/env'
@@ -10,7 +10,8 @@ import type { Prisma } from '../generated/prisma/client'
  * PrismaClient, завёрнутый в провайдер Nest.
  *
  * Жизненный цикл. Соединение открывается на `onModuleInit` и закрывается на
- * `onModuleDestroy`. Второе работает только потому, что в `main.ts` вызван
+ * `onApplicationShutdown` — последним. На `onModuleDestroy` пул закрывался первым (глобальный
+ * модуль), и начатые запросы и отправки оставались без записи итога. Второе работает только потому, что в `main.ts` вызван
  * `app.enableShutdownHooks()`: без него Nest не подписывается на SIGTERM, и Railway
  * при деплое убивал бы процесс с открытым пулом посреди транзакции.
  *
@@ -223,7 +224,7 @@ const createClientOptions = (): ConstructorParameters<typeof PrismaClient>[0] =>
 }
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(PrismaService.name)
 
   /**
@@ -266,7 +267,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.logger.log('Пул соединений с PostgreSQL создан')
   }
 
-  async onModuleDestroy(): Promise<void> {
+  async onApplicationShutdown(): Promise<void> {
     await this.$disconnect()
     this.logger.log('Соединение с PostgreSQL закрыто')
   }

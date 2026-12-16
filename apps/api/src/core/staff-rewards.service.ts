@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { parseProgramConfig } from '@positive/contracts'
 
+import { forEachBackgroundTenant } from './background-tenants'
 import { PrismaService } from './prisma.service'
 import { decideStaffReward, vestsImmediately } from './staff-reward'
 import type { Prisma } from '../generated/prisma/client'
@@ -56,36 +57,52 @@ export class StaffRewardsService {
 
   async tick(now: Date = new Date()): Promise<RewardsTickResult> {
     const since = new Date(now.getTime() - WINDOW_HOURS * 60 * 60 * 1000)
+    const total = { decided: 0, vested: 0, cancelled: 0 }
 
-    // Владельцем базы, без tenant-контекста: разгребатель работает за все
-    // заведения сразу, а каждое решение принимается внутри своего forTenant.
-    const receipts = await this.prisma.ledgerEntry.findMany({
-      where: {
-        type: 'EARN',
-        refType: 'receipt',
-        actorType: { in: ['STAFF', 'OWNER'] },
-        actorId: { not: null },
-        createdAt: { gte: since },
-        reward: { is: null },
-        // ТОЛЬКО ЗАВЕДЕНИЯ С ВКЛЮЧЁННОЙ ДОПЛАТОЙ. Без этого условия чеки всех
-        // остальных оставались бы в выборке навсегда — решения по ним нет,
-        // строки не пишется, — и забивали бы пачку, не давая разобрать тех,
-        // кому платить действительно надо.
-        tenant: { is: { settings: { path: ['staffReward', 'enabled'], equals: true } } },
+    await forEachBackgroundTenant(
+      this.prisma,
+      this.logger,
+      'STAFF_REWARDS',
+      now,
+      async (tenantId) => {
+        total.decided += await this.decideNew(tenantId, since, now)
+        total.vested += await this.vestSecondVisits(tenantId, now)
+        total.cancelled += await this.cancelReversed(tenantId, since)
       },
-      orderBy: { createdAt: 'asc' },
-      take: BATCH_SIZE,
-      select: {
-        id: true,
-        tenantId: true,
-        guestId: true,
-        membershipId: true,
-        actorId: true,
-        amount: true,
-        basisAmount: true,
-        createdAt: true,
-      },
-    })
+    )
+
+    return total
+  }
+
+  /** Новые чеки заведения с включённой доплатой. */
+  private async decideNew(tenantId: string, since: Date, now: Date): Promise<number> {
+    const receipts = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.ledgerEntry.findMany({
+        where: {
+          tenantId,
+          type: 'EARN',
+          refType: 'receipt',
+          actorType: { in: ['STAFF', 'OWNER'] },
+          actorId: { not: null },
+          createdAt: { gte: since },
+          reward: { is: null },
+          // Доплата выключена — решений нет, строк не пишется, и чеки забивали бы пачку.
+          tenant: { is: { settings: { path: ['staffReward', 'enabled'], equals: true } } },
+        },
+        orderBy: { createdAt: 'asc' },
+        take: BATCH_SIZE,
+        select: {
+          id: true,
+          tenantId: true,
+          guestId: true,
+          membershipId: true,
+          actorId: true,
+          amount: true,
+          basisAmount: true,
+          createdAt: true,
+        },
+      }),
+    )
 
     let decided = 0
 
@@ -94,10 +111,7 @@ export class StaffRewardsService {
       decided += written ? 1 : 0
     }
 
-    const vested = await this.vestSecondVisits(now)
-    const cancelled = await this.cancelReversed(since)
-
-    return { decided, vested, cancelled }
+    return decided
   }
 
   /** Разобрать один чек: заплатить или записать отказ с причиной. */
@@ -214,87 +228,49 @@ export class StaffRewardsService {
   /**
    * Дозревание: гость пришёл второй раз — значит кассир привёл человека,
    * а не оформил прохожего.
+   *
+   * Берём только ДОЗРЕВШИЕ. Гость, не вернувшийся никогда, ждёт вечно, и двадцать пять
+   * таких в голове очереди остановили бы доплату всем, кто записан после них.
    */
-  private async vestSecondVisits(now: Date): Promise<number> {
-    const pending = await this.prisma.staffReward.findMany({
-      where: { state: 'PENDING' },
-      orderBy: { createdAt: 'asc' },
-      take: BATCH_SIZE,
-      select: { id: true, tenantId: true, membershipId: true, createdAt: true },
-    })
-
-    let vested = 0
-
-    for (const reward of pending) {
-      const ripe = await this.prisma.forTenant(reward.tenantId, async (tx) => {
-        const later = await tx.ledgerEntry.count({
-          where: {
-            tenantId: reward.tenantId,
-            membershipId: reward.membershipId,
-            type: 'EARN',
-            refType: 'receipt',
-            createdAt: { gt: reward.createdAt },
-          },
-        })
-
-        if (later === 0) {
-          return false
-        }
-
-        await tx.staffReward.updateMany({
-          where: { id: reward.id, tenantId: reward.tenantId, state: 'PENDING' },
-          data: { state: 'VESTED', vestedAt: now },
-        })
-
-        return true
+  private async vestSecondVisits(tenantId: string, now: Date): Promise<number> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const ripe = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT r."id" FROM "StaffReward" r
+        WHERE r."tenantId" = ${tenantId} AND r."state" = 'PENDING'
+          AND EXISTS (
+            SELECT 1 FROM "LedgerEntry" l
+            WHERE l."tenantId" = r."tenantId" AND l."membershipId" = r."membershipId"
+              AND l."type" = 'EARN' AND l."refType" = 'receipt' AND l."createdAt" > r."createdAt"
+          )
+        ORDER BY r."createdAt" LIMIT ${BATCH_SIZE}
+      `
+      const { count } = await tx.staffReward.updateMany({
+        where: { id: { in: ripe.map((reward) => reward.id) }, tenantId, state: 'PENDING' },
+        data: { state: 'VESTED', vestedAt: now },
       })
-
-      vested += ripe ? 1 : 0
-    }
-
-    return vested
+      return count
+    })
   }
 
   /** Отменённый чек снимает награду: платить за операцию, которой нет, нельзя. */
-  private async cancelReversed(since: Date): Promise<number> {
-    const rewards = await this.prisma.staffReward.findMany({
-      where: {
-        state: { in: ['PENDING', 'VESTED'] },
-        createdAt: { gte: new Date(since.getTime() - DAY_MS) },
-      },
-      orderBy: { createdAt: 'asc' },
-      take: BATCH_SIZE,
-      select: { id: true, tenantId: true, ledgerEntryId: true },
-    })
+  private async cancelReversed(tenantId: string, since: Date): Promise<number> {
+    const { count } = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.staffReward.updateMany({
+        where: {
+          tenantId,
+          state: { in: ['PENDING', 'VESTED'] },
+          createdAt: { gte: new Date(since.getTime() - DAY_MS) },
+          ledgerEntry: { is: { reversedBy: { isNot: null } } },
+        },
+        data: { state: 'CANCELLED', reason: 'Чек отменён', vestedAt: null },
+      }),
+    )
 
-    let cancelled = 0
-
-    for (const reward of rewards) {
-      const dropped = await this.prisma.forTenant(reward.tenantId, async (tx) => {
-        const reversal = await tx.ledgerEntry.count({
-          where: { tenantId: reward.tenantId, reversalOfId: reward.ledgerEntryId },
-        })
-
-        if (reversal === 0) {
-          return false
-        }
-
-        await tx.staffReward.updateMany({
-          where: { id: reward.id, tenantId: reward.tenantId, state: { in: ['PENDING', 'VESTED'] } },
-          data: { state: 'CANCELLED', reason: 'Чек отменён', vestedAt: null },
-        })
-
-        return true
-      })
-
-      cancelled += dropped ? 1 : 0
+    if (count > 0) {
+      this.logger.log(`Снято наград по отменённым чекам: ${String(count)}`)
     }
 
-    if (cancelled > 0) {
-      this.logger.log(`Снято наград по отменённым чекам: ${String(cancelled)}`)
-    }
-
-    return cancelled
+    return count
   }
 }
 

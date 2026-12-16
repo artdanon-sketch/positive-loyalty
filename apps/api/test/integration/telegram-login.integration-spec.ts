@@ -92,11 +92,11 @@ describe('Вход через Telegram: подтверждение кнопко�
     await login.confirm(start(VICTIM, attempt.nonce))
 
     const foreign = await login.approve(press(OTHER, attempt.nonce))
-    expect(foreign).toContain('устарела')
+    expect(foreign).toMatchObject({ approved: false })
     expect(await confirmedAt(attempt.id)).toBeNull()
 
     const own = await login.approve(press(VICTIM, attempt.nonce))
-    expect(own).toContain('Готово')
+    expect(own).toMatchObject({ approved: true })
     expect(await confirmedAt(attempt.id)).not.toBeNull()
   })
 
@@ -114,13 +114,19 @@ describe('Вход через Telegram: подтверждение кнопко�
     expect(row.telegramUserId).toBe(VICTIM)
   })
 
-  it('КНОПКУ БЕЗ «ЗАПУСТИТЬ» И ПОВТОРНОЕ НАЖАТИЕ НЕ ПРИНИМАЕМ', async () => {
+  it('КНОПКУ БЕЗ «ЗАПУСТИТЬ» НЕ ПРИНИМАЕМ; ПОВТОР ТОГО ЖЕ НАЖАТИЯ — «ГОТОВО», НО ВХОД ОДИН', async () => {
     const fresh = await newAttempt()
-    expect(await login.approve(press(VICTIM, fresh.nonce))).toContain('устарела')
+    expect(await login.approve(press(VICTIM, fresh.nonce))).toMatchObject({ approved: false })
 
     await login.confirm(start(VICTIM, fresh.nonce))
-    expect(await login.approve(press(VICTIM, fresh.nonce))).toContain('Готово')
-    expect(await login.approve(press(VICTIM, fresh.nonce))).toContain('устарела')
+    // Сервер перезапустился, Telegram отдал «Запустить» ещё раз — вопрос, а не «устарела».
+    expect((await login.confirm(start(VICTIM, fresh.nonce))).approveData).not.toBeNull()
+
+    expect(await login.approve(press(VICTIM, fresh.nonce))).toMatchObject({ approved: true })
+    const first = await confirmedAt(fresh.id)
+    expect(await login.approve(press(VICTIM, fresh.nonce))).toMatchObject({ approved: true })
+    expect(await login.approve(press(OTHER, fresh.nonce))).toMatchObject({ approved: false })
+    expect(await confirmedAt(fresh.id)).toEqual(first)
   })
 
   it('ПРИВЯЗКА — ДРУГОЙ ВОПРОС: БОТ ГОВОРИТ О КАРТЕ, А НЕ О ВХОДЕ', async () => {
@@ -134,7 +140,7 @@ describe('Вход через Telegram: подтверждение кнопко�
 
     expect(reply.approveLabel).toBe('Подключить мой Telegram')
     expect(reply.text).toContain('привяжут к чужой карте')
-    expect(await login.approve(press(VICTIM, attempt.nonce))).toContain('подключён')
+    expect((await login.approve(press(VICTIM, attempt.nonce))).text).toContain('подключён')
   })
 
   it('БОТ, ОТКРЫТЫЙ БЕЗ ССЫЛКИ, ПРОСТО ОБЪЯСНЯЕТ, КАК ВОЙТИ', async () => {

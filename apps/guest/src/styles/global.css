@@ -596,10 +596,6 @@ output {
   text-align: center;
 }
 
-.card__state--error {
-  border-color: color-mix(in srgb, var(--bad) 34%, var(--line));
-}
-
 .card__stateTitle {
   margin: 0 0 6px;
   font-size: 16px;
@@ -610,19 +606,6 @@ output {
   margin: 0;
   font-size: 13px;
   color: var(--tx-2);
-}
-
-.card__retry {
-  margin-top: 14px;
-  font: inherit;
-  font-weight: 700;
-  color: var(--on-grad);
-  background: var(--grad);
-  border: none;
-  border-radius: var(--r-pill, 99px);
-  min-height: 44px;
-  padding: 0 22px;
-  cursor: pointer;
 }
 
 .splash {
