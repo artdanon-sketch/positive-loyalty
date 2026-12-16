@@ -48,6 +48,8 @@ import { BroadcastSendService } from './broadcast-send.service'
 import { BroadcastSweeper } from './broadcast.sweeper'
 import { BroadcastsController } from './broadcasts.controller'
 import { BroadcastsService } from './broadcasts.service'
+import { TenantBrandController } from './tenant-brand.controller'
+import { TenantBrandService } from './tenant-brand.service'
 import { TenantProfileController } from './tenant-profile.controller'
 import { TenantProfileService } from './tenant-profile.service'
 import { GuestAudienceService } from './guest-audience.service'
@@ -96,6 +98,7 @@ import { StaffService } from './staff.service'
     IntegrationController,
     VenueBotController,
     CatalogController,
+    TenantBrandController,
     TenantProfileController,
     BroadcastsController,
     TodayController,
@@ -134,6 +137,7 @@ import { StaffService } from './staff.service'
     IntegrationService,
     VenueBotService,
     CatalogService,
+    TenantBrandService,
     TenantProfileService,
     GuestAudienceService,
     TodayService,

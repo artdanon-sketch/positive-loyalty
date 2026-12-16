@@ -22,7 +22,7 @@ import type {
   GuestQrToken,
   CreateReviewInput,
   GuestReferralEarnings,
-  InvitePreview,
+  InvitePreviewDetail,
   GuestReview,
   GuestReviews,
   GuestVenueDirectory,
@@ -272,7 +272,7 @@ export function useClaimInvite(): UseMutationResult<ClaimOutcome, Error, Pending
  */
 export function useInvitePreview(
   invite: PendingInvite | null,
-): UseQueryResult<InvitePreview, Error> {
+): UseQueryResult<InvitePreviewDetail, Error> {
   return useQuery({
     queryKey: ['guest', 'invite-preview', invite?.tenantId, invite?.code, invite?.kind],
     queryFn: () =>
@@ -282,6 +282,9 @@ export function useInvitePreview(
     enabled: invite !== null,
     retry: false,
     staleTime: 5 * 60_000,
+    // Без сети — сразу обычный вход, а не вечно пустая шапка; появится — спросим снова.
+    networkMode: 'always',
+    refetchOnReconnect: true,
   })
 }
 
