@@ -1,6 +1,8 @@
 {
   "app.brand": "POSitive Loyalty",
   "app.section": "Venue back office",
+  "venues.label": "Venue",
+  "venues.error": "Could not switch. Please try again.",
   "app.skipToContent": "Skip to content",
   "theme.toggle.label": "Switch theme",
   "theme.dark": "Dark",

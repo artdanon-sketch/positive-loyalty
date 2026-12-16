@@ -15,21 +15,31 @@ import { useT } from '../../shared/i18n'
  * рендера, а сам билет живёт минуту и гасится первым обменом — вкладка «назад»
  * его уже не повторит. Сервер: `apps/api/src/auth/pos-ticket.ts`.
  *
- * ПЕРВЫЙ РАЗ — ПАРОЛЬ. Человек POSitive ещё не связан с сотрудником этого
- * заведения — сервер отвечает `POS_TICKET_LINK_REQUIRED` с пропуском на
- * десять минут, и здесь же форма почты и пароля: после неё связка запомнена,
- * дальше кнопка пускает без пароля.
+ * ВЛАДЕЛЕЦ СЕТИ ПАРОЛЬ НЕ ВВОДИТ: сервер связывает его сам по подписанному билету,
+ * а `others` — билеты остальных его заведений, чтобы внутри работал переключатель.
+ * Форма пароля ниже — запасной путь: связку сняли в «Команде» или владельцев
+ * в заведении несколько, и сервер не может выбрать за человека.
  */
 
-const readTicket = (): string | null =>
-  new URLSearchParams(window.location.hash.slice(1)).get('ticket')
+interface PosEntry {
+  readonly ticket: string | null
+  readonly others: readonly string[]
+}
+
+const readEntry = (): PosEntry => {
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  return {
+    ticket: params.get('ticket'),
+    others: (params.get('others') ?? '').split(',').filter((item) => item.length > 0),
+  }
+}
 
 export function PosSignInPage(): ReactElement {
   const t = useT()
   const auth = useAuth()
   const navigate = useNavigate()
 
-  const [ticket] = useState(readTicket)
+  const [{ ticket, others }] = useState(readEntry)
   const [error, setError] = useState<string | null>(null)
   /** Пропуск на привязку — пока он есть, показываем форму пароля. */
   const [linkToken, setLinkToken] = useState<string | null>(null)
@@ -54,7 +64,7 @@ export function PosSignInPage(): ReactElement {
     started.current = true
 
     auth
-      .loginByTicket(ticket)
+      .loginByTicket(ticket, others)
       .then(() => {
         void navigate('/', { replace: true })
       })
@@ -65,7 +75,7 @@ export function PosSignInPage(): ReactElement {
         }
         setError(t(cause instanceof ApiError ? 'posSignIn.expired' : 'login.error.network'))
       })
-  }, [auth, navigate, t, ticket])
+  }, [auth, navigate, others, t, ticket])
 
   const submitLink = (event: FormEvent): void => {
     event.preventDefault()

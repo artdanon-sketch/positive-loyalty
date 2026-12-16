@@ -43,6 +43,8 @@ export interface PosTicketClaims {
   /** Точка POSitive, из которой нажали кнопку. Для аудита. */
   readonly posVenueId: string
   readonly jti: string
+  /** POSitive ручается: это владелец сети этой точки (`own`). Нет поля — не владелец. */
+  readonly isNetworkOwner: boolean
 }
 
 /** Отказ с причиной для лога. Наружу причина не уходит — там один 401. */
@@ -101,6 +103,7 @@ export const verifyPosTicket = (ticket: string, key: string, now = Date.now()): 
     posUserId: str(raw, 'sub'),
     posVenueId: str(raw, 'vid'),
     jti: jti.toLowerCase(),
+    isNetworkOwner: raw['own'] === true,
   }
 }
 

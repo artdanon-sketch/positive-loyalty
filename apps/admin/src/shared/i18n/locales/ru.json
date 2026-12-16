@@ -1,6 +1,8 @@
 {
   "app.brand": "POSitive Loyalty",
   "app.section": "Бэк-офис заведения",
+  "venues.label": "Заведение",
+  "venues.error": "Не удалось перейти. Попробуйте ещё раз.",
   "app.skipToContent": "Перейти к содержимому",
   "theme.toggle.label": "Переключить тему",
   "theme.dark": "Тёмная",

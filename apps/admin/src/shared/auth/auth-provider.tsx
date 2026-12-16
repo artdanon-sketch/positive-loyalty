@@ -40,6 +40,19 @@ const writeStoredRefresh = (token: string | null): void => {
   }
 }
 
+/**
+ * Открыть бэк-офис заново в заведении из `tokens`.
+ *
+ * Перезагрузка, а не подмена сессии на месте: в памяти лежат кэш запросов, открытые
+ * формы и начатые мутации прежнего заведения, и каждую пришлось бы вычищать руками.
+ * Возвращённое обещание не завершается намеренно — ждущий его код уже не нужен.
+ */
+const reopenIn = (tokens: AuthTokens): Promise<never> => {
+  writeStoredRefresh(tokens.refreshToken)
+  window.location.replace('/')
+  return new Promise<never>(() => undefined)
+}
+
 export function AuthProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<AuthStatus>('restoring')
   const [session, setSession] = useState<Session | null>(null)
@@ -91,6 +104,13 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
           method: 'POST',
           body: JSON.stringify({ refreshToken: stored }),
         })
+        const before = sessionRef.current
+        if (before !== null && before.subject.tenantId !== tokens.subject.tenantId) {
+          // В соседней вкладке владелец перешёл в другое заведение: refresh один на
+          // браузер. Повторить здесь начатый запрос значило бы записать его ЧУЖОМУ
+          // заведению — поэтому не отвечаем вовсе и открываем вкладку заново.
+          return await reopenIn(tokens)
+        }
         return applyTokens(tokens)
       } catch {
         // Просрочен, отозван или сервер недоступен — сессии больше нет.
@@ -136,10 +156,10 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   )
 
   const loginByTicket = useCallback(
-    async (ticket: string): Promise<void> => {
+    async (ticket: string, others: readonly string[]): Promise<void> => {
       const tokens = await requestJson<AuthTokens>('/auth/staff/pos-ticket', {
         method: 'POST',
-        body: JSON.stringify({ ticket }),
+        body: JSON.stringify(others.length > 0 ? { ticket, others } : { ticket }),
       })
       applyTokens(tokens)
     },
@@ -235,6 +255,17 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     [dropSession, refreshSession],
   )
 
+  const switchVenue = useCallback(
+    async (tenantId: string): Promise<void> => {
+      const tokens = await authFetch<AuthTokens>('/auth/staff/venues/switch', {
+        method: 'POST',
+        body: JSON.stringify({ tenantId }),
+      })
+      await reopenIn(tokens)
+    },
+    [authFetch],
+  )
+
   const logout = useCallback(() => {
     // Отзыв цепочки на сервере приедет вместе с эндпоинтом logout;
     // пока честно забываем сессию на клиенте.
@@ -249,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginByEmail,
       loginByTicket,
       loginByPosLink,
+      switchVenue,
       logout,
       authFetch,
       authStream,
@@ -260,6 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginByEmail,
       loginByTicket,
       loginByPosLink,
+      switchVenue,
       logout,
       session,
       status,

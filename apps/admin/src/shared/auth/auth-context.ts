@@ -23,9 +23,11 @@ export interface AuthContextValue {
   /** Вход владельца и менеджера по почте и паролю. */
   readonly loginByEmail: (email: string, password: string) => Promise<void>
   /** Вход из POSik по одноразовому билету — без пароля (`pages/pos-sign-in`). */
-  readonly loginByTicket: (ticket: string) => Promise<void>
+  readonly loginByTicket: (ticket: string, others: readonly string[]) => Promise<void>
   /** Первый вход из POSik в заведение: пропуск из отказа + почта и пароль — связка и сессия. */
   readonly loginByPosLink: (linkToken: string, email: string, password: string) => Promise<void>
+  /** Перейти в другое своё заведение (владелец сети): страница перезагружается уже в нём. */
+  readonly switchVenue: (tenantId: string) => Promise<void>
   readonly logout: () => void
   /**
    * Запрос от имени сессии: подставляет токен, на 401 один раз обновляет

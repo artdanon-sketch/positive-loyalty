@@ -304,7 +304,8 @@ export class StaffService {
       }
       const updated = await tx.staff.update({
         where: { id: current.id },
-        data: { posUserId: null, posUserLinkedAt: null },
+        // Отметка: билет владельца сети сам связку больше не вернёт — только пароль.
+        data: { posUserId: null, posUserLinkedAt: null, posUserUnlinkedAt: now },
         select: STAFF_SELECT,
       })
       return { row: updated, posUserId: current.posUserId }
