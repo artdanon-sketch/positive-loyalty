@@ -1330,6 +1330,8 @@
   "settings.ownStats.hint": "Today's shift takings and the average guest rating for the month — in their profile at the till.",
   "settings.invite.label": "Cashier can invite a guest",
   "settings.invite.hint": "Your QR on the till screen: the guest signs up at the counter instead of hunting for the table card. They join through your first active source — the cashier sees its name next to the QR.",
+  "settings.alongsidePos.label": "Add points here even with POSitive POS",
+  "settings.alongsidePos.hint": "A fallback for when POSitive POS is down. Normally off: the till adds points itself, so one receipt is never counted twice.",
   "pos.tags.add": "+ tag",
   "news.field.image": "Image (link)",
   "news.image.hint": "A link to an already hosted image, https only. File upload comes later.",
