@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import type { BroadcastGift } from '@positive/contracts'
+import type { AdminBroadcast, BroadcastGift } from '@positive/contracts'
 
 import { useCertificates } from '../../../shared/certificates/hooks'
 import { fill } from '../../../shared/format/fill'
@@ -16,6 +16,7 @@ import {
   emptyDraft,
 } from '../broadcast-draft'
 import type { BroadcastDraft } from '../broadcast-draft'
+import { broadcastState } from '../broadcast-state'
 import { useBroadcastPreview, useBroadcasts, useCreateBroadcast } from '../broadcast-hooks'
 
 /**
@@ -231,14 +232,7 @@ export function BroadcastsView(): ReactElement {
                   <span className="review-card__date">{formatDate(item.sendAt)}</span>
                 </header>
                 <p className="review-card__text">{item.text}</p>
-                <p className="field__hint">
-                  {fill(t('broadcasts.archive.result'), {
-                    sent: String(item.sent),
-                    total: String(item.total),
-                    tired: String(item.tired),
-                    unreachable: String(item.unreachable),
-                  })}
-                </p>
+                <BroadcastOutcome item={item} />
                 {item.gift === null ? null : (
                   <p className="field__hint">
                     {fill(t('broadcasts.archive.gift'), {
@@ -252,6 +246,43 @@ export function BroadcastsView(): ReactElement {
           </div>
         )}
       </section>
+    </>
+  )
+}
+
+/** Ушла или нет: сколько дошло, сколько не дошло и почему стоит. */
+function BroadcastOutcome({ item }: { item: AdminBroadcast }): ReactElement {
+  const t = useT()
+  const state = broadcastState(item)
+
+  return (
+    <>
+      <p>
+        <span className={`chip chip--${state.tone}`}>{t(state.label)}</span>
+      </p>
+      <p className="field__hint">
+        {fill(t('broadcasts.archive.result'), {
+          sent: String(item.sent),
+          total: String(item.total),
+          failed: String(item.failed),
+          tired: String(item.tired),
+          unreachable: String(item.unreachable),
+        })}
+        {item.pending > 0 ? (
+          <>
+            {' · '}
+            {fill(
+              t(
+                item.status === 'CANCELLED'
+                  ? 'broadcasts.archive.unsent'
+                  : 'broadcasts.archive.pending',
+              ),
+              { count: String(item.pending) },
+            )}
+          </>
+        ) : null}
+      </p>
+      {state.hint === null ? null : <p className="field__hint">{t(state.hint)}</p>}
     </>
   )
 }

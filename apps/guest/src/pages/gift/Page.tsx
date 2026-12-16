@@ -4,6 +4,8 @@ import { Navigate, useParams } from 'react-router-dom'
 
 import { Bar } from '../../shared/bar'
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { CardLoading } from '../card/components/card-loading'
 import { CodeSheet } from '../card/components/code-sheet'
@@ -23,18 +25,28 @@ import { venueGifts } from '../card/nearest-gift'
 export function Page(): ReactElement {
   const { id } = useParams()
   const catalog = useGuestCatalog()
+  const trouble = useTrouble(catalog)
   const gift = catalog.data?.items.find((item) => item.id === id)
 
-  if (catalog.isPending) {
+  if (catalog.data === undefined) {
     return (
       <main className="card screen">
-        <CardLoading />
+        {trouble === null ? (
+          <CardLoading />
+        ) : (
+          <Trouble
+            error={trouble}
+            onRetry={() => {
+              void catalog.refetch()
+            }}
+          />
+        )}
       </main>
     )
   }
 
   // Заведение убрало подарок, пока гость шёл по старой ссылке.
-  return gift === undefined || catalog.data === undefined ? (
+  return gift === undefined ? (
     <Navigate to="/" replace />
   ) : (
     <Gift key={gift.id} gift={gift} all={catalog.data.items} />

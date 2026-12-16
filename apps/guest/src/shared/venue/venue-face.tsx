@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { inkOn, type VenueBrand } from '@positive/contracts'
 
@@ -32,8 +33,15 @@ export function VenueFace({
   children?: ReactNode
 }): ReactElement {
   const color = brand?.color ?? null
-  const logo = brand?.logo ?? null
-  const cover = brand?.cover ?? null
+  // Картинка не открылась — как будто её нет: шапка с названием, а не битый значок.
+  const [broken, setBroken] = useState<ReadonlySet<string>>(new Set())
+  const whole = <T extends { path: string }>(image: T | null | undefined): T | null =>
+    image == null || broken.has(image.path) ? null : image
+  const onError = (path: string) => (): void => {
+    setBroken((paths) => new Set(paths).add(path))
+  }
+  const logo = whole(brand?.logo)
+  const cover = whole(brand?.cover)
   const style = {
     ...toneStyle(venueTone(tenantId)),
     ...(color === null ? {} : { '--tone': color }),
@@ -45,7 +53,14 @@ export function VenueFace({
       data-ink={color === null ? 'light' : inkOn(color)}
       style={style}
     >
-      {cover === null ? null : <img alt="" className="venue-face__cover" src={src(cover.path)} />}
+      {cover === null ? null : (
+        <img
+          alt=""
+          className="venue-face__cover"
+          src={src(cover.path)}
+          onError={onError(cover.path)}
+        />
+      )}
       {logo !== null ? (
         <img
           alt={name}
@@ -53,6 +68,7 @@ export function VenueFace({
             cover === null ? '' : ' venue-face__logo--corner'
           }`}
           src={src(logo.path)}
+          onError={onError(logo.path)}
         />
       ) : cover === null ? (
         <b className="venue-face__name">{name}</b>

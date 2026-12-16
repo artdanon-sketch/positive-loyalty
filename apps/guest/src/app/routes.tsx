@@ -15,6 +15,7 @@ import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
 import { Page as StatusPage } from '../pages/status/Page'
 import { Page as VenuesPage } from '../pages/venues/Page'
+import { Trouble } from '../shared/errors/trouble'
 import { useSession } from '../shared/session/session-context'
 import { useT } from '../shared/i18n/i18n-context'
 import { useTelegramAutoLogin } from '../shared/telegram/use-telegram-auto-login'
@@ -37,6 +38,15 @@ function RequireGuest({ children }: { children: ReactNode }): ReactElement {
         <span className="card__mark" aria-hidden="true" />
         <p className="card__stateHint">{t('card.restoring')}</p>
       </div>
+    )
+  }
+
+  // Вход был, а войти не вышло: причина и что делать — вместо кнопок входа.
+  if (session.session === null && session.status === 'failed') {
+    return (
+      <main className="card">
+        <Trouble error={session.failure} onRetry={session.restore} />
+      </main>
     )
   }
 

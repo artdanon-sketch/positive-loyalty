@@ -4,7 +4,6 @@ import type { WalletMembership, WalletVoucher } from '@positive/contracts'
 import { useT } from '../../shared/i18n/i18n-context'
 import { ActiveOrder } from './components/active-order'
 import { BirthdayPrompt } from './components/birthday-prompt'
-import { CardError } from './components/card-error'
 import { CardHeader } from './components/card-header'
 import { CardLoading } from './components/card-loading'
 import { CodeSheet } from './components/code-sheet'
@@ -24,6 +23,8 @@ import { VenuePerks } from './components/venue-perks'
 import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
 import { VenueTop } from './components/venue-top'
+import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
 
@@ -43,6 +44,7 @@ import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
  */
 export function Page(): ReactElement {
   const wallet = useWallet()
+  const trouble = useTrouble(wallet)
   const memberships = wallet.data?.memberships ?? []
   const [selected, select] = useSelectedVenue(memberships)
 
@@ -60,15 +62,15 @@ export function Page(): ReactElement {
       <InviteClaim onPartner={select} />
       <ActiveOrder />
 
-      {wallet.isPending ? (
-        <CardLoading />
-      ) : wallet.isError && wallet.data === undefined ? (
-        <CardError
-          message={wallet.error.message}
+      {trouble !== null ? (
+        <Trouble
+          error={trouble}
           onRetry={() => {
             void wallet.refetch()
           }}
         />
+      ) : wallet.data === undefined ? (
+        <CardLoading />
       ) : (
         <>
           <div className="card__first">

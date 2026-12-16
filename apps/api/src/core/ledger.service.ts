@@ -1031,9 +1031,11 @@ export class LedgerService {
 
     // Разбираем по факту в базе, а не по `meta.target`: имя нарушенного ограничения
     // приезжает от драйвера в разной форме и на него нельзя опираться.
-    const existing = await this.prisma.ledgerEntry.findUnique({
-      where: { idempotencyKey: params.idempotencyKey },
-    })
+    // Под контуром заведения: без него роль приложения записи не видит, и повтор
+    // вернулся бы кассе ошибкой вместо первого результата.
+    const existing = await this.prisma.forTenant(params.tenantId, (tx) =>
+      tx.ledgerEntry.findUnique({ where: { idempotencyKey: params.idempotencyKey } }),
+    )
 
     if (existing === null) {
       return undefined

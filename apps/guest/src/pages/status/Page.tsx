@@ -10,8 +10,9 @@ import { Link, Navigate } from 'react-router-dom'
 
 import { Bar } from '../../shared/bar'
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
+import { Trouble } from '../../shared/errors/trouble'
+import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
-import { CardError } from '../card/components/card-error'
 import { CardLoading } from '../card/components/card-loading'
 import { Rates } from '../card/components/venue-card'
 import { useSelectedVenue, useVenuePage, useWallet } from '../card/hooks'
@@ -26,12 +27,22 @@ import { toneStyle, venueTone } from '../card/venue-tone'
  */
 export function Page(): ReactElement {
   const wallet = useWallet()
+  const trouble = useTrouble(wallet)
   const [selected] = useSelectedVenue(wallet.data?.memberships ?? [])
 
-  if (wallet.isPending) {
+  if (wallet.data === undefined) {
     return (
       <main className="card screen">
-        <CardLoading />
+        {trouble === null ? (
+          <CardLoading />
+        ) : (
+          <Trouble
+            error={trouble}
+            onRetry={() => {
+              void wallet.refetch()
+            }}
+          />
+        )}
       </main>
     )
   }
@@ -43,6 +54,7 @@ export function Page(): ReactElement {
 function Status({ membership }: { membership: WalletMembership }): ReactElement {
   const t = useT()
   const query = useVenuePage(membership.tenantId)
+  const trouble = useTrouble(query)
   const page = query.data
   const color = query.face?.brand.color ?? null
 
@@ -64,17 +76,15 @@ function Status({ membership }: { membership: WalletMembership }): ReactElement 
         {page === undefined ? null : <Rates page={page} />}
       </div>
 
-      {page === undefined ? (
-        query.isError ? (
-          <CardError
-            message={query.error.message}
-            onRetry={() => {
-              void query.refetch()
-            }}
-          />
-        ) : (
-          <CardLoading />
-        )
+      {trouble !== null ? (
+        <Trouble
+          error={trouble}
+          onRetry={() => {
+            void query.refetch()
+          }}
+        />
+      ) : page === undefined ? (
+        <CardLoading />
       ) : (
         <>
           <Next membership={membership} page={page} />

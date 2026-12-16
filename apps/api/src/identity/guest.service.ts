@@ -235,8 +235,12 @@ export class GuestService {
    * `detail` — адрес «Заказать» у заведений и пометка подарков соседей. Без него
    * этих полей в ответе нет: строгая схема старых сборок приложения их не знает,
    * а сборка в APK живёт на телефоне, пока гость не обновит приложение.
+   *
+   * НОВОЕ ПОЛЕ — ТОЛЬКО ПО НОВОМУ ПАРАМЕТРУ. `detail=1` и `detail=2` просят сборки,
+   * которые уже на телефонах: 16.12.2026 `partner` добавили к ним, и карта перестала
+   * открываться. Стережёт тест `guest-old-apps.integration-spec.ts`.
    */
-  async wallet(level: 0 | 1 | 2 = 0): Promise<GuestWallet> {
+  async wallet(level: 0 | 1 | 2 = 0, withPartner = false): Promise<GuestWallet> {
     // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
     const detail = level > 0
     const guestId = currentGuestId()
@@ -255,8 +259,8 @@ export class GuestService {
     // У каких заведений свой бот (`detail`). Таблица ботов гостю закрыта (там ключ) —
     // читается под контуром заведения, наружу — только «есть / нет».
     const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
-    // Где гость — блогер-партнёр (`detail`): таблица блогеров под контуром заведения.
-    const partnerOf = detail ? await this.partnerMemberships(rows) : null
+    // Где гость — блогер-партнёр (`partner=1`): таблица блогеров под контуром заведения.
+    const partnerOf = withPartner ? await this.partnerMemberships(rows) : null
 
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
     // узнать заранее, а не обнаружить пропажу баллов у стойки.
@@ -301,7 +305,6 @@ export class GuestService {
           : {
               orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
               venueBot: withBot.has(row.tenantId),
-              partner: partnerOf?.has(row.id) ?? false,
               ...(level === 2
                 ? {
                     welcomePending: welcomePending(
@@ -311,6 +314,7 @@ export class GuestService {
                   }
                 : {}),
             }),
+        ...(partnerOf === null ? {} : { partner: partnerOf.has(row.id) }),
         tier: tier === null ? null : { name: tier.name },
         nextTier:
           progress === null

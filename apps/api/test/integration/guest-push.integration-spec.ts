@@ -9,6 +9,7 @@ import { BroadcastSendService } from '../../src/admin/broadcast-send.service'
 import { AppModule } from '../../src/app.module'
 import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
+import type { Prisma } from '../../src/generated/prisma/client'
 import { PushService } from '../../src/identity/push.service'
 import { TelegramBotService } from '../../src/identity/telegram-bot.service'
 
@@ -51,6 +52,15 @@ beforeAll(async () => {
   const pushStub = {
     enabled: true,
     publicKey: 'BPublicKeyForTestsOnly-0000000000000000000000',
+    available: true,
+    reachable: async (
+      tx: Prisma.TransactionClient,
+      guestIds: readonly string[],
+    ): Promise<string[]> =>
+      (
+        await tx.$queryRaw<Array<{ guestId: string }>>`
+          SELECT "guestId" FROM guests_with_device(${[...guestIds]}::text[], true, false)`
+      ).map((row) => row.guestId),
     sendToGuest: vi.fn(async (guestId: string, payload: { title: string; body: string }) => {
       sent.push({ guestId, title: payload.title, body: payload.body })
       await Promise.resolve()

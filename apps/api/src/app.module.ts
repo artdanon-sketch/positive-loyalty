@@ -10,6 +10,7 @@ import { TenantContextMiddleware } from './common/tenant/tenant-context.middlewa
 import { RolesGuard } from './common/tenant/roles.guard'
 import { TenantGuard } from './common/tenant/tenant.guard'
 import { CoreModule } from './core/core.module'
+import { ClientErrorsModule } from './client-errors/client-errors.module'
 import { HealthModule } from './health/health.module'
 import { IdentityModule } from './identity/identity.module'
 import { IntegrationsModule } from './integrations/integrations.module'
@@ -34,6 +35,7 @@ import { PosModule } from './pos/pos.module'
     // а в process.env её кладёт именно ConfigModule.
     CoreModule,
     HealthModule,
+    ClientErrorsModule,
     AppReleasesModule,
     AuthModule,
     IdentityModule,

@@ -2,10 +2,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { ApiError } from '../../shared/api/api-client'
 import { useServerLogins } from '../../shared/api/server-logins'
 import { env } from '../../shared/config/env'
 import { isNativeApp } from '../../shared/config/platform'
+import { useErrorText } from '../../shared/errors/error-text'
 import { useT } from '../../shared/i18n/i18n-context'
 import { googleWorksHere } from '../../shared/native/google-available'
 import { useSession } from '../../shared/session/session-context'
@@ -116,7 +116,7 @@ function Offline(): ReactElement {
             void client.refetchQueries({ type: 'active' })
           }}
         >
-          {t('card.error.retry')}
+          {t('trouble.other.action')}
         </button>
       </div>
     </div>
@@ -124,7 +124,7 @@ function Offline(): ReactElement {
 }
 
 function GoogleWay(): ReactElement {
-  const t = useT()
+  const errorText = useErrorText()
   const { signInWithGoogle } = useSession()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -134,7 +134,7 @@ function GoogleWay(): ReactElement {
     setError(null)
 
     void signInWithGoogle(idToken).catch((cause: unknown) => {
-      setError(cause instanceof ApiError ? cause.message : t('signin.error.network'))
+      setError(errorText(cause))
       setPending(false)
     })
   }
