@@ -29,4 +29,5 @@ export const sameProgramSettings = (left: ProgramSettings, right: ProgramSetting
   flag(left.cashierRules.allowTagging) === flag(right.cashierRules.allowTagging) &&
   flag(left.cashierRules.showOwnHistory) === flag(right.cashierRules.showOwnHistory) &&
   flag(left.cashierRules.showOwnStats) === flag(right.cashierRules.showOwnStats) &&
-  flagOn(left.cashierRules.allowInvite) === flagOn(right.cashierRules.allowInvite)
+  flagOn(left.cashierRules.allowInvite) === flagOn(right.cashierRules.allowInvite) &&
+  flag(left.cashierRules.manualAlongsidePos) === flag(right.cashierRules.manualAlongsidePos)
