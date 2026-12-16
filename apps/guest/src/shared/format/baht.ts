@@ -90,3 +90,16 @@ export const formatPercent = (value: number, locale: Locale = 'ru'): string =>
 /** ISO-время → дата без времени в формате языка. */
 export const formatDate = (iso: string, locale: Locale = 'ru'): string =>
   new Date(iso).toLocaleDateString(INTL[locale])
+
+/**
+ * Дата и время заказа — всегда по времени Пхукета: заведение готовит по своим часам,
+ * а гость может смотреть из другого пояса.
+ */
+export const formatDateTime = (iso: string, locale: Locale = 'ru'): string =>
+  new Date(iso).toLocaleString(INTL[locale], {
+    timeZone: 'Asia/Bangkok',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })

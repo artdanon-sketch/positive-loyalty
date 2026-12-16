@@ -148,6 +148,8 @@ model Tenant {
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
+  guestOrders            GuestOrder[]
+  guestOrderNotices      GuestOrderNotice[]
   posQueueItems          PosQueueItem[]
   offers                 Offer[]
   offerGrants            OfferGrant[]
@@ -205,9 +207,12 @@ model Guest {
   guestSessions     GuestSession[]
   identities        GuestIdentity[]
   pushSubscriptions PushSubscription[]
+  pushDevices       PushDevice[]
   venueBotChats     VenueBotChat[]
   venueBotLinks     VenueBotLink[]
   orderTickets      OrderTicket[]
+  orders            GuestOrder[]
+  orderNotices      GuestOrderNotice[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -2051,4 +2056,79 @@ model NewsView {
 
   @@unique([newsId, guestId])
   @@index([tenantId, seenAt])
+}
+
+/// Заказ гостя на сайте заведения — последний присланный снимок. docs/02, раздел 5.6.12.
+/// Хозяин заказа — сайт: здесь ничего не меняют руками.
+model GuestOrder {
+  id       String @id @default(uuid())
+  tenantId String
+  guestId  String
+
+  /// Чей номер: у каждого сайта своя нумерация. Не FK — SiteKey роли приложения закрыт.
+  siteKeyId String
+  number    Int
+
+  status         String
+  needsReply     Boolean   @default(false)
+  paid           Boolean   @default(false)
+  /// Сатанги.
+  total          Int
+  /// `[{ name, qty }]` — состав для карточки, не учёт.
+  items          Json
+  service        String?
+  prepMinutes    Int?
+  placedAt       DateTime
+  dueAt          DateTime?
+  staffMessageAt DateTime?
+  /// Когда сайт прочитал заказ: снимок старше не применяется.
+  asOf           DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest   Guest              @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notices GuestOrderNotice[]
+
+  @@unique([siteKeyId, number])
+  @@index([guestId, placedAt])
+  @@index([tenantId])
+}
+
+/// Новость о заказе для гостя: заводится вместе со сменой статуса, шлёт разгребатель.
+/// Частичный индекс по nextAt — в миграции: Prisma их не описывает.
+model GuestOrderNotice {
+  id       String @id @default(uuid())
+  tenantId String
+  guestId  String
+  orderId  String
+
+  kind      String
+  attempts  Int       @default(0)
+  nextAt    DateTime  @default(now())
+  doneAt    DateTime?
+  outcome   String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest      @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order  GuestOrder @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([orderId])
+}
+
+/// Телефон с приложением из APK: токен Firebase. docs/02, раздел 2.10.
+model PushDevice {
+  id      String @id @default(uuid())
+  guestId String
+  /// Один телефон — один гость: вошёл другой, уведомления прежнему прекращаются.
+  token   String @unique
+
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  goneAt     DateTime?
+
+  guest Guest @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([guestId, goneAt])
 }

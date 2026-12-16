@@ -11,8 +11,10 @@ import { CardLanguage } from '../card/components/card-language'
 import { InstallCard } from '../card/components/install-card'
 import { NotifyCard } from '../card/components/notify-card'
 import { ProfileCard } from '../card/components/profile-card'
-import { forgetSelectedVenue, useLogins, useMe, useWallet } from '../card/hooks'
+import { forgetSelectedVenue, useLogins, useMe, useOrders, useWallet } from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
+import { isActiveOrder } from '../orders/order-status'
+import { releaseNativeDevice } from '../../shared/push/native-push'
 import { SavingsCard } from './savings-card'
 import { MenuLink } from './components/menu-link'
 
@@ -22,10 +24,6 @@ import { MenuLink } from './components/menu-link'
  * Сверху — кто я и сколько сэкономил, ниже способы входа и меню строками:
  * промокод, сообщения, заказы, подарки, история, обратная связь. Внизу — «О себе»
  * (имя, язык), оформление, установка, уведомления и выход.
- *
- * «МОИ ЗАКАЗЫ» — СТРОКОЙ «СКОРО». Историю заказов со статусами делает отдельная
- * задача (шаги 2–4 «Заказать из приложения»); строка держит место, чтобы гость
- * знал, где её искать, и не вела в пустой экран.
  *
  * «Мой город» и баннеры UDS не повторяем: все заведения POSitive на Пхукете,
  * а баннер без содержания — реклама самих себя.
@@ -45,6 +43,7 @@ export function Page(): ReactElement {
   const wallet = useWallet()
   const name = me.data?.displayName?.trim() ?? ''
   const gifts = wallet.data?.vouchers.length ?? 0
+  const activeOrders = useOrders().data?.items.filter(isActiveOrder).length ?? 0
   const build = installedBuild()
 
   return (
@@ -84,7 +83,7 @@ export function Page(): ReactElement {
       <nav className="menu" aria-label={t('profile.menu')}>
         <MenuLink to="/scan?manual=1" icon="🎟" label={t('profile.promo')} />
         <MenuLink to="/messages" icon="💬" label={t('profile.messages')} />
-        <MenuLink to={null} icon="🧾" label={t('profile.orders')} soon={t('profile.soon')} />
+        <MenuLink to="/orders" icon="🧾" label={t('profile.orders')} count={activeOrders} />
         <MenuLink to="/gifts" icon="🎁" label={t('profile.gifts')} count={gifts} />
         <MenuLink to="/history" icon="🕘" label={t('profile.history')} />
         <MenuLink to="/messages" icon="❔" label={t('profile.feedback')} />
@@ -124,7 +123,8 @@ export function Page(): ReactElement {
         type="button"
         onClick={() => {
           forgetSelectedVenue()
-          session.signOut()
+          // Телефон отвязываем, пока сессия жива: иначе следующий хозяин получал бы чужие заказы.
+          void releaseNativeDevice(session.authPost).finally(session.signOut)
         }}
       >
         {t('card.signOut')}

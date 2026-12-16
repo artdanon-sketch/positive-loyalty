@@ -1,7 +1,10 @@
 import type { ReactElement } from 'react'
 
+import { isNativeApp } from '../../../shared/config/platform'
 import { useT } from '../../../shared/i18n/i18n-context'
+import { useNativePush } from '../../../shared/push/use-native-push'
 import { usePush } from '../../../shared/push/use-push'
+import type { PushControls } from '../../../shared/push/use-push'
 
 /**
  * «Включить уведомления» на карте гостя. docs/02, раздел 2.10.
@@ -14,9 +17,16 @@ import { usePush } from '../../../shared/push/use-push'
  * не спросит, и кнопка «включить» молча ничего не сделает. Вернуть разрешение
  * можно только в настройках браузера — так и пишем.
  */
-export function NotifyCard(): ReactElement | null {
+export function NotifyCard(): ReactElement {
+  // В APK Web Push нет: там уведомления идут через Firebase.
+  return isNativeApp() ? <NativeNotify /> : <WebNotify />
+}
+
+const WebNotify = (): ReactElement | null => <NotifyView push={usePush()} />
+const NativeNotify = (): ReactElement | null => <NotifyView push={useNativePush()} />
+
+function NotifyView({ push }: { push: PushControls }): ReactElement | null {
   const t = useT()
-  const push = usePush()
 
   if (push.state.kind === 'hidden') {
     return null
@@ -44,7 +54,9 @@ export function NotifyCard(): ReactElement | null {
         </>
       ) : (
         <>
-          <p className="install__hint">{t('notify.hint')}</p>
+          <p className="install__hint">
+            {t('notify.hint')} {t('notify.ordersHint')}
+          </p>
           <button
             className="install__button"
             disabled={push.busy}

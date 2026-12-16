@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+
+import { useSession } from '../session/session-context'
+
+import {
+  bindNativeDevice,
+  pushPlugin,
+  pushTarget,
+  releaseNativeDevice,
+  savedDeviceToken,
+  serverSendsToDevices,
+} from './native-push'
+import { pushState } from './push-support'
+import type { PushControls } from './use-push'
+
+/** Уведомления в APK: те же кнопки, что у Web Push, но через Firebase. */
+export function useNativePush(): PushControls {
+  const { authGet, authPost } = useSession()
+  const [serverReady, setServerReady] = useState(false)
+  const [denied, setDenied] = useState(false)
+  const [subscribed, setSubscribed] = useState(() => savedDeviceToken() !== null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const plugin = pushPlugin()
+    if (plugin === null) {
+      return
+    }
+    let cancelled = false
+    void Promise.all([serverSendsToDevices(authGet), plugin.checkPermissions()]).then(
+      ([ready, { receive }]) => {
+        if (!cancelled) {
+          setServerReady(ready)
+          setDenied(receive === 'denied')
+        }
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [authGet])
+
+  const run = useCallback(
+    (work: () => Promise<void>): void => {
+      if (busy) {
+        return
+      }
+      setBusy(true)
+      setError(null)
+      work()
+        .catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : String(cause))
+        })
+        .finally(() => {
+          setBusy(false)
+        })
+    },
+    [busy],
+  )
+
+  const enable = useCallback((): void => {
+    run(async () => {
+      const plugin = pushPlugin()
+      if (plugin === null) {
+        return
+      }
+      const { receive } = await plugin.requestPermissions()
+      setDenied(receive === 'denied')
+      if (receive === 'granted') {
+        await bindNativeDevice(plugin, authPost)
+        setSubscribed(true)
+      }
+    })
+  }, [authPost, run])
+
+  const disable = useCallback((): void => {
+    run(async () => {
+      await releaseNativeDevice(authPost)
+      setSubscribed(false)
+    })
+  }, [authPost, run])
+
+  return {
+    state: pushState({
+      supported: pushPlugin() !== null,
+      serverReady,
+      permission: denied ? 'denied' : subscribed ? 'granted' : 'default',
+      subscribed,
+    }),
+    enable,
+    disable,
+    busy,
+    error,
+  }
+}
+
+/**
+ * Пока гость вошёл: обновить токен (Firebase меняет его сам) и открыть нужный экран
+ * по нажатию на уведомление. Не APK или уведомления выключены — ничего не делает.
+ */
+export function useNativePushSession(): void {
+  const { authPost } = useSession()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const plugin = pushPlugin()
+    if (plugin === null) {
+      return
+    }
+    plugin.addListener('pushNotificationActionPerformed', (data) => {
+      const target = pushTarget(data)
+      if (target !== null) {
+        void navigate(target)
+      }
+    })
+    if (savedDeviceToken() !== null) {
+      bindNativeDevice(plugin, authPost).catch(() => undefined)
+    }
+    // Один раз на вход: слушатель живёт, пока живо приложение.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+}

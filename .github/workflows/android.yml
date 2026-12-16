@@ -105,6 +105,22 @@ jobs:
       - name: Build packages
         run: pnpm build:packages
 
+      - name: Firebase for push notifications
+        # Уведомления в APK гостя. google-services.json (Firebase Console → приложение
+        # app.positive.loyalty.guest) лежит в секрете base64. Секрета нет — сборка
+        # обычная, без уведомлений: веб-часть без VITE_PUSH_NATIVE модуль не трогает,
+        # иначе он уронил бы приложение («Default FirebaseApp is not initialized»).
+        if: matrix.app == 'guest'
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_GUEST_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            echo "$GOOGLE_SERVICES_B64" | base64 -d > apps/mobile/guest/android/app/google-services.json
+            echo "VITE_PUSH_NATIVE=1" >> "$GITHUB_ENV"
+          else
+            echo "::notice::GOOGLE_SERVICES_GUEST_B64 не задан — APK гостя без уведомлений"
+          fi
+
       - name: Build web bundle
         # Адрес по умолчанию — именно ПО УМОЛЧАНИЮ: в приложении он меняется
         # на первом экране и хранится на устройстве. Здесь только то значение,

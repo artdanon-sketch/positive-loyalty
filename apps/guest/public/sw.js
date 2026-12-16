@@ -125,7 +125,12 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if (client.url.includes(self.location.origin) && 'focus' in client) {
-          return client.focus()
+          // Уведомление о заказе ведёт на заказы, а не просто поднимает карту.
+          return client.focus().then((shown) => {
+            if (target !== '/' && shown && 'navigate' in shown) {
+              return shown.navigate(target)
+            }
+          })
         }
       }
 

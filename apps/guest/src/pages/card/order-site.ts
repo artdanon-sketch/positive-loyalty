@@ -1,4 +1,4 @@
-import { OrderTicketIssued } from '@positive/contracts'
+import { ORDER_NUMBER_FRAGMENT, OrderTicketIssued } from '@positive/contracts'
 import { useCallback, useState } from 'react'
 
 import { openExternal } from '../../shared/native/open-external'
@@ -19,10 +19,14 @@ import { useSession } from '../../shared/session/session-context'
  *
  * `venueId` — заведение, где гость участник: только там билет может быть выдан;
  * `null` — сразу голый адрес, без лишнего запроса.
+ *
+ * `orderNumber` — открыть сайт сразу на этом заказе («Мои заказы»): номер едет рядом с
+ * билетом, а сайт показывает заказ, только если он сделан с карты этого гостя.
  */
 export function useOrderSite(
   venueId: string | null,
   url: string,
+  orderNumber: number | null = null,
 ): { readonly open: () => void; readonly pending: boolean } {
   const { authPost, session } = useSession()
   const [pending, setPending] = useState(false)
@@ -40,10 +44,15 @@ export function useOrderSite(
     const ticketUrl =
       ticketPath === null
         ? null
-        : async (): Promise<string> => (await authPost(ticketPath, {}, OrderTicketIssued)).url
+        : async (): Promise<string> => {
+            const issued = (await authPost(ticketPath, {}, OrderTicketIssued)).url
+            return orderNumber === null
+              ? issued
+              : `${issued}&${ORDER_NUMBER_FRAGMENT}=${String(orderNumber)}`
+          }
 
     void openExternal(url, ticketUrl).finally(() => setPending(false))
-  }, [authPost, pending, session, url, venueId])
+  }, [authPost, orderNumber, pending, session, url, venueId])
 
   return { open, pending }
 }

@@ -1,10 +1,11 @@
 import { BadRequestException, Body, Controller, Get, Post, UseGuards } from '@nestjs/common'
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
-import { PushSubscribeInput, PushUnsubscribeInput } from '@positive/contracts'
-import type { PushConfig, PushSubscribed } from '@positive/contracts'
+import { PushDeviceInput, PushSubscribeInput, PushUnsubscribeInput } from '@positive/contracts'
+import type { PushConfig, PushDeviceConfig, PushSubscribed } from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
+import { FcmService } from './fcm.service'
 import { GuestPushService } from './guest-push.service'
 import { GuestGuard } from './guest.guard'
 import { PushService } from './push.service'
@@ -22,6 +23,7 @@ import { PushService } from './push.service'
 export class GuestPushController {
   constructor(
     private readonly push: PushService,
+    private readonly fcm: FcmService,
     private readonly subscriptions: GuestPushService,
   ) {}
 
@@ -72,6 +74,45 @@ export class GuestPushController {
 
     return { ok: true }
   }
+
+  @Get('device')
+  @ApiOperation({
+    summary: 'Работают ли уведомления в приложении из APK',
+    description: 'enabled: false — Firebase на сервере не настроен, кнопку показывать не надо.',
+  })
+  @ApiOkResponse({ description: 'Признак включённости' })
+  deviceConfig(): PushDeviceConfig {
+    return { enabled: this.fcm.enabled }
+  }
+
+  @Post('device')
+  @ApiOperation({
+    summary: 'Телефон с APK: токен Firebase',
+    description: 'Присылается при каждом запуске: Firebase меняет токен сам.',
+  })
+  @ApiOkResponse({ description: 'Телефон привязан к гостю' })
+  @ApiBadRequestResponse({ description: 'Токен не похож на токен' })
+  async bindDevice(@Body() body: unknown): Promise<PushSubscribed> {
+    await this.subscriptions.bindDevice(deviceToken(body))
+    return { ok: true }
+  }
+
+  @Post('device/remove')
+  @ApiOperation({ summary: 'Телефон с APK больше не получает уведомлений этого гостя' })
+  @ApiOkResponse({ description: 'Готово; неизвестный токен — тоже успех' })
+  @ApiBadRequestResponse({ description: 'Токен не похож на токен' })
+  async unbindDevice(@Body() body: unknown): Promise<PushSubscribed> {
+    await this.subscriptions.unbindDevice(deviceToken(body))
+    return { ok: true }
+  }
+}
+
+const deviceToken = (body: unknown): string => {
+  const parsed = PushDeviceInput.safeParse(body)
+  if (!parsed.success) {
+    throw invalid(parsed.error.issues)
+  }
+  return parsed.data.token
 }
 
 const invalid = (

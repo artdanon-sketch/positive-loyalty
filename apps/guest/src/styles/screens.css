@@ -810,10 +810,6 @@
   border-top: 1px solid var(--line);
 }
 
-.menu__row--off {
-  color: var(--tx-3);
-}
-
 .menu__icon {
   width: 24px;
   font-size: 19px;
@@ -834,14 +830,6 @@
   font-size: 12.5px;
   font-weight: 800;
   text-align: center;
-}
-
-.menu__soon {
-  padding: 2px 10px;
-  border-radius: var(--r-pill);
-  background: var(--surf-2);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .menu__chevron {
@@ -992,5 +980,169 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── «Мои заказы» ────────────────────────────────────────────────────────── */
+
+.orders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+}
+
+.order p {
+  margin: 0;
+}
+
+.order__head,
+.order__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.order__venue {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order__date {
+  flex: none;
+}
+
+.order__date,
+.order__number,
+.order__due,
+.order__items {
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.order__status {
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.order__status[data-status='DONE'] {
+  color: var(--good);
+}
+
+.order__status[data-status='CANCELLED'] {
+  color: var(--bad);
+}
+
+.order__steps {
+  display: flex;
+  gap: 4px;
+}
+
+.order__steps > span {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: var(--surf-2);
+}
+
+.order__steps > span[data-done='true'] {
+  background: var(--good);
+}
+
+.order__ask {
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--surf-2);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.order__total {
+  font-size: 18px;
+}
+
+.order__paid {
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--surf-2);
+  color: var(--tx-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.order__paid[data-paid='true'] {
+  color: var(--good);
+}
+
+.order__open {
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surf-2);
+  color: var(--tx);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.order__open[data-urgent='true'] {
+  border-color: transparent;
+  background: var(--grad);
+  color: var(--on-grad);
+}
+
+.order__open[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+/* Заказ в работе — строка главной. */
+.active-order {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+  background: var(--surf);
+  color: var(--tx);
+  text-decoration: none;
+}
+
+.active-order[data-urgent='true'] {
+  border-color: var(--coral);
+}
+
+.active-order__icon {
+  font-size: 22px;
+}
+
+.active-order__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.active-order__text > span {
+  overflow: hidden;
+  color: var(--tx-2);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }

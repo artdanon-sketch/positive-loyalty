@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 
+import { ActiveOrder } from './components/active-order'
 import { BirthdayPrompt } from './components/birthday-prompt'
 import { CardError } from './components/card-error'
 import { CardHeader } from './components/card-header'
@@ -48,6 +49,7 @@ export function Page(): ReactElement {
       <CardHeader />
 
       <InviteClaim />
+      <ActiveOrder />
 
       {wallet.isPending ? (
         <CardLoading />
