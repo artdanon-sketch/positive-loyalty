@@ -2269,7 +2269,7 @@ model PartnerSale {
   /// null — анонимная продажа по коду или чек не засчитан.
   partnerGuestId String?
   source         PartnerSaleSource
-  /// credited | self | other_partner | expired | inactive | unknown_code
+  /// credited | self | other_partner | expired | inactive | unknown_code (не окончательный: чек решается заново)
   status         String
   paidMoney      Int
   /// Возвращено накопленно; не больше paidMoney.

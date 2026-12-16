@@ -96,7 +96,8 @@ export class PosPartnersController {
     summary: 'Продажа по промокоду блогера после оплаты',
     description:
       'Один чек — одно начисление, в каком бы порядке ни пришли sales и transactions/commit. ' +
-      'Повтор возвращает первый ответ.',
+      'Повтор возвращает первый ответ; unknown_code — не окончательный: после PUT блогера тот же ' +
+      'чек начислится.',
   })
   @ApiOkResponse({
     description: 'status: credited | self | other_partner | expired | inactive | unknown_code',
