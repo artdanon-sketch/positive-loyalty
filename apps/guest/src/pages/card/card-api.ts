@@ -109,7 +109,7 @@ export function fetchInvitePreview(
   )
 }
 
-/** Вывеска, рейтинг, ставки гостя и лестница статусов (docs/02, раздел 2.8). */
+/** Вывеска, рейтинг, ставки гостя и лестница статусов (docs/02, раздел 2.16). */
 export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<VenuePage> {
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/page`, VenuePage)
 }

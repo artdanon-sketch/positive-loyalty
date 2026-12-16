@@ -19,7 +19,7 @@ import {
   POS_ORIGIN,
 } from './ledger-test-context'
 
-/** Страница заведения и «Друзья» глазами гостя. docs/02, разделы 2.5 и 2.8. */
+/** Страница заведения и «Друзья» глазами гостя. docs/02, разделы 2.5 и 2.16. */
 
 const SECRET = 'venue-page-secret-not-used-anywhere-else'
 

@@ -13,7 +13,7 @@ import { Public } from '../common/tenant/public.decorator'
 import { GuestVenuePageService } from './guest-venue-page.service'
 import { GuestGuard } from './guest.guard'
 
-/** Страница заведения для его гостя. docs/02, разделы 2.5 и 2.8. */
+/** Страница заведения для его гостя. docs/02, разделы 2.5 и 2.16. */
 @ApiTags('guest')
 @Controller('guest/venues/:tenantId')
 @Public()
