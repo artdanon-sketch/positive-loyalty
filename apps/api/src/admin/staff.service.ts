@@ -55,6 +55,13 @@ const STAFF_SELECT = {
   lastSeenAt: true,
   createdAt: true,
   posUserLinkedAt: true,
+  // Владельцы сети POSitive, входящие этой строкой; для отметки хватает первого.
+  posOwnerAccesses: {
+    where: { revokedAt: null },
+    select: { createdAt: true },
+    orderBy: { createdAt: 'asc' as const },
+    take: 1,
+  },
   devices: {
     select: { deviceId: true, label: true, isActive: true, revokedAt: true },
     orderBy: { registeredAt: 'asc' as const },
@@ -70,6 +77,7 @@ interface StaffRow {
   lastSeenAt: Date | null
   createdAt: Date
   posUserLinkedAt: Date | null
+  posOwnerAccesses: Array<{ createdAt: Date }>
   devices: Array<{ deviceId: string; label: string; isActive: boolean; revokedAt: Date | null }>
 }
 
@@ -86,7 +94,7 @@ const view = (row: StaffRow, now: Date): StaffMember => ({
     label: device.label,
     isActive: device.isActive && device.revokedAt === null,
   })),
-  posLinkedAt: row.posUserLinkedAt?.toISOString() ?? null,
+  posLinkedAt: (row.posUserLinkedAt ?? row.posOwnerAccesses[0]?.createdAt)?.toISOString() ?? null,
 })
 
 const generateDeviceCode = (): string => {
@@ -287,30 +295,43 @@ export class StaffService {
    * следующий вход из POSik снова попросит пароль. В том числе у самого
    * владельца — поэтому не через `findManaged`, который владельца не трогает.
    *
-   * Живые сессии не отзывает: это обычные сессии, как после пароля, и
-   * отвязка — про будущие входы, а не «выгнать сейчас» (для этого — отключить).
+   * Владельцы сети, входившие билетом, теряют доступ сразу, вместе с живыми сессиями
+   * (`liveStaff`), и билетом его не вернут. Сессии по паролю не отзываются: отвязка —
+   * про вход из POSik, а «выгнать сейчас» — это «Отключить».
    */
   async unlinkPos(id: string): Promise<StaffMember> {
     const { tenantId, actorId, role } = TenantContext.getOrThrow()
     const now = new Date()
 
-    const { row, posUserId } = await this.prisma.forTenant(tenantId, async (tx) => {
+    const { row, posUserIds } = await this.prisma.forTenant(tenantId, async (tx) => {
       const current = await tx.staff.findFirst({
         where: { id, tenantId },
-        select: { id: true, posUserId: true },
+        select: {
+          id: true,
+          posUserId: true,
+          posOwnerAccesses: { where: { revokedAt: null }, select: { posUserId: true } },
+        },
       })
       if (current === null) {
         throw notFound()
       }
+      await tx.posOwnerAccess.updateMany({
+        where: { tenantId, staffId: current.id, revokedAt: null },
+        data: { revokedAt: now },
+      })
       const updated = await tx.staff.update({
         where: { id: current.id },
         data: { posUserId: null, posUserLinkedAt: null },
         select: STAFF_SELECT,
       })
-      return { row: updated, posUserId: current.posUserId }
+      const owners = current.posOwnerAccesses.map((access) => access.posUserId)
+      return {
+        row: updated,
+        posUserIds: current.posUserId === null ? owners : [current.posUserId, ...owners],
+      }
     })
 
-    if (posUserId !== null) {
+    if (posUserIds.length > 0) {
       await this.audit.write({
         action: 'POS_USER_UNLINKED',
         actorType: (role ?? 'OWNER') as AuditActorType,
@@ -318,7 +339,7 @@ export class StaffService {
         tenantId,
         entityType: 'Staff',
         entityId: row.id,
-        oldValue: { posUserId },
+        oldValue: { posUserIds },
       })
     }
 

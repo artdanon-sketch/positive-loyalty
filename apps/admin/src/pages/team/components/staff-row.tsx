@@ -34,6 +34,7 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
   const unlinkPos = useUnlinkStaffPos()
 
   const [confirmingOff, setConfirmingOff] = useState(false)
+  const [confirmingUnlink, setConfirmingUnlink] = useState(false)
   const [pinOpen, setPinOpen] = useState(false)
   const [pin, setPin] = useState('')
 
@@ -72,20 +73,36 @@ export function StaffRow({ member }: { member: StaffMember }): ReactElement {
       <td>
         <b>{member.displayName}</b>
         {device !== null ? <span className="data-table__sub">{device.label}</span> : null}
-        {/* Связка с POSik — и у владельца: снять её можно с любой строки (15.12.2026) */}
+        {/* Связка с POSik — и у владельца. Переспрашиваем: отвязка закрывает вход сразу,
+            в том числе свой собственный, а вернуть его можно только паролем. */}
         {member.posLinkedAt !== null ? (
           <span className="data-table__sub">
-            {t('team.posLinked')} {formatDateTime(member.posLinkedAt)}{' '}
+            {confirmingUnlink ? t('team.posUnlinkConfirm') : t('team.posLinked')}{' '}
+            {confirmingUnlink ? null : formatDateTime(member.posLinkedAt)}{' '}
             <button
               className="link-button"
               type="button"
               disabled={busy}
               onClick={() => {
-                unlinkPos.mutate(member.id)
+                if (confirmingUnlink) {
+                  unlinkPos.mutate(member.id)
+                }
+                setConfirmingUnlink(!confirmingUnlink)
               }}
             >
               {t('team.posUnlink')}
-            </button>
+            </button>{' '}
+            {confirmingUnlink ? (
+              <button
+                className="link-button"
+                type="button"
+                onClick={() => {
+                  setConfirmingUnlink(false)
+                }}
+              >
+                {t('team.form.cancel')}
+              </button>
+            ) : null}
           </span>
         ) : null}
       </td>
