@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   PartnerProgress,
   VenueFriends,
+  VenueList,
   AcceptReferralResult,
   CreateGuestMessageInput,
   GuestMe,
@@ -65,6 +66,7 @@ import {
   fetchReferralEarnings,
   fetchReviews,
   fetchVenueDirectory,
+  fetchVenueList,
   fetchPartnerProgress,
   fetchVenueFriends,
   fetchVenuePage,
@@ -613,6 +615,19 @@ export function useVenueDirectory(enabled = true): UseQueryResult<GuestVenueDire
     queryKey: DIRECTORY_QUERY_KEY,
     queryFn: () => fetchVenueDirectory(authGet),
     enabled: enabled && session !== null,
+    staleTime: 60_000,
+  })
+}
+
+/** Вкладка «Заведения». Ключ — внутри `DIRECTORY_QUERY_KEY`: вступил — устарели оба списка. */
+export function useVenueList(): UseQueryResult<VenueList, Error> {
+  const { authGet, session } = useSession()
+
+  return useQuery({
+    queryKey: [...DIRECTORY_QUERY_KEY, 'list'],
+    queryFn: () => fetchVenueList(authGet),
+    enabled: session !== null,
+    // Акция «до 11:00» кончается сама: вернулся на вкладку через минуту — спросим заново.
     staleTime: 60_000,
   })
 }

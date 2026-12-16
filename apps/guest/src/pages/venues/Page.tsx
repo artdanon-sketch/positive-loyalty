@@ -1,49 +1,44 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import type { DirectoryVenue, VenueVertical, WalletVoucher } from '@positive/contracts'
-
-import { useErrorText } from '../../shared/errors/error-text'
-import { useFormat, useT } from '../../shared/i18n/i18n-context'
-import { openExternal } from '../../shared/native/open-external'
+import type { ListedVenue } from '@positive/contracts'
 import { useNavigate } from 'react-router-dom'
+
 import { EmptyState } from '../../shared/empty-state'
 import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
+import { useT } from '../../shared/i18n/i18n-context'
+import { PinIcon, SearchIcon, TagIcon } from '../../shared/icons'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
+import { BottomSheet } from '../../shared/sheet/bottom-sheet'
 import { fetchWallet } from '../card/card-api'
-import { OrderLink } from '../card/components/order-link'
-import {
-  rememberSelectedVenue,
-  useJoinFromList,
-  useVenueDirectory,
-  WALLET_QUERY_KEY,
-} from '../card/hooks'
-import { nameInitial, toneStyle, venueTone } from '../card/venue-tone'
-import { filterVenues, mapUrl, venueRateText, VERTICAL_LABEL, VERTICALS } from './venue-filter'
+import { rememberSelectedVenue, useVenueList, WALLET_QUERY_KEY } from '../card/hooks'
+
+import { JoinSheet } from './components/join-sheet'
+import { KindIcon } from './components/kind-icon'
+import { VenueRow } from './components/venue-row'
+import { alreadyAllowed, canLocate, useNear } from './use-near'
+import { byDistance, distanceTo, filterVenues } from './venue-filter'
+import { KIND_CHIP, KIND_LABEL, kindOf, KINDS } from './venue-kind'
+import type { VenueKind } from './venue-kind'
 
 /**
- * «Заведения» — вступить в программу из приложения. docs/02, раздел 2.4.
+ * «Заведения» — где уже копятся баллы и куда можно вступить. docs/02, раздел 2.18.
  *
- * Владелец 14.12.2026: «зашёл в лояльность, но не вижу, как стать пользователем
- * первоначальной скидки в Кефире, ТайНуки, Избе». До этого экрана вступить можно
- * было только по QR на столе или по приглашению друга.
+ * Картинку утвердил владелец 16.12.2026 («3 давай»): четыре–пять заведений на экране, свои и
+ * новые отдельно, категория словами и значком, «Показать рядом» и «Сейчас есть акция».
  *
- * В списке — только заведения, сами включившие показ. Карточка в тоне карты
- * заведения (вид A+C): после вступления гость узнаёт её в чипах над картой.
- * Вступил — возвращаемся на карту, и она открыта на этом заведении.
- *
- * С 16.12.2026 — вкладка нижнего меню (у UDS — «Поиск»): строка поиска, категории по
- * виду заведения (`vertical`, приходит с `detail=1`) и «На карте» у адреса.
+ * ФИЛЬТРЫ ТОЛЬКО ТЕ, ПО КОТОРЫМ ЕСТЬ ЧТО ПОКАЗАТЬ: пустой обещал бы заведения, которых нет.
+ * Поэтому «рядом» видно, когда хоть у одного заведения задана точка.
  */
 export function Page(): ReactElement {
   const t = useT()
-  const directory = useVenueDirectory()
-  const trouble = useTrouble(directory)
-  // Подарки гостя — из кошелька: пометка «дарит вам» у заведения, где они действуют.
-  // Обычно он уже в кэше карты; нет (открыли список ссылкой) — загрузим один раз.
-  // Без своего опроса (staleTime: Infinity): тяжёлый кошелёк опрашивает карта.
+  const navigate = useNavigate()
+  const list = useVenueList()
+  const trouble = useTrouble(list)
+  // Подарки гостя — из кошелька: «дарит вам» у заведения, где они действуют. Обычно он уже в
+  // кэше карты. Без своего опроса (staleTime: Infinity): тяжёлый кошелёк опрашивает карта.
   const { authGet, session } = useSession()
   const vouchers =
     useQuery({
@@ -54,54 +49,133 @@ export function Page(): ReactElement {
     }).data?.vouchers ?? []
 
   const [query, setQuery] = useState('')
-  const [vertical, setVertical] = useState<VenueVertical | null>(null)
-  const items = directory.data?.items ?? []
-  // Категории — только те, что есть в списке: пустой фильтр обещал бы заведения, которых нет.
-  const present = VERTICALS.filter((v) => items.some((item) => (item.vertical ?? 'OTHER') === v))
-  const shown = filterVenues(items, query, vertical)
+  const [kind, setKind] = useState<VenueKind | null>(null)
+  const [offers, setOffers] = useState(false)
+  const [explain, setExplain] = useState(false)
+  const [joining, setJoining] = useState<ListedVenue | null>(null)
+  const near = useNear()
+
+  const items = list.data?.items ?? []
+  const kinds = KINDS.filter((value) => items.some((item) => kindOf(item) === value))
+  const hasOffers = items.some((item) => item.offer !== null)
+  const locatable = canLocate() && items.some((item) => item.point !== null)
+  const from = locatable ? near.point : null
+  // Акция кончилась, пока вкладка открыта, — кнопки фильтра нет, значит, и фильтра нет.
+  const shown = filterVenues(items, { query, kind, offers: offers && hasOffers })
+  const groups: readonly { title: string | null; venues: readonly ListedVenue[] }[] =
+    from !== null
+      ? [{ title: null, venues: byDistance(shown, from) }]
+      : [
+          { title: t('venues.mine'), venues: shown.filter((venue) => venue.points !== null) },
+          { title: t('venues.new'), venues: shown.filter((venue) => venue.points === null) },
+        ]
+
+  const openCard = (tenantId: string): void => {
+    rememberSelectedVenue(tenantId)
+    // На главную с заменой записи: «Заведения» — вкладка, и «назад» с карты не должен
+    // возвращать в неё. Шаг назад по истории отсюда мог увести за пределы приложения.
+    void navigate('/', { replace: true })
+  }
+
+  const showNear = async (): Promise<void> => {
+    if (near.point !== null) {
+      near.off()
+    } else if (await alreadyAllowed()) {
+      near.ask()
+    } else {
+      setExplain(true)
+    }
+  }
 
   return (
     <main className="card screen venues">
       <ScreenHead title={t('venues.title')} />
-      <p className="venues__subtitle">{t('venues.subtitle')}</p>
 
-      <input
-        className="search"
-        type="search"
-        value={query}
-        placeholder={t('venues.search')}
-        aria-label={t('venues.search')}
-        onChange={(event) => {
-          setQuery(event.target.value)
-        }}
-      />
+      <div className="places__find">
+        <SearchIcon />
+        <input
+          className="search"
+          type="search"
+          value={query}
+          placeholder={t('venues.search')}
+          aria-label={t('venues.search')}
+          onChange={(event) => {
+            setQuery(event.target.value)
+          }}
+        />
+      </div>
 
-      {present.length > 1 ? (
+      {kinds.length > 1 ? (
         <div className="chips" role="group" aria-label={t('venues.categories')}>
-          {[null, ...present].map((value) => (
+          {[null, ...kinds].map((value) => (
             <button
               key={value ?? 'all'}
               className="chip"
               type="button"
-              aria-pressed={vertical === value}
+              aria-pressed={kind === value}
               onClick={() => {
-                setVertical(value)
+                setKind(value)
               }}
             >
-              {t(value === null ? 'venues.category.all' : VERTICAL_LABEL[value])}
+              {value === null ? null : <KindIcon kind={value} />}
+              {t(value === null ? 'venues.category.all' : (KIND_CHIP[value] ?? KIND_LABEL[value]))}
             </button>
           ))}
         </div>
       ) : null}
 
+      {locatable || hasOffers ? (
+        <div className="places__modes">
+          {locatable ? (
+            <button
+              aria-busy={near.asking}
+              aria-pressed={from !== null}
+              className="places__mode"
+              disabled={near.asking}
+              type="button"
+              onClick={() => {
+                void showNear()
+              }}
+            >
+              <PinIcon />
+              {t(
+                near.asking
+                  ? 'venues.near.asking'
+                  : from === null
+                    ? 'venues.near.show'
+                    : 'venues.near.on',
+              )}
+            </button>
+          ) : null}
+          {hasOffers ? (
+            <button
+              aria-pressed={offers}
+              className="places__mode"
+              type="button"
+              onClick={() => {
+                setOffers((on) => !on)
+              }}
+            >
+              <TagIcon />
+              {t('venues.offers')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {near.problem === null ? null : (
+        <p className="places__hint" role="status">
+          {t(near.problem === 'DENIED' ? 'venues.near.denied' : 'venues.near.failed')}
+        </p>
+      )}
+
       {trouble !== null ? (
         <Trouble
           error={trouble}
           onRetry={() => {
-            void directory.refetch()
+            void list.refetch()
           }}
         />
-      ) : directory.isPending ? (
+      ) : list.isPending ? (
         <p className="card__stateHint" role="status">
           {t('venues.loading')}
         </p>
@@ -110,125 +184,65 @@ export function Page(): ReactElement {
       ) : shown.length === 0 ? (
         <p className="card__stateHint">{t('venues.nothingFound')}</p>
       ) : (
-        <ul className="venues__list">
-          {shown.map((venue) => (
-            <li key={venue.tenantId}>
-              <VenueTile
-                venue={venue}
-                gifts={vouchers.filter((voucher) => voucher.tenantId === venue.tenantId)}
-              />
-            </li>
-          ))}
-        </ul>
+        groups.map(({ title, venues }) =>
+          venues.length === 0 ? null : (
+            <div className="places" key={title ?? 'near'}>
+              {title === null ? null : <h2 className="places__title">{title}</h2>}
+              <ul className="places__list">
+                {venues.map((venue) => (
+                  <li key={venue.tenantId}>
+                    <VenueRow
+                      gifts={vouchers.filter((voucher) => voucher.tenantId === venue.tenantId)}
+                      meters={distanceTo(venue, from)}
+                      venue={venue}
+                      onOpen={() => {
+                        if (venue.points === null) {
+                          setJoining(venue)
+                        } else {
+                          openCard(venue.tenantId)
+                        }
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+        )
+      )}
+
+      {explain ? (
+        <BottomSheet
+          close={t('venues.notNow')}
+          sub={t('venues.near.why')}
+          title={t('venues.near.title')}
+          onClose={() => {
+            setExplain(false)
+          }}
+        >
+          <button
+            className="sheet__done"
+            type="button"
+            onClick={() => {
+              setExplain(false)
+              near.ask()
+            }}
+          >
+            {t('venues.near.yes')}
+          </button>
+        </BottomSheet>
+      ) : null}
+      {joining === null ? null : (
+        <JoinSheet
+          venue={joining}
+          onClose={() => {
+            setJoining(null)
+          }}
+          onJoined={() => {
+            openCard(joining.tenantId)
+          }}
+        />
       )}
     </main>
-  )
-}
-
-function VenueTile({
-  venue,
-  gifts,
-}: {
-  venue: DirectoryVenue
-  gifts: readonly WalletVoucher[]
-}): ReactElement {
-  const t = useT()
-  const errorText = useErrorText()
-  const format = useFormat()
-  const navigate = useNavigate()
-  const join = useJoinFromList()
-  const titleId = `venue-tile-${venue.tenantId}`
-
-  const openCard = (): void => {
-    rememberSelectedVenue(venue.tenantId)
-    // На главную с заменой записи: «Заведения» — вкладка, и «назад» с карты не должен
-    // возвращать в неё. Шаг назад по истории отсюда мог увести за пределы приложения.
-    void navigate('/', { replace: true })
-  }
-
-  const rate = venueRateText(venue, t, format.percent)
-
-  return (
-    <section
-      className="venue-card venue-tile"
-      style={toneStyle(venueTone(venue.tenantId))}
-      aria-labelledby={titleId}
-    >
-      <div className="venue-card__top">
-        <span className="venue-card__logo" aria-hidden="true">
-          {nameInitial(venue.brandName)}
-        </span>
-        <h2 className="venue-card__name" id={titleId}>
-          {venue.brandName}
-        </h2>
-        {venue.joined ? <span className="venue-card__tier">{t('venues.member')}</span> : null}
-      </div>
-
-      {venue.address === null ? null : (
-        <p className="venue-tile__address">
-          {venue.address}{' '}
-          <button
-            className="venue-tile__map"
-            type="button"
-            onClick={() => {
-              void openExternal(mapUrl(venue))
-            }}
-          >
-            {t('venues.onMap')}
-          </button>
-        </p>
-      )}
-
-      {gifts[0] === undefined ? null : (
-        <p className="venue-tile__gift">
-          <span aria-hidden="true">🎁 </span>
-          {t('venues.gift').replace('{title}', gifts[0].title ?? t('card.vouchers.noTitle'))}
-          {gifts.length > 1
-            ? ` · ${t('voucherTile.more').replace('{n}', String(gifts.length - 1))}`
-            : ''}
-        </p>
-      )}
-
-      {venue.welcome === null ? null : (
-        <p className="venue-tile__welcome">
-          {t(
-            venue.welcome.trigger === 'ON_JOIN'
-              ? 'venues.welcome.visit'
-              : 'venues.welcome.purchase',
-          ).replace('{amount}', format.bahtShort(venue.welcome.amount))}
-        </p>
-      )}
-      <p className="venue-tile__rate">{rate}</p>
-
-      {join.isError ? (
-        <p className="venue-tile__error" role="alert">
-          {errorText(join.error)}
-        </p>
-      ) : null}
-
-      {venue.orderUrl ? (
-        <OrderLink venueId={venue.joined ? venue.tenantId : null} url={venue.orderUrl} />
-      ) : null}
-
-      {venue.joined ? (
-        <button className="venue-tile__action" type="button" onClick={openCard}>
-          {t('venues.open')}
-        </button>
-      ) : (
-        <>
-          <p className="venue-tile__consent">{t('venues.consent')}</p>
-          <button
-            className="venue-tile__action"
-            type="button"
-            disabled={join.isPending}
-            onClick={() => {
-              join.mutate(venue.tenantId, { onSuccess: openCard })
-            }}
-          >
-            {join.isPending ? t('venues.joining') : t('venues.join')}
-          </button>
-        </>
-      )}
-    </section>
   )
 }
