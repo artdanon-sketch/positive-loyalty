@@ -44,7 +44,7 @@ function Status({ membership }: { membership: WalletMembership }): ReactElement 
   const t = useT()
   const query = useVenuePage(membership.tenantId)
   const page = query.data
-  const color = page?.brand.color ?? null
+  const color = query.face?.brand.color ?? null
 
   return (
     <main className="card screen status">
@@ -85,7 +85,12 @@ function Status({ membership }: { membership: WalletMembership }): ReactElement 
               </h2>
               <ol className="steps">
                 {page.tiers.map((tier) => (
-                  <Step key={tier.name} mode={page.mode} tier={tier} />
+                  <Step
+                    key={tier.name}
+                    mode={page.mode}
+                    pays={page.tiers.some(({ redeemRate }) => redeemRate > 0)}
+                    tier={tier}
+                  />
                 ))}
               </ol>
             </section>
@@ -135,7 +140,16 @@ function Next({
   )
 }
 
-function Step({ tier, mode }: { tier: VenueTier; mode: VenuePage['mode'] }): ReactElement {
+function Step({
+  tier,
+  mode,
+  pays,
+}: {
+  tier: VenueTier
+  mode: VenuePage['mode']
+  /** В заведении можно платить баллами — есть что показать в этом столбце. */
+  pays: boolean
+}): ReactElement {
   const t = useT()
   const format = useFormat()
   const conditions = [
@@ -149,7 +163,6 @@ function Step({ tier, mode }: { tier: VenueTier; mode: VenuePage['mode'] }): Rea
       ? null
       : t('status.friends').replace('{n}', String(tier.friendsOver + 1)),
   ].filter((condition) => condition !== null)
-  const discount = mode === 'DISCOUNT'
 
   return (
     <li
@@ -174,9 +187,9 @@ function Step({ tier, mode }: { tier: VenueTier; mode: VenuePage['mode'] }): Rea
       </span>
       <span className="step__rate">
         <b data-numeric="">{format.percent(tier.earnRate)}%</b>
-        <small>{t(discount ? 'rates.discount' : 'status.back')}</small>
+        <small>{t(mode === 'DISCOUNT' ? 'rates.discount' : 'status.back')}</small>
       </span>
-      {discount ? null : (
+      {!pays ? null : (
         <span className="step__rate">
           <b data-numeric="">{format.percent(tier.redeemRate)}%</b>
           <small>{t('status.pay')}</small>

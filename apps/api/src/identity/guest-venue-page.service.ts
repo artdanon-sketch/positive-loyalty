@@ -66,13 +66,14 @@ export class GuestVenuePageService {
       vertical: VERTICAL_OR_OTHER.parse(member.tenant.vertical),
       address: address === '' ? null : address,
       mode: config.mode,
-      earnRate: rates.earnRate,
+      // Контрольной группе касса не даёт ни баллов, ни скидки — и обещать нечего.
+      earnRate: member.isControlGroup ? 0 : rates.earnRate,
       redeemRate: rates.redeemRate,
       rating,
       friendReward: member.referralRewardMode,
       welcome: welcomeOffer(config.welcomeBonus),
       progress: ahead === null ? null : tierShare(ahead.next, facts),
-      tiers: ladder(config.tiers, current, ahead?.next ?? null),
+      tiers: member.isControlGroup ? [] : ladder(config.tiers, current, ahead?.next ?? null),
     }
   }
 
@@ -94,6 +95,7 @@ export class GuestVenuePageService {
 
         return pct > 0 ? [{ level: index + 1, pct, ...circle }] : []
       }),
+      rewards: found.rewards,
       earned: found.earned,
     }
   }
@@ -110,6 +112,7 @@ export class GuestVenuePageService {
           spentTotal: true,
           visitsTotal: true,
           referralRewardMode: true,
+          isControlGroup: true,
           tenant: { select: { settings: true, vertical: true } },
         },
       }),

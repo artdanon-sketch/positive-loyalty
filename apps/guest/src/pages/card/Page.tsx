@@ -51,7 +51,7 @@ export function Page(): ReactElement {
       {selected === null ? (
         <CardHeader />
       ) : (
-        <SelectedTop membership={selected}>
+        <SelectedTop key={selected.tenantId} membership={selected}>
           <VenueSwitch memberships={memberships} selected={selected.tenantId} onSelect={select} />
           <HeadButtons />
         </SelectedTop>
@@ -117,7 +117,7 @@ function SelectedTop({
   const page = useVenuePage(membership.tenantId)
 
   return (
-    <VenueTop membership={membership} page={page.data}>
+    <VenueTop membership={membership} page={page.face}>
       {children}
     </VenueTop>
   )
@@ -132,7 +132,7 @@ function SelectedVenue({
 }): ReactElement {
   const t = useT()
   const { tenantId, orderUrl } = membership
-  const { data: page } = useVenuePage(tenantId)
+  const { face: page } = useVenuePage(tenantId)
 
   return (
     <>

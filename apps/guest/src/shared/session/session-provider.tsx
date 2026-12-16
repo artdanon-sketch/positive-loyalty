@@ -5,6 +5,7 @@ import {
   TelegramLoginStartResult,
 } from '@positive/contracts'
 import type { TelegramLoginState } from '@positive/contracts'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { ZodType } from 'zod'
@@ -95,13 +96,29 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
    */
   const refreshInFlight = useRef<Promise<GuestSession | null> | null>(null)
 
-  const applyTokens = useCallback((tokens: GuestAuthResult): GuestSession => {
-    const next: GuestSession = { accessToken: tokens.accessToken, guest: tokens.guest }
-    writeStoredRefresh(tokens.refreshToken)
-    sessionRef.current = next
-    setSession(next)
-    return next
-  }, [])
+  const queryClient = useQueryClient()
+  // Чей кошелёк, код и приглашение лежат в памяти страницы. Вышел или вошёл другой — их быть
+  // не должно: чужой код карты на экране касса примет за этого гостя.
+  const owner = useRef<string | null>(null)
+  const forgetGuest = useCallback(() => {
+    owner.current = null
+    queryClient.removeQueries({ queryKey: ['guest'] })
+  }, [queryClient])
+
+  const applyTokens = useCallback(
+    (tokens: GuestAuthResult): GuestSession => {
+      if (owner.current !== null && owner.current !== tokens.guest.id) {
+        forgetGuest()
+      }
+      owner.current = tokens.guest.id
+      const next: GuestSession = { accessToken: tokens.accessToken, guest: tokens.guest }
+      writeStoredRefresh(tokens.refreshToken)
+      sessionRef.current = next
+      setSession(next)
+      return next
+    },
+    [forgetGuest],
+  )
 
   /** Забыть сессию в памяти; refresh в хранилище остаётся. */
   const clearSession = useCallback(() => {
@@ -112,7 +129,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
   const dropSession = useCallback(() => {
     writeStoredRefresh(null)
     clearSession()
-  }, [clearSession])
+    forgetGuest()
+  }, [clearSession, forgetGuest])
 
   const refreshSession = useCallback((): Promise<GuestSession | null> => {
     const running = refreshInFlight.current

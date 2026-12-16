@@ -98,7 +98,7 @@ export function Rates({ page }: { page: VenuePage }): ReactElement | null {
   const format = useFormat()
   const discount = page.mode === 'DISCOUNT'
 
-  if (page.earnRate === 0 && (discount || page.redeemRate === 0)) {
+  if (page.earnRate === 0 && page.redeemRate === 0) {
     return null
   }
 
@@ -110,7 +110,7 @@ export function Rates({ page }: { page: VenuePage }): ReactElement | null {
           {t(discount ? 'rates.discount' : 'rates.back')}
         </span>
       )}
-      {discount || page.redeemRate === 0 ? null : (
+      {page.redeemRate === 0 ? null : (
         <span>
           <b data-numeric="">{t('rates.upTo').replace('{n}', format.percent(page.redeemRate))}</b>{' '}
           {t('rates.pay')}

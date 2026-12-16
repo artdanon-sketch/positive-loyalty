@@ -69,7 +69,9 @@ export function CodeOnCard(): ReactElement {
         className="card-code"
         type="button"
         aria-haspopup="dialog"
-        aria-label={t('code.open')}
+        aria-label={
+          code === undefined ? t('code.open') : `${t('code.open')}: ${formatCardCode(code)}`
+        }
         onClick={show}
       >
         {code === undefined ? (
@@ -96,7 +98,9 @@ function Sheet({ onClose }: { onClose: () => void }): ReactElement {
   const code = useCardCode(true)
   // Токен — только запасной: цифры не пришли. Раньше он грузился с картой и
   // обновлялся каждые четыре с половиной минуты ради QR, которого теперь нет.
-  const qr = useQrToken(code.isError)
+  // Прежние цифры ещё живы — один сорвавшийся опрос их не прячет.
+  const failed = code.isError && code.data === undefined
+  const qr = useQrToken(failed)
   useBrightScreen()
 
   return (
@@ -108,16 +112,16 @@ function Sheet({ onClose }: { onClose: () => void }): ReactElement {
           <p className="sheet__hint sheet__hint--error">{t('card.qr.expired')}</p>
         ) : code.data !== undefined ? (
           <QrCode value={code.data.code} label={t('card.qr.alt')} />
-        ) : code.isError && qr.isSuccess ? (
+        ) : failed && qr.isSuccess ? (
           <QrCode value={qr.data.token} label={t('card.qr.alt')} />
-        ) : code.isError && qr.isError ? (
+        ) : failed && qr.isError ? (
           <p className="sheet__hint sheet__hint--error">{t('card.qr.error')}</p>
         ) : (
           <p className="sheet__hint">{t('card.qr.loading')}</p>
         )}
       </div>
 
-      {code.expired ? null : code.isError ? (
+      {code.expired ? null : failed ? (
         // Цифры не пришли — QR всё равно работает; говорим тихо, без тревоги.
         <p className="sheet__hint">{t('card.qr.error')}</p>
       ) : code.data === undefined ? (

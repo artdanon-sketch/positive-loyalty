@@ -20,7 +20,7 @@ describe('«Заработано на друзьях»: расчёты', () => {
   })
 
   it('КРУГ — ИЗ КЛЮЧА, ДАЖЕ ЕСЛИ В НОМЕРЕ ЧЕКА ЕСТЬ ДВОЕТОЧИЯ', () => {
-    expect(circleOf('referral:f1')).toBe(1)
+    expect(circleOf('referral:f1')).toBe(0)
     expect(circleOf('referral-share:f1:r9:1')).toBe(1)
     expect(circleOf('referral-share:f2:kefir:2026:17:3')).toBe(3)
   })

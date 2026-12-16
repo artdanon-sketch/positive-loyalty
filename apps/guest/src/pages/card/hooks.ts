@@ -130,11 +130,23 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
       // не меняются, а перечитывать каждую загруженную — k запросов на каждое изменение.
       void queryClient.invalidateQueries({ queryKey: [...HISTORY_QUERY_KEY, 0] })
       void queryClient.invalidateQueries({ queryKey: CATALOG_QUERY_KEY })
-      // После чека меняются и статус, и доля пути до следующего.
-      void queryClient.invalidateQueries({ queryKey: PAGE_KEY })
     }
     seen.current = total
   }, [total, queryClient])
+
+  // Ставки и лестница — другим ответом. Сменились визиты или статус (в заведении со скидкой
+  // сумма баллов при этом прежняя) — спрашиваем их заново, иначе «★ Золото» стояло бы
+  // рядом с процентом прошлого статуса.
+  const standing = JSON.stringify(
+    wallet.data?.memberships.map((m) => [m.points, m.visitsTotal, m.tier, m.nextTier]),
+  )
+  const known = useRef<string | undefined>(standing)
+  useEffect(() => {
+    if (known.current !== undefined && standing !== known.current) {
+      void queryClient.invalidateQueries({ queryKey: PAGE_KEY })
+    }
+    known.current = standing
+  }, [standing, queryClient])
 
   return wallet
 }
@@ -177,6 +189,8 @@ export function useCardCode(
     // перезапуска API. Мёртвые цифры на экране — не дольше 20 секунд (круг 2, В7);
     // запрос дешёвый — код лежит в памяти API.
     refetchInterval: CARD_CODE_REFRESH_MS,
+    // Разблокировал телефон у стойки — код сразу живой, а не через двадцать секунд.
+    refetchOnWindowFocus: true,
     staleTime: 0,
   })
 
@@ -198,9 +212,9 @@ export function useCardCode(
 }
 
 /**
- * Код приглашения и «заработано на друзьях» — по нажатию «Пригласить друга», а не
- * при открытии карты: сервер заводит код при первом запросе, и заводить его каждому
- * гостю незачем (ревью вида A+C вернуло это правило). Свежесть в пределах минут
+ * Код приглашения и «заработано на друзьях» — на экране «Друзья», для открытого заведения,
+ * а не на главной: сервер заводит код при первом запросе, и заводить его каждому гостю
+ * незачем (ревью вида A+C). Свежесть в пределах минут
  * не важна — переключение между заведениями не повторяет запрос.
  */
 export function useReferral(
@@ -234,8 +248,12 @@ export function useReferralEarnings(
 const PAGE_KEY = ['guest', 'venue-page'] as const
 const PAGE_STORE = 'positive.guest.page.'
 
-/** Прошлая страница заведения — чтобы шапка не мигала чужим цветом при каждом открытии. */
-function storedPage(tenantId: string): VenuePage | undefined {
+/**
+ * Лицо заведения с прошлого раза — чтобы шапка не мигала чужим цветом при каждом открытии и
+ * не пропадала без связи. ТОЛЬКО ВЫВЕСКА: ставки и статус у каждого гостя свои, а телефон
+ * бывает один на двоих.
+ */
+function storedFace(tenantId: string): VenuePage | undefined {
   try {
     return VenuePage.parse(JSON.parse(window.localStorage.getItem(PAGE_STORE + tenantId) ?? ''))
   } catch {
@@ -243,28 +261,45 @@ function storedPage(tenantId: string): VenuePage | undefined {
   }
 }
 
+function storeFace(page: VenuePage): void {
+  const face: VenuePage = {
+    ...page,
+    earnRate: 0,
+    redeemRate: 0,
+    friendReward: 'POINTS',
+    welcome: null,
+    progress: null,
+    tiers: [],
+  }
+  try {
+    window.localStorage.setItem(PAGE_STORE + page.tenantId, JSON.stringify(face))
+  } catch {
+    // Память закрыта или полна — в следующий раз шапка придёт с сервера.
+  }
+}
+
 /**
  * Лицо заведения, рейтинг, ставки гостя и статусы. Нет ответа — главная живёт без них:
- * баллы и код приходят отдельно.
+ * баллы и код приходят отдельно. `face` — ответ или, пока его нет, запомненная вывеска.
  */
-export function useVenuePage(tenantId: string): UseQueryResult<VenuePage, Error> {
+export function useVenuePage(
+  tenantId: string,
+): UseQueryResult<VenuePage, Error> & { readonly face: VenuePage | undefined } {
   const { authGet, session } = useSession()
+  const [stored] = useState(() => storedFace(tenantId))
 
-  return useQuery({
+  const page = useQuery({
     queryKey: [...PAGE_KEY, tenantId],
     queryFn: async () => {
-      const page = await fetchVenuePage(authGet, tenantId)
-      try {
-        window.localStorage.setItem(PAGE_STORE + tenantId, JSON.stringify(page))
-      } catch {
-        // Память закрыта или полна — в следующий раз шапка придёт с сервера.
-      }
-      return page
+      const fresh = await fetchVenuePage(authGet, tenantId)
+      storeFace(fresh)
+      return fresh
     },
     enabled: session !== null,
     staleTime: 5 * 60_000,
-    placeholderData: () => storedPage(tenantId),
   })
+
+  return { ...page, face: page.data ?? stored }
 }
 
 /** «Друзья» выбранного заведения. Код приглашения этот запрос не заводит. */

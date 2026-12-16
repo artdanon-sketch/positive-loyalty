@@ -145,6 +145,16 @@ describe('Страница заведения', () => {
     expect(page.rating).toBeNull()
   })
 
+  it('КОНТРОЛЬНАЯ ГРУППА: КАССА НЕ НАЧИСЛЯЕТ — И ПРОЦЕНТА НЕ ОБЕЩАЕМ', async () => {
+    const control = await createMembershipFixture(prisma, { tenantId })
+    await prisma.forTenant(tenantId, (tx) =>
+      tx.membership.update({ where: { id: control.membershipId }, data: { isControlGroup: true } }),
+    )
+
+    const page = VenuePage.parse((await get('page', control.guestId)).body)
+    expect(page).toMatchObject({ earnRate: 0, redeemRate: 30, tiers: [] })
+  })
+
   it('чужое заведение и без токена — отказ', async () => {
     await get('page', stranger.guestId).expect(404)
     await get('friends', stranger.guestId).expect(404)
@@ -167,10 +177,11 @@ describe('Друзья', () => {
       mode: 'POINTS',
       reward: 8_500,
       welcome: { amount: 5_000, trigger: 'ON_FIRST_PURCHASE' },
+      rewards: 8_500,
       earned: 10_000,
     })
     expect(friends.circles).toEqual([
-      { level: 1, pct: 5, friends: 1, earned: 9_700 },
+      { level: 1, pct: 5, friends: 1, earned: 1_200 },
       { level: 3, pct: 1, friends: 0, earned: 300 },
     ])
   })

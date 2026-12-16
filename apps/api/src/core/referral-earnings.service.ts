@@ -23,6 +23,8 @@ export interface EarningsSummary {
 
 export interface FriendCircles {
   readonly mode: ReferralRewardMode
+  /** Разовые награды за друзей. */
+  readonly rewards: number
   readonly earned: number
   /** По кругу на каждый запрошенный, ближний первым. */
   readonly circles: readonly { readonly friends: number; readonly earned: number }[]
@@ -61,6 +63,9 @@ export class ReferralEarningsService {
       })
       const rows: EarnRow[] = [...points, ...cash]
 
+      const earnedIn = (circle: number): number =>
+        sumOf(rows.filter((row) => circleOf(row.idempotencyKey) === circle))
+
       const circles: { friends: number; earned: number }[] = []
       let inviters = [membershipId]
       for (let circle = 1; circle <= depth; circle += 1) {
@@ -74,12 +79,17 @@ export class ReferralEarningsService {
               })
         circles.push({
           friends: people.length,
-          earned: sumOf(rows.filter((row) => circleOf(row.idempotencyKey) === circle)),
+          earned: earnedIn(circle),
         })
         inviters = people.map((person) => person.id)
       }
 
-      return { mode: own?.referralRewardMode ?? 'POINTS', earned: sumOf(rows), circles }
+      return {
+        mode: own?.referralRewardMode ?? 'POINTS',
+        rewards: earnedIn(0),
+        earned: sumOf(rows),
+        circles,
+      }
     })
   }
 

@@ -45,7 +45,6 @@ function InviteQr({
   const t = useT()
   const bot = useTelegramBot()
   const { tenantId, brandName } = membership
-  // Код приглашения заводится этим запросом — поэтому по нажатию, а не при открытии вкладки.
   const referral = useReferral(tenantId, true)
   const code = referral.data?.enabled === true ? referral.data.code : null
 

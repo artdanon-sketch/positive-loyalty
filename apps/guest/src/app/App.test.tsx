@@ -503,9 +503,8 @@ describe('Гостевое приложение', () => {
     await goTab('nav.friends')
     await screen.findByText(t('invite.code').replace('{code}', INVITE_CODE))
     expect(screen.getByRole('button', { name: t('invite.open') })).toBeEnabled()
-    // Сервер старше экрана: кругов и итога нет — нет и уверенного «0 баллов».
-    expect(screen.queryByText('0 баллов')).toBeNull()
-    expect(screen.queryByText(t('friends.total'))).toBeNull()
+    // Сервер старше экрана: кругов нет — нет и их заголовка.
+    expect(screen.queryByText(t('friends.circles'))).toBeNull()
   })
 
   it('лист «код для кассы» крупно по нажатию на код карты: QR и шесть цифр; закрывается «Готово» и Escape', async () => {
@@ -959,7 +958,8 @@ describe('Друзья', () => {
       { level: 1, pct: 5, friends: 4, earned: 26_300 },
       { level: 3, pct: 0.5, friends: 0, earned: 0 },
     ],
-    earned: 26_300,
+    rewards: 5_000,
+    earned: 31_300,
   }
 
   it('ВЫГОДА ОБОИХ И КАЖДЫЙ КРУГ СО СВОЕЙ СУММОЙ; БЕЗ ВТОРОГО КРУГА ТРЕТИЙ — ТРЕТИЙ', async () => {
@@ -978,7 +978,9 @@ describe('Друзья', () => {
     ).getAllByRole('listitem')
     expect(first).toHaveTextContent(`5%${t('friends.circle.1')}4 человека+263`)
     expect(third).toHaveTextContent(`0,5%${t('friends.circle.3')}${t('friends.nobody')}0`)
-    expect(screen.getByText('263 балла')).toBeVisible()
+    // Разовая награда — не процент: в круг не входит, в итог входит.
+    expect(screen.getByText('50 баллов')).toBeVisible()
+    expect(screen.getByText('313 баллов')).toBeVisible()
   })
 
   it('ДЕНЬГАМИ: «ВАМ 50 ฿», К ВЫПЛАТЕ И ДРУЗЬЯ С СОКРАЩЁННЫМ ИМЕНЕМ', async () => {
@@ -1093,6 +1095,31 @@ describe('Страница заведения', () => {
     const card = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
     expect(card.getByText('301,75')).toBeVisible()
     expect(card.queryByText(t('rates.back'))).toBeNull()
+  })
+
+  it('ДРУГОЙ ГОСТЬ НА ТОМ ЖЕ ТЕЛЕФОНЕ НЕ ВИДИТ КОДА ПРЕЖНЕГО', async () => {
+    let code = '482173'
+    stubApi({
+      [pageAt]: () => json(PAGE),
+      '/v1/guest/card-code': () => json({ code, expiresIn: 300 }),
+    })
+    render(<App />)
+    await signIn()
+    expect(await screen.findByText('482 173')).toBeVisible()
+    // Запомнена вывеска, а не ставки гостя.
+    expect(window.localStorage.getItem(`positive.guest.page.${KATA_ID}`)).toContain('"earnRate":0')
+
+    await goTab('nav.profile')
+    fireEvent.click(await screen.findByRole('button', { name: t('card.signOut') }))
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    code = '915206'
+    const seen: string[] = []
+    const watch = new MutationObserver(() => seen.push(document.body.textContent))
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true })
+    await signIn()
+    expect(await screen.findByText('915 206')).toBeVisible()
+    watch.disconnect()
+    expect(seen.some((text) => text.includes('482 173'))).toBe(false)
   })
 
   it('МОЙ СТАТУС: ЛЕСТНИЦА ЗАВЕДЕНИЯ, ГДЕ Я И ЧТО ДАСТ СЛЕДУЮЩИЙ', async () => {
@@ -1890,7 +1917,7 @@ describe('Язык карты (круг 3, Б1)', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: th('signin.submit') }))
 
-    await screen.findByRole('button', { name: th('code.open') })
+    await screen.findByRole('button', { name: new RegExp(th('code.open')) })
     const verify = fetchCalls().find(([input]) => pathOf(input).endsWith('/otp/verify'))
     expect(JSON.parse(verify?.[1]?.body as string)).toMatchObject({ locale: 'th' })
   })
@@ -1912,7 +1939,7 @@ describe('Язык карты (круг 3, Б1)', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'EN' }))
     fireEvent.click(await screen.findByRole('link', { name: en('nav.home') }))
 
-    expect(await screen.findByRole('button', { name: en('code.open') })).toBeVisible()
+    expect(await screen.findByRole('button', { name: new RegExp(en('code.open')) })).toBeVisible()
     // Числа — в формате языка: «301.75 points = ฿301.75», а не «301,75 ฿».
     const kata = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
     expect(kata.getByText('301.75')).toBeVisible()
@@ -1945,7 +1972,7 @@ describe('Язык карты (круг 3, Б1)', () => {
     fireEvent.click(screen.getByRole('button', { name: t('profile.save') }))
     fireEvent.click(await screen.findByRole('link', { name: th('nav.home') }))
 
-    expect(await screen.findByRole('button', { name: th('code.open') })).toBeVisible()
+    expect(await screen.findByRole('button', { name: new RegExp(th('code.open')) })).toBeVisible()
     expect(window.localStorage.getItem('positive.guest.locale')).toBe('th')
   })
 })

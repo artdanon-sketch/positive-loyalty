@@ -466,5 +466,6 @@
   "people.few": "{n} people",
   "people.many": "{n} people",
   "people.other": "{n} people",
-  "card.qr.expired": "This code has expired — the till will not accept it. It refreshes by itself once you are online."
+  "card.qr.expired": "This code has expired — the till will not accept it. It refreshes by itself once you are online.",
+  "friends.rewards": "One-time rewards"
 }

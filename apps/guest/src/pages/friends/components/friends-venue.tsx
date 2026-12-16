@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import type { VenueFriends, WalletMembership } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { inviteLink } from '../../../shared/invite/invite-link'
 import { ReferralEarnings } from '../../card/components/referral-earnings'
 import { useReferral, useReferralEarnings, useVenueFriends } from '../../card/hooks'
 import { shareInvite } from '../share-invite'
@@ -24,19 +25,23 @@ export function FriendsVenue({ membership }: { membership: WalletMembership }): 
   const friends = useVenueFriends(tenantId)
   const referral = useReferral(tenantId, true)
   const earnings = useReferralEarnings(tenantId, true)
-  const [copied, setCopied] = useState(false)
+  const [sent, setSent] = useState<'shared' | 'copied' | 'failed' | null>(null)
 
   const code = referral.data?.enabled === true ? referral.data.code : null
   const cash = (friends.data ?? earnings.data)?.mode === 'CASH'
   const amount = cash ? format.bahtShort : format.points
 
+  const link = code === null ? null : inviteLink(tenantId, code)
+  // Сервер старше экрана кругов не знает, но итог отдаёт.
+  const total = friends.data?.earned ?? earnings.data?.earned
+
   const onInvite = async (): Promise<void> => {
-    if (code === null) {
+    if (link === null) {
       await referral.refetch()
       return
     }
     const text = t('invite.shareText').replace('{venue}', brandName)
-    setCopied((await shareInvite({ tenantId, brandName, code, text })) === 'copied')
+    setSent(await shareInvite({ url: link, title: brandName, text }))
   }
 
   return (
@@ -61,54 +66,61 @@ export function FriendsVenue({ membership }: { membership: WalletMembership }): 
             ? t('invite.error')
             : referral.isSuccess && code === null
               ? t('invite.off')
-              : copied
+              : sent === 'copied'
                 ? t('invite.copied')
                 : t('friends.near')}
         </p>
+        {link !== null && sent === 'failed' ? <p className="invite-card__link">{link}</p> : null}
         {code === null ? null : (
           <p className="invite-card__note">{t('invite.code').replace('{code}', code)}</p>
         )}
       </section>
 
-      {friends.data === undefined ? null : (
-        <>
-          {friends.data.circles.length === 0 ? null : (
-            <section className="circles" aria-labelledby="circles-title">
-              <h2 className="card__sectionTitle" id="circles-title">
-                {t('friends.circles')}
-              </h2>
-              <ul className="circles__list">
-                {friends.data.circles.map((circle) => (
-                  <li
-                    className={circle.friends === 0 ? 'circle circle--empty' : 'circle'}
-                    key={circle.level}
-                  >
-                    <b className="circle__pct" data-numeric="">
-                      {format.percent(circle.pct)}%
-                    </b>
-                    <span className="circle__who">
-                      <b>{t(CIRCLES[circle.level - 1] ?? 'friends.circle.3')}</b>
-                      <small>
-                        {circle.friends === 0
-                          ? t('friends.nobody')
-                          : format.count('people', circle.friends)}
-                      </small>
-                    </span>
-                    <b className="circle__earned" data-numeric="">
-                      {circle.earned > 0
-                        ? `+${(cash ? format.bahtShort : format.pointsNumber)(circle.earned)}`
-                        : '0'}
-                    </b>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+      {friends.data === undefined || friends.data.circles.length === 0 ? null : (
+        <section className="circles" aria-labelledby="circles-title">
+          <h2 className="card__sectionTitle" id="circles-title">
+            {t('friends.circles')}
+          </h2>
+          <ul className="circles__list">
+            {friends.data.circles.map((circle) => (
+              <li
+                className={circle.friends === 0 ? 'circle circle--empty' : 'circle'}
+                key={circle.level}
+              >
+                <b className="circle__pct" data-numeric="">
+                  {format.percent(circle.pct)}%
+                </b>
+                <span className="circle__who">
+                  <b>{t(CIRCLES[circle.level - 1] ?? 'friends.circle.3')}</b>
+                  <small>
+                    {circle.friends === 0
+                      ? t('friends.nobody')
+                      : format.count('people', circle.friends)}
+                  </small>
+                </span>
+                <b className="circle__earned" data-numeric="">
+                  {circle.earned > 0
+                    ? `+${(cash ? format.bahtShort : format.pointsNumber)(circle.earned)}`
+                    : '0'}
+                </b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {total === undefined ? null : (
+        <div className="friends-sum">
+          {(friends.data?.rewards ?? 0) > 0 ? (
+            <p className="friends-total friends-total--part">
+              <span>{t('friends.rewards')}</span>
+              <span data-numeric="">{amount(friends.data?.rewards ?? 0)}</span>
+            </p>
+          ) : null}
           <p className="friends-total">
             <span>{t('friends.total')}</span>
-            <b data-numeric="">{amount(friends.data.earned)}</b>
+            <b data-numeric="">{amount(total)}</b>
           </p>
-        </>
+        </div>
       )}
 
       {referral.data !== undefined && referral.data.reward > 0 ? (

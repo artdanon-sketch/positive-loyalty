@@ -1,23 +1,19 @@
-import { inviteLink } from '../../shared/invite/invite-link'
 import { insideTelegram, telegramShare } from '../../shared/telegram/mini-app'
 
 /**
  * Отправить приглашение: в Telegram — его выбором чата, иначе системным окном телефона —
- * туда, где друзья гостя. Нет окна — ссылка копируется.
+ * туда, где друзья гостя. Нет окна или оно не открылось — ссылка копируется. `failed` —
+ * не вышло ничего: ссылку надо показать, чтобы её скопировали руками.
  */
 export async function shareInvite({
-  tenantId,
-  brandName,
-  code,
+  url,
+  title,
   text,
 }: {
-  tenantId: string
-  brandName: string
-  code: string
+  url: string
+  title: string
   text: string
 }): Promise<'shared' | 'copied' | 'failed'> {
-  const url = inviteLink(tenantId, code)
-
   if (insideTelegram() && telegramShare(url, text)) {
     return 'shared'
   }
@@ -27,11 +23,14 @@ export async function shareInvite({
 
   if (systemShare) {
     try {
-      await navigator.share({ title: brandName, text, url })
-    } catch {
+      await navigator.share({ title, text, url })
+      return 'shared'
+    } catch (error) {
       // Гость закрыл окно — это не ошибка.
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return 'shared'
+      }
     }
-    return 'shared'
   }
 
   try {

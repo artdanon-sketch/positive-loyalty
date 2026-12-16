@@ -1136,8 +1136,7 @@ output {
    только токены (packages/ui/src/tokens.css): тоны --venue-N, монета, плитка
    друзей. Карта заведения яркая в обеих темах, остальное — спокойное. */
 
-.card__first,
-.card__venueExtras {
+.card__first {
   display: flex;
   flex-direction: column;
   gap: 12px;
