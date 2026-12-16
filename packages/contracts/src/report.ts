@@ -90,6 +90,11 @@ export const OperationsReport = z
     redeemed: Minor,
     /** Отменённых чеков за период. */
     voided: Count,
+    /**
+     * Чеки команды заведения — скидка 100%, баллы с суммы до неё. В цифры выше не входят.
+     * Нет за период — поля нет.
+     */
+    teamTest: z.object({ purchases: Count, turnover: Minor, earned: Minor }).strict().optional(),
     series: z.array(OperationsReportDay),
   })
   .strict()

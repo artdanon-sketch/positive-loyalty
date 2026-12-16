@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
-import { offerTitle, ProgramConfig } from '@positive/contracts'
+import { isReceiptRef, offerTitle, ProgramConfig } from '@positive/contracts'
 import type {
   AdminGuestCard,
   AdminGuestRow,
@@ -469,7 +469,7 @@ export class AdminService {
       source: entry.source,
       amount: entry.amount,
       basisAmount: entry.basisAmount,
-      receiptId: entry.refType === 'receipt' ? entry.refId : null,
+      receiptId: isReceiptRef(entry.refType) ? entry.refId : null,
       saleKind: entry.saleKind?.name ?? null,
       staffName: entry.actorId === null ? null : (staffNames.get(entry.actorId) ?? null),
       reversed: reversedIds.has(entry.id),

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { parseProgramConfig } from '@positive/contracts'
+import { parseProgramConfig, RECEIPT_REF_TYPES } from '@positive/contracts'
 
 import { forEachBackgroundTenant } from './background-tenants'
 import { PrismaService } from './prisma.service'
@@ -192,7 +192,8 @@ export class StaffRewardsService {
           tenantId: receipt.tenantId,
           membershipId: receipt.membershipId,
           type: 'EARN',
-          refType: 'receipt',
+          // И чек команды: свой человек, придя за деньги, — не новый гость кассира.
+          refType: { in: [...RECEIPT_REF_TYPES] },
           createdAt: { lt: receipt.createdAt },
         },
       }),

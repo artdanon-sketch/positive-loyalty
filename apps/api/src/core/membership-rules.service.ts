@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common'
+import { RECEIPT_REF_TYPES } from '@positive/contracts'
 import type { ProgramConfig, Tier } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
@@ -439,7 +440,8 @@ export class MembershipRulesService {
           tenantId,
           membershipId,
           type: 'EARN',
-          refType: 'receipt',
+          // Чек команды — тоже: приветственные баллы держатся и на нём.
+          refType: { in: [...RECEIPT_REF_TYPES] },
           reversedBy: { is: null },
         },
       })

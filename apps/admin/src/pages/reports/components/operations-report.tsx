@@ -60,6 +60,16 @@ export function OperationsReportView({ period }: { period: DashboardPeriod }): R
             </article>
           </section>
 
+          {data.teamTest === undefined ? null : (
+            <p className="page__note">
+              {fill(t('reports.operations.teamTest'), {
+                n: data.teamTest.purchases,
+                turnover: formatBaht(data.teamTest.turnover),
+                earned: formatBaht(data.teamTest.earned),
+              })}
+            </p>
+          )}
+
           <DayBars
             title={t('reports.operations.chart')}
             days={data.series.map((day) => ({ date: day.date, value: day.turnover }))}

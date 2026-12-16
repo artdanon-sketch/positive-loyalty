@@ -251,6 +251,11 @@ export class PartnershipTriggerService {
  * юнит-тестом, не поднимая ничего.
  */
 export const matches = (trigger: PartnershipTrigger, event: TriggerEvent): boolean => {
+  // Чек команды партнёру не покупка и не визит: подарок соседа — настоящий.
+  if (event.refType === 'team_receipt') {
+    return false
+  }
+
   switch (trigger.type) {
     case 'ON_PURCHASE':
       // Любая покупка по чеку — включая ту, у которой назван вид продажи:

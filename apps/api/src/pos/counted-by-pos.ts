@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common'
+import { RECEIPT_REF_TYPES } from '@positive/contracts'
 import type { ProgramConfig } from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
@@ -64,7 +65,8 @@ export const assertNotCountedByPos = async (
   const counted = await tx.ledgerEntry.findMany({
     where: {
       tenantId,
-      refType: 'receipt',
+      // И чек команды: второй раз, руками, он стал бы обычной продажей с доплатой кассиру.
+      refType: { in: [...RECEIPT_REF_TYPES] },
       refId: { in: receipts },
       type: 'EARN',
       source: 'POS_SYNC',

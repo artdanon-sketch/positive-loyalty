@@ -23,6 +23,7 @@ import type {
   PosRefundResult,
   PosVoidResult,
   PreviewResult,
+  ReceiptRefType,
   RedeemGrantResult,
   ReversalReason,
   SaleKind,
@@ -30,9 +31,11 @@ import type {
 } from '@positive/contracts'
 import {
   ENGINE_OFFER_TYPES,
+  isReceiptRef,
   OfferLimits,
   offerTitle,
   parseProgramConfig,
+  RECEIPT_REF_TYPES,
 } from '@positive/contracts'
 import { z } from 'zod'
 
@@ -200,6 +203,10 @@ export const partOfEarned = (earned: number, basis: number, refundedMoney: numbe
   const share = (2n * BigInt(earned) * money + BigInt(basis)) / (2n * BigInt(basis))
   return Math.min(earned, Number(share))
 }
+
+/** Вид записей чека: чек команды пишется своим, чтобы не попасть в отчёты и выплаты. */
+const receiptRef = (preview: { teamTest: boolean }): ReceiptRefType =>
+  preview.teamTest ? 'team_receipt' : 'receipt'
 
 const tenantTimezone = async (tx: Tx, tenantId: string): Promise<string> => {
   const tenant = await tx.tenant.findFirst({ where: { id: tenantId }, select: { timezone: true } })
@@ -561,8 +568,22 @@ export class PosService {
     receiptNumber?: string | undefined
     locationId?: string | undefined
     withoutDiscount?: boolean | undefined
+    teamTest?: boolean | undefined
   }): Promise<PreviewResult> {
     const { tenantId, actorId, role } = TenantContext.getOrThrow()
+    const teamTest = input.teamTest === true
+
+    // Баллы с неоплаченной суммы: сумму до скидки и подтверждение знает только сервер кассы.
+    // Списывать на таком чеке нечего — к оплате у него ноль.
+    if (teamTest && (role !== 'POS_LINK' || input.redeemRequested > 0)) {
+      throw new BadRequestException({
+        error: {
+          code: 'TEAM_TEST_NOT_ALLOWED',
+          message: 'Чек команды проводит только касса и без списания баллов',
+        },
+      })
+    }
+
     const config = await this.loadConfig(tenantId)
 
     if (config.cashierRules.requireReceiptNumber && input.receiptNumber === undefined) {
@@ -614,7 +635,8 @@ export class PosService {
       })
 
       const now = new Date()
-      const candidates = await loadOfferCandidates(tx, tenantId, membership.guestId)
+      // Акции команде не применяем: их промокоды — настоящие подарки, а лимиты — у гостей.
+      const candidates = teamTest ? [] : await loadOfferCandidates(tx, tenantId, membership.guestId)
       const outcome =
         candidates.length === 0
           ? NO_OFFERS
@@ -661,6 +683,7 @@ export class PosService {
           receiptNumber: input.receiptNumber ?? null,
           locationId: input.locationId ?? null,
           staffId: actorId,
+          teamTest,
           expiresAt,
           offers: outcome.applied.map((offer) => ({
             offerId: offer.offerId,
@@ -690,6 +713,7 @@ export class PosService {
           grantAfterPayment: offer.grantAfterPayment,
         })),
         skippedOffers: outcome.skipped,
+        ...(teamTest ? { teamGuestId: membership.guestId } : {}),
       }
     })
   }
@@ -796,6 +820,7 @@ export class PosService {
       })
     }
 
+    const refType = receiptRef(preview)
     const scope = { tenantId }
     const origin = {
       ...cashOrigin(actorId),
@@ -820,7 +845,7 @@ export class PosService {
           // раздел 4.4: refType принимает receipt | offer_grant | referral | promo.
           // Отдельная сущность «транзакция» не нужна: чек и есть транзакция,
           // а отмена находит обе строки по одному refId.
-          refType: 'receipt',
+          refType,
           refId: input.receiptId,
           ...(input.saleKindId === undefined ? {} : { saleKindId: input.saleKindId }),
           ...origin,
@@ -840,7 +865,10 @@ export class PosService {
 
     // Награда пригласившему — за первую покупку друга и тем же порядком: до начисления,
     // один ключ на участие друга (docs/05, раздел 6.2).
-    await this.rules.grantReferral(tenantId, current, config)
+    // Чек команды другом не считается: ни награды, ни процентов, ни блогеру (владелец 16.12.2026).
+    if (!preview.teamTest) {
+      await this.rules.grantReferral(tenantId, current, config)
+    }
 
     // Начисление пишется ВСЕГДА, даже нулевое. Ноль — это визит гостя из
     // контрольной группы: баллов не положено, но сам визит обязан попасть
@@ -859,7 +887,7 @@ export class PosService {
           // раздел 4.4: refType принимает receipt | offer_grant | referral | promo.
           // Отдельная сущность «транзакция» не нужна: чек и есть транзакция,
           // а отмена находит обе строки по одному refId.
-          refType: 'receipt',
+          refType,
           refId: input.receiptId,
           ...(input.saleKindId === undefined ? {} : { saleKindId: input.saleKindId }),
           ...origin,
@@ -873,15 +901,17 @@ export class PosService {
 
     // Процент с покупки — пригласившим друга, до трёх кругов (docs/02, раздел 5.6.2).
     // От уплаченного деньгами, как и начисление самому гостю.
-    await this.shares.give(tenantId, current, input.receiptId, preview.amountToPay, config)
+    if (!preview.teamTest) {
+      await this.shares.give(tenantId, current, input.receiptId, preview.amountToPay, config)
 
-    // Блогеру — с покупки гостя его источника; один чек — одно начисление,
-    // продажа по промокоду из POSitive, если придёт, заменит (docs/02, раздел 3.11).
-    await this.partners.fromCommit(tenantId, {
-      membershipId: preview.membershipId,
-      receiptId: input.receiptId,
-      paidMoney: preview.amountToPay,
-    })
+      // Блогеру — с покупки гостя его источника; один чек — одно начисление,
+      // продажа по промокоду из POSitive, если придёт, заменит (docs/02, раздел 3.11).
+      await this.partners.fromCommit(tenantId, {
+        membershipId: preview.membershipId,
+        receiptId: input.receiptId,
+        paidMoney: preview.amountToPay,
+      })
+    }
 
     await this.prisma.forTenant(tenantId, async (tx) => {
       await tx.transactionPreview.updateMany({
@@ -894,7 +924,9 @@ export class PosService {
     // Статус — после чека: следующий чек гость пробивает уже по новым ставкам.
     await this.rules.refreshTier(tenantId, preview.membershipId, config)
     // Друг купил впервые — у пригласившего стало на одну рекомендацию больше.
-    await this.rules.refreshInviterTier(tenantId, current, config)
+    if (!preview.teamTest) {
+      await this.rules.refreshInviterTier(tenantId, current, config)
+    }
 
     const grantsIssued = await this.issueCheckGrants(tenantId, preview, input.receiptId)
 
@@ -1158,6 +1190,7 @@ export class PosService {
           amount: step.amount,
           idempotencyKey: step.key,
           refId: receiptId,
+          refType: anchor.refType,
           ...(step.basisAmount === undefined ? {} : { basisAmount: step.basisAmount }),
           ...cashOrigin(actorId),
         },
@@ -1196,14 +1229,14 @@ export class PosService {
   private async loadReceipt(tenantId: string, transactionId: string, verb: string) {
     const found = await this.prisma.forTenant(tenantId, async (tx) => {
       const anchor = await tx.ledgerEntry.findFirst({ where: { id: transactionId, tenantId } })
-      if (anchor === null || anchor.refType !== 'receipt' || anchor.refId === null) {
+      if (anchor === null || !isReceiptRef(anchor.refType) || anchor.refId === null) {
         return { anchor, entries: [] }
       }
       const entries = await tx.ledgerEntry.findMany({
         where: {
           tenantId,
           membershipId: anchor.membershipId,
-          refType: 'receipt',
+          refType: anchor.refType,
           refId: anchor.refId,
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -1217,7 +1250,8 @@ export class PosService {
         error: { code: 'NOT_FOUND', message: 'Операция не найдена' },
       })
     }
-    if (anchor.refType !== 'receipt' || anchor.refId === null) {
+    const { refType, refId } = anchor
+    if (!isReceiptRef(refType) || refId === null) {
       throw new BadRequestException({
         error: {
           code: 'NOT_A_RECEIPT',
@@ -1230,7 +1264,7 @@ export class PosService {
         error: { code: 'NOT_FOUND', message: 'Операция не найдена' },
       })
     }
-    return { anchor: { ...anchor, refId: anchor.refId }, entries }
+    return { anchor: { ...anchor, refId, refType }, entries }
   }
 
   /** Баланс участия сейчас — после записей, порядок которых не обязан совпадать с циклом. */
@@ -1716,13 +1750,14 @@ export class PosService {
       tx.ledgerEntry.findMany({
         where: {
           tenantId,
-          refType: 'receipt',
+          refType: { in: [...RECEIPT_REF_TYPES] },
           refId: receiptId,
           type: { in: ['EARN', 'REDEEM'] },
         },
         select: {
           id: true,
           type: true,
+          refType: true,
           amount: true,
           balanceAfter: true,
           basisAmount: true,
@@ -1759,7 +1794,9 @@ export class PosService {
 
     // Проценты пригласившим — тем же ключом: первый вызов мог оборваться после
     // начисления, но до них. Уже выданные повтор не задвоит.
-    await this.giveSharesAgain(tenantId, earn.membershipId, receiptId, earn.basisAmount ?? 0)
+    if (earn.refType === 'receipt') {
+      await this.giveSharesAgain(tenantId, earn.membershipId, receiptId, earn.basisAmount ?? 0)
+    }
 
     return {
       // Тот же порядок, что и на прямом пути: идентификатором операции служит
@@ -1936,7 +1973,7 @@ export class PosService {
           tenantId,
           membershipId,
           type: 'EARN',
-          refType: 'receipt',
+          refType: { in: [...RECEIPT_REF_TYPES] },
           createdAt: { lt: earn.createdAt },
         },
       })

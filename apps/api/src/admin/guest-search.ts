@@ -1,4 +1,4 @@
-import { normalizeGuestPhone } from '@positive/contracts'
+import { normalizeGuestPhone, RECEIPT_REF_TYPES } from '@positive/contracts'
 import type { AdminGuestFilters } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
@@ -65,7 +65,7 @@ export const guestSearchWhere = (
     { guest: { displayName: { contains: q, mode: 'insensitive' } } },
     // Только записи самого чека: процент с покупки друга лежит у пригласившего
     // с тем же номером чека, но искали не его.
-    { ledgerEntries: { some: { refType: 'receipt', refId: q } } },
+    { ledgerEntries: { some: { refType: { in: [...RECEIPT_REF_TYPES] }, refId: q } } },
   ]
 
   const receiptNumbers = receiptNumberVariants(q)
