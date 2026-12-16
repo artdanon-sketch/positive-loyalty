@@ -7,7 +7,7 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
-import com.getcapacitor.BridgeActivity;
+import app.positive.loyalty.shell.ShellActivity;
 
 /**
  * «Назад» — шаг назад по экранам, а не выход: тот же обработчик, что у карты гостя
@@ -15,7 +15,7 @@ import com.getcapacitor.BridgeActivity;
  * обработчика Android закрывал приложение с любого экрана. Выход с первого экрана —
  * вторым нажатием за 2 секунды.
  */
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends ShellActivity {
     private static final long EXIT_WINDOW_MS = 2000;
 
     private long lastBackOnRoot = 0;

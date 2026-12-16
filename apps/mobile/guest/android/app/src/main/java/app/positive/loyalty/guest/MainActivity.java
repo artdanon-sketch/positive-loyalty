@@ -7,9 +7,9 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
-import com.getcapacitor.BridgeActivity;
+import app.positive.loyalty.shell.ShellActivity;
 
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends ShellActivity {
     /** Окно второго нажатия «назад» на главном экране, мс. */
     private static final long EXIT_WINDOW_MS = 2000;
 

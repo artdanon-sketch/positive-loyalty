@@ -1,7 +1,14 @@
-import { AppReleaseResponse } from '@positive/contracts'
+import {
+  AppReleaseResponse,
+  findAppUpdate,
+  WebReleaseResponse,
+  type AppUpdate,
+} from '@positive/contracts'
 
 import { apiRequest } from '../api/api-client'
 import { isNativeApp } from '../config/platform'
+
+import { shellState } from './live-update'
 
 /**
  * Новая сборка приложения для Android: откуда узнаём и что запомнили.
@@ -19,12 +26,16 @@ export function installedBuild(): number | null {
 }
 
 /** null — без сети, сборку не публиковали, сервер старый: плашка молчит, а не ругается. */
-export async function fetchLatestRelease(): Promise<AppReleaseResponse | null> {
-  try {
-    return await apiRequest('/app-releases/guest', AppReleaseResponse)
-  } catch {
-    return null
-  }
+const quietly = <T>(request: Promise<T>): Promise<T | null> => request.catch(() => null)
+
+/** Чем обновиться; null — нечем. В старом APK модуля обновления нет — там остаётся APK. */
+export async function findUpdate(installed: number): Promise<AppUpdate | null> {
+  return findAppUpdate({
+    installed,
+    shell: await shellState(),
+    fetchWeb: () => quietly(apiRequest('/app-releases/guest/web', WebReleaseResponse)),
+    fetchApk: () => quietly(apiRequest('/app-releases/guest', AppReleaseResponse)),
+  })
 }
 
 const DISMISSED_KEY = 'positive.guest.update.dismissed'
