@@ -6,8 +6,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger'
-import { BrandColorInput, BrandImageKind, UploadBrandImageInput } from '@positive/contracts'
-import type { VenueBrand } from '@positive/contracts'
+import {
+  BrandColorInput,
+  BrandImageKind,
+  UploadBrandImageInput,
+  VenuePlaceInput,
+} from '@positive/contracts'
+import type { VenueBrand, VenuePlace } from '@positive/contracts'
 import type { ZodType } from 'zod'
 
 import { Roles } from '../common/tenant/roles.decorator'
@@ -35,6 +40,21 @@ export class TenantBrandController {
   @ApiBadRequestResponse({ description: 'Цвет не вида #rrggbb' })
   async color(@Body() body: unknown): Promise<VenueBrand> {
     return this.brand.setColor(parse(BrandColorInput, body).color)
+  }
+
+  @Get('place')
+  @ApiOperation({ summary: 'Категория и точка на карте' })
+  @ApiOkResponse({ description: 'Не заполненное — null' })
+  async place(): Promise<VenuePlace> {
+    return this.brand.place()
+  }
+
+  @Put('place')
+  @ApiOperation({ summary: 'Задать категорию и точку на карте' })
+  @ApiOkResponse({ description: 'Сохранено' })
+  @ApiBadRequestResponse({ description: 'Незнакомая категория или невозможные координаты' })
+  async setPlace(@Body() body: unknown): Promise<VenuePlace> {
+    return this.brand.setPlace(parse(VenuePlaceInput, body))
   }
 
   @Put('images/:kind')

@@ -28,12 +28,7 @@ import type {
   SaleKind,
   Tier,
 } from '@positive/contracts'
-import {
-  ENGINE_OFFER_TYPES,
-  OfferLimits,
-  offerTitle,
-  parseProgramConfig,
-} from '@positive/contracts'
+import { OfferLimits, offerTitle, parseProgramConfig } from '@positive/contracts'
 import { z } from 'zod'
 
 import { verifyGuestQrToken } from '../common/tenant/access-token'
@@ -53,8 +48,9 @@ import { PrismaService } from '../core/prisma.service'
 import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
+import { loadOfferCandidates } from '../rules/offer-candidates'
 import { evaluateOffers } from '../rules/rules-engine'
-import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
+import type { RulesOutcome } from '../rules/rules-engine'
 import { assertNotCountedByPos } from './counted-by-pos'
 import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
@@ -83,9 +79,6 @@ const VOID_WINDOW_MINUTES = 15
 
 type Tx = Prisma.TransactionClient
 
-/** Столько запущенных акций касса разбирает на чеке. Больше у малого заведения не бывает. */
-const OFFER_CANDIDATES_LIMIT = 50
-
 const NO_OFFERS: RulesOutcome = { applied: [], skipped: [], earnDelta: 0 }
 
 /**
@@ -107,63 +100,6 @@ const StoredOffers = z.array(
 /** Ключ промокода за чек: заведение, чек, акция. Повтор проведения попадает в тот же ключ. */
 const grantKeyPrefix = (tenantId: string, receiptId: string): string =>
   `pos:grant:${tenantId}:${receiptId}:`
-
-/** Запущенные акции заведения с числом уже выданных промокодов — всего и этому гостю. */
-const loadOfferCandidates = async (
-  tx: Tx,
-  tenantId: string,
-  guestId: string,
-): Promise<OfferCandidate[]> => {
-  const offers = await tx.offer.findMany({
-    where: { tenantId, status: 'LIVE', type: { in: [...ENGINE_OFFER_TYPES] } },
-    orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-    take: OFFER_CANDIDATES_LIMIT,
-    select: {
-      id: true,
-      type: true,
-      priority: true,
-      stackable: true,
-      audience: true,
-      schedule: true,
-      limits: true,
-      reward: true,
-      i18n: true,
-    },
-  })
-
-  if (offers.length === 0) {
-    return []
-  }
-
-  const ids = offers.map((offer) => offer.id)
-  // Последовательно, а не Promise.all: запросы одной интерактивной транзакции
-  // Prisma всё равно выстраивает в очередь.
-  const total = await tx.offerGrant.groupBy({
-    by: ['offerId'],
-    where: { tenantId, offerId: { in: ids } },
-    _count: { _all: true },
-  })
-  const toGuest = await tx.offerGrant.groupBy({
-    by: ['offerId'],
-    where: { tenantId, offerId: { in: ids }, guestId },
-    _count: { _all: true },
-  })
-  const count = (rows: typeof total, offerId: string): number =>
-    rows.find((row) => row.offerId === offerId)?._count._all ?? 0
-
-  return offers.map((offer) => ({
-    id: offer.id,
-    type: offer.type,
-    priority: offer.priority,
-    stackable: offer.stackable,
-    title: offerTitle(offer.i18n, 'ru'),
-    audience: offer.audience,
-    schedule: offer.schedule,
-    limits: offer.limits,
-    reward: offer.reward,
-    issued: { total: count(total, offer.id), toGuest: count(toGuest, offer.id) },
-  }))
-}
 
 /**
  * Сколько начисленного снять, когда вернули `refundedMoney` из `basis` денег чека.
