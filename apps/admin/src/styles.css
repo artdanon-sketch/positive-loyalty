@@ -3121,6 +3121,10 @@ a.login__submit {
   color: var(--bad);
 }
 
+.state__hint--ok {
+  color: var(--good);
+}
+
 /* Сноска под таблицей: объясняет правило, а не комментирует строку. */
 .page__note {
   margin: 16px 0 0;

@@ -1,6 +1,7 @@
 export * from './health.js'
 export * from './ledger.js'
 export * from './admin.js'
+export * from './account.js'
 export * from './auth.js'
 export * from './tenant.js'
 export * from './tier.js'

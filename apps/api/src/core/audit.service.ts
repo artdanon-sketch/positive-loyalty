@@ -69,6 +69,7 @@ export type AuditAction =
   | 'STAFF_UPDATED'
   /** Сотруднику задан новый PIN, его сессии отозваны. */
   | 'STAFF_PIN_RESET'
+  | 'STAFF_PASSWORD_CHANGED'
   /** Гостю подарен промокод из карточки — с причиной. */
   | 'GIFT_ISSUED'
   /** Промокод POSitive снят из кошелька: в POSitive его убрали в архив. */
