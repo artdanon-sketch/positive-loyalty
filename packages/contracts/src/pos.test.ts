@@ -46,6 +46,13 @@ describe('Поиск гостя на кассе: код карты', () => {
     expect(PosGuestQuery.safeParse({ phone: '+4821733' }).success).toBe(false)
   })
 
+  it('участие из заказа — только UUID и только одно', () => {
+    const membershipId = '0b0f7a55-1f5b-4f3c-9d43-0a7f3d1f7c11'
+    expect(PosGuestQuery.parse({ membershipId }).membershipId).toBe(membershipId)
+    expect(PosGuestQuery.safeParse({ membershipId: 'mm-1' }).success).toBe(false)
+    expect(PosGuestQuery.safeParse({ membershipId, phone: '+66910000901' }).success).toBe(false)
+  })
+
   it('code с ведущим нулём не принимается, два параметра сразу — тоже', () => {
     expect(PosGuestQuery.safeParse({ code: '082173' }).success).toBe(false)
     expect(PosGuestQuery.safeParse({ code: '482173', phone: '+66910000901' }).success).toBe(false)

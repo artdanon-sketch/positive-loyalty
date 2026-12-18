@@ -28,6 +28,8 @@ export interface OfferFacts {
   readonly schedule: unknown
   /** Акция рождена партнёрством: её условия и судьба решаются там. */
   readonly isPartner: boolean
+  /** Спецпредложение между своими заведениями: выдаёт его условие партнёрства, а не касса. */
+  readonly isCross?: boolean
 }
 
 export type TransitionRefusal =
@@ -113,7 +115,10 @@ export const decideTransition = (
     case 'publish':
       // Запустить акцию, которую касса не считает, — пообещать гостям то,
       // чего кассир не сможет дать.
-      if (!(ENGINE_OFFER_TYPES as readonly string[]).includes(offer.type)) {
+      if (
+        offer.isCross !== true &&
+        !(ENGINE_OFFER_TYPES as readonly string[]).includes(offer.type)
+      ) {
         return refuse(
           'OFFER_NOT_SUPPORTED',
           'Такую акцию касса пока не считает — запускать её рано',

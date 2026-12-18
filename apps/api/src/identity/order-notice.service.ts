@@ -1,13 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { GuestOrderService, GuestOrderStatus } from '@positive/contracts'
 
-import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
 
+import { GuestNotifierService } from './guest-notifier.service'
 import { isStale, noticeText, openOrdersLabel } from './order-notice'
 import type { OrderNoticeKind } from './order-notice'
-import { NO_PUSH_DEVICE, PushService } from './push.service'
-import { TelegramBotService } from './telegram-bot.service'
 
 /**
  * Отправляет гостю новости о заказах: в Telegram И в приложение. docs/02, раздел 5.6.12.
@@ -24,9 +22,6 @@ const MAX_ATTEMPTS = 5
 /** Экран, который открывает нажатие на уведомление. */
 const ORDERS_PATH = '/orders'
 
-/** Отказы Telegram, которые повтор не исправит: гость закрыл боту дорогу. */
-const TELEGRAM_FOREVER = /blocked|chat not found|deactivated/i
-
 interface ClaimedNotice {
   id: string
   tenantId: string
@@ -37,16 +32,13 @@ interface ClaimedNotice {
   createdAt: Date
 }
 
-type Delivery = 'SENT' | 'RETRY' | 'NO_CHANNEL'
-
 @Injectable()
 export class OrderNoticeService {
   private readonly logger = new Logger(OrderNoticeService.name)
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly telegram: TelegramBotService,
-    private readonly push: PushService,
+    private readonly notifier: GuestNotifierService,
   ) {}
 
   /** Один проход: отправить созревшее. Возвращает, сколько новостей разобрано. */
@@ -125,52 +117,20 @@ export class OrderNoticeService {
     )
 
     const brand = order.tenant.brandName
-    const results = await Promise.all([
-      this.viaTelegram(guest?.identities[0]?.externalId ?? null, `${brand}\n${text}`, locale),
-      this.viaPush(notice.guestId, brand, text),
-    ])
+    const outcome = await this.notifier.send({
+      guestId: notice.guestId,
+      chatId: guest?.identities[0]?.externalId ?? null,
+      title: brand,
+      text,
+      telegramText: `${brand}\n${text}`,
+      path: ORDERS_PATH,
+      button: openOrdersLabel(locale),
+    })
 
-    if (results.includes('SENT')) {
-      return this.finish(notice, 'SENT')
-    }
-    if (!results.includes('RETRY')) {
-      return this.finish(notice, 'NO_CHANNEL')
+    if (outcome !== 'RETRY') {
+      return this.finish(notice, outcome)
     }
     return notice.attempts >= MAX_ATTEMPTS ? this.finish(notice, 'FAILED') : false
-  }
-
-  private async viaTelegram(
-    chatId: string | null,
-    text: string,
-    locale: string,
-  ): Promise<Delivery> {
-    if (chatId === null || !this.telegram.enabled) {
-      return 'NO_CHANNEL'
-    }
-    const app = getEnv().guestAppUrl
-    try {
-      if (app === '') {
-        await this.telegram.api.sendMessage(chatId, text)
-      } else {
-        await this.telegram.api.sendMessageWithCard(chatId, text, {
-          text: openOrdersLabel(locale),
-          url: new URL(ORDERS_PATH, app).toString(),
-        })
-      }
-      return 'SENT'
-    } catch (error) {
-      return TELEGRAM_FOREVER.test(error instanceof Error ? error.message : '')
-        ? 'NO_CHANNEL'
-        : 'RETRY'
-    }
-  }
-
-  private async viaPush(guestId: string, title: string, body: string): Promise<Delivery> {
-    if (!this.push.available) {
-      return 'NO_CHANNEL'
-    }
-    const outcome = await this.push.sendToGuest(guestId, { title, body, url: ORDERS_PATH })
-    return outcome === null ? 'SENT' : outcome === NO_PUSH_DEVICE ? 'NO_CHANNEL' : 'RETRY'
   }
 
   private async finish(

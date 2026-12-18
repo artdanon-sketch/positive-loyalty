@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { idempotencyKey, matches, type TriggerEvent } from './partnership-trigger.service'
+import { partnerGrantKey as idempotencyKey } from '../core/partner-grant-key'
+import { matches, type TriggerEvent } from './partnership-trigger.service'
 
 /**
  * Совпадение триггера с событием — чистая арифметика, без базы.

@@ -3,11 +3,13 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import type { AdminOfferCard, OfferStatus } from '@positive/contracts'
 
+import { useAuth } from '../../../shared/auth/auth-context'
 import { fill } from '../../../shared/format/fill'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useOfferTransition } from '../hooks'
 import type { OfferAction } from '../hooks'
+import { LikeThis, SpecialReport } from './special-report'
 
 /**
  * Карточка акции: статус, название, условие словами и три цифры — выдано,
@@ -42,6 +44,9 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
   const transition = useOfferTransition()
   const [confirmingEnd, setConfirmingEnd] = useState(false)
   const { actions } = offer
+  const special = offer.rules !== undefined
+  // «Похожее» собирает владелец: у менеджера кнопка вела бы в отказ.
+  const copyable = useAuth().session?.subject.role === 'OWNER' && special
 
   const act = (action: OfferAction): void => {
     setConfirmingEnd(false)
@@ -66,7 +71,8 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
 
       <h2 className="offer-card__title">{offer.title ?? t('offers.untitled')}</h2>
 
-      {offer.howTo.length === 0 ? null : (
+      {/* У спецпредложения шаги — для гостя; владельцу — условия строкой ниже. */}
+      {special || offer.howTo.length === 0 ? null : (
         <ul className="offer-card__how">
           {offer.howTo.map((step) => (
             <li key={step}>{step}</li>
@@ -74,24 +80,28 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
         </ul>
       )}
 
-      <dl className="offer-card__stats">
-        <div>
-          <dt>{t('offers.stat.issued')}</dt>
-          <dd>{offer.issued}</dd>
-        </div>
-        <div>
-          <dt>{t('offers.stat.redeemed')}</dt>
-          <dd>{offer.redeemed}</dd>
-        </div>
-        <div>
-          <dt>{t('offers.stat.returned')}</dt>
-          <dd>{offer.returned}</dd>
-        </div>
-      </dl>
+      {special ? (
+        <SpecialReport offer={offer} />
+      ) : (
+        <dl className="offer-card__stats">
+          <div>
+            <dt>{t('offers.stat.issued')}</dt>
+            <dd>{offer.issued}</dd>
+          </div>
+          <div>
+            <dt>{t('offers.stat.redeemed')}</dt>
+            <dd>{offer.redeemed}</dd>
+          </div>
+          <div>
+            <dt>{t('offers.stat.returned')}</dt>
+            <dd>{offer.returned}</dd>
+          </div>
+        </dl>
+      )}
 
       {offer.partner === null ? null : <p className="field__hint">{t('offers.partnerHint')}</p>}
 
-      {actions.publish || actions.pause || actions.end ? (
+      {actions.publish || actions.pause || actions.end || copyable ? (
         <div className="offer-card__actions" role="group" aria-label={t('offers.action.label')}>
           {confirmingEnd ? (
             <>
@@ -127,7 +137,11 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
                     act('publish')
                   }}
                 >
-                  {t('offers.action.publish')}
+                  {t(
+                    special && offer.status === 'PAUSED'
+                      ? 'special.resume'
+                      : 'offers.action.publish',
+                  )}
                 </button>
               ) : null}
               {actions.pause ? (
@@ -142,6 +156,7 @@ export function OfferCard({ offer }: { offer: AdminOfferCard }): ReactElement {
                   {t('offers.action.pause')}
                 </button>
               ) : null}
+              {copyable ? <LikeThis offer={offer} /> : null}
               {actions.end ? (
                 <button
                   className="button button--danger"

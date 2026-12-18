@@ -2,10 +2,11 @@ import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@ne
 
 import { getEnv } from '../common/config/env'
 
+import { OfferNoticeService } from './offer-notice.service'
 import { OrderNoticeService } from './order-notice.service'
 
 /**
- * Гоняет отправку новостей о заказах. Устроен как WebhookOutboxSweeper: живёт в API,
+ * Гоняет отправку личных сообщений гостям: новости о заказах и спецпредложения. Устроен как WebhookOutboxSweeper: живёт в API,
  * в тестах молчит, сам на себя не накладывается.
  */
 const SWEEP_INTERVAL_MS = 3_000
@@ -16,7 +17,10 @@ export class OrderNoticeSweeper implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null
   private running = false
 
-  constructor(private readonly notices: OrderNoticeService) {}
+  constructor(
+    private readonly notices: OrderNoticeService,
+    private readonly offers: OfferNoticeService,
+  ) {}
 
   onModuleInit(): void {
     if (getEnv().nodeEnv === 'test') {
@@ -38,11 +42,12 @@ export class OrderNoticeSweeper implements OnModuleInit, OnModuleDestroy {
     }
     this.running = true
     try {
-      await this.notices.tick()
-    } catch (error) {
-      this.logger.warn(
-        `Проход новостей о заказах не удался: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      // Очереди не зависят друг от друга: упавшая одна не должна остановить вторую.
+      for (const result of await Promise.allSettled([this.notices.tick(), this.offers.tick()])) {
+        if (result.status === 'rejected') {
+          this.logger.warn(`Проход сообщений гостям не удался: ${String(result.reason)}`)
+        }
+      }
     } finally {
       this.running = false
     }

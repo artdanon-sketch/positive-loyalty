@@ -33,6 +33,7 @@ import { welcomeAwaiting } from '../core/welcome-offer'
 import type { UpdateGuestProfileInput } from '@positive/contracts'
 
 import { currentGuestId } from './current-guest'
+import { walletSpecial } from './wallet-special'
 
 /** Токен на кассу живёт пять минут: экран открыт у стойки, а не хранится. */
 const QR_TTL_SECONDS = 300
@@ -240,7 +241,11 @@ export class GuestService {
    * которые уже на телефонах: 16.12.2026 `partner` добавили к ним, и карта перестала
    * открываться. Стережёт тест `guest-old-apps.integration-spec.ts`.
    */
-  async wallet(level: 0 | 1 | 2 = 0, withPartner = false): Promise<GuestWallet> {
+  async wallet(
+    level: 0 | 1 | 2 = 0,
+    withPartner = false,
+    withOffers = false,
+  ): Promise<GuestWallet> {
     // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
     const detail = level > 0
     const guestId = currentGuestId()
@@ -334,6 +339,7 @@ export class GuestService {
         guestId,
         detail,
         new Map(rows.map((row) => [row.tenantId, row.tenant.brandName])),
+        withOffers,
       ),
     }
   }
@@ -356,6 +362,7 @@ export class GuestService {
     guestId: string,
     detail: boolean,
     memberVenues: ReadonlyMap<string, string>,
+    withOffers: boolean,
   ): Promise<WalletVoucher[]> {
     const now = new Date()
 
@@ -373,6 +380,8 @@ export class GuestService {
           tenantId: true,
           code: true,
           nonce: true,
+          issuedAt: true,
+          startsAt: true,
           expiresAt: true,
           offer: { select: { i18n: true, visibility: true, reward: true } },
         },
@@ -399,31 +408,41 @@ export class GuestService {
 
     // Сгорающие первыми — сверху: гость должен успеть воспользоваться тем,
     // что истекает раньше, а не тем, что выдали позже.
-    return rows.map((row) => ({
-      grantId: row.id,
-      offerId: row.offerId,
-      tenantId: row.tenantId,
-      venue: venues.get(row.tenantId) ?? '—',
-      title: offerTitle(row.offer.i18n, locale),
-      code: row.code,
-      expiresAt: row.expiresAt.toISOString(),
-      expiresInDays: daysUntil(row.expiresAt, now),
-      howTo: voucherSteps(
-        offerHowTo(row.offer.i18n, locale),
-        locale,
-        // Касса POSitive гасит подарок, только если понимает, что он даёт (баллы и штампы
-        // партнёрства — нет): иначе «покажите на кассе» было бы обещанием, которое касса не выполнит.
-        tillRedeemsCode(
-          posLinked,
-          row.tenantId,
-          row.nonce,
-          getEnv().posTillRedeemsCodes && tillGiftOf(row.offer.reward) !== null,
-        ),
-      ),
-      // Подарок соседа — акция, рождённая условием партнёрства (docs/07): её видимость
-      // PARTNER. Дарит заведение подарка (`venue`), а не то, где гость его заработал.
-      ...(detail ? { partner: row.offer.visibility === 'PARTNER' } : {}),
-    }))
+    return rows.map((row) => {
+      const special = walletSpecial(row, now, locale)
+
+      return {
+        grantId: row.id,
+        offerId: row.offerId,
+        tenantId: row.tenantId,
+        venue: venues.get(row.tenantId) ?? '—',
+        title: offerTitle(row.offer.i18n, locale),
+        code: row.code,
+        expiresAt: row.expiresAt.toISOString(),
+        expiresInDays: daysUntil(row.expiresAt, now),
+        howTo: [
+          // Срок и чек-минимум — первой строкой: их увидят и сборки, которые карточки
+          // спецпредложения ещё не знают.
+          ...(special === null ? [] : [special.terms]),
+          ...voucherSteps(
+            offerHowTo(row.offer.i18n, locale),
+            locale,
+            // Касса POSitive гасит подарок, только если понимает, что он даёт (баллы и штампы
+            // партнёрства — нет): иначе «покажите на кассе» было бы обещанием, которое касса не выполнит.
+            tillRedeemsCode(
+              posLinked,
+              row.tenantId,
+              row.nonce,
+              getEnv().posTillRedeemsCodes && tillGiftOf(row.offer.reward) !== null,
+            ),
+          ),
+        ],
+        // Подарок соседа — акция, рождённая условием партнёрства (docs/07): её видимость
+        // PARTNER. Дарит заведение подарка (`venue`), а не то, где гость его заработал.
+        ...(detail ? { partner: row.offer.visibility === 'PARTNER' } : {}),
+        ...(withOffers ? { special } : {}),
+      }
+    })
   }
 
   /**

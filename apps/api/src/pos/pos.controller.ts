@@ -111,12 +111,13 @@ export class PosController {
       'По телефону — только гостя, у которого уже есть участие в этом заведении. ' +
       'Гость, впервые пришедший сюда, показывает карту: QR (token) или шесть цифр под ним ' +
       '(code; касса POSitive присылает их как phone=+NNNNNN) — участие оформляется сразу. ' +
-      'Код одноразовый: удачная находка его гасит и пишется в AuditLog.',
+      'Код одноразовый: удачная находка его гасит и пишется в AuditLog. ' +
+      'По участию (membershipId) — заказ с сайта: тот же гость, если он участник и здесь.',
   })
   @ApiOkResponse({ description: 'Гость, его баллы и статус в этом заведении' })
   @ApiBadRequestResponse({
     description:
-      'VALIDATION_FAILED — не ровно один из token/phone/code; MANUAL_ENTRY_DISABLED; ' +
+      'VALIDATION_FAILED — не ровно один из token/phone/code/membershipId; MANUAL_ENTRY_DISABLED; ' +
       'RATE_LIMITED — слишком много неверных кодов карты (на заведение или на весь API)',
   })
   @ApiNotFoundResponse({
@@ -134,13 +135,17 @@ export class PosController {
             ['phone', 'code'].includes(String(issue.path[0])),
           )
             ? LOOKUP_INPUT_INVALID
-            : 'Укажите одно из: token, phone или code',
+            : 'Укажите одно из: token, phone, code или membershipId',
           details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
         },
       })
     }
 
-    const { token, phone, code } = parsed.data
+    const { token, phone, code, membershipId } = parsed.data
+
+    if (membershipId !== undefined) {
+      return this.posService.findGuestByMembership(membershipId)
+    }
 
     // Шесть цифр из QR гостевого приложения — код карты, а не подписанный токен.
     if (token !== undefined && !GuestCardCode.safeParse(token).success) {
@@ -218,9 +223,13 @@ export class PosController {
     summary: 'Витрина наград заведения без гостя',
     description: 'Бэк-офису кассы — один раз связать награду с блюдом меню.',
   })
-  @ApiOkResponse({ description: 'Позиции с ценой в баллах в порядке владельца' })
-  async catalog(): Promise<PosCatalog> {
-    return this.posService.catalog()
+  @ApiOkResponse({
+    description:
+      'Позиции с ценой в баллах в порядке владельца; с all=1 — все позиции витрины, ' +
+      'цена в баллах может быть null (их дарят спецпредложением)',
+  })
+  async catalog(@Query('all') all?: string): Promise<PosCatalog> {
+    return this.posService.catalog(all === '1')
   }
 
   @Post('rewards/void')

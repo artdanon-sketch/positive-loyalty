@@ -19,6 +19,9 @@ import { GuestLoginsController } from './guest-logins.controller'
 import { GuestMessagesController } from './guest-messages.controller'
 import { GuestMessagesService } from './guest-messages.service'
 import { TelegramApiFactory } from './telegram-api.factory'
+import { VenueRatingService } from '../core/venue-rating.service'
+import { GuestVenueListController } from './guest-venue-list.controller'
+import { GuestVenueListService } from './guest-venue-list.service'
 import { GuestVenuePageController } from './guest-venue-page.controller'
 import { GuestVenuePageService } from './guest-venue-page.service'
 import { VenueBrandController } from './venue-brand.controller'
@@ -38,6 +41,8 @@ import { GuestOrdersController } from './guest-orders.controller'
 import { GuestOrdersService } from './guest-orders.service'
 import { GuestPushController } from './guest-push.controller'
 import { GuestPushService } from './guest-push.service'
+import { GuestNotifierService } from './guest-notifier.service'
+import { OfferNoticeService } from './offer-notice.service'
 import { OrderNoticeService } from './order-notice.service'
 import { OrderNoticeSweeper } from './order-notice.sweeper'
 import { PushService } from './push.service'
@@ -65,6 +70,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestVenuesController,
     VenueBrandController,
     GuestVenuePageController,
+    GuestVenueListController,
     GuestReviewsController,
     VenueBotLinkController,
     GuestCatalogController,
@@ -83,6 +89,8 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestJoinService,
     GuestVenuesService,
     GuestVenuePageService,
+    GuestVenueListService,
+    VenueRatingService,
     OrderTicketService,
     GuestReviewsService,
     TelegramApiFactory,
@@ -97,7 +105,9 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     PushService,
     GuestOrdersService,
     GuestOrderStore,
+    GuestNotifierService,
     OrderNoticeService,
+    OfferNoticeService,
     OrderNoticeSweeper,
     GuestMessagesService,
     GuestGuard,

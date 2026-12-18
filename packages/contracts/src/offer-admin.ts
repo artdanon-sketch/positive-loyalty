@@ -9,6 +9,7 @@ import {
   REWARD_OF_TYPE,
 } from './offer-rules.js'
 import { OfferStatus } from './offer.js'
+import { unknownTokens } from './special-offer.js'
 
 /**
  * Конструктор акций в бэк-офисе. docs/03, раздел 4 · docs/02, раздел 5.3.
@@ -35,6 +36,15 @@ const rewardFitsType = (rules: Rules): boolean => REWARD_OF_TYPE[rules.type] ===
 const REWARD_MISMATCH =
   'Кэшбэк начисляет баллы, промокод за чек выдаёт код — награда не подходит к типу акции'
 
+/** Опечатка в подстановке («{когда то}») ушла бы гостю как есть. */
+const messageIsClean = (rules: Rules): boolean =>
+  rules.reward.kind !== 'GIFT_CODE' ||
+  Object.values(rules.reward.message?.texts ?? {}).every(
+    (text) => unknownTokens(text ?? '').length === 0,
+  )
+
+const BAD_TOKEN = 'В сообщении незнакомая подстановка в фигурных скобках — вставьте её кнопкой'
+
 const periodIsValid = (rules: Rules): boolean =>
   rules.schedule.startsAt === undefined ||
   rules.schedule.endsAt === undefined ||
@@ -54,9 +64,24 @@ export const CreateOfferInput = Rules.extend({
   stackable: z.boolean().default(true),
   priority: z.number().int().min(1).max(1000).default(100),
   launch: z.enum(['NOW', 'DRAFT']).default('NOW'),
+  /**
+   * Спецпредложение: в каких своих заведениях покупают. Пусто — в своём. Чужое — 404.
+   * Без `validIn` в каждом — своя акция: купил в Kefir — скидка в Kefir.
+   */
+  buyIn: z.array(z.uuid()).min(1).max(20).optional(),
+  /**
+   * Где действует, если не там же: «купил в Kefir — скидка в ThaiNuki». Скидку даёт это
+   * заведение, у него и акция (партнёрство, docs/07). Пока — только среди своих.
+   */
+  validIn: z.uuid().optional(),
 })
   .strict()
   .refine(rewardFitsType, { error: REWARD_MISMATCH, path: ['reward'] })
+  .refine(messageIsClean, { error: BAD_TOKEN, path: ['reward', 'message'] })
+  .refine((offer) => offer.validIn === undefined || (offer.limits.perGuestQty ?? null) !== null, {
+    error: 'Укажите, сколько раз одному гостю',
+    path: ['limits', 'perGuestQty'],
+  })
   .refine(periodIsValid, {
     error: 'Акция должна закончиться позже, чем начнётся',
     path: ['schedule', 'endsAt'],
@@ -107,3 +132,22 @@ export type OfferSimulation = z.infer<typeof OfferSimulation>
 export const OfferChangeResult = z.object({ id: z.uuid(), status: OfferStatus }).strict()
 
 export type OfferChangeResult = z.infer<typeof OfferChangeResult>
+
+/** Свои заведения для спецпредложения: где покупают, где действует и какие блюда там есть. */
+export const OfferVenues = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          tenantId: z.uuid(),
+          brandName: z.string(),
+          /** Открытое сейчас заведение. */
+          current: z.boolean(),
+          dishes: z.array(z.object({ id: z.uuid(), name: z.string() }).strict()),
+        })
+        .strict(),
+    ),
+  })
+  .strict()
+
+export type OfferVenues = z.infer<typeof OfferVenues>
