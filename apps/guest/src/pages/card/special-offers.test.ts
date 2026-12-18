@@ -37,7 +37,13 @@ describe('Спецпредложения гостя', () => {
     ]
     expect(venueSpecial(list, KEFIR)?.grantId).toBe('sooner')
     expect(venueSpecial(list, 'izba')).toBeNull()
-    expect(plainVouchers(list).map((item) => item.grantId)).toEqual(['gift'])
+    // Показанное карточкой не дублируем; прочие спецпредложения уходят в «Подарки».
+    const shown = venueSpecial(list, KEFIR)?.grantId
+    expect(plainVouchers(list, shown).map((item) => item.grantId)).toEqual([
+      'gift',
+      'later',
+      'other',
+    ])
   })
 
   it('СНАЧАЛА ТО, ЧЕМ МОЖНО ВОСПОЛЬЗОВАТЬСЯ СЕЙЧАС, при равном сроке — здешнее', () => {
@@ -45,6 +51,13 @@ describe('Спецпредложения гостя', () => {
     const waiting = { ...tomorrow, special: { startsInSec: 60, endsInSec: 100, terms: '' } }
     const list = [waiting, voucher('there', THAI, 9000, true), voucher('here', KEFIR, 9000)]
     expect(venueSpecial(list, KEFIR)?.grantId).toBe('here')
+  })
+
+  it('ВТОРОЕ спецпредложение того же заведения не пропадает — уходит в «Подарки»', () => {
+    const list = [voucher('sooner', KEFIR, 5000), voucher('later', KEFIR, 9000)]
+    const shown = venueSpecial(list, KEFIR)?.grantId
+    expect(shown).toBe('sooner')
+    expect(plainVouchers(list, shown).map((item) => item.grantId)).toEqual(['later'])
   })
 
   it('купил здесь — скидка у соседа: видно и здесь, и там', () => {

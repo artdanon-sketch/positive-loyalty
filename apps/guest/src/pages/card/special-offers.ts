@@ -8,9 +8,17 @@ export type SpecialVoucher = WalletVoucher & { readonly special: WalletSpecial }
 export const isSpecial = (voucher: WalletVoucher): voucher is SpecialVoucher =>
   voucher.special !== undefined && voucher.special !== null
 
-/** Обычные подарки — всё, у чего нет своей карточки. */
-export const plainVouchers = (vouchers: readonly WalletVoucher[]): WalletVoucher[] =>
-  vouchers.filter((voucher) => !isSpecial(voucher))
+/**
+ * Подарки для списков «Подарки» и «От соседей»: всё, кроме спецпредложения,
+ * уже показанного карточкой на этой странице (`shownGrantId`). Остальные
+ * спецпредложения — включая второе на то же заведение — показываем обычными
+ * подарками, иначе гость о них не узнал бы: карточка на главной одна, прочие
+ * видны только здесь (договорённость с главной гостя, 16.12.2026).
+ */
+export const plainVouchers = (
+  vouchers: readonly WalletVoucher[],
+  shownGrantId?: string,
+): WalletVoucher[] => vouchers.filter((voucher) => voucher.grantId !== shownGrantId)
 
 /**
  * Что показать на странице заведения — одно: чем можно воспользоваться сейчас, из них

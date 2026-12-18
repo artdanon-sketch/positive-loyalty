@@ -139,7 +139,7 @@ function SelectedVenue({
   const { face: page } = useVenuePage(tenantId)
   const special = venueSpecial(vouchers, tenantId)
   // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
-  const gifts = plainVouchers(vouchers)
+  const gifts = plainVouchers(vouchers, special?.grantId)
 
   return (
     <>
