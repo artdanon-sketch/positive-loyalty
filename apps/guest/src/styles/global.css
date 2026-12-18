@@ -1314,8 +1314,7 @@ output {
 
 /* Кнопка на пустой карте нового гостя: ведёт в список заведений. */
 .venue-card__choose,
-.venue-card__order,
-.venue-tile__action {
+.venue-card__order {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1333,81 +1332,8 @@ output {
 }
 
 .venue-card__choose:active,
-.venue-card__order:active,
-.venue-tile__action:active {
+.venue-card__order:active {
   transform: scale(0.98);
-}
-
-.venue-tile__action:disabled {
-  opacity: 0.7;
-}
-
-/* Экран «Заведения». Карточка — та же карта заведения, только без баланса. */
-
-.venues__subtitle {
-  margin: 0;
-  color: var(--tx-2);
-  font-size: 14px;
-}
-
-.venues__list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.venue-tile__address {
-  font-size: 13px;
-  opacity: 0.88;
-}
-
-.venue-tile__welcome {
-  align-self: flex-start;
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  background: var(--venue-veil);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.venue-tile__rate {
-  margin-top: 4px;
-  font-size: 13px;
-  opacity: 0.92;
-}
-
-.venue-tile__consent {
-  margin-top: 10px;
-  font-size: 12px;
-  opacity: 0.85;
-}
-
-.venue-tile__consent + .venue-tile__action {
-  margin-top: 6px;
-}
-
-.venue-tile__error {
-  margin-top: 8px;
-  padding: 8px 12px;
-  border-radius: var(--r-sm-lg);
-  background: var(--venue-shade);
-  font-size: 13px;
-  font-weight: 650;
-}
-
-/* «Дарит вам» в списке заведений: у этого заведения гостя ждёт подарок. */
-.venue-tile__gift {
-  align-self: flex-start;
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: var(--r-pill);
-  background: var(--venue-shade);
-  font-size: 13.5px;
-  font-weight: 750;
 }
 
 /* «Заказать на сайте» — второе действие карты: обводкой, а не заливкой,
@@ -1604,6 +1530,22 @@ output {
   background: var(--qr-ink);
   color: var(--qr-paper);
   font-weight: 800;
+}
+
+.sheet__done:disabled {
+  opacity: 0.6;
+}
+
+/* Закрыть, когда главная кнопка листа — не «Готово». */
+.sheet__later {
+  width: 100%;
+  min-height: var(--hit-target);
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  opacity: 0.7;
 }
 
 @keyframes sheet-fade {

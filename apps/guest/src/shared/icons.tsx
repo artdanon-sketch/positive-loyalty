@@ -90,3 +90,21 @@ export function QrIcon(): ReactElement {
     </svg>
   )
 }
+
+export function PinIcon(): ReactElement {
+  return (
+    <svg {...svg}>
+      <path {...line} d="M12 21c-4-4.5-6.5-7.8-6.5-11a6.5 6.5 0 0 1 13 0c0 3.2-2.5 6.5-6.5 11z" />
+      <circle {...line} cx="12" cy="10" r="2.3" />
+    </svg>
+  )
+}
+
+export function TagIcon(): ReactElement {
+  return (
+    <svg {...svg}>
+      <path {...line} d="M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5z" />
+      <path {...line} d="M8.2 8.2h.01" />
+    </svg>
+  )
+}

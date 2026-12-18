@@ -18,13 +18,19 @@ export function OrderLink({
   venueId,
   url,
   main = false,
+  small = false,
   label,
+  about,
 }: {
   venueId: string | null
   url: string
   /** Главная: крупная тёмная кнопка под картой, а не вторая на плитке. */
   main?: boolean
+  /** Карточка в «Заведениях»: небольшая обводкой. */
+  small?: boolean
   label?: string
+  /** Чей это заказ — читалке экрана, когда кнопок на странице много. */
+  about?: string
 }): ReactElement {
   const t = useT()
   const { open, pending } = useOrderSite(venueId, url)
@@ -40,11 +46,12 @@ export function OrderLink({
 
   return (
     <a
-      className={main ? 'order-main' : 'venue-card__order'}
+      className={main ? 'order-main' : small ? 'order-small' : 'venue-card__order'}
       href={url}
       target="_blank"
       rel="noopener noreferrer"
       aria-busy={pending}
+      aria-label={about === undefined ? undefined : `${label ?? t('order.action')}: ${about}`}
       onClick={onClick}
     >
       {label ?? t('order.action')}

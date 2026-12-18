@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common'
-import type { BrandImageKind, UploadBrandImageInput, VenueBrand } from '@positive/contracts'
+import type {
+  BrandImageKind,
+  UploadBrandImageInput,
+  VenueBrand,
+  VenuePlace,
+  VenuePlaceInput,
+} from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+import { toVenuePlace } from '../core/venue-place'
 import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import type { Prisma } from '../generated/prisma/client'
 
 import { readImage } from './uploaded-image'
+
+const PLACE_SELECT = { category: true, lat: true, lng: true } as const
 
 /** Вывеска заведения. Почему отдельная таблица — миграция 20261217140000. */
 @Injectable()
@@ -23,6 +32,20 @@ export class TenantBrandService {
     return toVenueBrand(
       await this.prisma.tenantBrand.findUnique({ where: { tenantId }, select: BRAND_SELECT }),
     )
+  }
+
+  async place(): Promise<VenuePlace> {
+    const { tenantId } = TenantContext.getOrThrow()
+
+    return toVenuePlace(
+      await this.prisma.tenantBrand.findUnique({ where: { tenantId }, select: PLACE_SELECT }),
+    )
+  }
+
+  async setPlace({ category, point }: VenuePlaceInput): Promise<VenuePlace> {
+    await this.save({ category, lat: point?.lat ?? null, lng: point?.lng ?? null }, 'place')
+
+    return { category, point }
   }
 
   async setColor(color: string | null): Promise<VenueBrand> {
@@ -58,7 +81,7 @@ export class TenantBrandService {
 
   private async save(
     data: Omit<Prisma.TenantBrandUncheckedCreateInput, 'tenantId'>,
-    what: BrandImageKind | 'color',
+    what: BrandImageKind | 'color' | 'place',
   ): Promise<VenueBrand> {
     const { tenantId, actorId, role } = TenantContext.getOrThrow()
 
