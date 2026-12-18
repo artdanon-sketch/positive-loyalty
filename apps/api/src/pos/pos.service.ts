@@ -286,24 +286,7 @@ export class PosService {
       })
     }
 
-    const found = await this.prisma.forTenant(tenantId, async (tx) => {
-      const guest = await tx.guest.findFirst({ where: { phoneE164: phone } })
-      if (guest === null) {
-        return null
-      }
-
-      const membership = await tx.membership.findFirst({
-        where: { guestId: guest.id, tenantId },
-      })
-      if (membership === null) {
-        return null
-      }
-
-      const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
-      const tags = await this.tagsFor(tx, tenantId, membership.id, config)
-
-      return { guest, membership, tier, tags }
-    })
+    const found = await this.memberWhere(tenantId, config, { guest: { phoneE164: phone } })
 
     if (found === null) {
       // 404 одинаково на «нет такого гостя» и «есть, но не ваш»: различие
@@ -316,24 +299,75 @@ export class PosService {
       })
     }
 
-    const { guest, membership, tier, tags } = found
+    return found
+  }
 
-    return {
-      guestId: guest.id,
-      membershipId: membership.id,
-      displayName: guest.displayName,
-      isNew: membership.visitsTotal === 0,
-      mode: guest.mode,
-      points: membership.pointsBalance,
-      visitsTotal: membership.visitsTotal,
-      avgCheck:
-        membership.visitsTotal > 0
-          ? Math.round(membership.spentTotal / membership.visitsTotal)
-          : null,
-      isControlGroup: membership.isControlGroup,
-      tier: tierBadge(tier),
-      tags,
+  /**
+   * Гость заказа с сайта: он пришёл из приложения, и сайт прислал кассе его участие. docs/02, раздел 3.1.
+   *
+   * Заказ бывает на два заведения, а участие — одного, поэтому `membership_here` сперва находит
+   * участие ТОГО ЖЕ гостя здесь. Не участник — 404 и никакого оформления: карту в этом заведении
+   * он не показывал. Запрет ручного ввода не действует: кассир ничего не набирал.
+   */
+  async findGuestByMembership(membershipId: string): Promise<PosGuest> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const config = await this.loadConfig(tenantId)
+
+    const [here] = await this.prisma.forTenant(
+      tenantId,
+      (tx) =>
+        tx.$queryRaw<Array<{ membershipId: string }>>`
+        SELECT "membershipId" FROM membership_here(${membershipId}::text)`,
+    )
+    const found =
+      here === undefined
+        ? null
+        : await this.memberWhere(tenantId, config, { id: here.membershipId })
+
+    if (found === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Гость заказа здесь ещё не участник' },
+      })
     }
+    return found
+  }
+
+  /** Участник этого заведения — как его видит касса. null — такого здесь нет. */
+  private memberWhere(
+    tenantId: string,
+    config: ProgramConfig,
+    where: Prisma.MembershipWhereInput,
+  ): Promise<PosGuest | null> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const row = await tx.membership.findFirst({
+        where: { ...where, tenantId },
+        include: { guest: true },
+      })
+      if (row === null) {
+        return null
+      }
+
+      const { guest, ...membership } = row
+      const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
+      const tags = await this.tagsFor(tx, tenantId, membership.id, config)
+
+      return {
+        guestId: guest.id,
+        membershipId: membership.id,
+        displayName: guest.displayName,
+        isNew: membership.visitsTotal === 0,
+        mode: guest.mode,
+        points: membership.pointsBalance,
+        visitsTotal: membership.visitsTotal,
+        avgCheck:
+          membership.visitsTotal > 0
+            ? Math.round(membership.spentTotal / membership.visitsTotal)
+            : null,
+        isControlGroup: membership.isControlGroup,
+        tier: tierBadge(tier),
+        tags,
+      }
+    })
   }
 
   /**
