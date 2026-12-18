@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common'
-import type { ProgramConfig } from '@positive/contracts'
+import type { CashierRules, ProgramConfig } from '@positive/contracts'
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { isPosLinked } from '../core/pos-link'
@@ -25,6 +25,13 @@ const TWIN_WINDOW_HOURS = 6
 
 const refuse = (code: string, message: string): ConflictException =>
   new ConflictException({ error: { code, message } })
+
+/** Баллы за чеки ведёт касса, и запасной путь не включён. */
+export const posCountsReceipts = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  rules: CashierRules,
+): Promise<boolean> => !rules.manualAlongsidePos && (await isPosLinked(tx, tenantId))
 
 export const assertNotCountedByPos = async (
   tx: Prisma.TransactionClient,

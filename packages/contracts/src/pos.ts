@@ -75,6 +75,11 @@ export const PosConfig = z
     showOwnStats: z.boolean().default(false),
     /** Показывать ли вкладку «Пригласить» — QR заведения для записи гостя. */
     allowInvite: z.boolean().default(true),
+    /**
+     * Баллы за чеки здесь ведёт касса POSitive: сумму не спрашиваем, предрасчёт всё равно
+     * откажет `POS_COUNTS_RECEIPTS`. Гость и подарки доступны.
+     */
+    posCounts: z.boolean().default(false),
   })
   .strict()
 

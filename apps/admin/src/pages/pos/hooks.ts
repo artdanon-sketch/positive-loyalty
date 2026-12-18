@@ -4,6 +4,7 @@ import type {
   CommitResult,
   PosConfig,
   PosGuest,
+  PosGuestGrants,
   PosHistory,
   PosHistoryPeriod,
   PosInvite,
@@ -28,6 +29,48 @@ import { useAuth } from '../../shared/auth/auth-context'
  * если гость в этом заведении впервые. Кэшировать такое как query значит
  * получить повторное оформление на ретрае react-query.
  */
+
+/**
+ * Расчёт чека, пока кассир смотрит на сумму. Запрос, а не мутация: он сам повторяется
+ * при новой сумме и новом балансе, а ответ на прежнюю сумму отбрасывается.
+ *
+ * `points` — в ключе: выдали награду за баллы, и потолок списания уже другой.
+ */
+export function useSalePreview(
+  sale: { membershipId: string; amount: number; receiptNumber?: string } | null,
+  points: number,
+): UseQueryResult<PreviewResult, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: ['pos', 'preview', sale, points],
+    queryFn: () =>
+      authFetch<PreviewResult>('/pos/transactions/preview', {
+        method: 'POST',
+        body: JSON.stringify(sale),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    enabled: sale !== null,
+    // Расчёт живёт десять минут и одного гостя: помнить его дальше экрана незачем.
+    // Прежние числа во время дозапроса НЕ держим (placeholderData): previewId обязан
+    // отвечать показанной сумме, иначе чек проведётся по старой.
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+    refetchOnReconnect: 'always',
+  })
+}
+
+/** Подарки в кошельке гостя: что ему положено, кассир видит сам. */
+export function usePosGrants(membershipId: string): UseQueryResult<PosGuestGrants, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: ['pos', 'grants', membershipId],
+    queryFn: () =>
+      authFetch<PosGuestGrants>(`/pos/grants?membershipId=${encodeURIComponent(membershipId)}`),
+  })
+}
 
 /** Окно, в котором кассир может отменить свою операцию (docs/02, раздел 3.5). */
 export const VOID_WINDOW_MS = 15 * 60 * 1000
@@ -109,19 +152,15 @@ export function usePosMe(): UseQueryResult<PosMe, Error> {
 export function useFindGuest(): UseMutationResult<
   PosGuest,
   Error,
-  { token?: string; phone?: string }
+  { token?: string; phone?: string; code?: string }
 > {
   const { authFetch } = useAuth()
 
   return useMutation({
-    mutationFn: ({ token, phone }) => {
-      const query =
-        token === undefined
-          ? `phone=${encodeURIComponent(phone ?? '')}`
-          : `token=${encodeURIComponent(token)}`
-
-      return authFetch<PosGuest>(`/pos/guest?${query}`)
-    },
+    mutationFn: (input) =>
+      authFetch<PosGuest>(`/pos/guest?${new URLSearchParams(input).toString()}`),
+    // Без сети мутация обязана упасть, а не ждать её молча: чек принимают и вслепую.
+    networkMode: 'always',
   })
 }
 
@@ -164,19 +203,24 @@ export function useCommit(): UseMutationResult<
   })
 }
 
+const OWN_VOID_COMMENT = 'Отмена своего чека с экрана кассы'
+
 export function useVoid(): UseMutationResult<
   PosVoidResult,
   Error,
   { transactionId: string; reason: string }
 > {
-  const { authFetch } = useAuth()
+  const { authFetch, session } = useAuth()
   const queryClient = useQueryClient()
+  // Кассир отменяет своё молча, а от менеджера и владельца сервер требует объяснения:
+  // они снимают и чужие чеки. Здесь чек всегда свой и только что — так и пишем.
+  const comment = session?.subject.role === 'CASHIER' ? undefined : OWN_VOID_COMMENT
 
   return useMutation({
     mutationFn: ({ transactionId, reason }) =>
       authFetch<PosVoidResult>(`/pos/transactions/${transactionId}/void`, {
         method: 'POST',
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, ...(comment === undefined ? {} : { comment }) }),
         headers: { 'Content-Type': 'application/json' },
       }),
     onSuccess: () => {
@@ -201,6 +245,7 @@ export function useRedeemGrant(): UseMutationResult<RedeemGrantResult, Error, Re
         headers: { 'Content-Type': 'application/json' },
       }),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['pos', 'grants'] })
       void queryClient.invalidateQueries({ queryKey: ['admin'] })
     },
   })
@@ -209,20 +254,16 @@ export function useRedeemGrant(): UseMutationResult<RedeemGrantResult, Error, Re
 /**
  * Награды за баллы для найденного гостя. docs/02, раздел 3.8.
  *
- * Запрос, а не мутация: список ничего не меняет. Грузится, только когда кассир
- * открыл список, — касса не тратит запрос на каждого гостя.
+ * Запрос, а не мутация: список ничего не меняет. Грузится с гостем сразу: награду, за
+ * которой копили, кассир предлагает сам, а не ждёт вопроса.
  */
-export function usePosRewards(
-  membershipId: string,
-  enabled: boolean,
-): UseQueryResult<PosRewards, Error> {
+export function usePosRewards(membershipId: string): UseQueryResult<PosRewards, Error> {
   const { authFetch } = useAuth()
 
   return useQuery({
     queryKey: ['pos', 'rewards', membershipId],
     queryFn: () =>
       authFetch<PosRewards>(`/pos/rewards?membershipId=${encodeURIComponent(membershipId)}`),
-    enabled,
   })
 }
 
