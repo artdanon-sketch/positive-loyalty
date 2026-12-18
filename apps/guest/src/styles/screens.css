@@ -2375,6 +2375,97 @@ a.savings {
   font-size: 14px;
 }
 
+/* ── Спецпредложение: «Скидка ฿150, осталось 1 д 4 ч» ─────────────────────── */
+.offer {
+  display: grid;
+  gap: 2px;
+  padding: 13px 16px 14px;
+  border-radius: var(--r-block-lg);
+  background: linear-gradient(135deg, var(--amber), var(--coral));
+  color: var(--qr-ink);
+}
+
+/* Ещё не началось — спокойнее: рамка вместо заливки, чтобы не спешили к кассе. */
+.offer--waiting {
+  border: 2px solid var(--amber);
+  background: var(--surf);
+  color: var(--tx);
+}
+
+.offer__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.offer__time {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  white-space: nowrap;
+}
+
+.offer__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.offer__terms {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.offer__button {
+  flex: 1 1 auto;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.offer__button--join {
+  flex-grow: 0;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+
+.offer--waiting .offer__button--join {
+  flex-grow: 1;
+}
+
+.offer__note {
+  flex-basis: 100%;
+  font-size: 14px;
+}
+
+.card__vouchers > .offer {
+  margin-bottom: 12px;
+}
+
 /* ── «Заведения»: строка на заведение ───────────────────────────────────── */
 
 .places__find {

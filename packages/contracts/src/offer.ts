@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { OfferLimits, OfferReward, OfferSchedule } from './offer-rules.js'
+
 /**
  * Тексты акции по языкам. Хранятся в `Offer.i18n`.
  *
@@ -15,6 +17,8 @@ import { z } from 'zod'
  * Поэтому тексты хранятся картой «язык → строка», а не одной строкой.
  */
 export const OfferI18n = z.object({
+  /** Как акцию назвал владелец. Только у спецпредложения: гостю показывают `title`. */
+  name: z.string().optional(),
   /** Название: `{ ru: 'Ролл в подарок', en: 'Free roll' }`. */
   title: z.record(z.string(), z.string()).optional(),
   /**
@@ -71,6 +75,13 @@ export const offerTitle = (i18n: unknown, locale: string): string | null => {
   return parsed.success ? pick(parsed.data.title, locale) : null
 }
 
+/** Название для владельца: своё, а если его нет — то, что видит гость. */
+export const offerName = (i18n: unknown, locale: string): string | null => {
+  const parsed = OfferI18n.safeParse(i18n)
+
+  return (parsed.success ? parsed.data.name : undefined) ?? offerTitle(i18n, locale)
+}
+
 /** Шаги «как воспользоваться». Пустой список — шагов нет. */
 export const offerHowTo = (i18n: unknown, locale: string): readonly string[] => {
   const parsed = OfferI18n.safeParse(i18n)
@@ -110,10 +121,46 @@ export const AdminOffersQuery = z
   .object({
     filter: OfferListFilter.default('ALL'),
     locale: z.enum(['ru', 'en', 'th', 'zh']).default('ru'),
+    /** 1 — добавить отчёт (`report`). Открытая вкладка прежней сборки его не знает. */
+    report: z.enum(['0', '1']).optional(),
   })
   .strict()
 
 export type AdminOffersQuery = z.infer<typeof AdminOffersQuery>
+
+/** Отчёт по акции. Деньги — минорные единицы; чеки без суммы от кассы в деньги не входят. */
+export const OfferReport = z
+  .object({
+    /** Ещё действуют или начнут. */
+    active: z.number().int().nonnegative(),
+    /** Срок вышел, никто не пришёл. */
+    expired: z.number().int().nonnegative(),
+    /** Погашены отменой чека, за который выданы. */
+    voided: z.number().int().nonnegative(),
+    /** Сколько отдали скидкой или ценой блюда. */
+    given: z.number().int().nonnegative(),
+    /** Сколько заплатили гости в чеках, где предложение использовано. */
+    revenue: z.number().int().nonnegative(),
+    /** «Купил в одном — скидка в другом»: кто перешёл. null — действует там же, где купили. */
+    crossed: z
+      .object({
+        /** Гостей пришло по предложению. */
+        guests: z.number().int().nonnegative(),
+        /** Из них стали гостями этого заведения впервые. */
+        newcomers: z.number().int().nonnegative(),
+        /** Сколько всего заплатили здесь, начиная с этого прихода. */
+        spent: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+export type OfferReport = z.infer<typeof OfferReport>
+
+const OfferRules = z
+  .object({ limits: OfferLimits, reward: OfferReward, schedule: OfferSchedule })
+  .strict()
 
 /**
  * Акция глазами владельца: что идёт и работает ли.
@@ -143,6 +190,12 @@ export const AdminOfferCard = z
      */
     actions: z.object({ publish: z.boolean(), pause: z.boolean(), end: z.boolean() }).strict(),
     createdAt: z.iso.datetime(),
+    /** Что принесла акция. Только по запросу `?report=1`. */
+    report: OfferReport.optional(),
+    /** Правила — «сделать похожее». Только по `?report=1` и только у спецпредложения. */
+    rules: OfferRules.optional(),
+    /** Покупают и действует в разных своих заведениях. Только по `?report=1`. */
+    flow: z.object({ buyIn: z.string(), validIn: z.string() }).strict().optional(),
   })
   .strict()
 

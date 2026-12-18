@@ -1,5 +1,6 @@
 import type { OfferI18n } from './offer.js'
 import type { GiftValue, OfferLimits, OfferReward } from './offer-rules.js'
+import { specialOfferTexts, specialReward } from './special-offer.js'
 
 /**
  * Тексты акции из конструктора. Та же задача, что у партнёрской акции
@@ -143,10 +144,16 @@ export const engineOfferTexts = (input: {
   readonly title: string
   readonly reward: OfferReward
   readonly limits: OfferLimits
-}): OfferI18n => ({
-  title: { ru: input.title, en: input.title },
-  howTo: {
-    ru: steps(input.reward, input.limits, 'ru'),
-    en: steps(input.reward, input.limits, 'en'),
-  },
-})
+}): OfferI18n => {
+  const special = specialReward(input.reward)
+
+  return special === null
+    ? {
+        title: { ru: input.title, en: input.title },
+        howTo: {
+          ru: steps(input.reward, input.limits, 'ru'),
+          en: steps(input.reward, input.limits, 'en'),
+        },
+      }
+    : specialOfferTexts(input.title, special)
+}

@@ -4245,6 +4245,141 @@ form[aria-labelledby='catalog-form'] {
   scroll-margin-top: 84px;
 }
 
+/* Ссылка-кнопка выглядит кнопкой, а не подчёркнутой ссылкой внутри кнопки. */
+a.button {
+  text-decoration: none;
+}
+
+a.button:not(.button--primary) {
+  background: var(--surf-3);
+  color: var(--tx);
+}
+
+/* ── Спецпредложение ──────────────────────────────────────────────────────── */
+
+.page__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.special-summary {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+.special-choice {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.special-choice .choice__option {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.special-choice .choice__option--on {
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  font-weight: 650;
+}
+
+.special-tip {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-sm-lg);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  font-size: var(--fs-secondary-lg);
+}
+
+.special-text {
+  min-height: 130px;
+  padding: 12px 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.special-chat {
+  display: grid;
+  gap: 6px;
+  margin-top: var(--sp-2);
+  padding: 12px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--brand-telegram) 16%, var(--surf-2));
+}
+
+.special-chat__text {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--surf);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.special-chat__button {
+  padding: 9px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surf) 70%, transparent);
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.special-card {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--sp-2);
+  padding: 15px 16px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--amber), var(--coral));
+  color: var(--qr-ink);
+  font-size: 14px;
+}
+
+.special-card__venue {
+  font-weight: 650;
+}
+
+.special-card__title {
+  font-size: 26px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.special-forecast,
+.special-crossed,
+.special-route,
+.special-flow {
+  margin: 0;
+  font-size: var(--fs-secondary-lg);
+  line-height: 1.5;
+}
+
+.special-flow {
+  color: var(--tx-2);
+}
+
+.special-route {
+  font-weight: 650;
+}
+
+.special-crossed {
+  padding: 10px 14px;
+  border-radius: var(--r-sm-lg);
+  background: color-mix(in srgb, var(--good) 12%, transparent);
+}
+
+.special-stats {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+
 /* Категория и точка на карте — под вывеской. */
 .brand__row:has(.place-input) {
   flex-wrap: wrap;

@@ -28,7 +28,7 @@ import type {
   SaleKind,
   Tier,
 } from '@positive/contracts'
-import { OfferLimits, offerTitle, parseProgramConfig } from '@positive/contracts'
+import { offerTitle, parseProgramConfig } from '@positive/contracts'
 import { z } from 'zod'
 
 import { verifyGuestQrToken } from '../common/tenant/access-token'
@@ -42,7 +42,13 @@ import { readGiftAttempts } from '../core/first-purchase-gifts'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
 import { AuditService } from '../core/audit.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
-import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
+import {
+  GrantRedeemError,
+  issueLimits,
+  OfferGrantService,
+  OfferSoldOutError,
+  specialOf,
+} from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
 import { PartnerService } from '../core/partner.service'
@@ -732,6 +738,15 @@ export class PosService {
       })
     }
 
+    if (preview.redeem > 0 && (await this.grants.specialUsedIn(tenantId, input.receiptId))) {
+      throw new BadRequestException({
+        error: {
+          code: 'POINTS_WITH_OFFER',
+          message: 'В этом чеке спецпредложение — баллы с ним не списываются',
+        },
+      })
+    }
+
     const scope = { tenantId }
     const origin = {
       ...cashOrigin(actorId),
@@ -903,6 +918,11 @@ export class PosService {
     if (alreadyVoided !== null) {
       // Первый вызов мог оборваться после компенсаций, но до промокодов и процентов.
       await this.voidCheckGrants(tenantId, anchor.refId)
+      await this.grants.voidCrossGrants(
+        tenantId,
+        anchor.guestId,
+        legs.map((leg) => leg.id),
+      )
       await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
       await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
       await this.rules.takeBackFirstPurchaseGifts(
@@ -1003,6 +1023,13 @@ export class PosService {
 
     // Проценты пригласившим с этого чека — обратно: иначе «провести и отменить»
     // раздавало бы баллы друзьям без покупки.
+    // Предложения соседних своих заведений — ПОСЛЕ компенсаций: их выдаёт фоновый разбор, и он
+    // не выдаст по чеку, который уже отменён.
+    await this.grants.voidCrossGrants(
+      tenantId,
+      anchor.guestId,
+      legs.map((leg) => leg.id),
+    )
     await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
     // И блогеру — начисление с этого чека, если оно пришло из кассы.
     await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
@@ -1421,23 +1448,22 @@ export class PosService {
     }
   }
 
-  /** Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. */
-  async catalog(): Promise<PosCatalog> {
+  /**
+   * Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. `all` — и позиции без
+   * цены в баллах: их дарят спецпредложением. Прежняя касса ждёт только награды за баллы.
+   */
+  async catalog(all = false): Promise<PosCatalog> {
     const { tenantId } = TenantContext.getOrThrow()
 
     const items = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.catalogItem.findMany({
-        where: { tenantId, isActive: true, pointsPrice: { not: null } },
+        where: { tenantId, isActive: true, ...(all ? {} : { pointsPrice: { not: null } }) },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true, pointsPrice: true, imageUrl: true },
       }),
     )
 
-    return {
-      items: items.flatMap((item) =>
-        item.pointsPrice === null ? [] : [{ ...item, pointsPrice: item.pointsPrice }],
-      ),
-    }
+    return { items }
   }
 
   /**
@@ -1508,6 +1534,8 @@ export class PosService {
   async redeemGrant(input: {
     code: string
     receiptId?: string | undefined
+    benefit?: number | undefined
+    paidTotal?: number | undefined
   }): Promise<RedeemGrantResult> {
     const { tenantId, actorId } = TenantContext.getOrThrow()
     const now = new Date()
@@ -1519,6 +1547,8 @@ export class PosService {
         tenantId,
         redeemedBy: actorId,
         receiptId: input.receiptId ?? null,
+        benefit: input.benefit ?? null,
+        paidTotal: input.paidTotal ?? null,
         now,
       })
     } catch (error) {
@@ -1778,47 +1808,43 @@ export class PosService {
     validityDays: number,
     key: string,
   ): Promise<GrantView | null> {
-    const allowed = await this.prisma.forTenant(tenantId, async (tx) => {
-      const offer = await tx.offer.findFirst({
+    const offer = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offer.findFirst({
         where: { id: offerId, tenantId },
-        select: { status: true, limits: true },
-      })
+        select: {
+          status: true,
+          limits: true,
+          reward: true,
+          tenant: { select: { timezone: true } },
+        },
+      }),
+    )
 
-      if (offer === null || offer.status !== 'LIVE') {
-        return false
+    if (offer === null || offer.status !== 'LIVE') {
+      return null
+    }
+
+    const now = new Date()
+    const reward = specialOf(offer.reward)
+    const common = { offerId, guestId, tenantId, idempotencyKey: key, now }
+
+    try {
+      return reward === null
+        ? await this.grants.issue({ ...common, validityDays, limits: issueLimits(offer.limits) })
+        : await this.grants.issueSpecial({
+            ...common,
+            reward,
+            limits: offer.limits,
+            timezone: offer.tenant.timezone,
+          })
+    } catch (error) {
+      // Последний код ушёл соседней кассе между предрасчётом и оплатой.
+      if (error instanceof OfferSoldOutError) {
+        return null
       }
 
-      const limits = OfferLimits.safeParse(offer.limits)
-      const perGuest = limits.success ? limits.data.perGuestQty : null
-      const total = limits.success ? limits.data.totalQty : null
-
-      if (
-        typeof perGuest === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId, guestId } })) >= perGuest
-      ) {
-        return false
-      }
-
-      if (
-        typeof total === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId } })) >= total
-      ) {
-        return false
-      }
-
-      return true
-    })
-
-    return allowed
-      ? this.grants.issue({
-          offerId,
-          guestId,
-          tenantId,
-          validityDays,
-          idempotencyKey: key,
-          now: new Date(),
-        })
-      : null
+      throw error
+    }
   }
 
   /**

@@ -42,14 +42,16 @@ export const loadOfferCandidates = async (
   const ids = offers.map((offer) => offer.id)
   // Последовательно, а не Promise.all: запросы одной интерактивной транзакции
   // Prisma всё равно выстраивает в очередь.
+  // VOID не считаем: отменённый чек гасит промокод и обязан освободить лимит,
+  // иначе отмена «съедает» попытку гостя и следующий чек не выдаёт нового.
   const total = await tx.offerGrant.groupBy({
     by: ['offerId'],
-    where: { tenantId, offerId: { in: ids } },
+    where: { tenantId, offerId: { in: ids }, state: { not: 'VOID' } },
     _count: { _all: true },
   })
   const toGuest = await tx.offerGrant.groupBy({
     by: ['offerId'],
-    where: { tenantId, offerId: { in: ids }, guestId },
+    where: { tenantId, offerId: { in: ids }, guestId, state: { not: 'VOID' } },
     _count: { _all: true },
   })
   const count = (rows: typeof total, offerId: string): number =>

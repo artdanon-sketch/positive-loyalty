@@ -1,11 +1,24 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { engineOfferTexts, offerHowTo, offerTitle } from '@positive/contracts'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import {
+  engineOfferTexts,
+  offerHowTo,
+  OfferLimits,
+  offerName,
+  OfferSchedule,
+  specialReward,
+} from '@positive/contracts'
 import type {
   AdminOfferCard,
   AdminOfferList,
   CreateOfferInput,
   OfferChangeResult,
   OfferListFilter,
+  OfferReport,
   OfferSimulation,
   OfferStatus,
   SimulateOfferInput,
@@ -13,7 +26,9 @@ import type {
 
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
+import { specialOf } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 import { SIMULATION_DAYS, simulateOffer } from '../rules/simulate'
 import {
   decideTransition,
@@ -22,6 +37,8 @@ import {
   offerActions,
 } from './offer-lifecycle'
 import type { OfferAction } from './offer-lifecycle'
+import { SpecialOffersService } from './special-offers.service'
+import type { OwnVenue } from './special-offers.service'
 
 /**
  * Акции заведения: список, конструктор, запуск и пауза, прогноз.
@@ -81,23 +98,171 @@ interface HistoryRow {
   isControlGroup: boolean
 }
 
+const EMPTY_REPORT: OfferReport = {
+  active: 0,
+  expired: 0,
+  voided: 0,
+  given: 0,
+  revenue: 0,
+  crossed: null,
+}
+
+/** Покупка и погашение — две записи одного чека, и приходят они в любом порядке. */
+const SAME_CHECK = '10 minutes'
+
+/**
+ * Кто перешёл из одного своего заведения в другое: пришли по предложению, из них впервые, и
+ * сколько заплатили здесь начиная с этого прихода. Считается целиком по журналу заведения,
+ * которое даёт скидку.
+ */
+const crossReports = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  offerIds: readonly string[],
+): Promise<Map<string, NonNullable<OfferReport['crossed']>>> => {
+  if (offerIds.length === 0) {
+    return new Map()
+  }
+  const rows = await tx.$queryRaw<Array<NonNullable<OfferReport['crossed']> & { offerId: string }>>`
+    WITH came AS (
+      SELECT g."offerId", g."guestId", min(g."redeemedAt") AS at, min(g."issuedAt") AS issued
+      FROM "OfferGrant" g
+      WHERE g."tenantId" = ${tenantId} AND g.state = 'REDEEMED'
+        AND g."offerId" = ANY(${[...offerIds]}::text[])
+      GROUP BY g."offerId", g."guestId"
+    )
+    SELECT c."offerId",
+      count(*)::int AS guests,
+      count(*) FILTER (WHERE m."createdAt" >= c.issued)::int AS newcomers,
+      coalesce(sum((
+        SELECT sum(l."basisAmount")
+        FROM "LedgerEntry" l
+        WHERE l."tenantId" = ${tenantId} AND l."guestId" = c."guestId"
+          AND l.type = 'EARN' AND l."refType" = 'receipt'
+          AND coalesce(l."occurredAt", l."createdAt") >= c.at - ${SAME_CHECK}::interval
+          AND NOT EXISTS (SELECT 1 FROM "LedgerEntry" r WHERE r."reversalOfId" = l.id)
+      )), 0)::float8 AS spent
+    FROM came c
+    LEFT JOIN "Membership" m ON m."guestId" = c."guestId" AND m."tenantId" = ${tenantId}
+    GROUP BY c."offerId"
+  `
+
+  return new Map(rows.map(({ offerId, ...crossed }) => [offerId, crossed]))
+}
+
+/**
+ * Что принесли акции — по кодам: сколько ещё ждёт, сгорело, сколько отдали и сколько заплатили
+ * гости в чеках с кодом. Суммы присылает касса при погашении.
+ */
+const offerReports = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  offerIds: readonly string[],
+  now: Date,
+): Promise<Map<string, OfferReport>> => {
+  const rows = await tx.$queryRaw<Array<Omit<OfferReport, 'crossed'> & { offerId: string }>>`
+    SELECT g."offerId",
+      count(*) FILTER (WHERE g.state = 'ISSUED' AND g."expiresAt" > ${now})::int AS active,
+      count(*) FILTER (
+        WHERE g.state = 'EXPIRED' OR (g.state = 'ISSUED' AND g."expiresAt" <= ${now})
+      )::int AS expired,
+      count(*) FILTER (WHERE g.state = 'VOID')::int AS voided,
+      coalesce(sum(g."redeemedBenefit") FILTER (WHERE g.state = 'REDEEMED'), 0)::float8 AS given,
+      coalesce(sum(g."redeemedPaid") FILTER (WHERE g.state = 'REDEEMED'), 0)::float8 AS revenue
+    FROM "OfferGrant" g
+    WHERE g."tenantId" = ${tenantId} AND g."offerId" = ANY(${[...offerIds]}::text[])
+    GROUP BY g."offerId"
+  `
+
+  return new Map(rows.map(({ offerId, ...report }) => [offerId, { ...report, crossed: null }]))
+}
+
+/** Правила спецпредложения — чтобы собрать похожее. У остальных акций их нет в ответе. */
+const specialRules = (offer: {
+  readonly limits: unknown
+  readonly reward: unknown
+  readonly schedule: unknown
+}): Pick<AdminOfferCard, 'rules'> => {
+  const reward = specialOf(offer.reward)
+  const limits = OfferLimits.safeParse(offer.limits)
+  const schedule = OfferSchedule.safeParse(offer.schedule)
+
+  return reward !== null && limits.success && schedule.success
+    ? { rules: { reward, limits: limits.data, schedule: schedule.data } }
+    : {}
+}
+
 @Injectable()
 export class OffersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly special: SpecialOffersService,
   ) {}
 
-  async list(filter: OfferListFilter, locale: string): Promise<AdminOfferList> {
-    const { tenantId, role } = TenantContext.getOrThrow()
+  async list(filter: OfferListFilter, locale: string, withReport = false): Promise<AdminOfferList> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const own = withReport ? await this.special.ownVenues() : []
+    const view = { filter, locale, own, withReport }
+    const items = await this.cards(tenantId, { type: { notIn: ['GOODWILL', 'GIFT_CARD'] } }, view)
+
+    // «Купил здесь — скидка в другом своём»: акция лежит у того, кто даёт скидку, но владелец
+    // собирал её здесь и здесь же ждёт увидеть.
+    for (const venue of own) {
+      if (venue.tenantId === tenantId) {
+        continue
+      }
+      const given = await this.prisma.forTenant(tenantId, (tx) =>
+        tx.partnershipTerm.findMany({
+          where: {
+            triggerTenantId: tenantId,
+            rewardTenantId: venue.tenantId,
+            offerId: { not: null },
+          },
+          select: { offerId: true },
+        }),
+      )
+      const ids = given.flatMap((term) => (term.offerId === null ? [] : [term.offerId]))
+
+      if (ids.length > 0) {
+        const cards = await this.cards(venue.tenantId, { id: { in: ids } }, view)
+        items.push(...cards.filter((card) => card.flow !== undefined))
+      }
+    }
+
+    return { items: items.sort((a, b) => ORDER[a.status] - ORDER[b.status]) }
+  }
+
+  /** Карточки акций одного заведения — под его контуром. */
+  private async cards(
+    tenantId: string,
+    where: Prisma.OfferWhereInput,
+    view: {
+      readonly filter: OfferListFilter
+      readonly locale: string
+      readonly own: readonly OwnVenue[]
+      readonly withReport: boolean
+    },
+  ): Promise<AdminOfferCard[]> {
+    const { role } = TenantContext.getOrThrow()
+    const { filter, locale, withReport } = view
     const now = new Date()
 
     return this.prisma.forTenant(tenantId, async (tx) => {
       const rows = await tx.offer.findMany({
-        where: { tenantId, type: { notIn: ['GOODWILL', 'GIFT_CARD'] } },
+        where: { ...where, tenantId },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: LIST_LIMIT,
-        select: { id: true, type: true, status: true, schedule: true, i18n: true, createdAt: true },
+        select: {
+          id: true,
+          type: true,
+          status: true,
+          schedule: true,
+          limits: true,
+          reward: true,
+          i18n: true,
+          createdAt: true,
+        },
       })
 
       // Фильтр — по статусу, который видит владелец, а он зависит от дат.
@@ -107,7 +272,7 @@ export class OffersService {
         .filter((offer) => filter === 'ALL' || offer.shown === filter)
 
       if (offers.length === 0) {
-        return { items: [] }
+        return []
       }
 
       const ids = offers.map((offer) => offer.id)
@@ -162,6 +327,23 @@ export class OffersService {
         }
       }
 
+      const ownNames = new Map(view.own.map((venue) => [venue.tenantId, venue.brandName]))
+      // Обе стороны свои — это не партнёр, а маршрут гостя между своими заведениями.
+      const flows = new Map(
+        terms.flatMap((term) => {
+          const buyIn = ownNames.get(term.triggerTenantId)
+          const validIn = ownNames.get(tenantId)
+          const special = offers.find((offer) => offer.id === term.offerId)
+          return term.offerId !== null &&
+            buyIn !== undefined &&
+            validIn !== undefined &&
+            specialOf(special?.reward) !== null
+            ? [[term.offerId, { buyIn, validIn }] as const]
+            : []
+        }),
+      )
+      const reports = withReport ? await offerReports(tx, tenantId, ids, now) : null
+      const crossed = withReport ? await crossReports(tx, tenantId, [...flows.keys()]) : null
       const returnedBy = new Map(returned.map((row) => [row.offerId, row.returned]))
       const names = new Map(venues.map((venue) => [venue.id, venue.brandName]))
       const partnerBy = new Map(
@@ -180,35 +362,48 @@ export class OffersService {
         ),
       )
 
-      const items: AdminOfferCard[] = offers
-        .map((offer) => {
-          const partner = partnerBy.get(offer.id) ?? null
+      const items: AdminOfferCard[] = offers.map((offer) => {
+        const flow = flows.get(offer.id)
+        const partner = flow === undefined ? (partnerBy.get(offer.id) ?? null) : null
 
-          return {
-            id: offer.id,
-            status: offer.shown,
-            title: offerTitle(offer.i18n, locale),
-            howTo: [...offerHowTo(offer.i18n, locale)],
-            partner,
-            issued: issued.get(offer.id) ?? 0,
-            redeemed: redeemed.get(offer.id) ?? 0,
-            returned: returnedBy.get(offer.id) ?? 0,
-            actions: offerActions(
-              {
-                status: offer.status,
-                type: offer.type,
-                schedule: offer.schedule,
-                isPartner: partner !== null,
-              },
-              role,
-              now,
-            ),
-            createdAt: offer.createdAt.toISOString(),
-          }
-        })
-        .sort((a, b) => ORDER[a.status] - ORDER[b.status])
+        return {
+          id: offer.id,
+          status: offer.shown,
+          title: offerName(offer.i18n, locale),
+          howTo: [...offerHowTo(offer.i18n, locale)],
+          partner,
+          issued: issued.get(offer.id) ?? 0,
+          redeemed: redeemed.get(offer.id) ?? 0,
+          returned: returnedBy.get(offer.id) ?? 0,
+          actions: offerActions(
+            {
+              status: offer.status,
+              type: offer.type,
+              schedule: offer.schedule,
+              isPartner: partner !== null,
+              isCross: flow !== undefined,
+            },
+            role,
+            now,
+          ),
+          createdAt: offer.createdAt.toISOString(),
+          ...(reports === null
+            ? {}
+            : {
+                report: {
+                  ...(reports.get(offer.id) ?? EMPTY_REPORT),
+                  crossed:
+                    flow === undefined
+                      ? null
+                      : (crossed?.get(offer.id) ?? { guests: 0, newcomers: 0, spent: 0 }),
+                },
+                ...specialRules(offer),
+                ...(flow === undefined ? {} : { flow }),
+              }),
+        }
+      })
 
-      return { items }
+      return items
     })
   }
 
@@ -229,6 +424,20 @@ export class OffersService {
     ) {
       throw new ConflictException({
         error: { code: 'OFFER_EXPIRED', message: OFFER_EXPIRED_MESSAGE },
+      })
+    }
+
+    if (specialReward(input.reward) !== null) {
+      const { id } = await this.special.create(input, status)
+      return { id, status: effectiveStatus({ status, schedule: input.schedule }, now) }
+    }
+
+    if (input.buyIn !== undefined || input.validIn !== undefined) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Несколько заведений — только у спецпредложения',
+        },
       })
     }
 
@@ -279,8 +488,11 @@ export class OffersService {
 
   /** Запустить, поставить на паузу или завершить. Решение — в offer-lifecycle. */
   async transition(offerId: string, action: OfferAction): Promise<OfferChangeResult> {
-    const { tenantId, actorId, requestId } = TenantContext.getOrThrow()
+    const { tenantId: current, actorId, requestId } = TenantContext.getOrThrow()
     const now = new Date()
+    // Скидку даёт другое своё заведение — акция лежит у него.
+    const giver = await this.special.crossGiver(offerId)
+    const tenantId = giver ?? current
 
     const change = await this.prisma.forTenant(tenantId, async (tx) => {
       const offer = await tx.offer.findFirst({
@@ -290,6 +502,7 @@ export class OffersService {
           type: true,
           status: true,
           schedule: true,
+          reward: true,
           partnershipTerm: { select: { id: true } },
         },
       })
@@ -298,12 +511,15 @@ export class OffersService {
         throw new NotFoundException({ error: { code: 'NOT_FOUND', message: 'Акция не найдена' } })
       }
 
+      const isCross = giver !== null && specialOf(offer.reward) !== null
+
       const verdict = decideTransition(
         {
           status: offer.status,
           type: offer.type,
           schedule: offer.schedule,
-          isPartner: offer.partnershipTerm !== null,
+          isPartner: offer.partnershipTerm !== null && !isCross,
+          isCross,
         },
         action,
         now,
@@ -331,6 +547,10 @@ export class OffersService {
             message: 'Акцию только что изменили — обновите список',
           },
         })
+      }
+
+      if (isCross) {
+        await this.special.followStatus(tx, offer.id, tenantId, action, verdict.to)
       }
 
       return { from: offer.status, to: verdict.to, schedule: offer.schedule }

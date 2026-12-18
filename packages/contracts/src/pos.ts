@@ -280,6 +280,10 @@ export const RedeemGrantInput = z
      * не с чем.
      */
     receiptId: z.string().trim().min(1).max(64).optional(),
+    /** Сколько отдали этим кодом, минорные единицы — в отчёт владельцу. */
+    benefit: z.number().int().nonnegative().optional(),
+    /** Сколько гость заплатил по чеку после скидки — в отчёт владельцу. */
+    paidTotal: z.number().int().nonnegative().optional(),
   })
   .strict()
 

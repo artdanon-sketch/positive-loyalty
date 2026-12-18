@@ -64,7 +64,7 @@ type AuthPut = AuthPost
 export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
   // detail=2: с обещанными приветственными (welcomePending), detail=1 их не отдаёт.
   // partner=1: блогер ли гость. Отдельно от detail — его просят и сборки до 173, а поля не знают.
-  return authGet('/guest/wallet?detail=2&partner=1', GuestWallet)
+  return authGet('/guest/wallet?detail=2&partner=1&offers=1', GuestWallet)
 }
 
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */

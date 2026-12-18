@@ -2,7 +2,9 @@ import type { ReactElement } from 'react'
 import type { WalletVoucher } from '@positive/contracts'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { isSpecial, plainVouchers } from '../special-offers'
 import { voucherExpiryText } from '../voucher-expiry'
+import { SpecialOffer } from './special-offer'
 
 /**
  * Подарки гостя: промокоды, которые можно предъявить прямо сейчас.
@@ -28,8 +30,13 @@ export function VoucherList({ vouchers }: { vouchers: readonly WalletVoucher[] }
         {t('card.vouchers.title')}
       </h2>
 
+      {/* Спецпредложения — первыми и своей карточкой: у них идёт отсчёт. */}
+      {vouchers.filter(isSpecial).map((voucher) => (
+        <SpecialOffer key={voucher.grantId} voucher={voucher} tenantId={null} />
+      ))}
+
       <ul className="voucher-list">
-        {vouchers.map((voucher) => {
+        {plainVouchers(vouchers).map((voucher) => {
           // Срок посчитал сервер: часы телефона можно перевести, они врут
           // в роуминге и живут в чужом поясе, а спорить у стойки гость будет
           // с заведением, а не со своим телефоном.

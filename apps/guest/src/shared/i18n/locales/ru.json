@@ -534,5 +534,13 @@
   "road.ready": "Готово! Теперь можно получать деньги вместо баллов.",
   "road.action": "Стать партнёром",
   "road.partner": "Вы партнёр: за новых гостей платим деньгами",
-  "road.due": "Можно получить {amount}"
+  "road.due": "Можно получить {amount}",
+  "offer.forYou": "Только для вас",
+  "offer.endsIn": "осталось {time}",
+  "offer.startsIn": "начнётся через {time}",
+  "offer.days": "д",
+  "offer.hours": "ч",
+  "offer.minutes": "мин",
+  "offer.join": "Вступить в {venue}",
+  "offer.joinAtTill": "Вступите на месте: покажите карту на кассе"
 }

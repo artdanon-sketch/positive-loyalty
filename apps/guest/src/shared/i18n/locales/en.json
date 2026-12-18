@@ -534,5 +534,13 @@
   "road.ready": "Done! You can now earn money instead of points.",
   "road.action": "Become a partner",
   "road.partner": "You are a partner: we pay money for new guests",
-  "road.due": "{amount} ready to collect"
+  "road.due": "{amount} ready to collect",
+  "offer.forYou": "Just for you",
+  "offer.endsIn": "{time} left",
+  "offer.startsIn": "starts in {time}",
+  "offer.days": "d",
+  "offer.hours": "h",
+  "offer.minutes": "min",
+  "offer.join": "Join {venue}",
+  "offer.joinAtTill": "Join there: show your card at the till"
 }

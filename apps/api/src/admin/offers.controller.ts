@@ -20,10 +20,16 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import { AdminOffersQuery, CreateOfferInput, SimulateOfferInput } from '@positive/contracts'
-import type { AdminOfferList, OfferChangeResult, OfferSimulation } from '@positive/contracts'
+import type {
+  AdminOfferList,
+  OfferChangeResult,
+  OfferSimulation,
+  OfferVenues,
+} from '@positive/contracts'
 
 import { Roles } from '../common/tenant/roles.decorator'
 import { OffersService } from './offers.service'
+import { SpecialOffersService } from './special-offers.service'
 
 /**
  * Акции заведения. docs/02, раздел 5.3.
@@ -48,7 +54,10 @@ const validationFailed = (
 @Controller('admin/offers')
 @Roles('MANAGER', 'OWNER')
 export class OffersController {
-  constructor(private readonly offers: OffersService) {}
+  constructor(
+    private readonly offers: OffersService,
+    private readonly special: SpecialOffersService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Акции заведения' })
@@ -67,7 +76,7 @@ export class OffersController {
       })
     }
 
-    return this.offers.list(parsed.data.filter, parsed.data.locale)
+    return this.offers.list(parsed.data.filter, parsed.data.locale, parsed.data.report === '1')
   }
 
   @Post()
@@ -86,6 +95,18 @@ export class OffersController {
     }
 
     return this.offers.create(parsed.data)
+  }
+
+  @Get('venues')
+  @Roles('OWNER')
+  @ApiOperation({
+    summary: 'Свои заведения для спецпредложения',
+    description: 'Где покупают и где действует, у каждого — блюда витрины для подарка.',
+  })
+  @ApiOkResponse({ description: 'Открытое заведение и остальные того же владельца' })
+  @ApiForbiddenResponse({ description: 'Только владелец' })
+  async venues(): Promise<OfferVenues> {
+    return this.special.venues()
   }
 
   @Post('simulate')

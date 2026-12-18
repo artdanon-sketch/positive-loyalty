@@ -17,6 +17,7 @@ import * as contracts from './index.js'
  */
 const BY_REQUEST: Readonly<Record<string, string>> = {
   'GuestWallet.memberships[].partner': 'wallet?partner=1',
+  'GuestWallet.vouchers[].special': 'wallet?offers=1',
   'GuestVenueDirectory.items[].vertical': 'venues?detail=2 — сборка 151 просит detail=1',
 }
 
