@@ -12,7 +12,8 @@ export function useOffers(filter: OfferListFilter): UseQueryResult<AdminOfferLis
 
   return useQuery({
     queryKey: ['admin', 'offers', filter, locale],
-    queryFn: () => authFetch<AdminOfferList>(`/admin/offers?filter=${filter}&locale=${locale}`),
+    queryFn: () =>
+      authFetch<AdminOfferList>(`/admin/offers?filter=${filter}&locale=${locale}&report=1`),
     placeholderData: keepPreviousData,
   })
 }

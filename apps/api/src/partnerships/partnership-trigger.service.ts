@@ -1,10 +1,11 @@
-import { createHash } from 'node:crypto'
-
 import { Injectable, Logger } from '@nestjs/common'
 import { PartnershipLimits, PartnershipTrigger } from '@positive/contracts'
 
-import { OfferGrantService } from '../core/offer-grant.service'
+import { OfferGrantService, OfferSoldOutError, specialOf } from '../core/offer-grant.service'
+import type { GrantView } from '../core/offer-grant.service'
+import { partnerGrantKey } from '../core/partner-grant-key'
 import { PrismaService } from '../core/prisma.service'
+import { evaluateOffers } from '../rules/rules-engine'
 
 /**
  * Сердце партнёрств: событие у одного заведения → промокод от другого.
@@ -79,6 +80,17 @@ export interface TriggeredGrant {
   readonly replayed: boolean
 }
 
+/** Акция условия, если она — спецпредложение. */
+interface SpecialOffer {
+  readonly id: string
+  readonly status: string
+  readonly audience: unknown
+  readonly schedule: unknown
+  readonly limits: unknown
+  readonly reward: unknown
+  readonly tenant: { readonly timezone: string }
+}
+
 /** Какой лимит закрыл выдачу. Уходит в лог, наружу не показывается. */
 type SkipReason = 'ЛИМИТ_НА_ГОСТЯ' | 'ЛИМИТ_ЗА_СУТКИ' | 'ЛИМИТ_ВСЕГО'
 
@@ -110,6 +122,7 @@ export class PartnershipTriggerService {
           trigger: true,
           limits: true,
           validityDays: true,
+          acceptedAt: true,
         },
       }),
     )
@@ -130,7 +143,7 @@ export class PartnershipTriggerService {
         continue
       }
 
-      const key = idempotencyKey(term.id, event.guestId, event.sourceEntryId)
+      const key = partnerGrantKey(term.id, event.guestId, event.sourceEntryId)
 
       // ИДЕМПОТЕНТНОСТЬ ПРОВЕРЯЕТСЯ РАНЬШЕ ЛИМИТОВ, И ЭТО НЕ ПОРЯДОК УДОБСТВА.
       //
@@ -151,6 +164,23 @@ export class PartnershipTriggerService {
           rewardTenantId: term.rewardTenantId,
           replayed: true,
         })
+        continue
+      }
+
+      const special = await this.specialOffer(term.rewardTenantId, term.offerId)
+
+      if (special !== null) {
+        const grant = await this.issueSpecial(term, special, event, key)
+
+        if (grant !== null) {
+          issued.push({
+            termId: term.id,
+            grantId: grant.id,
+            code: grant.code,
+            rewardTenantId: term.rewardTenantId,
+            replayed: grant.replayed,
+          })
+        }
         continue
       }
 
@@ -201,6 +231,131 @@ export class PartnershipTriggerService {
     }
 
     return issued
+  }
+
+  /** Спецпредложение условия («купил в Kefir — скидка в ThaiNuki»); null — обычный подарок. */
+  private async specialOffer(tenantId: string, offerId: string): Promise<SpecialOffer | null> {
+    const offer = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.offer.findFirst({
+        where: { id: offerId, tenantId },
+        select: {
+          id: true,
+          status: true,
+          audience: true,
+          schedule: true,
+          limits: true,
+          reward: true,
+          tenant: { select: { timezone: true } },
+        },
+      }),
+    )
+
+    return offer !== null && specialOf(offer.reward) !== null ? offer : null
+  }
+
+  /**
+   * Выдать спецпредложение за чек в соседнем своём заведении. docs/02, раздел 5.3.1.
+   *
+   * ПРАВИЛА СЧИТАЕТ ДВИЖОК КАССЫ — тот же, что у предложения «там же, где купил»: порог, дни,
+   * часы, даты и контрольная группа. Иначе одна настройка работала бы по-разному в зависимости
+   * от того, какое заведение даёт скидку.
+   *
+   * ЗАВЕДЕНИЕ, КОТОРОЕ ДАЁТ СКИДКУ, О ЧЕКЕ НЕ УЗНАЁТ: в его контур уходит код и гость, без
+   * суммы и номера чека. Участия гостю не заводим — вступит он сам.
+   */
+  private async issueSpecial(
+    term: {
+      id: string
+      rewardTenantId: string
+      validityDays: number
+      acceptedAt: Date | null
+    },
+    offer: SpecialOffer,
+    event: TriggerEvent,
+    key: string,
+  ): Promise<GrantView | null> {
+    const reward = specialOf(offer.reward)
+
+    // Разбор журнала берёт чеки за сутки — и те, что пробиты до запуска предложения.
+    if (
+      reward === null ||
+      offer.status !== 'LIVE' ||
+      (term.acceptedAt !== null && event.occurredAt < term.acceptedAt)
+    ) {
+      return null
+    }
+
+    const buyer = await this.prisma.forTenant(event.tenantId, async (tx) => ({
+      tenant: await tx.tenant.findUniqueOrThrow({
+        where: { id: event.tenantId },
+        select: { timezone: true },
+      }),
+      membership: await tx.membership.findFirst({
+        where: { tenantId: event.tenantId, guestId: event.guestId },
+        select: { isControlGroup: true, guest: { select: { mode: true } } },
+      }),
+      // Чек успели отменить, пока он ждал разбора.
+      reversed: await tx.ledgerEntry.count({
+        where: { tenantId: event.tenantId, reversalOfId: event.sourceEntryId },
+      }),
+    }))
+
+    if (buyer.membership === null || buyer.reversed > 0) {
+      return null
+    }
+
+    const paid = event.basisAmount ?? 0
+    const { applied } = evaluateOffers(
+      [
+        {
+          id: offer.id,
+          type: 'PROMO_ON_CHECK',
+          priority: 100,
+          stackable: true,
+          title: null,
+          audience: offer.audience,
+          schedule: offer.schedule,
+          limits: offer.limits,
+          reward: offer.reward,
+          // Лимиты проверит сама выдача — под замком.
+          issued: { total: 0, toGuest: 0 },
+        },
+      ],
+      {
+        amount: paid,
+        amountToPay: paid,
+        at: event.occurredAt,
+        timezone: buyer.tenant.timezone,
+        guest: {
+          isNew: event.visitsTotal === 1,
+          mode: buyer.membership.guest.mode,
+          lastVisitAt: null,
+          isControlGroup: buyer.membership.isControlGroup,
+        },
+      },
+    )
+
+    if (applied.length === 0) {
+      return null
+    }
+
+    try {
+      return await this.grants.issueSpecial({
+        offerId: offer.id,
+        guestId: event.guestId,
+        tenantId: term.rewardTenantId,
+        reward,
+        limits: offer.limits,
+        timezone: offer.tenant.timezone,
+        idempotencyKey: key,
+        now: event.occurredAt,
+      })
+    } catch (error) {
+      if (error instanceof OfferSoldOutError) {
+        return null
+      }
+      throw error
+    }
   }
 
   private async checkLimits(
@@ -298,12 +453,3 @@ export const matches = (trigger: PartnershipTrigger, event: TriggerEvent): boole
       return false
   }
 }
-
-/**
- * Ключ идемпотентности: условие + гость + запись журнала.
- *
- * Именно тройка, а не пара. Без записи журнала гость получил бы подарок
- * один раз за всю жизнь партнёрства; без гостя — один раз на всех.
- */
-export const idempotencyKey = (termId: string, guestId: string, sourceEntryId: string): string =>
-  createHash('sha256').update(`${termId}|${guestId}|${sourceEntryId}`).digest('hex')

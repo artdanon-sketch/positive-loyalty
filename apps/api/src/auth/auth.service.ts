@@ -1,13 +1,21 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
-import type { AuthTokens, OwnerVenue, Role, TabletLoginInput } from '@positive/contracts'
+import type {
+  AccountState,
+  AuthTokens,
+  ChangePasswordInput,
+  OwnerVenue,
+  Role,
+  TabletLoginInput,
+} from '@positive/contracts'
 import jwt from 'jsonwebtoken'
 
 import { getEnv } from '../common/config/env'
@@ -16,6 +24,7 @@ import { liveOwnerAccess, ownerAccessUntil } from '../common/tenant/owner-access
 import { liveTablet, tabletDeviceId, tabletOfDevice } from '../common/tenant/tablet-access'
 import type { Prisma } from '../generated/prisma/client'
 import { AuditService, type AuditActorType } from '../core/audit.service'
+import { TenantContext } from '../common/tenant/tenant-context'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 
@@ -389,6 +398,79 @@ export class AuthService {
       parentId: null,
       ...session,
     })
+  }
+
+  /**
+   * Свой аккаунт: почта входа и задан ли пароль. За гвардом сотрудник есть всегда;
+   * null-actorId — страховка от вызова мимо гварда.
+   */
+  async accountState(): Promise<AccountState> {
+    const { staff } = await this.currentStaff()
+
+    return { email: staff.email, hasPassword: staff.passwordHash !== null }
+  }
+
+  /**
+   * Сменить СВОЙ пароль. Есть старый — проверяем его; нет (владелец из POSik) — ставим
+   * первый без проверки. Новый хешируется тем же scrypt, что и вход. Пишется в аудит,
+   * самого пароля там нет. docs/02, раздел 1.6; docs/05, раздел 2.
+   */
+  async changePassword(input: ChangePasswordInput): Promise<AccountState> {
+    const { tenantId, staff } = await this.currentStaff()
+
+    if (staff.passwordHash !== null) {
+      if (
+        input.currentPassword === undefined ||
+        !(await verifyPin(input.currentPassword, staff.passwordHash))
+      ) {
+        throw new BadRequestException({
+          error: { code: 'CURRENT_PASSWORD_INVALID', message: 'Текущий пароль не подошёл' },
+        })
+      }
+      if (input.currentPassword === input.newPassword) {
+        throw new BadRequestException({
+          error: { code: 'SAME_PASSWORD', message: 'Новый пароль совпадает с текущим' },
+        })
+      }
+    }
+
+    const passwordHash = await hashPin(input.newPassword)
+    await this.prisma.forTenant(tenantId, (tx) =>
+      tx.staff.update({ where: { id: staff.id }, data: { passwordHash } }),
+    )
+    await this.audit.write({
+      action: 'STAFF_PASSWORD_CHANGED',
+      actorType: actorFor(staff.role),
+      actorId: staff.id,
+      entityType: 'staff',
+      entityId: staff.id,
+    })
+
+    return { email: staff.email, hasPassword: true }
+  }
+
+  /** Сотрудник текущего запроса целиком. Нет контекста или сотрудника — 401. */
+  private async currentStaff() {
+    const ctx = TenantContext.get()
+
+    if (ctx === undefined || ctx.actorId === null) {
+      throw new UnauthorizedException({
+        error: { code: 'UNAUTHENTICATED', message: 'Нет действующего сотрудника' },
+      })
+    }
+
+    const { tenantId, actorId } = ctx
+    const staff = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.staff.findFirst({ where: { id: actorId, tenantId, isActive: true } }),
+    )
+
+    if (staff === null) {
+      throw new UnauthorizedException({
+        error: { code: 'UNAUTHENTICATED', message: 'Сотрудник не найден' },
+      })
+    }
+
+    return { tenantId, staff }
   }
 
   /**
@@ -1042,3 +1124,7 @@ export class AuthService {
     }
   }
 }
+
+/** Роль сотрудника → субъект аудита. */
+const actorFor = (role: string | null): AuditActorType =>
+  role === 'OWNER' ? 'OWNER' : role === 'MANAGER' ? 'MANAGER' : 'CASHIER'

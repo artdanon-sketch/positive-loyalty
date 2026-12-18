@@ -22,11 +22,14 @@ export function BottomSheet({
   title,
   sub,
   onClose,
+  close,
   children,
 }: {
   title: string
   sub: string
   onClose: () => void
+  /** Главная кнопка — своя, внутри листа; тогда закрывает тихая с этой подписью. */
+  close?: string
   children: ReactNode
 }): ReactElement {
   const t = useT()
@@ -80,8 +83,13 @@ export function BottomSheet({
 
         {children}
 
-        <button ref={done} className="sheet__done" type="button" onClick={onClose}>
-          {t('code.done')}
+        <button
+          ref={done}
+          className={close === undefined ? 'sheet__done' : 'sheet__later'}
+          type="button"
+          onClick={onClose}
+        >
+          {close ?? t('code.done')}
         </button>
       </div>
     </div>,

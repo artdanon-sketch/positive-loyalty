@@ -174,6 +174,7 @@ const requestOf = (input: RequestInfo | URL): string =>
 beforeEach(() => {
   build.installed = null
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
 })
 
@@ -327,6 +328,10 @@ const fillAndSubmitLogin = async (): Promise<void> => {
   fireEvent.change(screen.getByLabelText(t('login.pin')), { target: { value: '4207' } })
   fireEvent.click(screen.getByRole('button', { name: t('login.submit') }))
 }
+
+/** «Начислить баллы»: появляется, только когда сервер посчитал чек, — сразу с числом. */
+const earnButton = (): Promise<HTMLElement> =>
+  screen.findByRole('button', { name: (name) => name.startsWith(t('pos.sale.earn')) })
 
 /**
  * Открыть раздел настроек с витрины. Имя карточки для чтения с экрана
@@ -1051,16 +1056,16 @@ describe('Касса', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-1001' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
 
     // Начисление показано ДО проведения: кассир называет сумму вслух.
-    expect(await screen.findByText('62,50 ฿')).toBeInTheDocument()
+    expect(await earnButton()).toHaveTextContent('+62,5')
 
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     // Экран успеха показывает, ЧТО ИМЕННО получил гость, а не галочку.
-    expect(await screen.findByText('+62,50 ฿')).toBeInTheDocument()
-    expect(screen.getByText('364,25 ฿')).toBeInTheDocument()
+    expect(await screen.findByText(t('pos.done.earnedWord'))).toBeInTheDocument()
+    expect(screen.getByText('+62,5')).toBeInTheDocument()
+    expect(screen.getByText('364,25')).toBeInTheDocument()
   })
 
   it('КАССИР ВЫБИРАЕТ ВИД ПРОДАЖИ, И ОН УХОДИТ НА СЕРВЕР', async () => {
@@ -1081,11 +1086,10 @@ describe('Касса', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-2001' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
 
     const select = await screen.findByLabelText(t('pos.saleKind.label'))
     fireEvent.change(select, { target: { value: ABONEMENT.id } })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     await waitFor(() => {
       const commit = fetchMock.mock.calls.find(([input]) =>
@@ -1117,10 +1121,9 @@ describe('Касса', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-2002' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
 
     expect(await screen.findByLabelText(t('pos.saleKind.label'))).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     await waitFor(() => {
       const commit = fetchMock.mock.calls.find(([input]) =>
@@ -1156,9 +1159,8 @@ describe('Касса', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-2003' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
 
-    expect(await screen.findByRole('button', { name: t('pos.confirm.submit') })).toBeInTheDocument()
+    expect(await earnButton()).toBeInTheDocument()
     expect(screen.queryByLabelText(t('pos.saleKind.label'))).not.toBeInTheDocument()
   })
 
@@ -1215,8 +1217,7 @@ describe('Касса', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-1002' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
-    fireEvent.click(await screen.findByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     // Кнопка отмены подписана оставшимся временем: кассир видит, сколько есть.
     const undo = await screen.findByRole('button', { name: /^Отменить/ })
@@ -1274,7 +1275,7 @@ describe('Правила кассы приезжают с сервера', () =>
       target: { value: '1250' },
     })
 
-    expect(screen.getByRole('button', { name: t('pos.amount.next') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: t('pos.sale.needReceipt') })).toBeDisabled()
   })
 
   it('сумма выше потолка ручного ввода останавливает кассира на месте', async () => {
@@ -1294,7 +1295,7 @@ describe('Правила кассы приезжают с сервера', () =>
     })
 
     expect(await screen.findByText(/3 000,00 ฿/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('pos.amount.next') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: t('pos.sale.enter') })).toBeDisabled()
   })
 })
 
@@ -1433,7 +1434,8 @@ describe('Касса: вкладки кассира', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: t('pos.tabs.profile') }))
 
-    expect(await screen.findByText(ME.venue)).toBeInTheDocument()
+    // Заведение — и в шапке, и в самом профиле.
+    expect(await screen.findAllByText(ME.venue)).toHaveLength(2)
     expect(screen.getByText(formatBaht(ME.stats.shiftRevenue))).toBeInTheDocument()
     expect(
       screen.getByText(fill(t('pos.profile.ratingValue'), { rating: '4.3' })),
@@ -1445,7 +1447,8 @@ describe('Касса: вкладки кассира', () => {
 
     fireEvent.click(await screen.findByRole('tab', { name: t('pos.tabs.profile') }))
 
-    expect(await screen.findByText(ME.venue)).toBeInTheDocument()
+    // Заведение — и в шапке, и в самом профиле.
+    expect(await screen.findAllByText(ME.venue)).toHaveLength(2)
     expect(screen.queryByText(t('pos.profile.revenue'))).not.toBeInTheDocument()
   })
 
@@ -1490,13 +1493,12 @@ describe('Касса при пропавшей сети', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'B-1' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
-    fireEvent.click(await screen.findByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     expect(await screen.findByText(t('pos.queued.title'))).toBeInTheDocument()
     // Сумму НЕ называем: её считает сервер, назвать сейчас можно только угадав.
     expect(screen.getByText(t('pos.queued.hint'))).toBeInTheDocument()
-    expect(screen.queryByText('+62,50 ฿')).not.toBeInTheDocument()
+    expect(screen.queryByText('+62,5')).not.toBeInTheDocument()
   })
 
   it('отложенный чек сохраняет номер, которого требует заведение', async () => {
@@ -1520,8 +1522,7 @@ describe('Касса при пропавшей сети', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'C-77' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
-    fireEvent.click(await screen.findByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     await screen.findByText(t('pos.queued.title'))
 
@@ -1599,8 +1600,7 @@ describe('Судьба отложенного чека на экране', () =>
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'D-9' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
-    fireEvent.click(await screen.findByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     expect(await screen.findByText(t('pos.queued.hint'))).toBeInTheDocument()
 
@@ -4006,8 +4006,7 @@ describe('Застрявшие чеки', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'B-1' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
-    fireEvent.click(await screen.findByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     await screen.findByText(t('pos.queued.title'))
 
@@ -4393,7 +4392,6 @@ describe('Касса: акции в чеке', () => {
     fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
       target: { value: 'A-3001' },
     })
-    fireEvent.click(screen.getByRole('button', { name: t('pos.amount.next') }))
   }
 
   it('ПРЕДРАСЧЁТ ОБЪЯСНЯЕТ АКЦИИ, ЭКРАН УСПЕХА ГОВОРИТ О ВЫДАННОМ ПРОМОКОДЕ', async () => {
@@ -4459,7 +4457,7 @@ describe('Касса: акции в чеке', () => {
       within(skipped).getByText('Сегодня акция не действует — только в свои дни недели'),
     ).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     const issued = await screen.findByRole('list', { name: t('pos.offers.issued') })
     expect(
@@ -4489,17 +4487,15 @@ describe('Касса: акции в чеке', () => {
     await reachConfirm()
 
     const gift = await screen.findAllByText(t('pos.confirm.welcome'))
-    expect(gift[0]?.nextElementSibling).toHaveTextContent(`+${formatBaht(5_000)}`)
+    expect(gift[0]?.nextElementSibling).toHaveTextContent('+50')
     expect(screen.getByText(t('pos.confirm.balanceAfter')).nextElementSibling).toHaveTextContent(
-      formatBaht(9_500),
+      '95',
     )
 
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(await earnButton())
 
     expect(await screen.findByText(t('pos.done.balance'))).toBeInTheDocument()
-    expect(screen.getByText(t('pos.confirm.welcome')).nextElementSibling).toHaveTextContent(
-      `+${formatBaht(5_000)}`,
-    )
+    expect(screen.getByText(t('pos.confirm.welcome')).nextElementSibling).toHaveTextContent('+50')
   })
 
   it('НАГРАДА ЗА БАЛЛЫ: КАССИР ВИДИТ, НА ЧТО ХВАТАЕТ, ВЫДАЁТ — И БАЛАНС ГОСТЯ СРАЗУ МЕНЬШЕ', async () => {
@@ -4538,13 +4534,14 @@ describe('Касса: акции в чеке', () => {
     fireEvent.click(screen.getByRole('button', { name: t('pos.phone.find') }))
     expect(await screen.findByText(POS_GUEST.displayName)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: t('pos.rewards.open') }))
-
-    const list = await screen.findByRole('region', { name: t('pos.rewards.title') })
+    // Список виден сразу: кассир предлагает сам, а не ждёт, пока гость вспомнит.
+    const list = await screen.findByRole('region', { name: t('pos.gifts.title') })
     const coffee = (await within(list).findByText('Кофе в подарок')).closest('li')
     const set = within(list).getByText('Сет на двоих').closest('li')
     expect(set).not.toBeNull()
-    expect(within(set as HTMLElement).getByRole('button')).toBeDisabled()
+    // Не хватает — кнопки нет вовсе, зато сказано сколько: 900 − 301,75.
+    expect(within(set as HTMLElement).queryByRole('button')).toBeNull()
+    expect(set).toHaveTextContent('598,25')
 
     fireEvent.click(
       within(coffee as HTMLElement).getByRole('button', { name: t('pos.rewards.give') }),
@@ -4554,13 +4551,13 @@ describe('Касса: акции в чеке', () => {
       await within(list).findByText(
         fill(t('pos.rewards.done'), {
           name: 'Кофе в подарок',
-          spent: formatBaht(6_000),
-          balance: formatBaht(24_175),
+          spent: '60',
+          balance: '241,75',
         }),
       ),
     ).toBeInTheDocument()
     // Баланс в карточке гостя — уже после выдачи.
-    expect(screen.getAllByText(new RegExp(formatBaht(24_175))).length).toBeGreaterThan(0)
+    expect(screen.getByText('241,75')).toBeInTheDocument()
 
     const redeemCall = fetchMock.mock.calls.find(([input]) =>
       requestOf(input as RequestInfo | URL).endsWith('/rewards/redeem'),
@@ -4606,28 +4603,13 @@ describe('Касса: акции в чеке', () => {
 
     await reachConfirm()
 
-    // Поле сразу заполнено потолком: «списать сколько можно» — одно нажатие.
-    const available = await screen.findByLabelText(
-      fill(t('pos.points.available'), { amount: formatBaht(18_000) }),
-    )
-    expect(available).toHaveValue('180')
-    fireEvent.click(screen.getByRole('button', { name: t('pos.points.apply') }))
-
-    expect(
-      await screen.findByText(fill(t('pos.points.applied'), { amount: formatBaht(18_000) })),
-    ).toBeInTheDocument()
-    expect(screen.getByText(t('pos.confirm.redeem')).nextElementSibling).toHaveTextContent(
-      `−${formatBaht(18_000)}`,
-    )
-    expect(screen.getByText(t('pos.confirm.toPay')).nextElementSibling).toHaveTextContent(
-      formatBaht(72_000),
-    )
-    // Станет на карте: было 301,75 − списали 180 + начислим 36.
-    expect(screen.getByText(t('pos.confirm.balanceAfter')).nextElementSibling).toHaveTextContent(
-      formatBaht(30_175 - 18_000 + 3_600),
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    // Кнопка сразу с потолком и суммой к оплате: «списать сколько можно» — одно нажатие.
+    const redeem = await screen.findByRole('button', {
+      name: (name) => name.startsWith(t('pos.sale.redeem')),
+    })
+    expect(redeem).toHaveTextContent('−180')
+    expect(redeem).toHaveTextContent(formatBaht(72_000))
+    fireEvent.click(redeem)
 
     expect(await screen.findByText(t('pos.done.redeemed'))).toBeInTheDocument()
 
@@ -4663,18 +4645,170 @@ describe('Касса: акции в чеке', () => {
 
     await reachConfirm()
 
-    const summary = await screen.findByText(t('pos.confirm.discount'))
-    expect(summary.nextElementSibling).toHaveTextContent(`−${formatBaht(4_500)}`)
-    expect(screen.getByText(t('pos.confirm.toPay')).nextElementSibling).toHaveTextContent(
-      formatBaht(85_500),
-    )
+    const button = await screen.findByRole('button', {
+      name: (name) => name.startsWith(t('pos.sale.discount')),
+    })
+    expect(button).toHaveTextContent(`−${formatBaht(4_500)}`)
+    expect(button).toHaveTextContent(formatBaht(85_500))
     expect(screen.queryByText(t('pos.confirm.earn'))).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: t('pos.confirm.submit') }))
+    fireEvent.click(button)
 
     expect(
       await screen.findByText(fill(t('pos.done.discount'), { amount: formatBaht(4_500) })),
     ).toBeInTheDocument()
+  })
+
+  it('СПИСАТЬ НЕ ВСЁ: КНОПКА ПЕРЕСЧИТЫВАЕТ ОПЛАТУ, БОЛЬШЕ ПОТОЛКА НЕ ПРОВОДИТСЯ', async () => {
+    stubApi({
+      '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+      '/v1/pos/transactions/preview': () =>
+        json({ ...POS_PREVIEW, amount: 90_000, maxRedeemable: 18_000, amountToPay: 90_000 }),
+    })
+    render(<App />)
+
+    await reachConfirm()
+
+    fireEvent.click(await screen.findByRole('button', { name: t('pos.sale.part') }))
+    const part = screen.getByLabelText(fill(t('pos.sale.partLabel'), { points: '180' }))
+    const redeem = (): HTMLElement =>
+      screen.getByRole('button', { name: (name) => name.startsWith(t('pos.sale.redeem')) })
+
+    fireEvent.change(part, { target: { value: '50' } })
+    expect(redeem()).toHaveTextContent(formatBaht(85_000))
+    expect(redeem()).toBeEnabled()
+
+    fireEvent.change(part, { target: { value: '500' } })
+    expect(redeem()).toBeDisabled()
+  })
+
+  it('СПИСАЛОСЬ БЫ НЕ ТО, ЧТО НА КНОПКЕ, — ЧЕК НЕ ПРОВОДИТСЯ, КАССИР СМОТРИТ ЗАНОВО', async () => {
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+      '/v1/pos/transactions/preview': (init) => {
+        const asked = (JSON.parse(init?.body as string) as { redeemRequested?: number })
+          .redeemRequested
+        return json({
+          ...POS_PREVIEW,
+          amount: 90_000,
+          maxRedeemable: 18_000,
+          // Гость только что потратил баллы на другой кассе: сервер даёт меньше.
+          redeem: asked === undefined ? 0 : 10_000,
+          amountToPay: 90_000,
+        })
+      },
+    })
+    render(<App />)
+
+    await reachConfirm()
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: (name) => name.startsWith(t('pos.sale.redeem')),
+      }),
+    )
+
+    expect(await screen.findByText(t('pos.problem.recounted'))).toBeInTheDocument()
+    expect(postedTo(fetchMock, '/pos/transactions/commit')).toBeUndefined()
+  })
+
+  it('ПОДАРОК ИЗ КОШЕЛЬКА ГОСТЯ ВИДЕН САМ И ВЫДАЁТСЯ ОДНИМ НАЖАТИЕМ', async () => {
+    const fetchMock = stubApi({
+      '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+      '/v1/pos/grants/redeem': () =>
+        json({ title: 'Мисо-суп', replayed: false, code: 'K7QX2M9PQ7XR' }),
+      '/v1/pos/grants': () =>
+        json({
+          items: [
+            {
+              grantId: '71717171-7171-4717-8717-717171717171',
+              code: 'K7QX2M9PQ7XR',
+              title: 'Мисо-суп',
+              gift: null,
+              expiresAt: '2026-12-20T12:00:00.000Z',
+              availableNow: true,
+            },
+            {
+              grantId: '72727272-7272-4727-8727-727272727272',
+              code: 'K7QX2M9PQ7XS',
+              title: 'Ланч по будням',
+              gift: null,
+              expiresAt: '2026-12-20T12:00:00.000Z',
+              availableNow: false,
+            },
+          ],
+        }),
+    })
+    render(<App />)
+
+    await reachConfirm()
+
+    const gifts = await screen.findByRole('region', { name: t('pos.gifts.title') })
+    // Не в своё время — видно, но не нажать.
+    expect(within(gifts).getAllByRole('button', { name: t('pos.rewards.give') })).toHaveLength(1)
+    fireEvent.click(within(gifts).getByRole('button', { name: t('pos.rewards.give') }))
+
+    expect(await within(gifts).findByText(/Отдайте гостю: Мисо-суп/)).toBeInTheDocument()
+    expect(postedTo(fetchMock, '/pos/grants/redeem')).toMatchObject({ code: 'K7QX2M9PQ7XR' })
+  })
+
+  it('БАЛЛЫ ВЕДЁТ КАССА POSITIVE: СУММУ НЕ СПРАШИВАЕМ, ПОДАРКИ ОСТАЮТСЯ', async () => {
+    stubApi({
+      '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+      '/v1/pos/config': () => json({ ...POS_CONFIG, posCounts: true }),
+    })
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.change(await screen.findByLabelText(t('pos.phone.label')), {
+      target: { value: '+66812345678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('pos.phone.find') }))
+
+    expect(await screen.findByText(t('pos.posCounts.title'))).toBeInTheDocument()
+    expect(screen.queryByLabelText(t('pos.amount.label'))).toBeNull()
+  })
+
+  it('ШЕСТЬ ЦИФР УХОДЯТ КОДОМ КАРТЫ, А НЕ ТЕЛЕФОНОМ', async () => {
+    const fetchMock = stubApi({ '/v1/auth/staff/pin': () => json(CASHIER_TOKENS) })
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.change(await screen.findByLabelText(t('pos.phone.label')), {
+      target: { value: '482173' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('pos.phone.find') }))
+    await screen.findByText(POS_GUEST.displayName)
+
+    const urls = fetchMock.mock.calls.map(([input]) => requestOf(input as RequestInfo | URL))
+    expect(urls.some((url) => url.endsWith('/pos/guest?code=482173'))).toBe(true)
+  })
+
+  it('ПОСЛЕДНИЙ ЧЕК ОТМЕНЯЕТСЯ С ЭКРАНА ПОИСКА; ВЛАДЕЛЕЦ ПРИ ЭТОМ ОБЪЯСНЯЕТ ОТМЕНУ', async () => {
+    const fetchMock = stubApi({ '/v1/auth/staff/pin': () => json(OWNER_TOKENS) })
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.pos') }))
+    fireEvent.change(await screen.findByLabelText(t('pos.phone.label')), {
+      target: { value: '+66812345678' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: t('pos.phone.find') }))
+    fireEvent.change(await screen.findByLabelText(t('pos.amount.label')), {
+      target: { value: '900' },
+    })
+    fireEvent.change(await screen.findByLabelText(t('pos.receipt.required')), {
+      target: { value: 'A-9' },
+    })
+    fireEvent.click(await earnButton())
+    fireEvent.click(await screen.findByRole('button', { name: t('pos.done.next') }))
+
+    const recent = await screen.findByRole('region', { name: t('pos.recent.title') })
+    expect(recent).toHaveTextContent(POS_GUEST.displayName)
+    fireEvent.click(within(recent).getByRole('button', { name: /^Отменить/ }))
+
+    expect(await within(recent).findByText(t('pos.history.voided'))).toBeInTheDocument()
+    // Без комментария сервер отказывал: до сих пор владелец отменить свой чек не мог.
+    expect(postedTo(fetchMock, '/void')?.['comment']).toEqual(expect.any(String))
   })
 
   it('акций нет — на кассе нет и пустых блоков про акции', async () => {
@@ -4683,7 +4817,7 @@ describe('Касса: акции в чеке', () => {
 
     await reachConfirm()
 
-    expect(await screen.findByRole('button', { name: t('pos.confirm.submit') })).toBeInTheDocument()
+    expect(await earnButton()).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: t('pos.offers.applied') })).toBeNull()
     expect(screen.queryByRole('list', { name: t('pos.offers.skipped') })).toBeNull()
   })
@@ -4745,12 +4879,11 @@ describe('Каркас: левое меню', () => {
 
     await fillAndSubmitLogin()
 
-    const nav = await screen.findByRole('navigation', { name: t('nav.label') })
+    // Ни разделов, ни пункта «Касса»: другого экрана у него нет, вести некуда.
     expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([t('nav.pos')])
+      await screen.findByRole('heading', { level: 1, name: t('pos.title') }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: t('nav.label') })).toBeNull()
     expect(screen.queryByRole('button', { name: t('nav.menu') })).toBeNull()
   })
 })

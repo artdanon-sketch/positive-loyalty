@@ -1,6 +1,7 @@
 import {
   PartnerProgress,
   VenueFriends,
+  VenueList,
   VenuePage,
   AcceptReferralResult,
   ClaimedPromoCertificate,
@@ -38,7 +39,7 @@ import type {
 } from '@positive/contracts'
 import type { z, ZodType } from 'zod'
 
-import { apiRequest, isStaleApiRejection } from '../../shared/api/api-client'
+import { ApiError, apiRequest, isStaleApiRejection } from '../../shared/api/api-client'
 
 /**
  * Источник данных карты.
@@ -63,7 +64,7 @@ type AuthPut = AuthPost
 export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
   // detail=2: с обещанными приветственными (welcomePending), detail=1 их не отдаёт.
   // partner=1: блогер ли гость. Отдельно от detail — его просят и сборки до 173, а поля не знают.
-  return authGet('/guest/wallet?detail=2&partner=1', GuestWallet)
+  return authGet('/guest/wallet?detail=2&partner=1&offers=1', GuestWallet)
 }
 
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */
@@ -188,6 +189,42 @@ export function joinVenue(
 export function fetchVenueDirectory(authGet: AuthGet): Promise<GuestVenueDirectory> {
   // detail=2 — адрес «Заказать» и вид заведения; detail=1 вида не отдаёт (APK 151).
   return authGet('/guest/venues?detail=2', GuestVenueDirectory)
+}
+
+const NO_BRAND = { color: null, logo: null, cover: null }
+
+/**
+ * Вкладка «Заведения»: вывеска, категория, точка, рейтинг, баллы и акция (раздел 2.18).
+ * Сервер старше карты адреса не знает — показываем прежний список без них.
+ */
+export async function fetchVenueList(authGet: AuthGet): Promise<VenueList> {
+  try {
+    return await authGet('/guest/venue-list', VenueList)
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) {
+      throw error
+    }
+    const { items } = await fetchVenueDirectory(authGet)
+    return {
+      items: items.map((venue) => ({
+        tenantId: venue.tenantId,
+        brandName: venue.brandName,
+        brand: NO_BRAND,
+        vertical: venue.vertical ?? 'OTHER',
+        category: null,
+        address: venue.address,
+        point: null,
+        mode: venue.mode,
+        earnRate: venue.earnRate,
+        welcome: venue.welcome,
+        orderUrl: venue.orderUrl ?? null,
+        rating: null,
+        // Участник, а сколько баллов — старый ответ не говорит: ноль на карточке не пишем.
+        points: venue.joined ? 0 : null,
+        offer: null,
+      })),
+    }
+  }
 }
 
 /** Профиль гостя: здесь нужен ради дня рождения (docs/02, раздел 2.7). */

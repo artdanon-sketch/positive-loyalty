@@ -1,7 +1,17 @@
 import { randomUUID } from 'node:crypto'
 
 import { Injectable, Logger } from '@nestjs/common'
+import {
+  OfferLimits,
+  OfferReward,
+  specialOpen,
+  specialPeriod,
+  specialReward,
+} from '@positive/contracts'
+import type { SpecialReward } from '@positive/contracts'
 
+import type { Prisma } from '../generated/prisma/client'
+import { partnerGrantKey } from './partner-grant-key'
 import { PrismaService } from './prisma.service'
 import { isUniqueViolation, randomCode } from './random-code'
 
@@ -75,7 +85,9 @@ export class GrantRedeemError extends Error {
       | 'GRANT_ALREADY_USED'
       | 'GRANT_EXPIRED'
       | 'GRANT_WRONG_TENANT'
-      | 'GRANT_OUT_OF_WINDOW',
+      | 'GRANT_OUT_OF_WINDOW'
+      | 'GRANT_NOT_STARTED'
+      | 'GRANT_WITH_POINTS',
     message: string,
   ) {
     super(message)
@@ -120,7 +132,19 @@ export interface IssueGrantInput {
    * Нет — без ограничения (проверку делает вызывающий, как касса).
    */
   readonly totalQty?: number | null
+  /**
+   * Лимиты акции за чек — под той же блокировкой, что и `totalQty`. Коды, погашенные отменой
+   * чека, не считаются: гость, чей чек отменили по ошибке, иначе не получил бы предложения
+   * за настоящий.
+   */
+  readonly limits?: { readonly total: number | null; readonly perGuest: number | null }
+  /** С какого момента код действует. Нет — с выдачи. */
+  readonly startsAt?: Date
+  /** Что написать гостю о коде — одной транзакцией с самим кодом. */
+  readonly notices?: ReadonlyArray<{ readonly kind: OfferNoticeKind; readonly at: Date }>
 }
+
+export type OfferNoticeKind = 'ISSUED' | 'REMINDER'
 
 export interface RedeemGrantInput {
   readonly code: string
@@ -138,6 +162,9 @@ export interface RedeemGrantInput {
    * Не передан — повтор идемпотентным не будет: сопоставить его не с чем.
    */
   readonly receiptId?: string | null
+  /** Сколько отдали и сколько гость заплатил — для отчёта владельцу. */
+  readonly benefit?: number | null
+  readonly paidTotal?: number | null
   readonly now: Date
 }
 
@@ -197,7 +224,10 @@ export class OfferGrantService {
 
       const nonce = input.idempotencyKey ?? randomUUID()
 
-      if (typeof input.totalQty === 'number') {
+      const totalQty = input.totalQty ?? null
+      const limits = input.limits ?? { total: null, perGuest: null }
+
+      if (totalQty !== null || limits.total !== null || limits.perGuest !== null) {
         // Повтор того же гостя — его первый код, даже когда тираж уже разошёлся:
         // «закончились» в ответ на второе нажатие по своему подарку было бы враньём.
         const replay = await tx.offerGrant.findUnique({
@@ -213,10 +243,16 @@ export class OfferGrantService {
         // первую и считает уже с её кодом (READ COMMITTED видит закоммиченное).
         await tx.$queryRaw`SELECT 1 FROM "Offer" WHERE "id" = ${input.offerId} AND "tenantId" = ${input.tenantId} FOR UPDATE`
 
-        const issued = await tx.offerGrant.count({ where: { offerId: input.offerId } })
+        const { offerId, guestId } = input
+        const live = { offerId, state: { not: 'VOID' } } as const
 
-        if (issued >= input.totalQty) {
-          throw new OfferSoldOutError(input.offerId)
+        if (
+          (totalQty !== null && (await tx.offerGrant.count({ where: { offerId } })) >= totalQty) ||
+          (limits.total !== null && (await tx.offerGrant.count({ where: live })) >= limits.total) ||
+          (limits.perGuest !== null &&
+            (await tx.offerGrant.count({ where: { ...live, guestId } })) >= limits.perGuest)
+        ) {
+          throw new OfferSoldOutError(offerId)
         }
       }
 
@@ -238,10 +274,23 @@ export class OfferGrantService {
             code: input.code ?? randomCode(CODE_LENGTH),
             nonce,
             issuedAt: input.now,
+            startsAt: input.startsAt ?? null,
             expiresAt,
           },
           select: { id: true, code: true, offerId: true, guestId: true, expiresAt: true },
         })
+
+        if (input.notices !== undefined && input.notices.length > 0) {
+          await tx.offerGrantNotice.createMany({
+            data: input.notices.map((notice) => ({
+              tenantId: input.tenantId,
+              guestId: input.guestId,
+              grantId: created.id,
+              kind: notice.kind,
+              nextAt: notice.at,
+            })),
+          })
+        }
 
         await tx.$executeRaw`RELEASE SAVEPOINT offer_grant_issue`
 
@@ -287,6 +336,73 @@ export class OfferGrantService {
   }
 
   /**
+   * Выдать спецпредложение: срок — днями заведения, которое даёт скидку, лимиты — под замком,
+   * сообщения гостю — вместе с кодом. Одна выдача для кассы («там же, где купил») и для
+   * условия между заведениями.
+   */
+  async issueSpecial(input: {
+    readonly offerId: string
+    readonly guestId: string
+    readonly tenantId: string
+    readonly reward: SpecialReward
+    readonly limits: unknown
+    readonly timezone: string
+    readonly idempotencyKey: string
+    readonly now: Date
+  }): Promise<GrantView> {
+    const { reward, now } = input
+    const period = specialPeriod(reward, now, input.timezone)
+
+    return this.issue({
+      offerId: input.offerId,
+      guestId: input.guestId,
+      tenantId: input.tenantId,
+      validityDays: reward.validityDays,
+      idempotencyKey: input.idempotencyKey,
+      now,
+      limits: issueLimits(input.limits),
+      startsAt: period.startsAt,
+      expiresAt: period.expiresAt,
+      notices: [
+        { kind: 'ISSUED', at: now },
+        ...(reward.message?.reminder === true && period.remindAt !== null
+          ? [{ kind: 'REMINDER' as const, at: period.remindAt }]
+          : []),
+      ],
+    })
+  }
+
+  /**
+   * Чек отменили — неиспользованные предложения соседних заведений, выданные за него, гаснут.
+   * Ключ кода выводится из условия, гостя и записи журнала: по ним и находим.
+   */
+  async voidCrossGrants(
+    tenantId: string,
+    guestId: string,
+    entryIds: readonly string[],
+  ): Promise<void> {
+    const terms = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.partnershipTerm.findMany({
+        where: { triggerTenantId: tenantId, offerId: { not: null } },
+        select: { id: true, rewardTenantId: true },
+      }),
+    )
+
+    for (const term of terms) {
+      await this.prisma.forTenant(term.rewardTenantId, (tx) =>
+        tx.offerGrant.updateMany({
+          where: {
+            tenantId: term.rewardTenantId,
+            state: 'ISSUED',
+            nonce: { in: entryIds.map((id) => partnerGrantKey(term.id, guestId, id)) },
+          },
+          data: { state: 'VOID' },
+        }),
+      )
+    }
+  }
+
+  /**
    * Найти уже выданный промокод по ключу идемпотентности.
    *
    * Нужен вызывающему, чтобы отличить «выдавать нечего» от «уже выдано».
@@ -305,6 +421,22 @@ export class OfferGrantService {
 
       return existing === null ? null : { ...existing, replayed: true }
     })
+  }
+
+  /**
+   * Погашено ли этим чеком спецпредложение — чтобы баллы следом не списались. Номер чека
+   * может нести попытку и гостя раздельного счёта: сверяем сам чек.
+   */
+  async specialUsedIn(tenantId: string, receiptId: string): Promise<boolean> {
+    const base = receiptId.split(':')[0] ?? receiptId
+    const used = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offerGrant.findMany({
+        where: { tenantId, state: 'REDEEMED', redeemedReceiptId: base },
+        select: { offer: { select: { reward: true } } },
+      }),
+    )
+
+    return used.some((grant) => specialOf(grant.offer.reward) !== null)
   }
 
   /**
@@ -331,9 +463,11 @@ export class OfferGrantService {
         guestId: true,
         tenantId: true,
         state: true,
+        startsAt: true,
         expiresAt: true,
         redeemedReceiptId: true,
-        offer: { select: { schedule: true } },
+        offer: { select: { schedule: true, reward: true } },
+        tenant: { select: { timezone: true } },
       } as const
       const grant =
         (await tx.offerGrant.findFirst({ where: { tenantId: input.tenantId, code }, select })) ??
@@ -388,8 +522,25 @@ export class OfferGrantService {
         throw new GrantRedeemError('GRANT_EXPIRED', 'Срок действия кода истёк')
       }
 
-      if (!withinWindow(grant.offer.schedule, input.now)) {
-        throw new GrantRedeemError('GRANT_OUT_OF_WINDOW', 'Код действует не в это время суток')
+      if (grant.startsAt !== null && grant.startsAt > input.now) {
+        throw new GrantRedeemError('GRANT_NOT_STARTED', 'Предложение ещё не началось')
+      }
+
+      if (!grantOpen(grant.offer, input.now, grant.tenant.timezone)) {
+        throw new GrantRedeemError('GRANT_OUT_OF_WINDOW', 'Код действует в другой день или время')
+      }
+
+      // «Что-то одно» (владелец, 16.12.2026): спецпредложение не сочетается с баллами.
+      // Первым это проверяет касса; здесь — чтобы правило держалось и у прежней её версии.
+      if (
+        typeof input.receiptId === 'string' &&
+        specialOf(grant.offer.reward) !== null &&
+        (await paidWithPoints(tx, input.tenantId, input.receiptId))
+      ) {
+        throw new GrantRedeemError(
+          'GRANT_WITH_POINTS',
+          'В этом чеке списаны баллы — спецпредложение с ними не сочетается',
+        )
       }
 
       // ВОТ РАДИ ЭТОЙ СТРОКИ ВСЁ ОСТАЛЬНОЕ.
@@ -405,6 +556,8 @@ export class OfferGrantService {
           redeemedAt: input.now,
           redeemedBy: input.redeemedBy ?? null,
           redeemedReceiptId: input.receiptId ?? null,
+          redeemedBenefit: input.benefit ?? null,
+          redeemedPaid: input.paidTotal ?? null,
         },
       })
 
@@ -424,6 +577,55 @@ export class OfferGrantService {
       }
     })
   }
+}
+
+/** Лимиты акции за чек. Неразобранные — как отсутствующие: так же читает их движок кассы. */
+export const issueLimits = (raw: unknown): { total: number | null; perGuest: number | null } => {
+  const parsed = OfferLimits.safeParse(raw)
+
+  return {
+    total: (parsed.success ? parsed.data.totalQty : null) ?? null,
+    perGuest: (parsed.success ? parsed.data.perGuestQty : null) ?? null,
+  }
+}
+
+/** Награда спецпредложения из колонки акции; null — акция другая или не разбирается. */
+export const specialOf = (reward: unknown): SpecialReward | null => {
+  const parsed = OfferReward.safeParse(reward)
+
+  return parsed.success ? specialReward(parsed.data) : null
+}
+
+/**
+ * Списаны ли в этом чеке баллы. Касса POSitive дописывает к номеру чека попытку и гостя
+ * раздельного счёта (`<чек>:1`, `<чек>:g2`) — для неё это один чек.
+ */
+const paidWithPoints = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  receiptId: string,
+): Promise<boolean> =>
+  (await tx.ledgerEntry.count({
+    where: {
+      tenantId,
+      type: 'REDEEM',
+      refType: 'receipt',
+      OR: [{ refId: receiptId }, { refId: { startsWith: `${receiptId}:` } }],
+      reversedBy: { is: null },
+    },
+  })) > 0
+
+/** Можно ли погасить сейчас: у спецпредложения — его дни и часы, у остальных — окно акции. */
+export const grantOpen = (
+  offer: { readonly reward: unknown; readonly schedule: unknown },
+  at: Date,
+  timezone: string,
+): boolean => {
+  const special = specialOf(offer.reward)
+
+  return special === null
+    ? withinWindow(offer.schedule, at)
+    : specialOpen(special.use, at, timezone)
 }
 
 /**

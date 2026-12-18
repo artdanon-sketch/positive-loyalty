@@ -231,6 +231,20 @@ export const WalletMembership = z
 
 export type WalletMembership = z.infer<typeof WalletMembership>
 
+/** Сколько ждать и сколько осталось. Секунды считает СЕРВЕР — часам телефона не верим. */
+export const WalletSpecial = z
+  .object({
+    /** До начала. 0 — уже действует. */
+    startsInSec: z.number().int().nonnegative(),
+    /** До конца. */
+    endsInSec: z.number().int().nonnegative(),
+    /** «на чек от ฿500, до 18 декабря включительно» — на языке гостя. */
+    terms: z.string(),
+  })
+  .strict()
+
+export type WalletSpecial = z.infer<typeof WalletSpecial>
+
 /**
  * Промокод в кошельке гостя. docs/02, раздел 2.1.
  *
@@ -273,6 +287,12 @@ export const WalletVoucher = z
      * Только в ответе `?detail=1`: строгая схема старых сборок приложения поля не знает.
      */
     partner: z.boolean().optional(),
+    /**
+     * Спецпредложение («купил на ฿800 — завтра скидка ฿150»): карточка с обратным отсчётом.
+     * null — обычный подарок. Только в ответе `?offers=1`: строгая схема сборок, которые уже
+     * на телефонах, поля не знает.
+     */
+    special: WalletSpecial.nullable().optional(),
   })
   .strict()
 

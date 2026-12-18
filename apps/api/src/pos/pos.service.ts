@@ -30,9 +30,7 @@ import type {
   Tier,
 } from '@positive/contracts'
 import {
-  ENGINE_OFFER_TYPES,
   isReceiptRef,
-  OfferLimits,
   offerTitle,
   parseProgramConfig,
   RECEIPT_REF_TYPES,
@@ -50,15 +48,22 @@ import { readGiftAttempts } from '../core/first-purchase-gifts'
 import { MembershipRulesService, welcomeKey } from '../core/membership-rules.service'
 import { AuditService } from '../core/audit.service'
 import { GuestCardCodeService } from '../core/guest-card-code.service'
-import { GrantRedeemError, OfferGrantService } from '../core/offer-grant.service'
+import {
+  GrantRedeemError,
+  issueLimits,
+  OfferGrantService,
+  OfferSoldOutError,
+  specialOf,
+} from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
 import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
+import { loadOfferCandidates } from '../rules/offer-candidates'
 import { evaluateOffers } from '../rules/rules-engine'
-import type { OfferCandidate, RulesOutcome } from '../rules/rules-engine'
-import { assertNotCountedByPos } from './counted-by-pos'
+import type { RulesOutcome } from '../rules/rules-engine'
+import { assertNotCountedByPos, posCountsReceipts } from './counted-by-pos'
 import { CARD_CODE_NOT_FOUND, PHONE_NOT_FOUND } from './guest-lookup-messages'
 import { checkout } from './checkout-math'
 import { RECEIPT_LEG_TYPES, receiptKey, rewardKey } from './receipt-keys'
@@ -86,9 +91,6 @@ const VOID_WINDOW_MINUTES = 15
 
 type Tx = Prisma.TransactionClient
 
-/** Столько запущенных акций касса разбирает на чеке. Больше у малого заведения не бывает. */
-const OFFER_CANDIDATES_LIMIT = 50
-
 const NO_OFFERS: RulesOutcome = { applied: [], skipped: [], earnDelta: 0 }
 
 /**
@@ -110,63 +112,6 @@ const StoredOffers = z.array(
 /** Ключ промокода за чек: заведение, чек, акция. Повтор проведения попадает в тот же ключ. */
 const grantKeyPrefix = (tenantId: string, receiptId: string): string =>
   `pos:grant:${tenantId}:${receiptId}:`
-
-/** Запущенные акции заведения с числом уже выданных промокодов — всего и этому гостю. */
-const loadOfferCandidates = async (
-  tx: Tx,
-  tenantId: string,
-  guestId: string,
-): Promise<OfferCandidate[]> => {
-  const offers = await tx.offer.findMany({
-    where: { tenantId, status: 'LIVE', type: { in: [...ENGINE_OFFER_TYPES] } },
-    orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-    take: OFFER_CANDIDATES_LIMIT,
-    select: {
-      id: true,
-      type: true,
-      priority: true,
-      stackable: true,
-      audience: true,
-      schedule: true,
-      limits: true,
-      reward: true,
-      i18n: true,
-    },
-  })
-
-  if (offers.length === 0) {
-    return []
-  }
-
-  const ids = offers.map((offer) => offer.id)
-  // Последовательно, а не Promise.all: запросы одной интерактивной транзакции
-  // Prisma всё равно выстраивает в очередь.
-  const total = await tx.offerGrant.groupBy({
-    by: ['offerId'],
-    where: { tenantId, offerId: { in: ids } },
-    _count: { _all: true },
-  })
-  const toGuest = await tx.offerGrant.groupBy({
-    by: ['offerId'],
-    where: { tenantId, offerId: { in: ids }, guestId },
-    _count: { _all: true },
-  })
-  const count = (rows: typeof total, offerId: string): number =>
-    rows.find((row) => row.offerId === offerId)?._count._all ?? 0
-
-  return offers.map((offer) => ({
-    id: offer.id,
-    type: offer.type,
-    priority: offer.priority,
-    stackable: offer.stackable,
-    title: offerTitle(offer.i18n, 'ru'),
-    audience: offer.audience,
-    schedule: offer.schedule,
-    limits: offer.limits,
-    reward: offer.reward,
-    issued: { total: count(total, offer.id), toGuest: count(toGuest, offer.id) },
-  }))
-}
 
 /**
  * Сколько начисленного снять, когда вернули `refundedMoney` из `basis` денег чека.
@@ -351,24 +296,7 @@ export class PosService {
       })
     }
 
-    const found = await this.prisma.forTenant(tenantId, async (tx) => {
-      const guest = await tx.guest.findFirst({ where: { phoneE164: phone } })
-      if (guest === null) {
-        return null
-      }
-
-      const membership = await tx.membership.findFirst({
-        where: { guestId: guest.id, tenantId },
-      })
-      if (membership === null) {
-        return null
-      }
-
-      const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
-      const tags = await this.tagsFor(tx, tenantId, membership.id, config)
-
-      return { guest, membership, tier, tags }
-    })
+    const found = await this.memberWhere(tenantId, config, { guest: { phoneE164: phone } })
 
     if (found === null) {
       // 404 одинаково на «нет такого гостя» и «есть, но не ваш»: различие
@@ -381,24 +309,75 @@ export class PosService {
       })
     }
 
-    const { guest, membership, tier, tags } = found
+    return found
+  }
 
-    return {
-      guestId: guest.id,
-      membershipId: membership.id,
-      displayName: guest.displayName,
-      isNew: membership.visitsTotal === 0,
-      mode: guest.mode,
-      points: membership.pointsBalance,
-      visitsTotal: membership.visitsTotal,
-      avgCheck:
-        membership.visitsTotal > 0
-          ? Math.round(membership.spentTotal / membership.visitsTotal)
-          : null,
-      isControlGroup: membership.isControlGroup,
-      tier: tierBadge(tier),
-      tags,
+  /**
+   * Гость заказа с сайта: он пришёл из приложения, и сайт прислал кассе его участие. docs/02, раздел 3.1.
+   *
+   * Заказ бывает на два заведения, а участие — одного, поэтому `membership_here` сперва находит
+   * участие ТОГО ЖЕ гостя здесь. Не участник — 404 и никакого оформления: карту в этом заведении
+   * он не показывал. Запрет ручного ввода не действует: кассир ничего не набирал.
+   */
+  async findGuestByMembership(membershipId: string): Promise<PosGuest> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const config = await this.loadConfig(tenantId)
+
+    const [here] = await this.prisma.forTenant(
+      tenantId,
+      (tx) =>
+        tx.$queryRaw<Array<{ membershipId: string }>>`
+        SELECT "membershipId" FROM membership_here(${membershipId}::text)`,
+    )
+    const found =
+      here === undefined
+        ? null
+        : await this.memberWhere(tenantId, config, { id: here.membershipId })
+
+    if (found === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Гость заказа здесь ещё не участник' },
+      })
     }
+    return found
+  }
+
+  /** Участник этого заведения — как его видит касса. null — такого здесь нет. */
+  private memberWhere(
+    tenantId: string,
+    config: ProgramConfig,
+    where: Prisma.MembershipWhereInput,
+  ): Promise<PosGuest | null> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const row = await tx.membership.findFirst({
+        where: { ...where, tenantId },
+        include: { guest: true },
+      })
+      if (row === null) {
+        return null
+      }
+
+      const { guest, ...membership } = row
+      const { tier } = await this.rules.tierFor(tx, tenantId, config, membership)
+      const tags = await this.tagsFor(tx, tenantId, membership.id, config)
+
+      return {
+        guestId: guest.id,
+        membershipId: membership.id,
+        displayName: guest.displayName,
+        isNew: membership.visitsTotal === 0,
+        mode: guest.mode,
+        points: membership.pointsBalance,
+        visitsTotal: membership.visitsTotal,
+        avgCheck:
+          membership.visitsTotal > 0
+            ? Math.round(membership.spentTotal / membership.visitsTotal)
+            : null,
+        isControlGroup: membership.isControlGroup,
+        tier: tierBadge(tier),
+        tags,
+      }
+    })
   }
 
   /**
@@ -820,6 +799,15 @@ export class PosService {
       })
     }
 
+    if (preview.redeem > 0 && (await this.grants.specialUsedIn(tenantId, input.receiptId))) {
+      throw new BadRequestException({
+        error: {
+          code: 'POINTS_WITH_OFFER',
+          message: 'В этом чеке спецпредложение — баллы с ним не списываются',
+        },
+      })
+    }
+
     const refType = receiptRef(preview)
     const scope = { tenantId }
     const origin = {
@@ -999,6 +987,11 @@ export class PosService {
     if (alreadyVoided !== null) {
       // Первый вызов мог оборваться после компенсаций, но до промокодов и процентов.
       await this.voidCheckGrants(tenantId, anchor.refId)
+      await this.grants.voidCrossGrants(
+        tenantId,
+        anchor.guestId,
+        legs.map((leg) => leg.id),
+      )
       await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
       await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
       await this.rules.takeBackFirstPurchaseGifts(
@@ -1099,6 +1092,13 @@ export class PosService {
 
     // Проценты пригласившим с этого чека — обратно: иначе «провести и отменить»
     // раздавало бы баллы друзьям без покупки.
+    // Предложения соседних своих заведений — ПОСЛЕ компенсаций: их выдаёт фоновый разбор, и он
+    // не выдаст по чеку, который уже отменён.
+    await this.grants.voidCrossGrants(
+      tenantId,
+      anchor.guestId,
+      legs.map((leg) => leg.id),
+    )
     await this.shares.takeBack(tenantId, anchor.membershipId, anchor.refId)
     // И блогеру — начисление с этого чека, если оно пришло из кассы.
     await this.partners.refundFromCommit(tenantId, anchor.refId, Number.MAX_SAFE_INTEGER)
@@ -1324,6 +1324,9 @@ export class PosService {
       showOwnHistory: cashierRules.showOwnHistory,
       showOwnStats: cashierRules.showOwnStats,
       allowInvite: cashierRules.allowInvite,
+      posCounts: await this.prisma.forTenant(tenantId, async (tx) =>
+        posCountsReceipts(tx, tenantId, cashierRules),
+      ),
     }
   }
 
@@ -1519,23 +1522,22 @@ export class PosService {
     }
   }
 
-  /** Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. */
-  async catalog(): Promise<PosCatalog> {
+  /**
+   * Витрина наград без гостя — бэк-офису кассы связать награду с блюдом. `all` — и позиции без
+   * цены в баллах: их дарят спецпредложением. Прежняя касса ждёт только награды за баллы.
+   */
+  async catalog(all = false): Promise<PosCatalog> {
     const { tenantId } = TenantContext.getOrThrow()
 
     const items = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.catalogItem.findMany({
-        where: { tenantId, isActive: true, pointsPrice: { not: null } },
+        where: { tenantId, isActive: true, ...(all ? {} : { pointsPrice: { not: null } }) },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         select: { id: true, name: true, pointsPrice: true, imageUrl: true },
       }),
     )
 
-    return {
-      items: items.flatMap((item) =>
-        item.pointsPrice === null ? [] : [{ ...item, pointsPrice: item.pointsPrice }],
-      ),
-    }
+    return { items }
   }
 
   /**
@@ -1606,6 +1608,8 @@ export class PosService {
   async redeemGrant(input: {
     code: string
     receiptId?: string | undefined
+    benefit?: number | undefined
+    paidTotal?: number | undefined
   }): Promise<RedeemGrantResult> {
     const { tenantId, actorId } = TenantContext.getOrThrow()
     const now = new Date()
@@ -1617,6 +1621,8 @@ export class PosService {
         tenantId,
         redeemedBy: actorId,
         receiptId: input.receiptId ?? null,
+        benefit: input.benefit ?? null,
+        paidTotal: input.paidTotal ?? null,
         now,
       })
     } catch (error) {
@@ -1879,47 +1885,43 @@ export class PosService {
     validityDays: number,
     key: string,
   ): Promise<GrantView | null> {
-    const allowed = await this.prisma.forTenant(tenantId, async (tx) => {
-      const offer = await tx.offer.findFirst({
+    const offer = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.offer.findFirst({
         where: { id: offerId, tenantId },
-        select: { status: true, limits: true },
-      })
+        select: {
+          status: true,
+          limits: true,
+          reward: true,
+          tenant: { select: { timezone: true } },
+        },
+      }),
+    )
 
-      if (offer === null || offer.status !== 'LIVE') {
-        return false
+    if (offer === null || offer.status !== 'LIVE') {
+      return null
+    }
+
+    const now = new Date()
+    const reward = specialOf(offer.reward)
+    const common = { offerId, guestId, tenantId, idempotencyKey: key, now }
+
+    try {
+      return reward === null
+        ? await this.grants.issue({ ...common, validityDays, limits: issueLimits(offer.limits) })
+        : await this.grants.issueSpecial({
+            ...common,
+            reward,
+            limits: offer.limits,
+            timezone: offer.tenant.timezone,
+          })
+    } catch (error) {
+      // Последний код ушёл соседней кассе между предрасчётом и оплатой.
+      if (error instanceof OfferSoldOutError) {
+        return null
       }
 
-      const limits = OfferLimits.safeParse(offer.limits)
-      const perGuest = limits.success ? limits.data.perGuestQty : null
-      const total = limits.success ? limits.data.totalQty : null
-
-      if (
-        typeof perGuest === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId, guestId } })) >= perGuest
-      ) {
-        return false
-      }
-
-      if (
-        typeof total === 'number' &&
-        (await tx.offerGrant.count({ where: { offerId } })) >= total
-      ) {
-        return false
-      }
-
-      return true
-    })
-
-    return allowed
-      ? this.grants.issue({
-          offerId,
-          guestId,
-          tenantId,
-          validityDays,
-          idempotencyKey: key,
-          now: new Date(),
-        })
-      : null
+      throw error
+    }
   }
 
   /**

@@ -75,6 +75,11 @@ export const PosConfig = z
     showOwnStats: z.boolean().default(false),
     /** Показывать ли вкладку «Пригласить» — QR заведения для записи гостя. */
     allowInvite: z.boolean().default(true),
+    /**
+     * Баллы за чеки здесь ведёт касса POSitive: сумму не спрашиваем, предрасчёт всё равно
+     * откажет `POS_COUNTS_RECEIPTS`. Гость и подарки доступны.
+     */
+    posCounts: z.boolean().default(false),
   })
   .strict()
 
@@ -103,12 +108,16 @@ export const PosGuestQuery = z
       )
       .optional(),
     code: GuestCardCode.optional(),
+    /** Участие из заказа с сайта: гость пришёл из приложения, и сайт прислал его подписанную карту. */
+    membershipId: z.uuid().optional(),
   })
   .strict()
   .refine(
     (value) =>
-      [value.token, value.phone, value.code].filter((part) => part !== undefined).length === 1,
-    'Нужен ровно один параметр: token, phone или code',
+      [value.token, value.phone, value.code, value.membershipId].filter(
+        (part) => part !== undefined,
+      ).length === 1,
+    'Нужен ровно один параметр: token, phone, code или membershipId',
   )
 
 export type PosGuestQuery = z.infer<typeof PosGuestQuery>
@@ -291,6 +300,10 @@ export const RedeemGrantInput = z
      * не с чем.
      */
     receiptId: z.string().trim().min(1).max(64).optional(),
+    /** Сколько отдали этим кодом, минорные единицы — в отчёт владельцу. */
+    benefit: z.number().int().nonnegative().optional(),
+    /** Сколько гость заплатил по чеку после скидки — в отчёт владельцу. */
+    paidTotal: z.number().int().nonnegative().optional(),
   })
   .strict()
 

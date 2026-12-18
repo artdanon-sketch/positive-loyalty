@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
-import type { BrandImageKind, UploadBrandImageInput, VenueBrand } from '@positive/contracts'
+import type {
+  BrandImageKind,
+  UploadBrandImageInput,
+  VenueBrand,
+  VenuePlace,
+  VenuePlaceInput,
+} from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
 
@@ -42,6 +48,35 @@ export function useChangeBrand(): UseMutationResult<VenueBrand, Error, BrandChan
     },
     onSuccess: (brand) => {
       client.setQueryData(BRAND_KEY, brand)
+    },
+  })
+}
+
+const PLACE_KEY = [...BRAND_KEY, 'place'] as const
+
+/** Категория и точка на карте. docs/02, раздел 2.18. */
+export function usePlace(): UseQueryResult<VenuePlace, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: PLACE_KEY,
+    queryFn: () => authFetch<VenuePlace>('/admin/settings/brand/place'),
+  })
+}
+
+export function useSavePlace(): UseMutationResult<VenuePlace, Error, VenuePlaceInput> {
+  const { authFetch } = useAuth()
+  const client = useQueryClient()
+
+  return useMutation({
+    mutationFn: (place) =>
+      authFetch<VenuePlace>('/admin/settings/brand/place', {
+        method: 'PUT',
+        body: JSON.stringify(place),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    onSuccess: (place) => {
+      client.setQueryData(PLACE_KEY, place)
     },
   })
 }

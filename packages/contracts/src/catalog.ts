@@ -205,7 +205,8 @@ export const PosCatalogItem = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    pointsPrice: z.number().int().positive(),
+    /** null — за баллы не отдаётся: блюдо дарят спецпредложением. Только в `?all=1`. */
+    pointsPrice: z.number().int().positive().nullable(),
     imageUrl: z.url().nullable(),
   })
   .strict()

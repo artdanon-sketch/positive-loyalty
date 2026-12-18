@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
+import { usePosMe } from '../pages/pos/hooks'
 import { useAuth } from '../shared/auth/auth-context'
 import { isCashierApp } from '../shared/config/product'
 import { useT } from '../shared/i18n'
 import type { TranslationKey } from '../shared/i18n'
+import { readTabletKey } from '../shared/tablet/tablet-key'
 import { ThemeToggle } from '../shared/ui/theme-toggle'
 import { GlobalSearch } from './global-search'
 import { NavIcon } from './nav-icon'
 import { VenueSwitcher } from './venue-switcher'
 import type { NavIconName } from './nav-icon'
+import { useTheme } from './theme-context'
 
 /**
  * Каркас бэк-офиса: левое меню и область экрана. docs/03, раздел 1 · docs/11, У1.
@@ -69,8 +72,6 @@ const NAV_GROUPS: ReadonlyArray<readonly NavItem[]> = [
     { to: '/settings', label: 'nav.settings', icon: 'settings', ownerOnly: true },
   ],
 ]
-
-const TILL_ITEM: NavItem = { to: '/pos', label: 'nav.pos', icon: 'pos' }
 
 const ROLE_LABELS: Readonly<Record<string, TranslationKey>> = {
   OWNER: 'role.owner',
@@ -152,29 +153,7 @@ export function AppShell(): ReactElement {
   )
 
   if (isCashier) {
-    return (
-      <div className="app-shell app-shell--till">
-        <a className="app-shell__skip" href="#main">
-          {t('app.skipToContent')}
-        </a>
-
-        <header className="app-topbar">
-          {brand}
-          <nav className="app-nav app-nav--inline" aria-label={t('nav.label')}>
-            {renderLink(TILL_ITEM)}
-          </nav>
-          <div className="app-topbar__side">
-            {user}
-            <ThemeToggle />
-            {logout}
-          </div>
-        </header>
-
-        <main className="app-main" id="main">
-          <Outlet />
-        </main>
-      </div>
-    )
+    return <TillShell />
   }
 
   return (
@@ -234,6 +213,41 @@ export function AppShell(): ReactElement {
           <Outlet />
         </main>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Программа кассира без бэк-офиса вокруг: заведение, кто на смене — и сама касса.
+ *
+ * Прежняя шапка несла название продукта, пункт «Касса» с единственным адресом и имя в
+ * шесть строк: на телефоне они наезжали друг на друга.
+ */
+function TillShell(): ReactElement {
+  const t = useT()
+  const auth = useAuth()
+  const { theme } = useTheme()
+  const me = usePosMe()
+  const name = auth.session?.subject.displayName ?? ''
+
+  return (
+    <div className="app-shell app-shell--till" data-skin="till" data-theme={theme}>
+      <a className="app-shell__skip" href="#main">
+        {t('app.skipToContent')}
+      </a>
+
+      <header className="till-top">
+        <span className="till-top__venue">{me.data?.venue ?? t('app.brand')}</span>
+        <ThemeToggle />
+        <button className="till-top__who" type="button" onClick={auth.logout}>
+          <span className="till-top__name">{name}</span> ·{' '}
+          <span>{t(readTabletKey() === null ? 'till.logout' : 'till.change')}</span>
+        </button>
+      </header>
+
+      <main className="app-main" id="main">
+        <Outlet />
+      </main>
     </div>
   )
 }

@@ -13,7 +13,12 @@ import { signAccessToken } from '../../src/common/tenant/access-token'
 import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
 
-import { createMembershipFixture, idempotencyKey, POS_ORIGIN } from './ledger-test-context'
+import {
+  createMembershipFixture,
+  createTenant,
+  idempotencyKey,
+  POS_ORIGIN,
+} from './ledger-test-context'
 
 /**
  * Гостевой контур целиком: вход по коду → кошелёк → QR → сканирование кассой.
@@ -566,6 +571,33 @@ describe('QR на кассе', () => {
       .get(`/v1/pos/guest?token=${encodeURIComponent(guestAuth.accessToken)}`)
       .set('Authorization', `Bearer ${cashier}`)
       .expect(404)
+  })
+})
+
+describe('Гость заказа с сайта: участие вместо телефона', () => {
+  it('находится без телефона; сосед — только если гость участник и там; чужого участия не выдаёт', async () => {
+    const kefir = await createMembershipFixture(prisma)
+    const neighbour = await createTenant(prisma)
+    await prisma.guest.update({ where: { id: kefir.guestId }, data: { phoneE164: null } })
+    const ask = (tenantId: string): request.Test =>
+      request(server())
+        .get(`/v1/pos/guest?membershipId=${kefir.membershipId}`)
+        .set(
+          'Authorization',
+          `Bearer ${signAccessToken({ tenantId, actorId: null, role: 'CASHIER' }, SECRET)}`,
+        )
+
+    const own = await ask(kefir.tenantId).expect(200)
+    expect(own.body).toMatchObject({ membershipId: kefir.membershipId })
+
+    await ask(neighbour).expect(404)
+    expect(await prisma.membership.count({ where: { tenantId: neighbour } })).toBe(0)
+
+    const there = await prisma.membership.create({
+      data: { guestId: kefir.guestId, tenantId: neighbour },
+    })
+    const found = await ask(neighbour).expect(200)
+    expect(found.body).toMatchObject({ guestId: kefir.guestId, membershipId: there.id })
   })
 })
 

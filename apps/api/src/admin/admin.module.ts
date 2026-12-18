@@ -35,6 +35,7 @@ import { StuckReceiptsController } from './stuck-receipts.controller'
 import { StuckReceiptsService } from './stuck-receipts.service'
 import { OffersController } from './offers.controller'
 import { OffersService } from './offers.service'
+import { SpecialOffersService } from './special-offers.service'
 import { ReportsController } from './reports.controller'
 import { ReportsService } from './reports.service'
 import { IdentityModule } from '../identity/identity.module'
@@ -121,6 +122,7 @@ import { StaffService } from './staff.service'
     GuestTagsService,
     StuckReceiptsService,
     OffersService,
+    SpecialOffersService,
     ChannelsService,
     ChannelReportService,
     ReportsService,

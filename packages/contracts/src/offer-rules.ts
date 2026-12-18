@@ -31,6 +31,14 @@ export const OfferAudience = z.discriminatedUnion('kind', [
 
 export type OfferAudience = z.infer<typeof OfferAudience>
 
+const TimeWindow = z
+  .object({ from: ClockTime, to: ClockTime })
+  .strict()
+  .refine(
+    (window) => window.from !== window.to,
+    'Окно не может начинаться и кончаться в одну минуту',
+  )
+
 /**
  * Когда. Всё необязательно: без расписания акция идёт, пока она запущена.
  *
@@ -45,14 +53,7 @@ export const OfferSchedule = z
     endsAt: z.iso.datetime({ offset: true }).optional(),
     /** ISO: 1 — понедельник, 7 — воскресенье. */
     weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
-    timeWindow: z
-      .object({ from: ClockTime, to: ClockTime })
-      .strict()
-      .refine(
-        (window) => window.from !== window.to,
-        'Окно не может начинаться и кончаться в одну минуту',
-      )
-      .optional(),
+    timeWindow: TimeWindow.optional(),
   })
   .strict()
 
@@ -61,7 +62,7 @@ export type OfferSchedule = z.infer<typeof OfferSchedule>
 /** Сколько. Суммы — целые в минорных единицах (железное правило 4). */
 export const OfferLimits = z
   .object({
-    /** Чек от — сумма чека до списания баллов. */
+    /** Чек от — сумма чека до списания баллов; у спецпредложения — уплаченное деньгами. */
     minCheck: z.number().int().positive().nullable().optional(),
     /** Промокодов одному гостю. */
     perGuestQty: z.number().int().positive().nullable().optional(),
@@ -74,7 +75,17 @@ export type OfferLimits = z.infer<typeof OfferLimits>
 
 /** Что даёт промокод при погашении. Касса отдаёт это сама, как партнёрский подарок. */
 export const GiftValue = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('FREE_ITEM'), itemName: z.string().trim().min(1).max(200) }).strict(),
+  z
+    .object({
+      kind: z.literal('FREE_ITEM'),
+      itemName: z.string().trim().min(1).max(200),
+      /**
+       * Позиция витрины (CatalogItem). По ней касса POSitive сама кладёт блюдо в чек
+       * строкой ฿0 и списывает склад. Нет — какое блюдо отдать, выбирает кассир.
+       */
+      catalogItemId: z.uuid().optional(),
+    })
+    .strict(),
   z.object({ kind: z.literal('FIXED_OFF'), amount: z.number().int().positive() }).strict(),
   z
     .object({
@@ -87,6 +98,43 @@ export const GiftValue = z.discriminatedUnion('kind', [
 
 export type GiftValue = z.infer<typeof GiftValue>
 
+/**
+ * Когда и на каких условиях код действует — спецпредложение (special-offer.ts).
+ * Дни недели и часы — по часам заведения, как у самой акции.
+ */
+export const GrantUse = z
+  .object({
+    /** 0 — сразу, 1 — завтра, N — через N дней. Считаем календарными днями. */
+    startsInDays: z.number().int().min(0).max(60),
+    /** Чек от, чтобы воспользоваться. null — любой: чек на ฿150 станет бесплатным. */
+    minCheck: z.number().int().positive().nullable().optional(),
+    weekdays: z.array(z.number().int().min(1).max(7)).min(1).max(7).optional(),
+    timeWindow: TimeWindow.optional(),
+  })
+  .strict()
+
+export type GrantUse = z.infer<typeof GrantUse>
+
+export const SPECIAL_TEXT_MAX = 600
+
+/** Сообщение гостю о спецпредложении. Пустой язык — текст по умолчанию. */
+export const GrantMessage = z
+  .object({
+    texts: z
+      .object({
+        ru: z.string().trim().max(SPECIAL_TEXT_MAX).optional(),
+        en: z.string().trim().max(SPECIAL_TEXT_MAX).optional(),
+        th: z.string().trim().max(SPECIAL_TEXT_MAX).optional(),
+      })
+      .strict()
+      .optional(),
+    /** Напомнить в последний день. */
+    reminder: z.boolean(),
+  })
+  .strict()
+
+export type GrantMessage = z.infer<typeof GrantMessage>
+
 /** Что гость получает за чек. */
 export const OfferReward = z.discriminatedUnion('kind', [
   /** Кэшбэк: процент от оплаченного деньгами — сверх базовой ставки заведения. */
@@ -97,6 +145,13 @@ export const OfferReward = z.discriminatedUnion('kind', [
       kind: z.literal('GIFT_CODE'),
       gift: GiftValue,
       validityDays: z.number().int().min(1).max(90),
+      /**
+       * Задано — это спецпредложение: свой срок начала и свои условия использования, срок
+       * считается днями заведения, а порог чека (`limits.minCheck`) — от уплаченного деньгами.
+       */
+      use: GrantUse.optional(),
+      /** Только у спецпредложения: что написать гостю. */
+      message: GrantMessage.optional(),
     })
     .strict(),
 ])
