@@ -180,6 +180,9 @@ export function OperationsPage(): ReactElement {
                         )}
                       </span>
                       {entry.note ? <span className="ops__note"> {entry.note}</span> : null}
+                      {entry.teamTest ? (
+                        <span className="ops__note"> {t('ops.teamTest')}</span>
+                      ) : null}
                     </td>
                     <td>{receiptOf(entry, t)}</td>
                     <td

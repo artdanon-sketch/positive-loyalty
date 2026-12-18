@@ -1,5 +1,5 @@
 import type { AdminLedgerEntry } from '@positive/contracts'
-import { LedgerRefType } from '@positive/contracts'
+import { isReceiptRef, LedgerRefType, RECEIPT_REF_TYPES } from '@positive/contracts'
 
 import type { LedgerEntry, Prisma } from '../generated/prisma/client'
 import { kindOf } from '../identity/history-kind'
@@ -25,7 +25,8 @@ type LedgerRow = Pick<
   'id' | 'type' | 'refType' | 'refId' | 'idempotencyKey' | 'guestId' | 'reversalOfId'
 >
 
-type Detail = Required<Pick<AdminLedgerEntry, 'kind' | 'note' | 'guestName' | 'receiptNumber'>>
+type Detail = Required<Pick<AdminLedgerEntry, 'kind' | 'note' | 'guestName' | 'receiptNumber'>> &
+  Pick<AdminLedgerEntry, 'teamTest'>
 
 /** Незнакомый `refType` в журнале — не повод уронить страницу: читаем как «без ссылки». */
 const refTypeOf = (raw: string | null): LedgerRefType | null => {
@@ -58,7 +59,12 @@ export const ledgerDetails = async (
       select: { id: true, name: true },
     }),
     tx.transactionPreview.findMany({
-      where: { tenantId, committedReceiptId: { in: refsOf(rows, 'receipt') } },
+      where: {
+        tenantId,
+        committedReceiptId: {
+          in: RECEIPT_REF_TYPES.flatMap((refType) => refsOf(rows, refType)),
+        },
+      },
       select: { committedReceiptId: true, receiptNumber: true },
     }),
   ])
@@ -95,9 +101,10 @@ export const ledgerDetails = async (
           note:
             row.refType === 'catalog_item' && row.refId ? (itemOf.get(row.refId) ?? null) : null,
           guestName: nameOf.get(row.guestId) ?? null,
+          ...(row.refType === 'team_receipt' ? { teamTest: true as const } : {}),
           // Отмена чека тоже несёт его номер: refId у неё — тот же чек.
           receiptNumber:
-            row.refType === 'receipt' && row.refId ? (numberOf.get(row.refId) ?? null) : null,
+            isReceiptRef(row.refType) && row.refId ? (numberOf.get(row.refId) ?? null) : null,
         },
       ]
     }),

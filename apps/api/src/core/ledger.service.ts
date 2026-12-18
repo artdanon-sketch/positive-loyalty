@@ -9,6 +9,7 @@ import {
   ReverseInput,
   LedgerOperationResult,
   type ActorType,
+  type ReceiptRefType,
   type LedgerSource,
   type LedgerType,
 } from '@positive/contracts'
@@ -687,6 +688,7 @@ export class LedgerService {
       allowNegative: true,
       currency: undefined,
       refId: parsed.refId,
+      refType: parsed.refType ?? 'receipt',
       basisAmount: parsed.basisAmount ?? null,
     })
   }
@@ -703,6 +705,7 @@ export class LedgerService {
       allowNegative: boolean
       currency: string | undefined
       refId: string | null
+      refType?: ReceiptRefType
       basisAmount: number | null
     },
   ): Promise<LedgerOperationResult> {
@@ -736,7 +739,7 @@ export class LedgerService {
             balanceAfter,
             basisAmount: opts.basisAmount,
             currency: opts.currency ?? membership.tenant.currency,
-            refType: opts.refId === null ? null : 'receipt',
+            refType: opts.refId === null ? null : (opts.refType ?? 'receipt'),
             refId: opts.refId,
             idempotencyKey: parsed.idempotencyKey,
             offerId: null,

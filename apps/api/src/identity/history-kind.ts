@@ -1,3 +1,4 @@
+import { isReceiptRef } from '@positive/contracts'
 import type { GuestHistoryKind, LedgerRefType, LedgerType } from '@positive/contracts'
 
 import { BIRTHDAY_KEY_PREFIX } from '../core/birthday.service'
@@ -54,7 +55,7 @@ export const historyKind = ({
       return refType === 'catalog_item' ? 'GIFT_FOR_POINTS' : 'POINTS_PAYMENT'
     case 'ADJUST':
       // С чеком — частичный возврат (`refundTransaction`), без — правка в бэк-офисе.
-      return refType === 'receipt' ? 'REFUND' : 'MANUAL'
+      return isReceiptRef(refType) ? 'REFUND' : 'MANUAL'
     case 'REVERSAL':
       return (reversed ? REVERSAL_OF[historyKind(reversed)] : undefined) ?? 'OTHER'
     case 'GRANT':

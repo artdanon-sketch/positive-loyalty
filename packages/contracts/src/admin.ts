@@ -47,6 +47,8 @@ export const AdminLedgerEntry = z
     guestName: z.string().nullable().optional(),
     /** Номер чека на кассе (у POSitive — номер заказа), если касса его прислала. */
     receiptNumber: z.string().nullable().optional(),
+    /** Чек команды: скидка 100%, баллы с суммы до неё. Приходит только у таких записей. */
+    teamTest: z.literal(true).optional(),
   })
   .strict()
 

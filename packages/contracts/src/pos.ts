@@ -177,6 +177,12 @@ export const PreviewInput = z
      * В режиме CASHBACK флаг ничего не меняет.
      */
     withoutDiscount: z.boolean().optional(),
+    /**
+     * Чек команды: ели со скидкой 100%, а `amount` — сумма до неё. Только от сервера кассы
+     * (`POS_LINK`) и только без списания. Баллы и статус считаются как обычно; в отчёты, доплаты
+     * кассирам, проценты пригласившим и акции такой чек не идёт (docs/02, раздел 3.2).
+     */
+    teamTest: z.boolean().optional(),
   })
   .strict()
 
@@ -213,6 +219,11 @@ export const PreviewResult = z
     appliedOffers: z.array(AppliedOffer),
     /** Не применившиеся — с причиной, которую кассир скажет гостю (docs/02, раздел 3.2). */
     skippedOffers: z.array(SkippedOffer),
+    /**
+     * Чей это чек команды — только в ответ на `teamTest`. Касса сверяет гостя со своим списком
+     * карт ДО проведения: участие у каждого заведения своё, а гость один.
+     */
+    teamGuestId: z.uuid().optional(),
   })
   .strict()
 

@@ -368,7 +368,7 @@ model LedgerEntry {
   currency    String @default("THB")
 
   source  LedgerSource
-  refType String? // receipt | offer_grant | referral | promo
+  refType String? // receipt | team_receipt | offer_grant | referral | promo | catalog_item
   refId   String?
 
   /// ЧТО именно продали, если заведение ведёт список видов продаж.
@@ -663,6 +663,8 @@ model TransactionPreview {
   locationId    String?
   /// Кто считал. Нужен и аудиту, и будущей награде сотруднику.
   staffId       String?
+  /// Чек команды: скидка 100%, баллы с суммы до неё. Проведение пишет его видом `team_receipt`.
+  teamTest      Boolean @default(false)
 
   /// Акции, применённые в предрасчёте: по ним проведение выдаёт промокоды.
   /// Снимок, а не пересчёт: гость согласился на то, что кассир показал на экране.

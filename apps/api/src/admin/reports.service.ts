@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
-import { ProgramConfig, RfmSegment, TOP_GUESTS_LIMIT } from '@positive/contracts'
+import { ProgramConfig, RECEIPT_REF_TYPES, RfmSegment, TOP_GUESTS_LIMIT } from '@positive/contracts'
 import type {
   CustomersReport,
   DashboardPeriod,
@@ -58,6 +58,9 @@ interface OperationsTotalsRow {
   earned: unknown
   redeemed: unknown
   voided: unknown
+  teamTurnover: unknown
+  teamPurchases: unknown
+  teamEarned: unknown
 }
 
 interface OperationsDayRow {
@@ -244,23 +247,27 @@ export class ReportsService {
               l.type,
               l.amount,
               l."basisAmount",
+              l."refType" = 'team_receipt' AS team,
               EXISTS (
                 SELECT 1 FROM "LedgerEntry" r
                 WHERE r."tenantId" = ${tenantId}::text AND r."reversalOfId" = l.id
               ) AS reversed
             FROM "LedgerEntry" l, bounds b
             WHERE l."tenantId" = ${tenantId}::text
-              AND l."refType" = 'receipt'
+              AND l."refType" = ANY(${[...RECEIPT_REF_TYPES]}::text[])
               AND l.type IN ('EARN', 'REDEEM')
               AND (coalesce(l."occurredAt", l."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${zone}) >= b.cur_start
               AND (coalesce(l."occurredAt", l."createdAt") AT TIME ZONE 'UTC' AT TIME ZONE ${zone}) < b.cur_end
           )
           SELECT
-            coalesce(sum(e."basisAmount") FILTER (WHERE e.type = 'EARN' AND NOT e.reversed), 0) AS "turnover",
-            count(*) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed)                         AS "purchases",
-            coalesce(sum(e.amount) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed), 0)       AS "earned",
-            coalesce(-sum(e.amount) FILTER (WHERE e.type = 'REDEEM' AND NOT e.reversed), 0)    AS "redeemed",
-            count(*) FILTER (WHERE e.type = 'EARN' AND e.reversed)                             AS "voided"
+            coalesce(sum(e."basisAmount") FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND NOT e.team), 0) AS "turnover",
+            count(*) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND NOT e.team)                         AS "purchases",
+            coalesce(sum(e.amount) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND NOT e.team), 0)       AS "earned",
+            coalesce(-sum(e.amount) FILTER (WHERE e.type = 'REDEEM' AND NOT e.reversed), 0)                   AS "redeemed",
+            count(*) FILTER (WHERE e.type = 'EARN' AND e.reversed AND NOT e.team)                             AS "voided",
+            coalesce(sum(e."basisAmount") FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND e.team), 0)    AS "teamTurnover",
+            count(*) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND e.team)                             AS "teamPurchases",
+            coalesce(sum(e.amount) FILTER (WHERE e.type = 'EARN' AND NOT e.reversed AND e.team), 0)           AS "teamEarned"
           FROM entries e
         `,
         tx.$queryRaw<OperationsDayRow[]>`
@@ -303,11 +310,21 @@ export class ReportsService {
 
     const turnover = toNumber(totals?.turnover)
     const purchases = toNumber(totals?.purchases)
+    const teamPurchases = toNumber(totals?.teamPurchases)
 
     return {
       period,
       turnover,
       purchases,
+      ...(teamPurchases === 0
+        ? {}
+        : {
+            teamTest: {
+              purchases: teamPurchases,
+              turnover: toNumber(totals?.teamTurnover),
+              earned: toNumber(totals?.teamEarned),
+            },
+          }),
       averageCheck: purchases === 0 ? null : Math.floor(turnover / purchases),
       earned: toNumber(totals?.earned),
       redeemed: toNumber(totals?.redeemed),
@@ -661,13 +678,21 @@ export class ReportsService {
     return { period, staff, system: finishTally(byStaff.get(null) ?? EMPTY_TALLY) }
   }
 
-  /** Покупатели заведения — те, у кого был хоть один визит. */
+  /**
+   * Покупатели заведения — те, у кого был хоть один визит. Карты команды — не покупатели:
+   * оборот участия у них растёт и с чеков, за которые не платили.
+   */
   private async buyers(
     tx: Tx,
     tenantId: string,
   ): Promise<Array<{ id: string; lastVisitAt: Date; visitsTotal: number; spentTotal: number }>> {
     const rows = await tx.membership.findMany({
-      where: { tenantId, visitsTotal: { gt: 0 }, lastVisitAt: { not: null } },
+      where: {
+        tenantId,
+        visitsTotal: { gt: 0 },
+        lastVisitAt: { not: null },
+        ledgerEntries: { none: { refType: 'team_receipt' } },
+      },
       select: { id: true, lastVisitAt: true, visitsTotal: true, spentTotal: true },
     })
 

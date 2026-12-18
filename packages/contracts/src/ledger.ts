@@ -66,7 +66,30 @@ export type ActorType = z.infer<typeof ActorType>
  * `catalog_item` — награда из витрины, выданная кассиром за баллы: по журналу
  * должно быть видно, за что гость их отдал, иначе списание выглядит как ошибка.
  */
-export const LedgerRefType = z.enum(['receipt', 'offer_grant', 'referral', 'promo', 'catalog_item'])
+export const LedgerRefType = z.enum([
+  'receipt',
+  /**
+   * Чек команды заведения: ели со скидкой 100%, баллы — с полной суммы, чтобы команда проверяла
+   * программу на себе (владелец 16.12.2026). Отдельный вид, а не признак у `receipt`: отчёты,
+   * доплаты кассирам и выплаты отбирают `receipt`, и такой чек в них не попадает сам собой.
+   */
+  'team_receipt',
+  'offer_grant',
+  'referral',
+  'promo',
+  'catalog_item',
+])
+
+/** Записи, которые ведут себя как чек: отмена, возврат, повтор, «История» гостя. */
+export const RECEIPT_REF_TYPES = [
+  'receipt',
+  'team_receipt',
+] as const satisfies readonly LedgerRefType[]
+
+export const isReceiptRef = (refType: string | null): refType is ReceiptRefType =>
+  (RECEIPT_REF_TYPES as readonly (string | null)[]).includes(refType)
+
+export type ReceiptRefType = (typeof RECEIPT_REF_TYPES)[number]
 
 export type LedgerRefType = z.infer<typeof LedgerRefType>
 
@@ -317,6 +340,8 @@ export type AdjustInput = z.infer<typeof AdjustInput>
 export const ReceiptPartInput = AdjustInput.omit({ currency: true }).extend({
   /** Номер чека — тот же refId, что у его начисления и списания. */
   refId: z.string().trim().min(1).max(64),
+  /** Вид чека — тот же, что у его начисления: доля чека команды тоже чек команды. */
+  refType: z.enum(RECEIPT_REF_TYPES).optional(),
   /** Сколько денег чека вернули этим возвратом (для выписки), минорные. */
   basisAmount: MinorUnits.optional(),
 })
