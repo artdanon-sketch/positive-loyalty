@@ -13,6 +13,7 @@ import { ProfileSettingsSection } from './components/profile-settings'
 import { ReferralSettingsSection } from './components/referral-settings'
 import { StaffRewardSettingsSection } from './components/staff-reward-settings'
 import { ReviewRepliesSection } from './components/review-replies-settings'
+import { AccountSettingsSection } from './components/account-settings'
 import { SecuritySettingsSection } from './components/security-settings'
 import { SettingsForm } from './components/settings-form'
 import { TagSettingsSection } from './components/tag-settings'
@@ -55,6 +56,7 @@ const SECTIONS = [
   'reviews',
   'bot',
   'security',
+  'account',
   'integration',
 ] as const
 
@@ -71,6 +73,7 @@ const NAME: Readonly<Record<SettingsSection, TranslationKey>> = {
   reviews: 'settings.hub.reviews.name',
   bot: 'settings.hub.bot.name',
   security: 'settings.hub.security.name',
+  account: 'settings.hub.account.name',
   integration: 'settings.hub.integration.name',
 }
 
@@ -85,6 +88,7 @@ const ABOUT: Readonly<Record<SettingsSection, TranslationKey>> = {
   reviews: 'settings.hub.reviews.about',
   bot: 'settings.hub.bot.about',
   security: 'settings.hub.security.about',
+  account: 'settings.hub.account.about',
   integration: 'settings.hub.integration.about',
 }
 
@@ -176,6 +180,7 @@ export function SettingsPage(): ReactElement {
         {section === 'reviews' ? <ReviewRepliesSection /> : null}
         {section === 'bot' ? <BotSettingsSection /> : null}
         {section === 'security' ? <SecuritySettingsSection /> : null}
+        {section === 'account' ? <AccountSettingsSection /> : null}
         {section === 'integration' ? <IntegrationSettingsSection /> : null}
       </>
     )
