@@ -1,8 +1,10 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { VenuePage, WalletMembership } from '@positive/contracts'
 
-import { useFormat } from '../../../shared/i18n/i18n-context'
+import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { openExternal } from '../../../shared/native/open-external'
 import { VenueFace } from '../../../shared/venue/venue-face'
+import { mapUrl } from '../../venues/venue-filter'
 import { venueTitleId } from '../venue-tone'
 
 /**
@@ -50,9 +52,26 @@ export function VenueTop({
               {format.count('reviews', rating.count)}
             </span>
           )}
-          {page?.address == null ? null : <span>{page.address}</span>}
+          {page?.address == null ? null : <MapLink address={page.address} brandName={brandName} />}
         </p>
       )}
     </header>
+  )
+}
+
+function MapLink({ address, brandName }: { address: string; brandName: string }): ReactElement {
+  const t = useT()
+
+  return (
+    <button
+      aria-label={`${address}. ${t('venues.onMap')}`}
+      className="venue-top__map"
+      type="button"
+      onClick={() => {
+        void openExternal(mapUrl({ brandName, address }))
+      }}
+    >
+      {address}
+    </button>
   )
 }

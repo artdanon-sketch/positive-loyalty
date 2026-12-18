@@ -2444,47 +2444,50 @@ describe('Заведения: вступить из приложения', () =>
     render(<App />)
     await openVenues()
 
-    const kefir = within(await screen.findByRole('region', { name: 'Kefir' }))
-    expect(kefir.getByText('Раваи, Пхукет')).toBeInTheDocument()
-    expect(kefir.getByText(/50\s฿ баллами за первую покупку/)).toBeInTheDocument()
-    expect(kefir.getByText('5% баллами с каждой покупки')).toBeInTheDocument()
-    // До нажатия гость знает, что заведение увидит его телефон и имя.
-    expect(kefir.getByText(t('venues.consent'))).toBeInTheDocument()
+    // Сервер старше карты: /guest/venue-list не знает — список всё равно есть.
+    const row = within(await screen.findByRole('region', { name: 'Kefir' }))
+    expect(row.getByText(/^50\s฿ за первую покупку · 5% баллами$/)).toBeInTheDocument()
 
-    // Уже участник — не «Вступить», а «Открыть карту».
+    // Уже участник — не «Вступить», а пометка «ваше».
     const kata = within(screen.getByRole('region', { name: 'Kata Beach Kitchen' }))
-    expect(kata.getByText(t('venues.member'))).toBeInTheDocument()
+    expect(kata.getByText(`✓ ${t('venues.mine.mark')}`)).toBeInTheDocument()
     expect(kata.getByText('Скидка 7% сразу на чек')).toBeInTheDocument()
-    expect(kata.getByRole('button', { name: t('venues.open') })).toBeInTheDocument()
-    expect(kata.queryByText(t('venues.consent'))).not.toBeInTheDocument()
+    expect(kata.queryByRole('button', { name: /Вступить/ })).not.toBeInTheDocument()
 
+    fireEvent.click(row.getByRole('button', { name: `${t('venues.join')}: Kefir` }))
+    const kefir = within(await screen.findByRole('dialog', { name: 'Kefir' }))
+    expect(kefir.getByText('Раваи, Пхукет')).toBeInTheDocument()
+    // До нажатия гость знает, что заведение увидит: в этой карте — только телефон.
+    expect(kefir.getByText(t('venues.consent.phone'))).toBeInTheDocument()
     fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
 
     // Вернулись на карту, и она открыта на Kefir.
-    expect(await screen.findByRole('button', { name: /Kefir/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    const chips = within(await screen.findByRole('navigation', { name: t('card.venues.switch') }))
+    expect(chips.getByRole('button', { name: /Kefir/ })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Kefir' })).toBeInTheDocument()
+
+    // Лист был шагом в истории: под картой не осталось ни его, ни «Заведений».
+    expect(window.location.pathname).toBe('/')
+    expect((window.history.state as { usr?: unknown }).usr ?? null).toBeNull()
 
     const call = fetchCalls().find(([input]) => pathOf(input).endsWith(`${KEFIR_ID}/join`))
     // Без кода источника: сервер пишет «из каталога» и сам проверяет согласие заведения.
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({})
   })
 
-  it('«Открыть карту» у заведения, где гость уже участник, — карта этого заведения', async () => {
+  it('своё заведение открывает карту этого заведения', async () => {
     stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
     render(<App />)
     await openVenues()
 
     const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    fireEvent.click(kata.getByRole('button', { name: t('venues.open') }))
+    fireEvent.click(kata.getByRole('button', { name: 'Kata Beach Kitchen' }))
 
     await findCard()
     expect(window.localStorage.getItem('positive.guest.venue')).toBe(KATA_ID)
   })
 
-  it('С ВКЛАДКИ «ЗАВЕДЕНИЯ» «ОТКРЫТЬ КАРТУ» ОСТАЁТСЯ В ПРИЛОЖЕНИИ (ревью, находка 1)', async () => {
+  it('С ВКЛАДКИ «ЗАВЕДЕНИЯ» КАРТА ОСТАЁТСЯ В ПРИЛОЖЕНИИ (ревью, находка 1)', async () => {
     stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
     render(<App />)
     await signIn()
@@ -2492,7 +2495,7 @@ describe('Заведения: вступить из приложения', () =>
     await goTab('nav.venues')
 
     const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    fireEvent.click(kata.getByRole('button', { name: t('venues.open') }))
+    fireEvent.click(kata.getByRole('button', { name: 'Kata Beach Kitchen' }))
 
     await findCard()
     expect(window.location.pathname).toBe('/')
@@ -2512,6 +2515,64 @@ describe('Заведения: вступить из приложения', () =>
     expect(screen.getByRole('heading', { level: 1, name: t('venues.title') })).toBeInTheDocument()
   })
 
+  it('СИСТЕМНОЕ «НАЗАД» ЗАКРЫВАЕТ ЛИСТ ЗАВЕДЕНИЯ, А НЕ ПРИЛОЖЕНИЕ; ФОКУС — НА СТРОКУ', async () => {
+    stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
+    render(<App />)
+    await openVenues()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kefir' }))
+    await screen.findByRole('dialog', { name: 'Kefir' })
+    act(() => {
+      window.history.back()
+    })
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(screen.getByRole('heading', { level: 1, name: t('venues.title') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kefir' })).toHaveFocus()
+  })
+
+  it('ВОШЁЛ ЧЕРЕЗ TELEGRAM, ТЕЛЕФОНА НЕТ — НЕ ПИШЕМ, ЧТО ЗАВЕДЕНИЕ ЕГО УВИДИТ', async () => {
+    stubApi({
+      '/v1/guest/me': () => json({ ...ME_RESPONSE, displayName: 'Анна', phoneMasked: null }),
+      '/v1/guest/venues': () => json(DIRECTORY),
+    })
+    render(<App />)
+    await openVenues()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kefir' }))
+
+    expect(await screen.findByText(t('venues.consent.name'))).toBeInTheDocument()
+  })
+
+  it('ЗАКРЫЛ ЛИСТ, ПОКА ВСТУПАЛ, — КАРТА ВСЁ РАВНО ОТКРЫВАЕТСЯ', async () => {
+    let release = (): void => undefined
+    stubApi({ '/v1/guest/venues': () => json(DIRECTORY) })
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) =>
+      pathOf(input).endsWith(`${KEFIR_ID}/join`)
+        ? new Promise((resolve) => {
+            release = () => {
+              resolve(json({ tenantId: KEFIR_ID, brandName: 'Kefir', joined: true }))
+            }
+          })
+        : answer(input, init),
+    )
+    render(<App />)
+    await openVenues()
+    fireEvent.click(await screen.findByRole('button', { name: 'Kefir' }))
+    const sheet = within(await screen.findByRole('dialog', { name: 'Kefir' }))
+    fireEvent.click(sheet.getByRole('button', { name: t('venues.join') }))
+    await sheet.findByRole('button', { name: t('venues.joining') })
+    fireEvent.click(sheet.getByRole('button', { name: t('venues.notNow') }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    act(release)
+
+    await findCard()
+    expect(window.localStorage.getItem('positive.guest.venue')).toBe(KEFIR_ID)
+  })
+
   it('отказ сервера при вступлении — текст на карточке, кнопка снова доступна', async () => {
     stubApi({
       [`/v1/guest/venues/${KEFIR_ID}/join`]: () =>
@@ -2524,7 +2585,8 @@ describe('Заведения: вступить из приложения', () =>
     render(<App />)
     await openVenues()
 
-    const kefir = within(await screen.findByRole('region', { name: 'Kefir' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Kefir' }))
+    const kefir = within(await screen.findByRole('dialog', { name: 'Kefir' }))
     fireEvent.click(kefir.getByRole('button', { name: t('venues.join') }))
 
     expect(await kefir.findByRole('alert')).toHaveTextContent('Заведение не принимает гостей')
@@ -2549,6 +2611,127 @@ describe('Заведения: вступить из приложения', () =>
     fail = false
     fireEvent.click(screen.getByRole('button', { name: t('trouble.server.action') }))
     expect(await screen.findByRole('region', { name: 'Kefir' })).toBeInTheDocument()
+  })
+
+  describe('рядом и акции', () => {
+    const listed = (id: string, brandName: string, more: object): object => ({
+      tenantId: id,
+      brandName,
+      brand: { color: null, logo: null, cover: null },
+      vertical: 'RESTAURANT',
+      category: null,
+      address: null,
+      point: null,
+      mode: 'CASHBACK',
+      earnRate: 5,
+      welcome: null,
+      orderUrl: null,
+      rating: null,
+      points: null,
+      offer: null,
+      ...more,
+    })
+    const LIST = {
+      items: [
+        listed(KATA_ID, 'Kata Beach Kitchen', {
+          point: { lat: 7.9533, lng: 98.2909 },
+          points: 24_000,
+          rating: { average: 4.9, count: 12 },
+          category: 'THAI',
+        }),
+        listed(KEFIR_ID, 'Kefir', {
+          point: { lat: 7.9928, lng: 98.2936 },
+          category: 'RUSSIAN',
+          offer: { title: { ru: 'Завтраки −15%' }, until: '11:00' },
+        }),
+      ],
+    }
+    const names = (): (string | null)[] =>
+      screen
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.querySelector('button')!.textContent)
+    const locate = (act: (ok: PositionCallback, fail: PositionErrorCallback) => void): void => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: { getCurrentPosition: vi.fn(act) },
+      })
+    }
+    const press = (key: Parameters<typeof t>[0]): void => {
+      fireEvent.click(screen.getByRole('button', { name: t(key) }))
+    }
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'geolocation')
+    })
+
+    it('ТЕЛЕФОН СПРАШИВАЕМ ПО НАЖАТИЮ И ПОСЛЕ ОБЪЯСНЕНИЯ; ГДЕ ГОСТЬ — В ЗАПРОСЫ НЕ ПОПАДАЕТ', async () => {
+      locate((ok) => {
+        ok({ coords: { latitude: 7.9924, longitude: 98.2933 } } as GeolocationPosition)
+      })
+      stubApi({ '/v1/guest/venue-list': () => json(LIST) })
+      render(<App />)
+      await openVenues()
+
+      const kata = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
+      expect(kata.getByText('★ 4,9')).toBeInTheDocument()
+      expect(kata.getByText('240 баллов')).toBeInTheDocument()
+      expect(names()).toEqual(['Kata Beach Kitchen', 'Kefir'])
+      expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled()
+
+      press('venues.near.show')
+      expect(await screen.findByText(t('venues.near.why'))).toBeInTheDocument()
+      expect(navigator.geolocation.getCurrentPosition).not.toHaveBeenCalled()
+      press('venues.near.yes')
+
+      expect(await screen.findByText(/^50\sм$/)).toBeInTheDocument()
+      expect(names()).toEqual(['Kefir', 'Kata Beach Kitchen'])
+      expect(JSON.stringify(fetchCalls())).not.toMatch(/7\.9924|98\.2933/)
+      expect(JSON.stringify({ ...window.localStorage })).not.toContain('7.9924')
+
+      // Ещё раз — обратно: «Мои» и «Новые для вас».
+      press('venues.near.on')
+      expect(await screen.findByRole('heading', { name: t('venues.mine') })).toBeInTheDocument()
+    })
+
+    it('отказал — список прежний и подсказка, где разрешить', async () => {
+      locate((_ok, fail) => {
+        fail({ code: 1 } as GeolocationPositionError)
+      })
+      stubApi({ '/v1/guest/venue-list': () => json(LIST) })
+      render(<App />)
+      await openVenues()
+      await screen.findByRole('region', { name: 'Kefir' })
+      press('venues.near.show')
+      await screen.findByText(t('venues.near.why'))
+      press('venues.near.yes')
+
+      expect(await screen.findByText(t('venues.near.denied'))).toBeInTheDocument()
+      expect(names()).toEqual(['Kata Beach Kitchen', 'Kefir'])
+    })
+
+    it('«Сейчас есть акция» и категории оставляют только подходящие', async () => {
+      stubApi({ '/v1/guest/venue-list': () => json(LIST) })
+      render(<App />)
+      await openVenues()
+      expect(await screen.findByText('Завтраки −15% · до 11:00')).toBeInTheDocument()
+      press('venues.offers')
+      expect(names()).toEqual(['Kefir'])
+      press('venues.offers')
+      press('venues.chip.thai')
+      expect(names()).toEqual(['Kata Beach Kitchen'])
+    })
+
+    it('без точек и акций этих кнопок нет', async () => {
+      locate(() => undefined)
+      stubApi({
+        '/v1/guest/venue-list': () => json({ items: [listed(KEFIR_ID, 'Kefir', {})] }),
+      })
+      render(<App />)
+      await openVenues()
+      await screen.findByRole('region', { name: 'Kefir' })
+      expect(screen.queryByRole('button', { name: t('venues.offers') })).toBeNull()
+      expect(screen.queryByRole('button', { name: t('venues.near.show') })).toBeNull()
+    })
   })
 })
 
@@ -2805,7 +2988,9 @@ describe('«Заказать» и «От соседей»', () => {
         exact: false,
       }),
     ).toBeInTheDocument()
-    expect(sabai.getByRole('link', { name: t('order.action') })).toHaveAttribute(
+    fireEvent.click(sabai.getByRole('button', { name: `${t('venues.join')}: Sabai Thai Massage` }))
+    const sheet = within(await screen.findByRole('dialog', { name: 'Sabai Thai Massage' }))
+    expect(sheet.getByRole('link', { name: t('order.action') })).toHaveAttribute(
       'href',
       'https://sabai.example',
     )

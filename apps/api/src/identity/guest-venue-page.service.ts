@@ -6,14 +6,10 @@ import { PrismaService } from '../core/prisma.service'
 import { ReferralEarningsService } from '../core/referral-earnings.service'
 import { checkRates, resolveTier, tierProgress, tierShare } from '../core/tiers'
 import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
+import { VenueRatingService } from '../core/venue-rating.service'
 import { welcomeOffer } from '../core/welcome-offer'
 
 import { currentGuestId } from './current-guest'
-
-/** Рейтинг меняется медленно, а страницу открывают при каждом визите. */
-const RATING_MS = 10 * 60_000
-
-type Rating = VenuePage['rating']
 
 /** Вид, которого приложение не знает, — «другое». */
 const VERTICAL_OR_OTHER = VenueVertical.catch('OTHER')
@@ -34,11 +30,10 @@ const NOT_MEMBER = {
  */
 @Injectable()
 export class GuestVenuePageService {
-  private readonly ratings = new Map<string, { until: number; value: Promise<Rating> }>()
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly earnings: ReferralEarningsService,
+    private readonly ratings: VenueRatingService,
   ) {}
 
   async page(tenantId: string): Promise<VenuePage> {
@@ -56,7 +51,7 @@ export class GuestVenuePageService {
     const rates = checkRates(config, current)
     const [brand, rating] = await Promise.all([
       this.prisma.tenantBrand.findUnique({ where: { tenantId }, select: BRAND_SELECT }),
-      this.rating(tenantId),
+      this.ratings.of(tenantId),
     ])
     const address = config.profile?.address.trim() ?? ''
 
@@ -127,32 +122,6 @@ export class GuestVenuePageService {
     }
 
     return { member, config: config.data }
-  }
-
-  private rating(tenantId: string, now = Date.now()): Promise<Rating> {
-    const hit = this.ratings.get(tenantId)
-    if (hit !== undefined && now < hit.until) {
-      return hit.value
-    }
-
-    const value = this.loadRating(tenantId)
-    this.ratings.set(tenantId, { until: now + RATING_MS, value })
-    // Неудачу не запоминаем: следующий спросит заново.
-    value.catch(() => {
-      this.ratings.delete(tenantId)
-    })
-
-    return value
-  }
-
-  private async loadRating(tenantId: string): Promise<Rating> {
-    const { _avg, _count } = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.review.aggregate({ where: { tenantId }, _avg: { rating: true }, _count: true }),
-    )
-
-    return _avg.rating === null || _count === 0
-      ? null
-      : { average: Math.round(_avg.rating * 10) / 10, count: _count }
   }
 }
 
