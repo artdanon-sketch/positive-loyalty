@@ -1453,6 +1453,17 @@
   container-type: inline-size;
 }
 
+/* Баллы на карте — нажатие открывает историю (владелец 18.12.2026). Вид тот же, что без ссылки. */
+.venue-card__history {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .venue-card__label {
   font-size: 14px;
   opacity: 0.88;
