@@ -124,10 +124,12 @@ function SaleTab({
   queue: OfflineQueueState
 }): ReactElement {
   const staffId = useAuth().session?.subject.staffId ?? ''
-  const [recent, setRecent] = useState(() => readRecent(staffId))
+  const [own, setOwn] = useState(() => ({ staffId, items: readRecent(staffId) }))
+  // Сменщик вошёл, не уходя с экрана: его список — его, чужие чеки ему не показываем.
+  const recent = own.staffId === staffId ? own.items : readRecent(staffId)
 
   const remember = (items: readonly RecentSale[]): void => {
-    setRecent(items)
+    setOwn({ staffId, items })
     writeRecent(staffId, items)
   }
   const onVoided = (transactionId: string): void => {
