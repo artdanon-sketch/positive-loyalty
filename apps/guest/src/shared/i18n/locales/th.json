@@ -440,6 +440,8 @@
   "gate.note": "เปิดได้ทันที ไม่ต้องลงทะเบียน",
   "gate.noTelegram": "ไม่มี Telegram?",
   "card.points": "คะแนนของฉัน",
+  "card.terms": "เงื่อนไขและสถานะ",
+  "card.openHistory": "ดูประวัติแต้ม",
   "card.worth": "= ส่วนลด {amount}",
   "rates.back": "คืนให้",
   "rates.discount": "ส่วนลด",

@@ -38,24 +38,26 @@ export function VenueCard({
     >
       <div className="venue-card__sides">
         <div className="venue-card__left">
-          <span className="venue-card__label">{t('card.points')}</span>
-          <b
-            className="venue-card__points"
-            style={{ '--len': points.length } as CSSProperties}
-            data-numeric=""
-            aria-live="polite"
-          >
-            {points}
-          </b>
-          <span className="venue-card__label">
-            {t('card.worth').replace('{amount}', format.bahtShort(membership.points))}
-          </span>
-          {tier !== null || (page?.tiers.length ?? 0) > 0 ? (
-            <Link className="venue-card__status" to="/status">
-              <span>{tier === null ? t('status.open') : `★ ${tier.name}`}</span>
-              <span aria-hidden="true">›</span>
-            </Link>
-          ) : null}
+          <Link className="venue-card__history" to="/history" aria-label={t('card.openHistory')}>
+            <span className="venue-card__label">{t('card.points')}</span>
+            <b
+              className="venue-card__points"
+              style={{ '--len': points.length } as CSSProperties}
+              data-numeric=""
+              aria-live="polite"
+            >
+              {points}
+            </b>
+            <span className="venue-card__label">
+              {t('card.worth').replace('{amount}', format.bahtShort(membership.points))}
+            </span>
+          </Link>
+          {/* Владелец 18.12.2026: «хочется тыкнуть на карту и увидеть либо историю, либо условия начисления баллов и
+              статус» — строка видна и без уровней: «Мой статус» показывает ставки заведения. */}
+          <Link className="venue-card__status" to="/status">
+            <span>{tier === null ? t('card.terms') : `★ ${tier.name}`}</span>
+            <span aria-hidden="true">›</span>
+          </Link>
         </div>
         <CodeOnCard />
       </div>

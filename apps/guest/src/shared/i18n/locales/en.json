@@ -440,6 +440,8 @@
   "gate.note": "Opens right away, no sign-up",
   "gate.noTelegram": "No Telegram?",
   "card.points": "My points",
+  "card.terms": "Terms & status",
+  "card.openHistory": "Open points history",
   "card.worth": "= {amount} off",
   "rates.back": "back",
   "rates.discount": "off",

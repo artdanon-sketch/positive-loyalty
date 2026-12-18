@@ -440,6 +440,8 @@
   "gate.note": "Откроется сразу, регистрации нет",
   "gate.noTelegram": "Нет Telegram?",
   "card.points": "Мои баллы",
+  "card.terms": "Условия и статус",
+  "card.openHistory": "Открыть историю баллов",
   "card.worth": "= {amount} скидки",
   "rates.back": "возвращаем",
   "rates.discount": "скидка",
