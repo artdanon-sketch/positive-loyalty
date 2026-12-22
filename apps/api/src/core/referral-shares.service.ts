@@ -170,6 +170,98 @@ export class ReferralSharesService {
     }
   }
 
+  /**
+   * Частичный возврат чека друга: уменьшить проценты пригласившим пропорционально возвращённым
+   * деньгам — баллами (журнал) и деньгами (ReferralCashEntry). Решение владельца 22.12.2026:
+   * «уменьшать». До этого проценты забирала только полная отмена, и за возвращённую часть покупки
+   * пригласивший оставлял себе процент.
+   *
+   * Доля считается той же пропорцией, что начисление самому гостю (`partOfEarned`) и награда
+   * блогеру (`refundFromCommit`): цель уменьшения = исходный процент × возвращённые деньги / база,
+   * вниз; в журнал пишется только разница с уже снятым, ключ содержит цель — повтор не задваивает.
+   *
+   * ⚠ Полную отмену чека по-прежнему делает `takeBack` (путь «отмена чека», не «частичный возврат»):
+   * как и у начисления самому гостю, два пути не комбинируются на одном чеке.
+   */
+  async refundPart(
+    tenantId: string,
+    buyerMembershipId: string,
+    receiptId: string,
+    refundedMoney: number,
+    basis: number,
+  ): Promise<void> {
+    if (refundedMoney <= 0 || basis <= 0) {
+      return
+    }
+
+    const money = Math.min(refundedMoney, basis)
+    const prefix = referralSharePrefix(buyerMembershipId, receiptId)
+
+    const shares = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.ledgerEntry.findMany({
+        where: {
+          tenantId,
+          type: 'GRANT',
+          refType: 'referral',
+          refId: receiptId,
+          idempotencyKey: { startsWith: prefix },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, membershipId: true, amount: true },
+      }),
+    )
+
+    for (const share of shares) {
+      const target = Math.floor((share.amount * money) / basis)
+
+      if (target <= 0) {
+        continue
+      }
+
+      const partKeyPrefix = `referral-share-part:${share.id}:`
+      const prior = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.ledgerEntry.aggregate({
+          where: {
+            tenantId,
+            type: 'ADJUST',
+            refType: 'referral',
+            refId: receiptId,
+            idempotencyKey: { startsWith: partKeyPrefix },
+          },
+          _sum: { amount: true },
+        }),
+      )
+      const already = -(prior._sum.amount ?? 0)
+      const delta = target - already
+
+      if (delta <= 0) {
+        continue
+      }
+
+      try {
+        await this.ledger.reduceReferralShare(
+          {
+            membershipId: share.membershipId,
+            amount: -delta,
+            idempotencyKey: `${partKeyPrefix}${String(target)}`,
+            refId: receiptId,
+            source: 'SYSTEM',
+            actorType: 'SYSTEM',
+          },
+          { tenantId },
+        )
+      } catch (error) {
+        // Два досыла одного возврата целятся в один ключ: второй не нужен.
+        if (!(error instanceof IdempotencyKeyReusedError)) {
+          throw error
+        }
+      }
+    }
+
+    // Пригласившие с наградой деньгами — тем же способом в своей таблице.
+    await this.cash.refundPart(tenantId, prefix, receiptId, money, basis)
+  }
+
   /** Пригласившие по кругам, ближний первым. Обрывается на чужом и на петле. */
   private async inviters(tenantId: string, buyer: ShareBuyer, depth: number): Promise<Inviter[]> {
     return this.prisma.forTenant(tenantId, async (tx) => {

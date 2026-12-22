@@ -126,6 +126,79 @@ export class ReferralCashService {
     }
   }
 
+  /**
+   * Частичный возврат чека друга: уменьшить деньги пригласившим пропорционально возвращённым деньгам.
+   * Накопленно и идемпотентно, как уменьшение начисления самому гостю (`partOfEarned`) и блогеру
+   * (`refundFromCommit`): цель уменьшения — доля от исходного, ключ содержит цель, повтор не задваивает.
+   * Полную отмену чека по-прежнему делает `takeBack` (это путь отмены, а не частичного возврата).
+   */
+  async refundPart(
+    tenantId: string,
+    keyPrefix: string,
+    receiptId: string,
+    money: number,
+    basis: number,
+  ): Promise<void> {
+    if (money <= 0 || basis <= 0) {
+      return
+    }
+
+    const earned = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.referralCashEntry.findMany({
+        where: { tenantId, type: 'EARN', receiptId, idempotencyKey: { startsWith: keyPrefix } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+    )
+
+    for (const entry of earned) {
+      const target = Math.floor((entry.amount * Math.min(money, basis)) / basis)
+
+      if (target <= 0) {
+        continue
+      }
+
+      const partKeyPrefix = `${entry.idempotencyKey}:part:`
+      const prior = await this.prisma.forTenant(tenantId, async (tx) =>
+        tx.referralCashEntry.aggregate({
+          where: {
+            tenantId,
+            type: 'REVERSAL',
+            receiptId,
+            idempotencyKey: { startsWith: partKeyPrefix },
+          },
+          _sum: { amount: true },
+        }),
+      )
+      const already = -(prior._sum.amount ?? 0)
+      const delta = target - already
+
+      if (delta <= 0) {
+        continue
+      }
+
+      try {
+        await this.prisma.forTenant(tenantId, async (tx) =>
+          tx.referralCashEntry.create({
+            data: {
+              tenantId,
+              membershipId: entry.membershipId,
+              type: 'REVERSAL',
+              amount: -delta,
+              idempotencyKey: `${partKeyPrefix}${String(target)}`,
+              friendMembershipId: entry.friendMembershipId,
+              receiptId: entry.receiptId,
+            },
+          }),
+        )
+      } catch (error) {
+        // Два досыла одного возврата (сразу и из очереди) целятся в один ключ: второй не нужен.
+        if (!isUniqueViolation(error)) {
+          throw error
+        }
+      }
+    }
+  }
+
   /** К выплате: сумма всех строк гостя. */
   async toPay(tenantId: string, membershipId: string): Promise<number> {
     return this.prisma.forTenant(tenantId, async (tx) => {

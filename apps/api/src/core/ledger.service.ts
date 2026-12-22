@@ -9,7 +9,7 @@ import {
   ReverseInput,
   LedgerOperationResult,
   type ActorType,
-  type ReceiptRefType,
+  type LedgerRefType,
   type LedgerSource,
   type LedgerType,
 } from '@positive/contracts'
@@ -697,6 +697,28 @@ export class LedgerService {
    * Строка ADJUST — общая для ручной правки и доли чека. Отличаются они
    * только тем, пускают ли в минус и привязаны ли к чеку (`refId`).
    */
+  /**
+   * Уменьшить процент пригласившему при частичном возврате чека друга. docs/02, раздел 5.6.2.
+   *
+   * ADJUST с `refType = 'referral'`, в минус разрешено (решение владельца 13.11.2026): если
+   * пригласивший уже потратил процент, его баланс уходит в минус — заведение не платит за
+   * возвращённую часть покупки. Идемпотентность по ключу, как у всех операций.
+   */
+  async reduceReferralShare(
+    input: ReceiptPartInput,
+    scope: TenantScope,
+  ): Promise<LedgerOperationResult> {
+    const parsed = parseInput(ReceiptPartInput, input, 'referral-share-part')
+
+    return this.writeAdjust('referral-share-part', parsed, scope, {
+      allowNegative: true,
+      currency: undefined,
+      refId: parsed.refId,
+      refType: 'referral',
+      basisAmount: null,
+    })
+  }
+
   private writeAdjust(
     operation: string,
     parsed: OriginInput & { membershipId: string; amount: number; idempotencyKey: string },
@@ -705,7 +727,7 @@ export class LedgerService {
       allowNegative: boolean
       currency: string | undefined
       refId: string | null
-      refType?: ReceiptRefType
+      refType?: LedgerRefType
       basisAmount: number | null
     },
   ): Promise<LedgerOperationResult> {
