@@ -91,6 +91,26 @@ const member = async (
   return id
 }
 
+/** Начисление старым чеком: дата операции в прошлом — для сгорания и отмены. */
+const oldReceipt = async (
+  membershipId: string,
+  tenantId: string,
+  points: number,
+  daysAgo: number,
+) =>
+  (
+    await ledger.earn(
+      {
+        membershipId,
+        amount: points,
+        idempotencyKey: `old-${randomUUID()}`,
+        occurredAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
+        ...POS_ORIGIN,
+      },
+      { tenantId },
+    )
+  ).entry.id
+
 const withTelegram = async (guestId: string): Promise<string> => {
   const telegramId = freshTelegramId()
   await owner.guestIdentity.create({
@@ -332,5 +352,68 @@ describe('Слияние двух карт одного человека', () =>
     expect(both.map((r) => r.status)).toEqual([200, 200])
     expect(await balanceOf(myKefir)).toBe(150)
     expect(await owner.guestCardMerge.count({ where: { absorbedGuestId: theirs } })).toBe(1)
+  })
+  it('ОТМЕНА СТАРОГО ЧЕКА ВТОРОЙ КАРТЫ ПОСЛЕ СЛИЯНИЯ СНИМАЕТ БАЛЛЫ С ОСНОВНОЙ', async () => {
+    const [kefir] = await network(1)
+    const mine = await guest()
+    const myKefir = await member(mine, kefir!, 100)
+    const theirs = await guest()
+    const theirKefir = await member(theirs, kefir!, 0)
+    const receipt = await oldReceipt(theirKefir, kefir!, 50, 3)
+    const claim = await confirmed(await withTelegram(theirs), mine)
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(200)
+
+    await ledger.reverse(
+      {
+        entryId: receipt,
+        idempotencyKey: `void-${randomUUID()}`,
+        reason: 'RECEIPT_VOIDED',
+        ...POS_ORIGIN,
+      },
+      { tenantId: kefir! },
+    )
+
+    expect(await balanceOf(myKefir)).toBe(100)
+    expect(await balanceOf(theirKefir)).toBe(0)
+    const shell = await owner.membership.findUniqueOrThrow({ where: { id: theirKefir } })
+    expect(shell).toMatchObject({ mergedIntoId: myKefir, visitsTotal: 0, spentTotal: 0 })
+  })
+
+  it('ВОЗРАСТ БАЛЛОВ СОХРАНЯЕТСЯ: ПЕРЕНЕСЁННОЕ СГОРАЕТ ПО ДАТЕ НАЧИСЛЕНИЯ, А НЕ СЛИЯНИЯ', async () => {
+    const [kefir] = await network(1)
+    const mine = await guest()
+    const myKefir = await member(mine, kefir!, 10)
+    const theirs = await guest()
+    const theirKefir = await member(theirs, kefir!, 0)
+    await oldReceipt(theirKefir, kefir!, 40, 170)
+    await oldReceipt(theirKefir, kefir!, 30, 5)
+    const claim = await confirmed(await withTelegram(theirs), mine)
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(200)
+
+    const legs = await owner.ledgerEntry.findMany({
+      where: { membershipId: myKefir, idempotencyKey: { startsWith: 'card-merge:' } },
+      orderBy: { occurredAt: 'asc' },
+    })
+    expect(legs.map((l) => l.amount)).toEqual([40, 30])
+    expect(legs[0]!.occurredAt!.getTime()).toBeLessThan(Date.now() - 160 * DAY)
+    expect(await balanceOf(myKefir)).toBe(80)
+  })
+
+  it('ВЛИТАЯ КАРТА НЕ СТАНОВИТСЯ ОСНОВНОЙ: ЕЁ ЖИВОЙ ТОКЕН НЕ ЗАБЕРЁТ ТРЕТЬЮ КАРТУ', async () => {
+    const [kefir] = await network(1)
+    const mine = await guest()
+    await member(mine, kefir!, 100)
+    const theirs = await guest()
+    await member(theirs, kefir!, 50)
+    const first = await confirmed(await withTelegram(theirs), mine)
+    expect((await link(mine, { ...first, merge: 'confirm' })).status).toBe(200)
+
+    const third = await guest()
+    const thirdKefir = await member(third, kefir!, 70)
+    const second = await confirmed(await withTelegram(third), theirs)
+    const response = await link(theirs, { ...second, merge: 'confirm' })
+    expect(response.status).toBe(409)
+    expect(codeOf(response)).toBe('CARD_MERGED')
+    expect(await balanceOf(thirdKefir)).toBe(70)
   })
 })

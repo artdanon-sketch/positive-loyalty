@@ -129,6 +129,16 @@ export class CardMergeService {
               )
             }
 
+            // Влитая карта не может стать основной: у неё нет входов, и баллы третьей карты
+            // ушли бы туда, где их никто не увидит. Её access-токен живёт ещё минуты.
+            await asGuest(tx, request.survivorId)
+            if (
+              (await tx.guestCardMerge.count({ where: { absorbedGuestId: request.survivorId } })) >
+              0
+            ) {
+              throw conflict('CARD_MERGED', 'Эта карта объединена с другой — войдите заново')
+            }
+
             const survivor = await loadCard(tx, request.survivorId)
             const absorbed = await loadCard(tx, request.absorbedId)
 
@@ -147,11 +157,6 @@ export class CardMergeService {
   }
 
   private async assertMergeable(tx: Tx, survivor: Card, absorbed: Card): Promise<void> {
-    if (absorbed.memberships.length === 0) {
-      // Пустую карту сюда не зовут — её вход просто переезжает (`linkIdentity`).
-      throw conflict('LOGIN_ALREADY_LINKED', 'Этот аккаунт только что привязали к другой карте')
-    }
-
     if (await clashingLogins(tx, survivor, absorbed)) {
       throw refused('LOGIN_CLASH')
     }
@@ -330,9 +335,19 @@ export class CardMergeService {
     const candidate = earlier.referredById ?? later.referredById
     const referredById = candidate === theirs.id || candidate === mine.id ? null : candidate
 
-    if (mine.referralCode === null && theirs.referralCode !== null) {
-      await tx.membership.update({ where: { id: theirs.id }, data: { referralCode: null } })
-    }
+    // Оболочка: счётчики переехали, а всё, что придёт на неё позже (отмена старого чека,
+    // возврат), LedgerService пишет в основное участие по mergedIntoId.
+    await tx.membership.update({
+      where: { id: theirs.id },
+      data: {
+        mergedIntoId: mine.id,
+        visitsTotal: 0,
+        spentTotal: 0,
+        ...(mine.referralCode === null && theirs.referralCode !== null
+          ? { referralCode: null }
+          : {}),
+      },
+    })
 
     await tx.membership.update({
       where: { id: mine.id },

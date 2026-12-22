@@ -372,6 +372,7 @@ const MEMBERSHIP_SELECT = {
   // Нужен, чтобы догрузка опоздавшей смены не откатывала дату последнего
   // визита назад: гость, побывавший позже, не должен становиться «спящим».
   lastVisitAt: true,
+  mergedIntoId: true,
   tenant: { select: { currency: true } },
 } as const
 
@@ -387,17 +388,84 @@ const loadMembership = async (
   tx: TransactionClient,
   membershipId: string,
   tenantId: string,
+  followMerge = true,
 ): Promise<Prisma.MembershipGetPayload<{ select: typeof MEMBERSHIP_SELECT }>> => {
-  const membership = await tx.membership.findFirst({
-    where: { id: membershipId, tenantId },
-    select: MEMBERSHIP_SELECT,
-  })
+  let id = membershipId
 
-  if (membership === null) {
-    throw new MembershipNotFoundError(membershipId)
+  // Участие влитой карты (docs/02, раздел 1.3.3) — пустая оболочка: всё, что приходит на
+  // него после слияния (отмена старого чека, возврат, правка), пишется в основное участие.
+  // Иначе отмена чека второй карты уводила бы в минус оболочку, а баллы оставались у гостя.
+  for (let hop = 0; hop <= MAX_MERGE_HOPS; hop += 1) {
+    const membership = await tx.membership.findFirst({
+      where: { id, tenantId },
+      select: MEMBERSHIP_SELECT,
+    })
+
+    if (membership === null) {
+      throw new MembershipNotFoundError(membershipId)
+    }
+    if (!followMerge || membership.mergedIntoId === null) {
+      return membership
+    }
+    id = membership.mergedIntoId
   }
 
-  return membership
+  throw new MembershipNotFoundError(membershipId)
+}
+
+/**
+ * Из каких начислений состоит остаток участия — по старшинству, как его ест сгорание
+ * (`PointsExpiryService`: потрачено гасит самые старые). Порции по дням; долг или
+ * расхождение кэша с журналом — одна порция без даты.
+ */
+const remainingByDate = async (
+  tx: TransactionClient,
+  membershipId: string,
+  balance: number,
+): Promise<Array<{ amount: number; at: Date | null }>> => {
+  if (balance <= 0) {
+    return [{ amount: balance, at: null }]
+  }
+
+  const rows = await tx.$queryRaw<Array<{ day: Date; amount: bigint }>>`
+    SELECT date_trunc('day', coalesce("occurredAt", "createdAt")) AS day, sum(amount) AS amount
+    FROM "LedgerEntry"
+    WHERE "membershipId" = ${membershipId} AND amount > 0
+    GROUP BY 1
+    ORDER BY 1
+  `
+  const earned = rows.reduce((sum, row) => sum + Number(row.amount), 0)
+  let spent = earned - balance
+
+  if (spent < 0) {
+    return [{ amount: balance, at: null }]
+  }
+
+  const parts: Array<{ amount: number; at: Date | null }> = []
+  for (const row of rows) {
+    const left = Number(row.amount) - spent
+    spent = Math.max(0, -left)
+    if (left > 0) {
+      parts.push({ amount: left, at: row.day })
+    }
+  }
+  return parts
+}
+
+/** Сколько слияний подряд проходим по цепочке A ← B ← C. Больше — испорченные данные. */
+const MAX_MERGE_HOPS = 8
+
+/** Участие, в которое влито это (или оно само). Для сверки повторов по ключу. */
+const resolveMembershipId = async (
+  tx: TransactionClient,
+  membershipId: string,
+  tenantId: string,
+): Promise<string> => {
+  try {
+    return (await loadMembership(tx, membershipId, tenantId)).id
+  } catch {
+    return membershipId
+  }
 }
 
 /** Приводит строку журнала к контракту `LedgerOperationResult` из packages/contracts. */
@@ -787,7 +855,7 @@ export class LedgerService {
       guestId: string
     },
   ): Promise<number> {
-    const from = await loadMembership(tx, input.fromMembershipId, input.tenantId)
+    const from = await loadMembership(tx, input.fromMembershipId, input.tenantId, false)
     const to = await loadMembership(tx, input.toMembershipId, input.tenantId)
     const amount = from.pointsBalance
 
@@ -822,17 +890,31 @@ export class LedgerService {
     })
 
     const out = leg(from, -amount, 'out')
-    const into = leg(to, amount, 'in')
-
     await tx.ledgerEntry.create({ data: out })
-    await tx.ledgerEntry.create({ data: into })
+
+    // Остаток приезжает порциями с датами тех начислений, из которых он состоит: сгорание
+    // считает возраст баллов по дате записи, и одна запись «сегодня» продлила бы им жизнь.
+    let balance = to.pointsBalance
+    for (const [index, part] of (await remainingByDate(tx, from.id, amount)).entries()) {
+      const next = shiftBalance(balance, part.amount, to.id)
+      await tx.ledgerEntry.create({
+        data: {
+          ...leg(to, part.amount, 'in'),
+          balanceAfter: next,
+          idempotencyKey: `${CARD_MERGE_KEY_PREFIX}${input.mergeId}:${input.fromMembershipId}:in:${index}`,
+          occurredAt: part.at,
+        },
+      })
+      balance = next
+    }
+
     await tx.membership.update({
       where: { id: from.id },
       data: { pointsBalance: out.balanceAfter },
     })
-    await tx.membership.update({ where: { id: to.id }, data: { pointsBalance: into.balanceAfter } })
+    await tx.membership.update({ where: { id: to.id }, data: { pointsBalance: balance } })
 
-    return into.balanceAfter
+    return balance
   }
 
   /**
@@ -1058,7 +1140,7 @@ export class LedgerService {
           })
 
           if (existing !== null) {
-            this.assertReplayMatches(existing, params)
+            this.assertReplayMatches(existing, params, await this.resolvedOf(tx, params))
             return { row: existing, replayed: true }
           }
 
@@ -1111,15 +1193,20 @@ export class LedgerService {
     // приезжает от драйвера в разной форме и на него нельзя опираться.
     // Под контуром заведения: без него роль приложения записи не видит, и повтор
     // вернулся бы кассе ошибкой вместо первого результата.
-    const existing = await this.prisma.forTenant(params.tenantId, (tx) =>
-      tx.ledgerEntry.findUnique({ where: { idempotencyKey: params.idempotencyKey } }),
+    const [existing, resolved] = await this.prisma.forTenant(
+      params.tenantId,
+      async (tx) =>
+        [
+          await tx.ledgerEntry.findUnique({ where: { idempotencyKey: params.idempotencyKey } }),
+          await this.resolvedOf(tx, params),
+        ] as const,
     )
 
     if (existing === null) {
       return undefined
     }
 
-    this.assertReplayMatches(existing, params)
+    this.assertReplayMatches(existing, params, resolved)
     this.logReplay(params.operation, existing.id)
 
     return buildResult(existing, true)
@@ -1131,14 +1218,30 @@ export class LedgerService {
    * Иначе повтор вернул бы чужой результат: в лучшем случае операцию соседнего чека,
    * в худшем — операцию соседнего тенанта.
    */
-  private assertReplayMatches(existing: LedgerEntry, params: CommitParams): void {
+  /** Куда на самом деле пишется участие из запроса: после слияния карт — в основное. */
+  private async resolvedOf(
+    tx: TransactionClient,
+    params: CommitParams,
+  ): Promise<string | undefined> {
+    const { membershipId } = params.expectation
+    return membershipId === undefined
+      ? undefined
+      : resolveMembershipId(tx, membershipId, params.tenantId)
+  }
+
+  private assertReplayMatches(
+    existing: LedgerEntry,
+    params: CommitParams,
+    resolvedMembershipId?: string,
+  ): void {
     const { expectation } = params
 
     const matches =
       existing.tenantId === params.tenantId &&
       existing.type === expectation.type &&
       (expectation.membershipId === undefined ||
-        existing.membershipId === expectation.membershipId) &&
+        existing.membershipId === expectation.membershipId ||
+        existing.membershipId === resolvedMembershipId) &&
       (expectation.amount === undefined || existing.amount === expectation.amount) &&
       (expectation.reversalOfId === undefined || existing.reversalOfId === expectation.reversalOfId)
 

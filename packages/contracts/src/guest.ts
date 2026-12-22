@@ -498,9 +498,12 @@ export const CardMergeVenue = z.object({
 
 export type CardMergeVenue = z.infer<typeof CardMergeVenue>
 
-/** «Объединить две карты: ฿X + ฿Y = ฿Z?» — по заведениям второй карты. */
+/**
+ * «Объединить две карты: X + Y = Z?» — по заведениям второй карты. Пусто — у второй карты
+ * только заказы с сайта: баллов складывать нечего, переезжает история заказов.
+ */
 export const CardMergeOffer = z.object({
-  venues: z.array(CardMergeVenue).min(1),
+  venues: z.array(CardMergeVenue),
 })
 
 export type CardMergeOffer = z.infer<typeof CardMergeOffer>

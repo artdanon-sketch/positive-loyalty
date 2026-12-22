@@ -1,6 +1,9 @@
 -- Две карты одного человека — одна (владелец 22.12.2026). docs/02, раздел 1.3.3.
 -- Только добавляет: таблицу, две функции и одну политику чтения. Откат кода её не трогает.
 
+-- Участие влито в другое: туда LedgerService пишет всё, что приходит позже.
+ALTER TABLE "Membership" ADD COLUMN "mergedIntoId" TEXT;
+
 -- CreateTable
 CREATE TABLE "GuestCardMerge" (
     "id" TEXT NOT NULL,

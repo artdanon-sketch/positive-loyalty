@@ -541,7 +541,7 @@ export class GuestService {
         SELECT -sum(l.amount) AS saved
         FROM "LedgerEntry" l
         LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
-        WHERE l."guestId" = ${guestId}
+        WHERE (l."guestId" = ${guestId} OR l."guestId" IN (SELECT merged_guest_ids(${guestId})))
           AND (
             (l.type = 'REDEEM' AND l."refType" IS DISTINCT FROM 'catalog_item')
             OR (l.type = 'REVERSAL' AND o.type = 'REDEEM' AND o."refType" IS DISTINCT FROM 'catalog_item')

@@ -96,13 +96,34 @@ export function LinkLogins({
         onCancel={() => {
           setOffer(null)
         }}
+        error={refusal}
         onConfirm={async () => {
-          const state = await link(offer.path, { ...offer.body, merge: 'confirm' })
+          setRefusal(null)
+          let result: GuestLinkLoginResult
+          try {
+            result = await authPost(
+              offer.path,
+              { ...offer.body, merge: 'confirm' },
+              GuestLinkLoginResult,
+            )
+          } catch (error) {
+            if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+              setOffer(null)
+              refuse(t(refusalKey(error)))
+            } else {
+              // Связь оборвалась: предложение остаётся, нажать можно ещё раз.
+              setRefusal(t('profile.link.failed'))
+            }
+            return
+          }
           setOffer(null)
-          if (state === 'READY') {
+          if (result.state === 'READY') {
             setMerged(true)
             // Баллы и заведения теперь другие — карта перечитывается целиком.
             await client.invalidateQueries()
+          } else {
+            // Подтверждение в боте живёт пять минут: прошло — подключать заново.
+            refuse(t('signin.telegram.expired'))
           }
         }}
       />
@@ -187,10 +208,12 @@ const refusalKey = (error: ApiError): TranslationKey => {
  */
 function MergeOffer({
   offer,
+  error,
   onConfirm,
   onCancel,
 }: {
   readonly offer: CardMergeOffer
+  readonly error: string | null
   readonly onConfirm: () => Promise<void>
   readonly onCancel: () => void
 }): ReactElement {
@@ -204,6 +227,11 @@ function MergeOffer({
         {t('profile.merge.title')}
       </h3>
       <p className="logins__hint">{t('profile.merge.lead')}</p>
+      {error === null ? null : (
+        <p className="signin__error" role="alert">
+          {error}
+        </p>
+      )}
       <ul className="merge__venues">
         {offer.venues.map((venue) => (
           <li className="merge__venue" key={venue.tenantId}>

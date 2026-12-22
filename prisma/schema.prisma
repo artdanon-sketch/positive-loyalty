@@ -298,6 +298,10 @@ model Membership {
   /// Выбирает заведение каждому гостю отдельно — владелец 07.12.2026: «и так и так,
   /// в зависимости кому что я выберу». Деньги копятся в ReferralCashEntry.
   referralRewardMode ReferralRewardMode @default(POINTS)
+  /// Участие влито в это при слиянии двух карт одного человека (docs/02, раздел 1.3.3).
+  /// Баланс и счётчики переехали туда; LedgerService пишет всё, что приходит сюда позже
+  /// (отмена старого чека, возврат), в основное участие.
+  mergedIntoId       String?
 
   guest         Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
