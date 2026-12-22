@@ -463,10 +463,77 @@ export const TelegramClaimResult = z
 export type TelegramClaimResult = z.infer<typeof TelegramClaimResult>
 
 /**
+ * Что сделать, если у второго входа своя карта с баллами. Владелец 22.12.2026: «да так для
+ * связанных заведений как кефир тайнуки».
+ * - нет поля — прежний ответ: 409 `LOGIN_HAS_OWN_CARD` (так спрашивают сборки до 22.12);
+ * - `ask` — показать гостю, что получится: ответ с `merge`, ничего не меняется;
+ * - `confirm` — гость согласился: слить карты одной транзакцией.
+ */
+export const CardMergeMode = z.enum(['ask', 'confirm'])
+
+export type CardMergeMode = z.infer<typeof CardMergeMode>
+
+/** Привязка Google: токен — доказательство второго входа в этой же сессии. */
+export const GuestLinkGoogleInput = SocialLoginInput.extend({
+  merge: CardMergeMode.optional(),
+}).strict()
+
+export type GuestLinkGoogleInput = z.infer<typeof GuestLinkGoogleInput>
+
+/** Привязка Telegram: подтверждение в боте — доказательство второго входа. */
+export const GuestLinkTelegramInput = TelegramClaimInput.extend({
+  merge: CardMergeMode.optional(),
+}).strict()
+
+export type GuestLinkTelegramInput = z.infer<typeof GuestLinkTelegramInput>
+
+/** Баллы в одном заведении: сколько на этой карте, сколько на второй, сколько станет. */
+export const CardMergeVenue = z.object({
+  tenantId: z.uuid(),
+  venue: z.string(),
+  mine: z.number().int(),
+  theirs: z.number().int(),
+  total: z.number().int(),
+})
+
+export type CardMergeVenue = z.infer<typeof CardMergeVenue>
+
+/** «Объединить две карты: ฿X + ฿Y = ฿Z?» — по заведениям второй карты. */
+export const CardMergeOffer = z.object({
+  venues: z.array(CardMergeVenue).min(1),
+})
+
+export type CardMergeOffer = z.infer<typeof CardMergeOffer>
+
+/**
+ * Почему карты не сливаются (409 `CARDS_CANNOT_MERGE`, поле `reason`):
+ * - `FOREIGN_NETWORK` — среди заведений двух карт есть заведения разных владельцев;
+ * - `OPEN_OPERATION` — у одной из карт открыт чек, касса не дослала операцию или заказ в работе;
+ * - `LOGIN_CLASH` — на обеих картах вход одного вида (два Google, два телефона);
+ * - `NEEDS_STAFF` — на второй карте деньги за друзей или кабинет партнёра: только через заведение.
+ */
+export const CardMergeRefusal = z.enum([
+  'FOREIGN_NETWORK',
+  'OPEN_OPERATION',
+  'LOGIN_CLASH',
+  'NEEDS_STAFF',
+])
+
+export type CardMergeRefusal = z.infer<typeof CardMergeRefusal>
+
+/**
  * Привязка второго способа входа к карте вошедшего гостя. docs/02, раздел 1.3.2.
  * `READY` — привязан (или уже был привязан); у Google других ответов не бывает.
  */
-export const GuestLinkLoginResult = z.object({ state: TelegramLoginState })
+export const GuestLinkLoginResult = z.object({
+  state: TelegramLoginState,
+  /**
+   * У второго входа своя карта с баллами, и её можно влить в эту. Приходит ТОЛЬКО на
+   * `merge: 'ask'` (вместе с `state: 'PENDING'`): сборки до 22.12.2026 поля не знают
+   * и не просят. docs/02, раздел 1.3.3.
+   */
+  merge: CardMergeOffer.optional(),
+})
 
 export type GuestLinkLoginResult = z.infer<typeof GuestLinkLoginResult>
 

@@ -5,7 +5,8 @@ import type {
   GuestAuthResult,
   TelegramClaimResult,
   TelegramLoginStartResult,
-  TelegramLoginState,
+  CardMergeMode,
+  GuestLinkLoginResult,
 } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
@@ -414,7 +415,8 @@ export class TelegramLoginService {
     guestId: string,
     requestId: string,
     claimSecret: string,
-  ): Promise<TelegramLoginState> {
+    merge?: CardMergeMode,
+  ): Promise<GuestLinkLoginResult> {
     const request = await this.find(requestId)
     const verdict =
       request?.linkGuestId === guestId
@@ -422,20 +424,23 @@ export class TelegramLoginService {
         : 'EXPIRED'
 
     if (verdict !== 'TAKE') {
-      return verdict
+      return { state: verdict }
     }
 
     if (request?.telegramUserId == null) {
-      return 'EXPIRED'
+      return { state: 'EXPIRED' }
     }
 
-    await this.guestAuth.linkIdentity(guestId, 'TELEGRAM', {
-      externalId: request.telegramUserId,
-      email: null,
-      displayName: request.displayName,
-    })
+    // Подтверждение в боте и вход в приложение — одна сессия одного человека: этого
+    // достаточно, чтобы предложить слить его вторую карту (docs/02, раздел 1.3.3).
+    const offer = await this.guestAuth.linkIdentity(
+      guestId,
+      'TELEGRAM',
+      { externalId: request.telegramUserId, email: null, displayName: request.displayName },
+      merge,
+    )
 
-    return 'READY'
+    return offer === null ? { state: 'READY' } : { state: 'PENDING', merge: offer }
   }
 
   private async find(requestId: string) {

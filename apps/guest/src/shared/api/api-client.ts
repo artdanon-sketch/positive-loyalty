@@ -19,6 +19,8 @@ export class ApiError extends Error {
     message: string,
     /** Какой запрос — для журнала. */
     readonly path?: string,
+    /** Уточнение отказа, если сервер его дал (`CARDS_CANNOT_MERGE` — почему). */
+    readonly reason?: string,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -47,7 +49,11 @@ export class ContractError extends Error {
 }
 
 interface ErrorEnvelope {
-  readonly error?: { readonly code?: unknown; readonly message?: unknown }
+  readonly error?: {
+    readonly code?: unknown
+    readonly message?: unknown
+    readonly reason?: unknown
+  }
 }
 
 const toApiError = (payload: unknown, status: number, path: string): ApiError => {
@@ -58,7 +64,9 @@ const toApiError = (payload: unknown, status: number, path: string): ApiError =>
       ? envelope.error.message
       : `Запрос ${path} вернул ${status}`
 
-  return new ApiError(status, code, message, path)
+  const reason = typeof envelope.error?.reason === 'string' ? envelope.error.reason : undefined
+
+  return new ApiError(status, code, message, path, reason)
 }
 
 /**

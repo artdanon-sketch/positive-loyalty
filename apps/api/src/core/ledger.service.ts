@@ -299,7 +299,7 @@ const readErrorMessage = (error: unknown): string =>
  * зависимостей классы разные, и проверка молча перестанет срабатывать — а вместе
  * с ней и весь ретрай.
  */
-const isRetryableTransactionError = (error: unknown, depth = 0): boolean => {
+export const isRetryableTransactionError = (error: unknown, depth = 0): boolean => {
   const code =
     error instanceof Prisma.PrismaClientKnownRequestError ? error.code : readErrorCode(error)
 
@@ -429,6 +429,9 @@ const buildResult = (row: LedgerEntry, replayed: boolean): LedgerOperationResult
  * расходятся на секунды, и отказывать из-за этого — значит терять чеки.
  */
 const FUTURE_TOLERANCE_MS = 60_000
+
+/** Ключи пары записей переноса при слиянии карт. История гостя их не показывает. */
+export const CARD_MERGE_KEY_PREFIX = 'card-merge:'
 
 /** Раньше из двух; если первой нет — вторая. Для `firstVisitAt`. */
 const earliest = (current: Date | null, candidate: Date): Date =>
@@ -758,6 +761,78 @@ export class LedgerService {
         return row
       },
     })
+  }
+
+  /**
+   * Перенос баллов при слиянии двух карт одного человека (владелец 22.12.2026). docs/02,
+   * раздел 1.3.3. Пара ADJUST в том же заведении: «−X» на влитом участии, «+X» на основном.
+   *
+   * В ЧУЖОЙ ТРАНЗАКЦИИ, а не в своей: слияние — одна транзакция на все заведения, входы и
+   * журнал слияния, и половина его не должна случиться без другой. Тенант объявляет
+   * вызывающий (`app.tenant_id`), уровень Serializable — тоже он.
+   *
+   * Переносится ровно остаток, со знаком: долг (минус после возврата) переезжает так же,
+   * иначе слияние списало бы его. Нулевой остаток не пишет ничего.
+   *
+   * Ключи `card-merge:<слияние>:<участие>:out|in` — по ним история гостя прячет пару:
+   * гость видит прежние операции обеих карт, и их сумма уже равна новому балансу.
+   */
+  async transferForMerge(
+    tx: TransactionClient,
+    input: {
+      fromMembershipId: string
+      toMembershipId: string
+      tenantId: string
+      mergeId: string
+      guestId: string
+    },
+  ): Promise<number> {
+    const from = await loadMembership(tx, input.fromMembershipId, input.tenantId)
+    const to = await loadMembership(tx, input.toMembershipId, input.tenantId)
+    const amount = from.pointsBalance
+
+    if (amount === 0) {
+      return to.pointsBalance
+    }
+
+    const origin = {
+      source: 'SYSTEM' as const,
+      actorType: 'GUEST' as const,
+      actorId: input.guestId,
+      locationId: null,
+      deviceId: null,
+      ip: null,
+    }
+    const leg = (membership: typeof from, delta: number, side: 'out' | 'in') => ({
+      tenantId: membership.tenantId,
+      guestId: membership.guestId,
+      membershipId: membership.id,
+      type: 'ADJUST' as const,
+      amount: delta,
+      balanceAfter: shiftBalance(membership.pointsBalance, delta, membership.id),
+      basisAmount: null,
+      currency: membership.tenant.currency,
+      refType: null,
+      refId: input.mergeId,
+      idempotencyKey: `${CARD_MERGE_KEY_PREFIX}${input.mergeId}:${input.fromMembershipId}:${side}`,
+      offerId: null,
+      saleKindId: null,
+      occurredAt: null,
+      ...origin,
+    })
+
+    const out = leg(from, -amount, 'out')
+    const into = leg(to, amount, 'in')
+
+    await tx.ledgerEntry.create({ data: out })
+    await tx.ledgerEntry.create({ data: into })
+    await tx.membership.update({
+      where: { id: from.id },
+      data: { pointsBalance: out.balanceAfter },
+    })
+    await tx.membership.update({ where: { id: to.id }, data: { pointsBalance: into.balanceAfter } })
+
+    return into.balanceAfter
   }
 
   /**

@@ -78,6 +78,8 @@ export type AuditAction =
   | 'GIFT_UPDATED'
   /** Касса POSitive вернула погашенный подарок в кошелёк: чек отменён или возвращён. */
   | 'GIFT_RESTORED'
+  /** Гость влил вторую свою карту в эту: баллы до и после, кто пригласил. docs/02, 1.3.3. */
+  | 'GUEST_CARDS_MERGED'
   /** Заведение пожаловалось на приглашение как на спам — docs/07, раздел 6.2. */
   | 'INVITE_SPAM_REPORTED'
   /** Админ платформы разобрал жалобы на спам — приостановка приглашений снята. */
@@ -215,11 +217,22 @@ export class AuditService {
    * Провал обязан отменить само действие, а не остаться строчкой в логе.
    */
   async writeOrThrow(entry: AuditEntry): Promise<void> {
+    await this.writeIn(this.prisma, entry)
+  }
+
+  /**
+   * Та же запись внутри чужой транзакции: действие и его след в аудите — либо оба, либо
+   * ни одного. Ошибка пробрасывается и откатывает всё.
+   */
+  async writeIn(
+    client: Pick<Prisma.TransactionClient, '$executeRaw'>,
+    entry: AuditEntry,
+  ): Promise<void> {
     this.assertReason(entry)
 
     // Сырой INSERT без RETURNING: у роли приложения нет SELECT на этой таблице,
     // и Prisma create() упал бы, попытавшись прочитать строку обратно.
-    await this.prisma.$executeRaw`
+    await client.$executeRaw`
       INSERT INTO "AuditLog" (
         "id", "tenantId", "actorType", "actorId", "action",
         "entityType", "entityId", "oldValue", "newValue",

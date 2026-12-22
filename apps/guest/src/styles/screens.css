@@ -1293,6 +1293,69 @@
   font-size: 13.5px;
 }
 
+/* Предложение слить две карты одного человека: цифры по заведениям и явная кнопка. */
+.merge {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 18px;
+  background: var(--surf);
+}
+
+.merge__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.merge__venues {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.merge__venue {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+
+.merge__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.merge__sum {
+  color: var(--tx-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Размеры явно: «:lang(th) { calc(1em + 1px) }» прибавляет пиксель на каждом уровне. */
+.merge__sum b {
+  color: var(--tx);
+  font-size: 1em;
+}
+
+.merge__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.merge__actions .birthday__primary {
+  font-size: 15px;
+}
+
 .scan__telegram {
   min-height: 48px;
   margin-bottom: 12px;

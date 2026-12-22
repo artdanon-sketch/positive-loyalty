@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common'
 import { CoreModule } from '../core/core.module'
 
 import { GuestAuthController } from './guest-auth.controller'
+import { CardMergeService } from './card-merge.service'
 import { GuestAuthService } from './guest-auth.service'
 import { GuestJoinController } from './guest-join.controller'
 import { GuestJoinService } from './guest-join.service'
@@ -82,6 +83,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestMessagesController,
   ],
   providers: [
+    CardMergeService,
     GuestAuthService,
     GuestService,
     GuestReferralService,

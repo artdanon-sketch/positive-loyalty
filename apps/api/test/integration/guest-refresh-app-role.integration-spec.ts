@@ -15,7 +15,11 @@ import { Test, type TestingModule } from '@nestjs/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { resetEnvCache } from '../../src/common/config/env'
+import { AuditService } from '../../src/core/audit.service'
+import { LedgerEventsService } from '../../src/core/ledger-events.service'
+import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
+import { CardMergeService } from '../../src/identity/card-merge.service'
 import { GuestAuthService } from '../../src/identity/guest-auth.service'
 
 const SECRET = 'guest-refresh-app-role-secret-not-used-elsewhere'
@@ -43,7 +47,14 @@ beforeAll(async () => {
   process.env['DATABASE_URL'] = appRoleUrl()
   try {
     moduleRef = await Test.createTestingModule({
-      providers: [PrismaService, GuestAuthService],
+      providers: [
+        PrismaService,
+        GuestAuthService,
+        CardMergeService,
+        LedgerService,
+        LedgerEventsService,
+        AuditService,
+      ],
     }).compile()
     await moduleRef.init()
   } finally {
