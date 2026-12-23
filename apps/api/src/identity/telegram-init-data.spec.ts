@@ -46,7 +46,14 @@ describe('Вход через мини-приложение Telegram', () => {
       displayName: 'Аня К',
       languageCode: 'ru',
       allowsWriteToPm: false,
+      openedByLink: false,
     })
+  })
+
+  it('ОТКРЫТО ПО ССЫЛКЕ С ПАРАМЕТРОМ — ВИДНО ИЗ ПОДПИСИ', () => {
+    expect(verifyTelegramInitData(sign(fresh({ start_param: 'abc' })), BOT, NOW).openedByLink).toBe(
+      true,
+    )
   })
 
   it('РАЗРЕШИЛ БОТУ ПИСАТЬ — ТОЛЬКО ПРИ ЯВНОМ true В ПОДПИСАННОМ ПОЛЕ', () => {
@@ -107,6 +114,7 @@ describe('Вход через мини-приложение Telegram', () => {
       displayName: null,
       languageCode: null,
       allowsWriteToPm: false,
+      openedByLink: false,
     })
   })
 })

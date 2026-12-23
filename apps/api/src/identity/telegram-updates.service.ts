@@ -124,18 +124,19 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
-    // Накопленное, пока сервер был выключен. Выкладка длится секунды, и нажавший в них
-    // «Запустить» обязан получить ответ; а старше попытки входа (пять минут) отвечать незачем.
-    const sentAt = update.message?.date
-    if (sentAt !== undefined && now - sentAt * 1_000 > STALE_MS) {
-      return
-    }
-
     const start = parseStart(update)
 
     // Приглашение друга или табличка (`t.me/<бот>?start=<заведение>_ref_<код>`): в базе
     // ничего не пишем — приглашение едет в адресе кнопки и принимается картой после входа.
     const welcome = start === null ? null : inviteWelcome(start.payload, getEnv().guestAppUrl)
+
+    // Накопленное, пока сервер был выключен. Выкладка длится секунды, и нажавший в них
+    // «Запустить» обязан получить ответ; а старше попытки входа (пять минут) отвечать незачем.
+    // Приглашение не стареет: друг без ответа остался бы без кнопки карты и без приглашения.
+    const sentAt = update.message?.date
+    if (welcome === null && sentAt !== undefined && now - sentAt * 1_000 > STALE_MS) {
+      return
+    }
 
     if (start !== null && welcome !== null) {
       try {

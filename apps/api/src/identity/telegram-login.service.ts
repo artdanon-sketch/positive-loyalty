@@ -498,7 +498,8 @@ export class TelegramLoginService {
       user.languageCode ?? 'ru',
     )
 
-    if (result.isNew && user.allowsWriteToPm) {
+    // Из чата бота (кнопка приветствия, «Моя карта») чат уже есть — второе приветствие ни к чему.
+    if (result.isNew && user.allowsWriteToPm && user.openedByLink) {
       // Вход не ждёт Telegram: приветствие — вежливость, а не условие входа.
       void this.greet(user.id)
     }

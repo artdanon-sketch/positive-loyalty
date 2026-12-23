@@ -1,7 +1,12 @@
-import { decodeTelegramStart, HumanCode, PartnerClaimInput } from '@positive/contracts'
+import {
+  decodeTelegramStart,
+  encodeTelegramStart,
+  HumanCode,
+  PartnerClaimInput,
+} from '@positive/contracts'
 import { z } from 'zod'
 
-import { telegramStartParam } from '../telegram/mini-app'
+import { insideTelegram, telegramStartParam } from '../telegram/mini-app'
 
 /**
  * Ссылка в заведение, открытая до входа. docs/02, разделы 2.5 и 2.6 · docs/11, У6 и У7.
@@ -90,6 +95,11 @@ const captureTelegramStart = (location: Location): void => {
     return
   }
 
+  rememberOnce(param, start)
+}
+
+/** Тот же параметр второй раз не принимаем: каждое открытие не должно говорить «вы уже гость». */
+const rememberOnce = (param: string, invite: PendingInvite): void => {
   try {
     if (window.localStorage.getItem(TELEGRAM_SEEN_KEY) === param) {
       return
@@ -99,7 +109,7 @@ const captureTelegramStart = (location: Location): void => {
     // Без хранилища — примем ещё раз: сервер ответит «уже гость», вреда нет.
   }
 
-  remember(start)
+  remember(invite)
 }
 
 export const captureInvite = (
@@ -115,7 +125,11 @@ export const captureInvite = (
 
   // Битую ссылку не запоминаем: принять её нельзя, а объяснять гостю нечего.
   const invite = inviteFromParams(params)
-  if (invite !== null) {
+  if (invite !== null && invite.kind !== 'partner' && insideTelegram()) {
+    // Кнопка «Открыть карту» в чате бота (apps/api/.../telegram-welcome.ts) несёт приглашение
+    // в адресе и остаётся в чате: каждое нажатие приносило бы его снова.
+    rememberOnce(encodeTelegramStart(invite), invite)
+  } else if (invite !== null) {
     remember(invite)
   }
 

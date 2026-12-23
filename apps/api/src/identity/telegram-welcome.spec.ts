@@ -44,11 +44,13 @@ describe('Приветствие по ссылке t.me/<бот>?start=…', () 
 
 const BOT = '7777777:AAHfake-token-for-tests-only-0123456789'
 
-const initData = (user: Record<string, unknown>): string => {
+const OLD_QR = `${VENUE}_ref_7KQ2MX4P`
+
+const initData = (user: Record<string, unknown>, startParam: string | null = OLD_QR): string => {
   const fields: Record<string, string> = {
     auth_date: String(Math.floor(Date.now() / 1000) - 5),
-    query_id: 'AAE',
     user: JSON.stringify({ id: 4242, first_name: 'Аня', ...user }),
+    ...(startParam === null ? { query_id: 'AAE' } : { start_param: startParam }),
   }
   const checkString = Object.keys(fields)
     .sort()
@@ -100,6 +102,15 @@ describe('Новый гость открыл карту мимо чата (ст�
     loginWithTelegram.mockResolvedValue({ isNew: false })
 
     await service.loginFromMiniApp(initData({ allows_write_to_pm: true }))
+    await Promise.resolve()
+
+    expect(api.sendMessageWithCard).not.toHaveBeenCalled()
+  })
+
+  it('ОТКРЫЛ КНОПКОЙ ИЗ ЧАТА БОТА (НОВЫЙ QR) — ЧАТ УЖЕ ЕСТЬ, ВТОРОГО ПРИВЕТСТВИЯ НЕТ', async () => {
+    loginWithTelegram.mockResolvedValue({ isNew: true })
+
+    await service.loginFromMiniApp(initData({ allows_write_to_pm: true }, null))
     await Promise.resolve()
 
     expect(api.sendMessageWithCard).not.toHaveBeenCalled()
