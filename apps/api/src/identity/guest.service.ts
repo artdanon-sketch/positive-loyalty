@@ -263,6 +263,14 @@ export class GuestService {
         orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
       }),
     )
+    // Сети, где гость уже покупал: подарок новичку там больше не положен нигде.
+    const veterans = new Set(
+      rows.flatMap((row) =>
+        row.tenant.pointsNetworkId !== null && row.visitsTotal > 0
+          ? [row.tenant.pointsNetworkId]
+          : [],
+      ),
+    )
     // «Единая сеть»: у заведений сети — баланс всей сети (core/points-network.ts).
     const pointsHere = guestNetworkPoints(
       rows.map((row) => ({
@@ -323,10 +331,13 @@ export class GuestService {
               venueBot: withBot.has(row.tenantId),
               ...(level === 2
                 ? {
-                    welcomePending: welcomePending(
-                      program.success ? program.data.welcomeBonus : null,
-                      row,
-                    ),
+                    // Подарок новичку — один на сеть: покупал в соседнем заведении сети —
+                    // здесь не обещаем (касса не даст: MembershipRulesService.welcomeDue).
+                    welcomePending:
+                      row.tenant.pointsNetworkId !== null &&
+                      veterans.has(row.tenant.pointsNetworkId)
+                        ? null
+                        : welcomePending(program.success ? program.data.welcomeBonus : null, row),
                   }
                 : {}),
             }),

@@ -94,6 +94,8 @@ const RETRY_MAX_DELAY_MS = 200
  */
 const TRANSACTION_TIMEOUT_MS = 10_000
 const TRANSACTION_MAX_WAIT_MS = 5_000
+/** Выключение единой сети — все гости сети одной транзакцией (dissolveNetwork). */
+const NETWORK_SPLIT_TIMEOUT_MS = 120_000
 
 /** `Membership.pointsBalance` и `LedgerEntry.balanceAfter` — PostgreSQL integer (int4). */
 const INT32_MAX = 2_147_483_647
@@ -1106,6 +1108,7 @@ export class LedgerService {
     operation: string,
     tenantId: string,
     work: (tx: TransactionClient) => Promise<T>,
+    timeoutMs: number = TRANSACTION_TIMEOUT_MS,
   ): Promise<T> {
     if (tenantId === '') {
       throw new Error(
@@ -1127,7 +1130,7 @@ export class LedgerService {
           },
           {
             isolationLevel: 'Serializable',
-            timeout: TRANSACTION_TIMEOUT_MS,
+            timeout: timeoutMs,
             maxWait: TRANSACTION_MAX_WAIT_MS,
           },
         )
@@ -1173,90 +1176,116 @@ export class LedgerService {
     params: { staffId: string; posOwnerId: string; splitId: string },
     scope: TenantScope,
   ): Promise<{ venues: string[]; guests: number; moved: number }> {
-    return this.runSerializable('network-split', scope.tenantId, async (tx) => {
-      const plan = await planNetworkSplit(tx)
-      let moved = 0
+    return this.runSerializable(
+      'network-split',
+      scope.tenantId,
+      async (tx) => {
+        const plan = await planNetworkSplit(tx)
 
-      for (const guest of plan) {
-        for (const move of guest.moves) {
-          await this.writeSplit(tx, move.from, -move.from.pointsBalance, 0, {
-            guestId: guest.guestId,
-            splitId: params.splitId,
-            actorId: params.staffId,
-            key: `network-split:${params.splitId}:${move.from.membershipId}`,
-          })
-          moved += Math.abs(move.from.pointsBalance)
+        // Строки журнала и новые балансы — по заведениям: одна смена `app.tenant_id`,
+        // одна вставка и одно обновление на заведение, а не по запросу на гостя.
+        interface Row {
+          readonly member: NetworkMember
+          readonly guestId: string
+          readonly amount: number
+          readonly balanceAfter: number
+          readonly key: string
+        }
+        const byTenant = new Map<string, Row[]>()
+        const add = (row: Row): void => {
+          const list = byTenant.get(row.member.tenantId) ?? []
+          list.push(row)
+          byTenant.set(row.member.tenantId, list)
         }
 
-        if (guest.moves.length > 0) {
-          await this.writeSplit(
-            tx,
-            guest.target,
-            guest.incoming,
-            shiftBalance(guest.target.pointsBalance, guest.incoming, guest.target.membershipId),
-            {
+        let moved = 0
+        for (const guest of plan) {
+          if (guest.moves.length === 0) {
+            continue
+          }
+          for (const { from } of guest.moves) {
+            add({
+              member: from,
               guestId: guest.guestId,
-              splitId: params.splitId,
-              actorId: params.staffId,
-              key: `network-split:${params.splitId}:${guest.target.membershipId}:in`,
-            },
-          )
+              amount: -from.pointsBalance,
+              balanceAfter: 0,
+              key: `network-split:${params.splitId}:${from.membershipId}`,
+            })
+            moved += Math.abs(from.pointsBalance)
+          }
+          add({
+            member: guest.target,
+            guestId: guest.guestId,
+            amount: guest.incoming,
+            balanceAfter: shiftBalance(
+              guest.target.pointsBalance,
+              guest.incoming,
+              guest.target.membershipId,
+            ),
+            key: `network-split:${params.splitId}:${guest.target.membershipId}:in`,
+          })
         }
-      }
 
-      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${scope.tenantId}, true)`
-      const venues = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT points_network_disable(
-          ${scope.tenantId}::text, ${params.staffId}::text, ${params.posOwnerId}::text
-        ) AS id
-      `
+        for (const [tenantId, rows] of byTenant) {
+          await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`
+          const tenant = await tx.tenant.findFirst({
+            where: { id: tenantId },
+            select: { currency: true },
+          })
+          await tx.ledgerEntry.createMany({
+            data: rows.map((row) => ({
+              tenantId,
+              guestId: row.guestId,
+              membershipId: row.member.membershipId,
+              type: 'ADJUST' as const,
+              amount: row.amount,
+              balanceAfter: row.balanceAfter,
+              basisAmount: null,
+              currency: tenant?.currency ?? 'THB',
+              refType: 'network_split',
+              refId: params.splitId,
+              idempotencyKey: row.key,
+              offerId: null,
+              saleKindId: null,
+              occurredAt: null,
+              source: 'SYSTEM' as const,
+              actorType: 'OWNER' as const,
+              actorId: params.staffId,
+            })),
+          })
+          const zeroed = rows
+            .filter((row) => row.balanceAfter === 0)
+            .map((row) => row.member.membershipId)
+          if (zeroed.length > 0) {
+            await tx.membership.updateMany({
+              where: { tenantId, id: { in: zeroed } },
+              data: { pointsBalance: 0 },
+            })
+          }
+          for (const row of rows.filter((item) => item.balanceAfter !== 0)) {
+            await tx.membership.update({
+              where: { id: row.member.membershipId },
+              data: { pointsBalance: row.balanceAfter },
+            })
+          }
+        }
 
-      return {
-        venues: venues.map((row) => row.id),
-        guests: plan.filter((guest) => guest.moves.length > 0).length,
-        moved,
-      }
-    })
-  }
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${scope.tenantId}, true)`
+        const venues = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT points_network_disable(
+            ${scope.tenantId}::text, ${params.staffId}::text, ${params.posOwnerId}::text
+          ) AS id
+        `
 
-  /** Одна запись переноса — в заведении участия, под его `app.tenant_id`. */
-  private async writeSplit(
-    tx: TransactionClient,
-    member: NetworkMember,
-    amount: number,
-    balanceAfter: number,
-    params: { guestId: string; splitId: string; actorId: string; key: string },
-  ): Promise<void> {
-    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${member.tenantId}, true)`
-    const tenant = await tx.tenant.findFirst({
-      where: { id: member.tenantId },
-      select: { currency: true },
-    })
-    await tx.ledgerEntry.create({
-      data: {
-        tenantId: member.tenantId,
-        guestId: params.guestId,
-        membershipId: member.membershipId,
-        type: 'ADJUST',
-        amount,
-        balanceAfter,
-        basisAmount: null,
-        currency: tenant?.currency ?? 'THB',
-        refType: 'network_split',
-        refId: params.splitId,
-        idempotencyKey: params.key,
-        offerId: null,
-        saleKindId: null,
-        occurredAt: null,
-        source: 'SYSTEM',
-        actorType: 'OWNER',
-        actorId: params.actorId,
+        return {
+          venues: venues.map((row) => row.id),
+          guests: plan.filter((guest) => guest.moves.length > 0).length,
+          moved,
+        }
       },
-    })
-    await tx.membership.update({
-      where: { id: member.membershipId },
-      data: { pointsBalance: balanceAfter },
-    })
+      // Вся сеть одной транзакцией: обычных десяти секунд операции журнала тут мало.
+      NETWORK_SPLIT_TIMEOUT_MS,
+    )
   }
 
   /** Логируем id записи, но никогда — сам ключ: в нём бывает nonce подписанного QR. */

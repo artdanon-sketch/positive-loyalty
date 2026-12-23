@@ -94,25 +94,43 @@ BEGIN
     $body$
   $fmt$, target_schema);
 
-  -- Гости с участиями в двух и больше заведениях сети — для предпросмотра и выключения.
-  -- Только идентификаторы: балансы по каждому читает points_network_members.
+  -- Участия гостей, у которых карты в двух и больше заведениях сети, — одним запросом:
+  -- предпросмотр и выключение сети не ходят в базу по разу на гостя.
+  -- Только баланс, визиты и дата визита — как points_network_members.
   EXECUTE format($fmt$
-    CREATE FUNCTION %1$I.points_network_shared_guests()
-    RETURNS TABLE ("guestId" text)
+    CREATE FUNCTION %1$I.points_network_shared_members()
+    RETURNS TABLE (
+      "guestId" text,
+      "tenantId" text,
+      "brandName" text,
+      "membershipId" text,
+      "pointsBalance" int,
+      "visitsTotal" int,
+      "lastVisitAt" timestamp(3)
+    )
     LANGUAGE sql
     STABLE
     SECURITY DEFINER
     SET search_path = ''
     AS $body$
-      SELECT m."guestId"
-      FROM %1$I."Tenant" me
-      JOIN %1$I."Tenant" t ON t."pointsNetworkId" = me."pointsNetworkId"
-      JOIN %1$I."Membership" m ON m."tenantId" = t.id
-      WHERE me.id = current_setting('app.tenant_id', true)
-        AND me."pointsNetworkId" IS NOT NULL
-      GROUP BY m."guestId"
-      HAVING count(*) > 1
-      ORDER BY m."guestId"
+      WITH net AS (
+        SELECT t.id, t."brandName"
+        FROM %1$I."Tenant" me
+        JOIN %1$I."Tenant" t ON t."pointsNetworkId" = me."pointsNetworkId"
+        WHERE me.id = current_setting('app.tenant_id', true)
+          AND me."pointsNetworkId" IS NOT NULL
+      ),
+      shared AS (
+        SELECT m."guestId"
+        FROM %1$I."Membership" m JOIN net ON net.id = m."tenantId"
+        GROUP BY m."guestId"
+        HAVING count(*) > 1
+      )
+      SELECT m."guestId", m."tenantId", net."brandName", m.id, m."pointsBalance", m."visitsTotal", m."lastVisitAt"
+      FROM %1$I."Membership" m
+      JOIN net ON net.id = m."tenantId"
+      JOIN shared s ON s."guestId" = m."guestId"
+      ORDER BY m."guestId", net."brandName", net.id
     $body$
   $fmt$, target_schema);
 
@@ -315,8 +333,8 @@ BEGIN
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.points_network_totals(text[]) TO positive_app', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.points_network_venues() FROM PUBLIC', target_schema);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.points_network_venues() TO positive_app', target_schema);
-  EXECUTE format('REVOKE ALL ON FUNCTION %I.points_network_shared_guests() FROM PUBLIC', target_schema);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.points_network_shared_guests() TO positive_app', target_schema);
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.points_network_shared_members() FROM PUBLIC', target_schema);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.points_network_shared_members() TO positive_app', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.points_network_welcome_taken(text) FROM PUBLIC', target_schema);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.points_network_welcome_taken(text) TO positive_app', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.points_network_report(timestamp, timestamp) FROM PUBLIC', target_schema);

@@ -257,6 +257,17 @@ describe('Единая сеть баллов', () => {
       data: { guestId: regular, tenantId: kefir.tenantId, visitsTotal: 3 },
     })
     expect((await preview(thai, await join(regular, thai))).welcomeBonus).toBe(0)
+
+    // И в приложении гостю его не обещают.
+    const wallet = (
+      await http()
+        .get('/v1/guest/wallet?detail=2')
+        .set(...bearer(signGuestToken({ guestId: regular }, SECRET)))
+        .expect(200)
+    ).body as { memberships: Array<{ tenantId: string; welcomePending?: unknown }> }
+    expect(
+      wallet.memberships.find((row) => row.tenantId === thai.tenantId)?.welcomePending,
+    ).toBeNull()
   })
 
   it('КАРТА ГОСТЯ: В ОБОИХ ЗАВЕДЕНИЯХ СЕТИ — ОДИН БАЛАНС', async () => {

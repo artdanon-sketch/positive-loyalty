@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import type { GuestBalanceChanged } from '@positive/contracts'
 
 import { LIVE_POS_LINK } from '../core/pos-link'
+import { pointsOf } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
 import { signWebhookBody } from './webhook-signature'
 
@@ -114,7 +115,7 @@ export class WebhookOutboxService {
     let created = 0
 
     for (const row of rows) {
-      const payload: GuestBalanceChanged = {
+      const payload: { -readonly [K in keyof GuestBalanceChanged]: GuestBalanceChanged[K] } = {
         event: 'guest.balance_changed',
         eventId: randomUUID(),
         occurredAt: (row.occurredAt ?? row.createdAt).toISOString(),
@@ -125,6 +126,9 @@ export class WebhookOutboxService {
 
       try {
         await this.prisma.forTenant(row.tenantId, async (tx) => {
+          // «Единая сеть»: касса показывает гостю баланс сети, а не одного заведения —
+          // у участия он бывает и отрицательным (копил в соседнем, тратил здесь).
+          payload.balance = await pointsOf(tx, row.guestId, row.balanceAfter)
           await tx.webhookDelivery.create({
             data: {
               tenantId: row.tenantId,

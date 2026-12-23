@@ -153,15 +153,20 @@ export interface GuestSplit {
   readonly incoming: number
 }
 
-/** План выключения сети: что куда уйдёт. Только чтение — для предпросмотра и для записи. */
+/** План выключения сети: что куда уйдёт. Один запрос — для предпросмотра и для записи. */
 export const planNetworkSplit = async (tx: RawClient): Promise<GuestSplit[]> => {
-  const guests = await tx.$queryRaw<Array<{ guestId: string }>>`
-    SELECT "guestId" FROM points_network_shared_guests()
+  const rows = await tx.$queryRaw<Array<NetworkMember & { guestId: string }>>`
+    SELECT * FROM points_network_shared_members()
   `
-  const plan: GuestSplit[] = []
+  const byGuest = new Map<string, NetworkMember[]>()
+  for (const { guestId, ...member } of rows) {
+    const list = byGuest.get(guestId) ?? []
+    list.push(member)
+    byGuest.set(guestId, list)
+  }
 
-  for (const { guestId } of guests) {
-    const members = await networkMembers(tx, guestId)
+  const plan: GuestSplit[] = []
+  for (const [guestId, members] of byGuest) {
     const target = pickSplitTarget(members)
     if (target === null) {
       continue
