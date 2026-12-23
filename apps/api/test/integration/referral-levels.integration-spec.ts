@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
 import { signAccessToken } from '../../src/common/tenant/access-token'
+import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
 import type { Prisma } from '../../src/generated/prisma/client'
 
@@ -127,6 +128,27 @@ const balance = async (fixture: MembershipFixture): Promise<number> =>
       select: { pointsBalance: true },
     })
   ).pointsBalance
+
+const refundPart = async (
+  place: Chain,
+  transactionId: string,
+  refundedMoney: number,
+  refundId = `rf-${String(Date.now())}-${String((receiptSeq += 1))}`,
+): Promise<void> => {
+  await request(server())
+    .post(`/v1/pos/transactions/${transactionId}/refund`)
+    .set('Authorization', `Bearer ${place.cashier}`)
+    .send({ refundId, refundedMoney, refundedPoints: 0 })
+    .expect(200)
+}
+
+const cashToPay = async (fixture: MembershipFixture): Promise<number> =>
+  (
+    await prisma.referralCashEntry.aggregate({
+      where: { membershipId: fixture.membershipId },
+      _sum: { amount: true },
+    })
+  )._sum.amount ?? 0
 
 beforeAll(async () => {
   process.env['ACCESS_TOKEN_SECRET'] = SECRET
@@ -328,5 +350,76 @@ describe('Процент с покупок друзей: три круга', () 
 
     expect(await balance(place.anya)).toBe(5_000)
     expect(await balance(neighbour.vera)).toBe(0)
+  })
+})
+
+describe('Частичный возврат уменьшает процент пригласившим (решение владельца 22.12.2026)', () => {
+  it('ВЕРНУЛИ 40 % ДЕНЕГ — КАЖДЫЙ КРУГ ТЕРЯЕТ 40 %; ДОСЫЛ ДО ПОЛНОГО ОБНУЛЯЕТ; ПОВТОР НЕ ЗАДВАИВАЕТ', async () => {
+    const place = await chain()
+    const sale = await sell(place, place.grisha, 100_000)
+    expect(await balance(place.vera)).toBe(5_000)
+    expect(await balance(place.boris)).toBe(3_000)
+    expect(await balance(place.anya)).toBe(1_000)
+
+    // Вернули 40 000 из 100 000: процент тает на 40 %, вниз.
+    await refundPart(place, sale.transactionId, 40_000)
+    expect(await balance(place.vera)).toBe(3_000)
+    expect(await balance(place.boris)).toBe(1_800)
+    expect(await balance(place.anya)).toBe(600)
+
+    // Тот же возврат повторно — ничего не меняется (накопленная цель).
+    await refundPart(place, sale.transactionId, 40_000)
+    expect(await balance(place.vera)).toBe(3_000)
+    expect(await balance(place.anya)).toBe(600)
+
+    // Досыл до полного возврата — процентов не осталось.
+    await refundPart(place, sale.transactionId, 100_000)
+    expect(await balance(place.vera)).toBe(0)
+    expect(await balance(place.boris)).toBe(0)
+    expect(await balance(place.anya)).toBe(0)
+  })
+
+  it('ПРИГЛАСИВШИЙ УЖЕ ПОТРАТИЛ ПРОЦЕНТ — ВОЗВРАТ УВОДИТ ЕГО БАЛАНС В МИНУС', async () => {
+    const place = await chain()
+    const sale = await sell(place, place.grisha, 100_000)
+    expect(await balance(place.vera)).toBe(5_000)
+
+    // Вера потратила все 5 000 баллов на кассе.
+    const ledger = app.get(LedgerService)
+    await ledger.redeem(
+      {
+        membershipId: place.vera.membershipId,
+        amount: 5_000,
+        idempotencyKey: `spend-${String(Date.now())}`,
+        refId: `spend-${String(Date.now())}`,
+        refType: 'receipt',
+        source: 'SYSTEM',
+        actorType: 'SYSTEM',
+      },
+      { tenantId: place.tenantId },
+    )
+    expect(await balance(place.vera)).toBe(0)
+
+    // Полный возврат чека друга снимает 5 000 процентов — баланс уходит в минус.
+    await refundPart(place, sale.transactionId, 100_000)
+    expect(await balance(place.vera)).toBe(-5_000)
+  })
+
+  it('НАГРАДА ДЕНЬГАМИ: ЧАСТИЧНЫЙ ВОЗВРАТ УМЕНЬШАЕТ «К ВЫПЛАТЕ»', async () => {
+    const place = await chain()
+    // Вере заведение платит за друзей деньгами, а не баллами.
+    await prisma.membership.update({
+      where: { id: place.vera.membershipId },
+      data: { referralRewardMode: 'CASH' },
+    })
+    const sale = await sell(place, place.grisha, 100_000)
+    expect(await cashToPay(place.vera)).toBe(5_000)
+    expect(await balance(place.vera)).toBe(0)
+
+    await refundPart(place, sale.transactionId, 40_000)
+    expect(await cashToPay(place.vera)).toBe(3_000)
+
+    await refundPart(place, sale.transactionId, 100_000)
+    expect(await cashToPay(place.vera)).toBe(0)
   })
 })
