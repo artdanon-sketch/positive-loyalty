@@ -9,6 +9,7 @@ import { DirectorySettingsSection } from './components/directory-settings'
 import { OrderLinkSettingsSection } from './components/order-link-settings'
 import { BotSettingsSection } from './components/bot-settings'
 import { IntegrationSettingsSection } from './components/integration-settings'
+import { PointsNetworkSection } from './components/points-network-settings'
 import { ProfileSettingsSection } from './components/profile-settings'
 import { ReferralSettingsSection } from './components/referral-settings'
 import { StaffRewardSettingsSection } from './components/staff-reward-settings'
@@ -167,6 +168,7 @@ export function SettingsPage(): ReactElement {
         {section === 'program' ? (
           <>
             <SettingsForm initial={settings.data} />
+            <PointsNetworkSection />
             <TierSettingsSection />
             <DirectorySettingsSection />
             <OrderLinkSettingsSection />

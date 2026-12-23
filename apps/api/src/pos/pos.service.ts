@@ -57,6 +57,7 @@ import {
 } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import { membershipPoints, pointsOf } from '../core/points-network'
 import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
@@ -367,7 +368,7 @@ export class PosService {
         displayName: guest.displayName,
         isNew: membership.visitsTotal === 0,
         mode: guest.mode,
-        points: membership.pointsBalance,
+        points: await pointsOf(tx, guest.id, membership.pointsBalance),
         visitsTotal: membership.visitsTotal,
         avgCheck:
           membership.visitsTotal > 0
@@ -522,7 +523,7 @@ export class PosService {
         displayName: guest.displayName,
         isNew: membership.visitsTotal === 0,
         mode: guest.mode,
-        points: celebrated ?? welcomed ?? membership.pointsBalance,
+        points: celebrated ?? welcomed ?? (await this.readBalance(tenantId, membership.id)),
         visitsTotal: membership.visitsTotal,
         avgCheck:
           membership.visitsTotal > 0
@@ -602,10 +603,12 @@ export class PosService {
       // Статус гостя заменяет базовые ставки — и в скидке, и в потолке оплаты
       // баллами, и в начислении. Сама арифметика — в checkout-math.ts.
       const { rates } = await this.rules.tierFor(tx, tenantId, config, membership)
+      // «Единая сеть»: баланс всей сети гостя (core/points-network.ts).
+      const balance = await pointsOf(tx, membership.guestId, membership.pointsBalance)
       const { discount, maxRedeemable, redeem, amountToPay, basePoints } = checkout({
         amount: input.amount,
         redeemRequested: input.redeemRequested,
-        balance: membership.pointsBalance,
+        balance,
         earnRate: rates.earnRate,
         redeemRate: rates.redeemRate,
         mode: config.mode,
@@ -658,7 +661,7 @@ export class PosService {
           redeem,
           pointsToEarn,
           amountToPay,
-          balanceAtPreview: membership.pointsBalance,
+          balanceAtPreview: balance,
           receiptNumber: input.receiptNumber ?? null,
           locationId: input.locationId ?? null,
           staffId: actorId,
@@ -683,7 +686,7 @@ export class PosService {
         amountToPay,
         pointsToEarn,
         welcomeBonus,
-        balanceAtPreview: membership.pointsBalance,
+        balanceAtPreview: balance,
         appliedOffers: outcome.applied.map((offer) => ({
           offerId: offer.offerId,
           title: offer.title,
@@ -764,6 +767,7 @@ export class PosService {
         where: { id: preview.membershipId, tenantId },
         select: {
           id: true,
+          guestId: true,
           pointsBalance: true,
           visitsTotal: true,
           isControlGroup: true,
@@ -778,7 +782,9 @@ export class PosService {
       })
     }
 
-    const balanceNow = current.pointsBalance
+    const balanceNow = await this.prisma.forTenant(tenantId, async (tx) =>
+      pointsOf(tx, current.guestId, current.pointsBalance),
+    )
 
     // Настройки — до первой записи в журнал: сбой их чтения посреди чека оставил бы
     // списание без начисления.
@@ -932,7 +938,7 @@ export class PosService {
       earned: preview.pointsToEarn,
       discount: discountOf(preview),
       welcomeBonus: welcomed === null ? 0 : config.welcomeBonus.amount,
-      newBalance: earnOutcome.entry.balanceAfter,
+      newBalance: await this.readBalance(tenantId, earnOutcome.entry.membershipId),
       replayed,
       grantsIssued,
     }
@@ -1196,7 +1202,7 @@ export class PosService {
         },
         { tenantId },
       )
-      newBalance = result.entry.balanceAfter
+      newBalance = await this.readBalance(tenantId, result.entry.membershipId)
     }
 
     // Блогеру — соразмерно возвращённым деньгам (накопленно, как и здесь).
@@ -1269,13 +1275,10 @@ export class PosService {
 
   /** Баланс участия сейчас — после записей, порядок которых не обязан совпадать с циклом. */
   private async readBalance(tenantId: string, membershipId: string): Promise<number> {
-    return this.prisma.forTenant(tenantId, async (tx) => {
-      const membership = await tx.membership.findFirst({
-        where: { id: membershipId, tenantId },
-        select: { pointsBalance: true },
-      })
-      return membership?.pointsBalance ?? 0
-    })
+    // В сети — баланс сети гостя: его и видит кассир (core/points-network.ts).
+    return this.prisma.forTenant(tenantId, async (tx) =>
+      membershipPoints(tx, tenantId, membershipId),
+    )
   }
 
   /**
@@ -1394,7 +1397,7 @@ export class PosService {
     return this.prisma.forTenant(tenantId, async (tx) => {
       const membership = await tx.membership.findFirst({
         where: { id: membershipId, tenantId },
-        select: { pointsBalance: true },
+        select: { guestId: true, pointsBalance: true },
       })
 
       if (membership === null) {
@@ -1403,6 +1406,8 @@ export class PosService {
         })
       }
 
+      const balance = await pointsOf(tx, membership.guestId, membership.pointsBalance)
+
       const items = await tx.catalogItem.findMany({
         where: { tenantId, isActive: true, pointsPrice: { not: null } },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -1410,7 +1415,7 @@ export class PosService {
       })
 
       return {
-        balance: membership.pointsBalance,
+        balance,
         items: items.flatMap((item) =>
           item.pointsPrice === null
             ? []
@@ -1420,7 +1425,7 @@ export class PosService {
                   name: item.name,
                   pointsPrice: item.pointsPrice,
                   imageUrl: item.imageUrl,
-                  affordable: membership.pointsBalance >= item.pointsPrice,
+                  affordable: balance >= item.pointsPrice,
                 },
               ],
         ),
@@ -1463,7 +1468,7 @@ export class PosService {
       return {
         itemName: item.name,
         pointsSpent: item.pointsPrice,
-        balanceAfter: result.entry.balanceAfter,
+        balanceAfter: await this.readBalance(tenantId, result.entry.membershipId),
       }
     } catch (error) {
       if (error instanceof InsufficientBalanceError) {
@@ -1685,13 +1690,7 @@ export class PosService {
       reversals.push({ entryId: leg.id, reversalId: reversal.id, amount: reversal.amount })
     }
 
-    const balanceNow = await this.prisma.forTenant(tenantId, async (tx) => {
-      const membership = await tx.membership.findFirst({
-        where: { id: first.membershipId, tenantId },
-        select: { pointsBalance: true },
-      })
-      return membership?.pointsBalance ?? 0
-    })
+    const balanceNow = await this.readBalance(tenantId, first.membershipId)
 
     // `transactionId` отдаём тот же, что пришёл в запросе, — ровно как на
     // прямом пути: касса повторяет свой запрос и должна узнать свой ответ.
@@ -1813,7 +1812,7 @@ export class PosService {
       earned: earn.amount,
       discount: committed === null ? 0 : discountOf(committed),
       welcomeBonus: await this.welcomeOfReceipt(tenantId, earn.membershipId, earn.id),
-      newBalance: earn.balanceAfter,
+      newBalance: await this.readBalance(tenantId, earn.membershipId),
       replayed: true,
       grantsIssued,
     }

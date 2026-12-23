@@ -131,6 +131,9 @@ model Tenant {
   seasonMode Boolean      @default(false) // льготный тариф низкого сезона
   settings   Json // ProgramConfig, docs/01 раздел 4.3
   createdAt  DateTime     @default(now())
+  /// Сеть «единых баллов» (миграция 20261223200000_points_network). NULL — заведение отдельно.
+  /// Пишут только функции points_network_enable / points_network_disable.
+  pointsNetworkId String?
 
   memberships            Membership[]
   ledgerEntries          LedgerEntry[]
@@ -182,6 +185,8 @@ model Tenant {
   invitesBlockedBy      InviteBlock[]  @relation("InviteBlocked")
   inviteStrikesMade     InviteStrike[] @relation("InviteStrikeFrom")
   inviteStrikesAgainst  InviteStrike[] @relation("InviteStrikeAgainst")
+
+  @@index([pointsNetworkId])
 }
 
 /// Гость платформы. Один на всю сеть мерчантов: телефон — сквозной идентификатор,
