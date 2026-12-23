@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { inkOn, type VenueBrand } from '@positive/contracts'
 
-import { toneStyle, venueTone } from '../../pages/card/venue-tone'
+import { nameInitial, toneStyle, venueTone } from '../../pages/card/venue-tone'
 import { getApiUrl } from '../config/api-url'
 
 const src = (path: string): string => `${getApiUrl()}${path}`
@@ -12,7 +12,8 @@ const src = (path: string): string => `${getApiUrl()}${path}`
  * гость сначала видит заведение.
  *
  * ФОТО есть — оно во всю шапку, логотип в углу. Только логотип — он по центру на своём цвете.
- * Ничего — название крупно на тоне из общей палитры: тот же, что у карты этого заведения.
+ * Ничего — монограмма (вариант В, 23.12.2026): название крупно у нижнего края и большая буква
+ * водяным знаком на тоне заведения, тот же тон, что у его карты и значков.
  *
  * ЛОГОТИП НЕ ПРЯМОУГОЛЬНИКОМ: ровный фон (BLEND) растворяется в шапке того же цвета, пёстрый
  * (TILE) — плитка со скруглением. Край определяет бэк-офис при загрузке.
@@ -49,7 +50,7 @@ export function VenueFace({
 
   return (
     <div
-      className={`venue-face ${className}`}
+      className={`venue-face${logo === null && cover === null ? ' venue-face--named' : ''} ${className}`}
       data-ink={color === null ? 'light' : inkOn(color)}
       style={style}
     >
@@ -71,7 +72,12 @@ export function VenueFace({
           onError={onError(logo.path)}
         />
       ) : cover === null ? (
-        <b className="venue-face__name">{name}</b>
+        <>
+          <span className="venue-face__mark" aria-hidden="true">
+            {nameInitial(name)}
+          </span>
+          <b className="venue-face__name">{name}</b>
+        </>
       ) : null}
       {children}
     </div>

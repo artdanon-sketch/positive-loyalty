@@ -7,6 +7,7 @@ import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useWallet } from '../card/hooks'
+import { useVenueBrands } from '../card/use-venue-brands'
 import { CardTile } from './components/card-tile'
 
 /**
@@ -23,6 +24,7 @@ const SEARCH_FROM = 7
 export function Page(): ReactElement {
   const t = useT()
   const wallet = useWallet()
+  const brands = useVenueBrands()
   const trouble = useTrouble(wallet)
   const [query, setQuery] = useState('')
   const memberships = wallet.data?.memberships ?? []
@@ -66,7 +68,7 @@ export function Page(): ReactElement {
         <ul className="tiles">
           {shown.map((membership) => (
             <li key={membership.tenantId}>
-              <CardTile membership={membership} />
+              <CardTile brand={brands.get(membership.tenantId)} membership={membership} />
             </li>
           ))}
         </ul>

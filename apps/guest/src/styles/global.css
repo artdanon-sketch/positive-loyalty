@@ -1175,6 +1175,11 @@ output {
     color var(--dur-press) var(--ease);
 }
 
+/* Чип со значком заведения: значок у края, кружком — как аватар. */
+.venue-switch__chip:not(.venue-switch__chip--add) {
+  padding-left: 6px;
+}
+
 .venue-switch__chip[aria-pressed='true'] {
   border-color: var(--tx);
   background: var(--tx);
