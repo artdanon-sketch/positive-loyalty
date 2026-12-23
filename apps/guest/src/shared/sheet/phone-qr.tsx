@@ -19,11 +19,14 @@ export function PhoneQr({
   telegramUrl,
   browserUrl,
   browserHint,
+  telegramHint,
 }: {
   /** null — бота нет: остаётся браузер. */
   telegramUrl: string | null
   browserUrl: string
   browserHint: string
+  /** Подпись под QR для Telegram; по умолчанию — «откроется Telegram». */
+  telegramHint?: string
 }): ReactElement {
   const t = useT()
   const [browser, setBrowser] = useState(false)
@@ -40,7 +43,7 @@ export function PhoneQr({
         />
       </div>
       <p className="sheet__hint" role="status">
-        {inBrowser ? browserHint : t('phoneQr.telegramHint')}
+        {inBrowser ? browserHint : (telegramHint ?? t('phoneQr.telegramHint'))}
       </p>
       {telegramUrl === null ? null : (
         <button

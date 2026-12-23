@@ -143,8 +143,13 @@ export const inviteFromLink = (raw: string): PendingInvite | null => {
   try {
     const { searchParams } = new URL(raw.trim(), window.location.origin)
 
-    // На табличке может быть и вторая ссылка — `t.me/<бот>?startapp=…`.
-    return inviteFromParams(searchParams) ?? decodeTelegramStart(searchParams.get('startapp'))
+    // На табличке может быть и вторая ссылка — `t.me/<бот>?startapp=…`, а у QR друга с 23.12 —
+    // ссылка в чат бота `t.me/<бот>?start=…` с тем же параметром.
+    return (
+      inviteFromParams(searchParams) ??
+      decodeTelegramStart(searchParams.get('startapp')) ??
+      decodeTelegramStart(searchParams.get('start'))
+    )
   } catch {
     return null
   }

@@ -1947,7 +1947,7 @@ describe('QR для другого телефона', () => {
 
     const sheet = within(await screen.findByRole('dialog'))
     expect(await sheet.findByRole('img', { name: t('phoneQr.altTelegram') })).toBeVisible()
-    expect(sheet.getByText(t('phoneQr.telegramHint'))).toBeVisible()
+    expect(sheet.getByText(t('phoneQr.inviteTelegramHint'))).toBeVisible()
 
     fireEvent.click(sheet.getByRole('button', { name: t('phoneQr.toBrowser') }))
     expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
@@ -2010,7 +2010,7 @@ describe('Чем открыть карту', () => {
 
     expect(await screen.findByRole('link', { name: t('open.telegram') })).toHaveAttribute(
       'href',
-      `https://t.me/positive_bot?startapp=${KATA_ID}_ref_${INVITE_CODE}`,
+      `https://t.me/positive_bot?start=${KATA_ID}_ref_${INVITE_CODE}`,
     )
     const app = screen.getByRole('link', { name: t('open.app') })
     expect(app.getAttribute('href')).toContain(`venue=${KATA_ID}&ref=${INVITE_CODE}`)
@@ -2074,7 +2074,7 @@ describe('Чем открыть карту', () => {
     )
     expect(await screen.findByRole('link', { name: t('gate.telegram.gift') })).toHaveAttribute(
       'href',
-      `https://t.me/positive_bot?startapp=${KATA_ID}_src_TBR2K7QX`,
+      `https://t.me/positive_bot?start=${KATA_ID}_src_TBR2K7QX`,
     )
   })
 })

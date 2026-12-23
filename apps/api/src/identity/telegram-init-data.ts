@@ -32,6 +32,11 @@ export interface TelegramMiniAppUser {
   readonly displayName: string | null
   /** Язык интерфейса Telegram: «ru», «en», «th». Пусто — не сказали. */
   readonly languageCode: string | null
+  /**
+   * Человек разрешил боту писать ему (`allows_write_to_pm`). Без этого первое сообщение от бота
+   * Telegram не доставит: чата с ботом у того, кто открыл приложение мимо чата, ещё нет.
+   */
+  readonly allowsWriteToPm: boolean
 }
 
 export class TelegramInitDataError extends Error {}
@@ -143,5 +148,6 @@ const readUser = (raw: string | null): TelegramMiniAppUser => {
     id: String(id),
     displayName: displayName === '' ? null : displayName,
     languageCode: typeof language === 'string' && language !== '' ? language : null,
+    allowsWriteToPm: user['allows_write_to_pm'] === true,
   }
 }

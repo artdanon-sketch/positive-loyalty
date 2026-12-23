@@ -7,6 +7,7 @@ import { parseLoginApproval, parseStart } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramLoginService } from './telegram-login.service'
+import { inviteWelcome } from './telegram-welcome'
 
 /**
  * Разбор сообщений бота: единственное место, где мы узнаём, что гость нажал
@@ -131,6 +132,28 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     }
 
     const start = parseStart(update)
+
+    // Приглашение друга или табличка (`t.me/<бот>?start=<заведение>_ref_<код>`): в базе
+    // ничего не пишем — приглашение едет в адресе кнопки и принимается картой после входа.
+    const welcome = start === null ? null : inviteWelcome(start.payload, getEnv().guestAppUrl)
+
+    if (start !== null && welcome !== null) {
+      try {
+        if (welcome.url === null) {
+          await this.bot.api.sendMessage(start.chatId, welcome.text)
+        } else {
+          await this.bot.api.sendMessageWithCard(start.chatId, welcome.text, {
+            text: 'Открыть карту',
+            url: welcome.url,
+          })
+        }
+      } catch (error) {
+        this.logger.warn(
+          `Не удалось ответить на приглашение в Telegram: ${error instanceof Error ? error.message : 'неизвестно'}`,
+        )
+      }
+      return
+    }
 
     if (start !== null) {
       const reply = await this.login.confirm(start)
