@@ -2846,7 +2846,7 @@ describe('«Заказать» и «От соседей»', () => {
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
     expect(
       fetchCalls().some(
-        ([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1',
+        ([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1',
       ),
     ).toBe(true)
   })

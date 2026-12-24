@@ -7,8 +7,10 @@ import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useWallet } from '../card/hooks'
+import { groupCards } from '../card/shared-points'
 import { useVenueBrands } from '../card/use-venue-brands'
 import { CardTile } from './components/card-tile'
+import { SharedCards } from './components/shared-cards'
 
 /**
  * «Мои карты» — все заведения гостя плитками с балансом (у UDS — «Мои компании»).
@@ -66,11 +68,27 @@ export function Page(): ReactElement {
         />
       ) : (
         <ul className="tiles">
-          {shown.map((membership) => (
-            <li key={membership.tenantId}>
-              <CardTile brand={brands.get(membership.tenantId)} membership={membership} />
-            </li>
-          ))}
+          {groupCards(memberships)
+            .map((group) => ({
+              ...group,
+              // Поиск убирает плитки, а не то, что баллы общие.
+              memberships: group.memberships.filter((membership) => shown.includes(membership)),
+            }))
+            .map((group) => {
+              const [first] = group.memberships
+              if (first === undefined) {
+                return null
+              }
+              return group.shared ? (
+                <li key={first.tenantId} className="tiles__shared">
+                  <SharedCards brands={brands} memberships={group.memberships} />
+                </li>
+              ) : (
+                <li key={first.tenantId}>
+                  <CardTile brand={brands.get(first.tenantId)} membership={first} />
+                </li>
+              )
+            })}
         </ul>
       )}
     </main>

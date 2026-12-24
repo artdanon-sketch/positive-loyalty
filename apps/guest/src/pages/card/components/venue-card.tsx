@@ -19,9 +19,12 @@ import { ExpiryNote } from './expiry-note'
 export function VenueCard({
   membership,
   page,
+  sharedWith,
 }: {
   membership: WalletMembership
   page: VenuePage | undefined
+  /** Заведения с общими баллами («Kefir, Thainuki»); null — баллы только этого. */
+  sharedWith: string | null
 }): ReactElement {
   const t = useT()
   const format = useFormat()
@@ -61,6 +64,10 @@ export function VenueCard({
         </div>
         <CodeOnCard />
       </div>
+
+      {sharedWith === null ? null : (
+        <p className="venue-card__shared">{t('card.shared').replace('{venues}', sharedWith)}</p>
+      )}
 
       {page === undefined ? null : <Rates page={page} />}
 

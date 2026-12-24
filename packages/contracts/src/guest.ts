@@ -226,6 +226,13 @@ export const WalletMembership = z
      * раздел 2.15). Только в ответе `?partner=1`: сборки до 173 просят `detail=2`, а поля не знают.
      */
     partner: z.boolean().optional(),
+    /**
+     * «Единая сеть» (points-network.ts): у заведений с одним значением баллы ОБЩИЕ, и `points`
+     * у них — одна и та же сумма, а не две разные. Карта показывает её один раз (владелец
+     * 24.12.2026: «нет пояснения что это единые»). null — баллы только этого заведения.
+     * Только в ответе `?shared=1`: строгая схема сборок, которые уже на телефонах, поля не знает.
+     */
+    sharedPoints: z.string().nullable().optional(),
   })
   .strict()
 
@@ -300,7 +307,7 @@ export type WalletVoucher = z.infer<typeof WalletVoucher>
 
 export const GuestWallet = z
   .object({
-    /** Сумма баллов по всем заведениям — крупная цифра на карте. */
+    /** Сумма баллов по всем заведениям; общий баланс единой сети — один раз. */
     totalPoints: z.number().int(),
     memberships: z.array(WalletMembership),
     /**

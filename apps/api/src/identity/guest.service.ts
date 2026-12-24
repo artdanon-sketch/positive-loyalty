@@ -246,6 +246,7 @@ export class GuestService {
     level: 0 | 1 | 2 = 0,
     withPartner = false,
     withOffers = false,
+    withShared = false,
   ): Promise<GuestWallet> {
     // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
     const detail = level > 0
@@ -342,6 +343,7 @@ export class GuestService {
                 : {}),
             }),
         ...(partnerOf === null ? {} : { partner: partnerOf.has(row.id) }),
+        ...(withShared ? { sharedPoints: row.tenant.pointsNetworkId } : {}),
         tier: tier === null ? null : { name: tier.name },
         nextTier:
           progress === null
@@ -355,7 +357,8 @@ export class GuestService {
     })
 
     return {
-      totalPoints: memberships.reduce((sum, membership) => sum + membership.points, 0),
+      // По участиям, а не по `points`: общий баланс сети стоит у каждого её заведения.
+      totalPoints: rows.reduce((sum, row) => sum + row.pointsBalance, 0),
       memberships,
       vouchers: await this.vouchers(
         guestId,

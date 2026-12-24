@@ -564,6 +564,44 @@
   padding-bottom: 12px;
 }
 
+/* Заведения с общими баллами — одним блоком: сумма одна, над плитками. */
+.tiles__shared {
+  grid-column: 1 / -1;
+}
+
+.shared-cards {
+  padding: 14px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card-lg);
+}
+
+.shared-cards__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shared-cards__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.shared-cards__balance {
+  align-self: center;
+  margin: 0;
+  font-size: 16px;
+}
+
+.shared-cards__text {
+  margin: 6px 0 12px;
+  color: var(--tx-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
 .pill {
   padding: 5px 12px;
   border-radius: 10px;
@@ -1601,6 +1639,13 @@
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.venue-card__shared {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 .venue-card__label {
@@ -2901,6 +2946,14 @@ a.savings {
   font-size: 13px;
   font-weight: 800;
   white-space: nowrap;
+}
+
+.place__shared {
+  display: block;
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: right;
 }
 
 /* Видимая кнопка 36 px, нажимается 44: поле добирает ::after. */

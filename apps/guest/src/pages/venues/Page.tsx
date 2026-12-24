@@ -15,6 +15,7 @@ import { BottomSheet } from '../../shared/sheet/bottom-sheet'
 import { useSheet } from '../../shared/sheet/use-sheet'
 import { fetchWallet } from '../card/card-api'
 import { rememberSelectedVenue, useVenueList, WALLET_QUERY_KEY } from '../card/hooks'
+import { sharedVenueNames } from '../card/shared-points'
 
 import { KindIcon } from './components/kind-icon'
 import { VenueRow } from './components/venue-row'
@@ -40,13 +41,13 @@ export function Page(): ReactElement {
   // Подарки гостя — из кошелька: «дарит вам» у заведения, где они действуют. Обычно он уже в
   // кэше карты. Без своего опроса (staleTime: Infinity): тяжёлый кошелёк опрашивает карта.
   const { authGet, session } = useSession()
-  const vouchers =
-    useQuery({
-      queryKey: WALLET_QUERY_KEY,
-      queryFn: () => fetchWallet(authGet),
-      enabled: session !== null,
-      staleTime: Infinity,
-    }).data?.vouchers ?? []
+  const wallet = useQuery({
+    queryKey: WALLET_QUERY_KEY,
+    queryFn: () => fetchWallet(authGet),
+    enabled: session !== null,
+    staleTime: Infinity,
+  }).data
+  const vouchers = wallet?.vouchers ?? []
 
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<VenueKind | null>(null)
@@ -201,6 +202,7 @@ export function Page(): ReactElement {
                 {venues.map((venue) => (
                   <li key={venue.tenantId}>
                     <VenueRow
+                      shared={sharedVenueNames(wallet?.memberships ?? [], venue.tenantId) !== null}
                       gifts={vouchers.filter((voucher) => voucher.tenantId === venue.tenantId)}
                       meters={distanceTo(venue, from)}
                       venue={venue}

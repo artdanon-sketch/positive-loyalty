@@ -28,6 +28,7 @@ import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
+import { sharedVenueNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
 
 /**
@@ -86,6 +87,7 @@ export function Page(): ReactElement {
               <SelectedVenue
                 key={selected.tenantId}
                 membership={selected}
+                sharedWith={sharedVenueNames(memberships, selected.tenantId)}
                 vouchers={wallet.data.vouchers}
               />
             )}
@@ -129,9 +131,11 @@ function SelectedTop({
 
 function SelectedVenue({
   membership,
+  sharedWith,
   vouchers,
 }: {
   membership: WalletMembership
+  sharedWith: string | null
   vouchers: readonly WalletVoucher[]
 }): ReactElement {
   const t = useT()
@@ -143,7 +147,7 @@ function SelectedVenue({
 
   return (
     <>
-      <VenueCard membership={membership} page={page} />
+      <VenueCard membership={membership} page={page} sharedWith={sharedWith} />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
       )}
