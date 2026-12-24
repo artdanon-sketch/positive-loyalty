@@ -21,6 +21,7 @@ import {
 } from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
 import { releaseNativeDevice } from '../../shared/push/native-push'
+import { useGiftsOnly } from '../promo-codes/hooks'
 import { SavingsCard } from './savings-card'
 import { LinkLogins } from './components/link-logins'
 import { MenuLink } from './components/menu-link'
@@ -50,7 +51,7 @@ export function Page(): ReactElement {
   const logins = useLogins()
   const wallet = useWallet()
   const name = me.data?.displayName?.trim() ?? ''
-  const gifts = wallet.data?.vouchers.length ?? 0
+  const gifts = useGiftsOnly(wallet.data?.vouchers ?? []).length
   const hasOrders = useHasOrders()
   const activeOrders = useActiveOrders().length
   const build = installedBuild()
@@ -91,6 +92,7 @@ export function Page(): ReactElement {
       </section>
 
       <nav className="menu" aria-label={t('profile.menu')}>
+        <MenuLink to="/promo-codes" icon="🏷" label={t('promoCodes.title')} />
         <MenuLink to="/scan?manual=1" icon="🎟" label={t('profile.promo')} />
         <MenuLink to="/messages" icon="💬" label={t('profile.messages')} />
         {hasOrders ? (

@@ -11,6 +11,7 @@ import { Page as MessagesPage } from '../pages/messages/Page'
 import { Page as NotificationsPage } from '../pages/notifications/Page'
 import { Page as OrdersPage } from '../pages/orders/Page'
 import { Page as ProfilePage } from '../pages/profile/Page'
+import { Page as PromoCodesPage } from '../pages/promo-codes/Page'
 import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
 import { Page as SpendPage } from '../pages/spend/Page'
@@ -83,6 +84,7 @@ export function AppRoutes(): ReactElement {
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/gifts" element={<GiftsPage />} />
+          <Route path="/promo-codes" element={<PromoCodesPage />} />
           <Route path="/gift/:id" element={<GiftPage />} />
           <Route path="/messages" element={<MessagesPage />} />
         </Route>

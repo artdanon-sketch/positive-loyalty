@@ -32,9 +32,7 @@ export const GuestPromoCode = z.object({
   startsOn: Day.nullable(),
   endsOn: Day.nullable(),
   status: GuestPromoCodeStatus,
-  balance: z
-    .object({ left: Minor, total: Minor, perOrderMax: Minor.nullable() })
-    .nullable(),
+  balance: z.object({ left: Minor, total: Minor, perOrderMax: Minor.nullable() }).nullable(),
   freeDelivery: z.boolean(),
   /** Можно ли вместе с баллами; нет — гость выбирает что-то одно. */
   withPoints: z.boolean(),

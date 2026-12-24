@@ -28,7 +28,9 @@ export const signPromoRequest = (
   body: string,
   secret: string,
 ): string =>
-  `sha256=${createHmac('sha256', secret).update(`guest-promos/${action}:${String(timestamp)}.${body}`).digest('hex')}`
+  `sha256=${createHmac('sha256', secret)
+    .update(`guest-promos/${action}:${String(timestamp)}.${body}`)
+    .digest('hex')}`
 
 /** Связки всех точек аккаунта: ответ уже про них, вторую точку не спрашиваем. */
 const Covers = z.array(z.string()).default([])

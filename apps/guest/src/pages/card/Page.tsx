@@ -27,6 +27,8 @@ import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
 import { useVenueLook } from '../../shared/venue/venue-look'
 import { SavingsCard } from '../profile/savings-card'
+import { PromoCodeTile } from '../promo-codes/components/promo-code-tile'
+import { useGiftsOnly } from '../promo-codes/hooks'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
 import { otherSharedNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
@@ -154,7 +156,7 @@ function SelectedVenue({
   const { face: page, data: terms } = useVenuePage(tenantId)
   const special = venueSpecial(vouchers, tenantId)
   // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
-  const gifts = plainVouchers(vouchers, special?.grantId)
+  const gifts = plainVouchers(useGiftsOnly(vouchers), special?.grantId)
   const own = gifts.filter((voucher) => voucher.tenantId === tenantId)
   const pictured = page?.brand.logo != null || page?.brand.cover != null
 
@@ -179,6 +181,7 @@ function SelectedVenue({
           venueId={tenantId}
         />
       ) : null}
+      <PromoCodeTile />
       <NeighbourGifts tenantId={tenantId} vouchers={gifts} />
       {own.length > 0 ? <VoucherTile vouchers={own} /> : null}
       <RewardsList membership={membership} />

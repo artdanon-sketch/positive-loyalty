@@ -1520,6 +1520,65 @@
   overflow-wrap: anywhere;
 }
 
+/* ── «Мои промокоды» (25.12.2026) ─────────────────────────────────────────── */
+.perk--promo {
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--line));
+}
+
+.perk__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+
+.promo-form {
+  display: grid;
+  gap: 10px;
+}
+
+.promo-form__input {
+  /* Меньше 16px — iPhone приближает страницу при касании поля. */
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.promo-form__input::placeholder {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.promo-form__ok {
+  color: var(--good);
+  font-weight: 650;
+}
+
+.promo-code__when {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.promo-code--past {
+  border-color: var(--line);
+}
+
+.promo-code--past .voucher__title,
+.promo-code--past .voucher__code,
+.promo-code--past .promo-code__when {
+  color: var(--tx-2);
+  font-weight: 600;
+}
+
+.promo-past__title {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--tx-2);
+  font-weight: 650;
+  cursor: pointer;
+}
+
 /* ── «Мой статус» (макет 4) ───────────────────────────────────────────────── */
 .status__head {
   margin: -16px -16px 0;
