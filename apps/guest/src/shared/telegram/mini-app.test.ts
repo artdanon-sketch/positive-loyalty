@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { insideTelegram, telegramColorScheme, telegramInitData, telegramReady } from './mini-app'
+import { insideTelegram, telegramInitData, telegramReady } from './mini-app'
 
 /**
  * Всё, что приходит из окружения Telegram, — чужое: клиент может быть старым,
@@ -16,10 +16,9 @@ afterEach(() => {
 })
 
 describe('Окружение мини-приложения Telegram', () => {
-  it('БЕЗ TELEGRAM — НЕ ВНУТРИ, ПОДПИСИ НЕТ, ТЕМЫ НЕТ', () => {
+  it('БЕЗ TELEGRAM — НЕ ВНУТРИ, ПОДПИСИ НЕТ', () => {
     expect(insideTelegram()).toBe(false)
     expect(telegramInitData()).toBeNull()
-    expect(telegramColorScheme()).toBeNull()
     // Команды окну без окна — не ошибка, а тишина.
     expect(() => {
       telegramReady()
@@ -34,10 +33,9 @@ describe('Окружение мини-приложения Telegram', () => {
   })
 
   it('ПОДПИСЬ ЕСТЬ — ОТДАЁМ ЕЁ КАК ЕСТЬ', () => {
-    setWebApp({ initData: 'auth_date=1&hash=abc', colorScheme: 'dark' })
+    setWebApp({ initData: 'auth_date=1&hash=abc' })
 
     expect(telegramInitData()).toBe('auth_date=1&hash=abc')
-    expect(telegramColorScheme()).toBe('dark')
   })
 
   it('СТАРЫЙ КЛИЕНТ БЕЗ ready И expand НЕ РОНЯЕТ КАРТУ', () => {
@@ -57,11 +55,5 @@ describe('Окружение мини-приложения Telegram', () => {
 
     expect(ready).toHaveBeenCalledOnce()
     expect(expand).toHaveBeenCalledOnce()
-  })
-
-  it('НЕИЗВЕСТНАЯ ТЕМА — НЕ НАВЯЗЫВАЕМ', () => {
-    setWebApp({ initData: 'x', colorScheme: 'sepia' })
-
-    expect(telegramColorScheme()).toBeNull()
   })
 })

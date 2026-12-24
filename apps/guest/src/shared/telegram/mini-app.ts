@@ -22,7 +22,6 @@
 interface TelegramWebApp {
   readonly initData?: string
   readonly initDataUnsafe?: { readonly start_param?: unknown }
-  readonly colorScheme?: string
   readonly BackButton?: TelegramBackButton
   ready?: () => void
   expand?: () => void
@@ -132,13 +131,6 @@ export function telegramPaint(color: string): void {
     app.setHeaderColor?.(color)
     app.setBackgroundColor?.(color)
   }
-}
-
-/** Тема мессенджера: гостю привычнее видеть карту в том же виде, что и чат. */
-export function telegramColorScheme(): 'dark' | 'light' | null {
-  const scheme = webApp()?.colorScheme
-
-  return scheme === 'dark' || scheme === 'light' ? scheme : null
 }
 
 /**
