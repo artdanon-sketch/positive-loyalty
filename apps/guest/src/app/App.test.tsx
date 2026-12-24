@@ -130,7 +130,9 @@ const pathOf = (input: RequestInfo | URL): string => {
   return url.replace(/^https?:\/\/[^/]+/, '')
 }
 
-const stubApi = (overrides: Record<string, (init?: RequestInit) => Response> = {}): void => {
+const stubApi = (
+  overrides: Record<string, (init?: RequestInit) => Response | Promise<Response>> = {},
+): void => {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -2885,6 +2887,61 @@ describe('«Заказать» и «От соседей»', () => {
     fireEvent.click(save)
     expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
     expect(spend).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('«КОПЛЮ / ТРАЧУ»: два нажатия подряд без связи — на карте то, что знает сервер, а не первое из них', async () => {
+    let sent = 0
+    const fail: Array<() => void> = []
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: null }),
+      '/v1/guest/me/points-intent': async () => {
+        sent += 1
+        await new Promise<void>((resolve) => fail.push(resolve))
+        return json({ error: { code: 'INTERNAL', message: 'x' } }, 500)
+      },
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const save = await screen.findByRole('button', { name: t('choice.save') })
+    const spend = screen.getByRole('button', { name: t('choice.spend') })
+    fireEvent.click(spend)
+    await waitFor(() => {
+      expect(spend).toHaveAttribute('aria-pressed', 'true')
+    })
+    fireEvent.click(save)
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-pressed', 'true')
+    })
+    fail[0]?.()
+    await waitFor(() => {
+      expect(sent).toBe(2)
+    })
+    // Первое не дошло, но на карте — второе: его ещё ждём.
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+    fail[1]?.()
+    expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('КОНТРОЛЬНАЯ ГРУППА: тратить можно, а начисления не обещаем', async () => {
+    const [first, ...rest] = WALLET_DETAIL.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_DETAIL,
+          memberships: [{ ...first, isControlGroup: true }, ...rest],
+          pointsIntent: null,
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(await screen.findByText(t('choice.keepHint'))).toBeInTheDocument()
+    expect(screen.queryByText(t('choice.saveHint'))).toBeNull()
+    expect(screen.getByRole('button', { name: t('choice.spend') })).toBeInTheDocument()
   })
 
   it('«Коплю / Трачу» нет, если сервер старше карты', async () => {

@@ -27,8 +27,10 @@ export function GuestCard({
       <p className="till-card__points">
         <b>{formatPoints(points)}</b> {t('pos.points.word')}
       </p>
-      {/* Выбор гостя из приложения — вопроса «копите или тратите?» больше нет. Поля нет — сервер старше. */}
-      {guest.pointsIntent === undefined || guest.isControlGroup ? null : (
+      {/* Выбор гостя из приложения — вопроса «копите или тратите?» больше нет. Поля нет — сервер старше.
+          Контрольная группа не копит, но накопленное тратит: ей — только «тратит». */}
+      {guest.pointsIntent === undefined ||
+      (guest.isControlGroup && guest.pointsIntent !== 'SPEND') ? null : (
         <p className="till-card__choice" data-spend={guest.pointsIntent === 'SPEND' || undefined}>
           {t(
             guest.pointsIntent === 'SPEND'

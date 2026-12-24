@@ -76,7 +76,12 @@ export function VenueCard({
       </div>
 
       {/* Заведение баллами не принимает — выбирать нечего. */}
-      {intent === undefined || page?.redeemRate === 0 ? null : <PointsChoice intent={intent} />}
+      {intent === undefined || page?.redeemRate === 0 ? null : (
+        <PointsChoice
+          intent={intent}
+          earns={page?.mode !== 'DISCOUNT' && !membership.isControlGroup}
+        />
+      )}
 
       {sharedWith === null ? null : (
         <p className="venue-card__shared">{t('card.shared').replace('{venues}', sharedWith)}</p>

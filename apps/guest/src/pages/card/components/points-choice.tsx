@@ -14,7 +14,14 @@ const CHOICES = ['SAVE', 'SPEND'] as const
  * НЕ ВЫБРАНО — ПОДСВЕЧЕНО «КОПЛЮ»: без просьбы гостя баллы никто не тратит, это и есть умолчание.
  * Списание проводит кассир: выбор сам баллов не двигает.
  */
-export function PointsChoice({ intent }: { intent: PointsIntent | null }): ReactElement {
+export function PointsChoice({
+  intent,
+  earns,
+}: {
+  intent: PointsIntent | null
+  /** Нет — скидка вместо баллов или контрольная группа: «начислит баллы» было бы неправдой, а тратить можно. */
+  earns: boolean
+}): ReactElement {
   const t = useT()
   const save = useSavePointsIntent()
   const chosen = intent ?? 'SAVE'
@@ -44,7 +51,9 @@ export function PointsChoice({ intent }: { intent: PointsIntent | null }): React
           save.isError
             ? 'choice.failed'
             : chosen === 'SAVE'
-              ? 'choice.saveHint'
+              ? earns
+                ? 'choice.saveHint'
+                : 'choice.keepHint'
               : 'choice.spendHint',
         )}
       </p>

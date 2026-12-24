@@ -85,6 +85,8 @@ import { rememberVenues } from './venue-tone'
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 const POINTS_INTENT_KEY = ['guest', 'points-intent'] as const
+/** Что сервер знает точно: к этому и возвращаемся, если нажатия не сохранились. */
+const SAVED_INTENT_KEY = ['guest', 'points-intent', 'saved'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
 export const CARD_CODE_QUERY_KEY = ['guest', 'card-code'] as const
 export const ME_QUERY_KEY = ['guest', 'me'] as const
@@ -462,6 +464,7 @@ const showIntent = (queryClient: QueryClient, pointsIntent: PointsIntent | null)
 export function useSavePointsIntent(): UseMutationResult<GuestPointsIntent, Error, PointsIntent> {
   const { authPut } = useSession()
   const queryClient = useQueryClient()
+  const isLast = (): boolean => queryClient.isMutating({ mutationKey: POINTS_INTENT_KEY }) === 1
 
   return useMutation({
     mutationKey: POINTS_INTENT_KEY,
@@ -471,18 +474,25 @@ export function useSavePointsIntent(): UseMutationResult<GuestPointsIntent, Erro
     mutationFn: (intent) => savePointsIntent(authPut, intent),
     onMutate: async (intent) => {
       await queryClient.cancelQueries({ queryKey: WALLET_QUERY_KEY })
-      const before = queryClient.getQueryData<GuestWallet>(WALLET_QUERY_KEY)?.pointsIntent
+      // Впереди в очереди никого — на карте сейчас то, что знает сервер.
+      if (isLast()) {
+        const known = queryClient.getQueryData<GuestWallet>(WALLET_QUERY_KEY)?.pointsIntent
+        queryClient.setQueryData<PointsIntent | null>(SAVED_INTENT_KEY, known ?? null)
+      }
       showIntent(queryClient, intent)
-      return { before }
     },
-    onError: (_error, _intent, context) => {
-      if (context?.before !== undefined) {
-        showIntent(queryClient, context.before)
+    onSuccess: ({ intent }) => {
+      queryClient.setQueryData<PointsIntent | null>(SAVED_INTENT_KEY, intent)
+    },
+    onError: () => {
+      // Не последнее нажатие — на карте уже следующий выбор, его и ждём.
+      if (isLast()) {
+        showIntent(queryClient, queryClient.getQueryData(SAVED_INTENT_KEY) ?? null)
       }
     },
     onSettled: () => {
       // Есть ещё нажатие в очереди — перечитает оно: иначе кнопка мигнула бы обратно.
-      if (queryClient.isMutating({ mutationKey: POINTS_INTENT_KEY }) === 1) {
+      if (isLast()) {
         void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
       }
     },
