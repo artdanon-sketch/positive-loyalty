@@ -274,6 +274,7 @@
   "scan.open": "QR scanner",
   "scan.title": "Scanner",
   "scan.hint": "Point at a venue or invite QR code",
+  "scan.starting": "Starting the camera…",
   "scan.manual": "Enter code manually",
   "scan.manualLabel": "Code or link",
   "scan.manualPlaceholder": "For example, K7MXP2QA",

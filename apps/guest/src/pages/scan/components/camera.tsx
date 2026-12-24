@@ -1,10 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useT } from '../../../shared/i18n/i18n-context'
 import { getDetector } from '../scanner-support'
 
 /** Как часто заглядываем в кадр: ~7 раз в секунду хватает и не греет телефон. */
 const SCAN_INTERVAL_MS = 150
+
+/**
+ * Прозрачная картинка вместо кадра. Без неё Android WebView, пока камера запускается, рисует
+ * на месте <video> свою серую «плей» — гость принимал её за просмотр ролика (25.12.2026).
+ */
+const NO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
 export function Camera({
   onFound,
@@ -15,6 +21,11 @@ export function Camera({
 }): ReactElement {
   const t = useT()
   const video = useRef<HTMLVideoElement>(null)
+  // Пока кадра нет, видео не видно: вместо него тёмный фон и «Включаем камеру…».
+  const [live, setLive] = useState(false)
+  const show = (): void => {
+    setLive(true)
+  }
   // Колбэки в ref: в зависимостях эффекта камера пересоздавалась бы на каждый рендер.
   const handlers = useRef({ onFound, onFail })
 
@@ -89,7 +100,20 @@ export function Camera({
 
   return (
     <div className="scan__camera">
-      <video className="scan__video" ref={video} muted playsInline />
+      <video
+        className={live ? 'scan__video' : 'scan__video scan__video--waiting'}
+        ref={video}
+        poster={NO_POSTER}
+        onLoadedData={show}
+        onPlaying={show}
+        muted
+        playsInline
+      />
+      {live ? null : (
+        <p className="scan__starting" role="status">
+          {t('scan.starting')}
+        </p>
+      )}
       <p className="scan__hint">{t('scan.hint')}</p>
       <span className="scan__frame" aria-hidden="true" />
     </div>
