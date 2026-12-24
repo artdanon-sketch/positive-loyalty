@@ -55,7 +55,9 @@ export const promoTerms = (item: GuestPromoCode, t: T, format: Formatters): stri
     gift !== null && gift.over !== null && gift.threshold > 0 && gift.under.length > 0
       ? t('promoCodes.giftBelow').replace('{gift}', gift.under.join(' / '))
       : null,
-    item.freeDelivery && item.kind !== 'free' ? t('promoCodes.withDelivery') : null,
+    item.channels.includes('site') && item.freeDelivery && item.kind !== 'free'
+      ? t('promoCodes.withDelivery')
+      : null,
     item.firstOrderOnly ? t('promoCodes.firstOrder') : null,
     item.withPoints ? t('promoCodes.withPoints') : t('promoCodes.noPoints'),
   ].filter((line): line is string => line !== null)
