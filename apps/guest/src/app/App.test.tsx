@@ -130,7 +130,9 @@ const pathOf = (input: RequestInfo | URL): string => {
   return url.replace(/^https?:\/\/[^/]+/, '')
 }
 
-const stubApi = (overrides: Record<string, (init?: RequestInit) => Response> = {}): void => {
+const stubApi = (
+  overrides: Record<string, (init?: RequestInit) => Response | Promise<Response>> = {},
+): void => {
   vi.stubGlobal(
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -2846,9 +2848,109 @@ describe('«Заказать» и «От соседей»', () => {
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
     expect(
       fetchCalls().some(
-        ([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1',
+        ([input]) =>
+          pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1&intent=1',
       ),
     ).toBe(true)
+  })
+
+  it('«КОПЛЮ / ТРАЧУ»: выбор уходит на сервер, а не сохранился — кнопка вернулась и сказано почему', async () => {
+    let saved: string | null = null
+    let broken = false
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: saved }),
+      '/v1/guest/me/points-intent': (init) => {
+        if (broken) {
+          return json({ error: { code: 'INTERNAL', message: 'x' } }, 500)
+        }
+        saved = (JSON.parse(init?.body as string) as { intent: string }).intent
+        return json({ intent: saved })
+      },
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const save = await screen.findByRole('button', { name: t('choice.save') })
+    const spend = screen.getByRole('button', { name: t('choice.spend') })
+    // Не выбирал — подсвечено умолчание.
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(spend)
+    await waitFor(() => {
+      expect(saved).toBe('SPEND')
+    })
+    expect(spend).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(t('choice.spendHint'))).toBeInTheDocument()
+
+    broken = true
+    fireEvent.click(save)
+    expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
+    expect(spend).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('«КОПЛЮ / ТРАЧУ»: два нажатия подряд без связи — на карте то, что знает сервер, а не первое из них', async () => {
+    let sent = 0
+    const fail: Array<() => void> = []
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: null }),
+      '/v1/guest/me/points-intent': async () => {
+        sent += 1
+        await new Promise<void>((resolve) => fail.push(resolve))
+        return json({ error: { code: 'INTERNAL', message: 'x' } }, 500)
+      },
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const save = await screen.findByRole('button', { name: t('choice.save') })
+    const spend = screen.getByRole('button', { name: t('choice.spend') })
+    fireEvent.click(spend)
+    await waitFor(() => {
+      expect(spend).toHaveAttribute('aria-pressed', 'true')
+    })
+    fireEvent.click(save)
+    await waitFor(() => {
+      expect(save).toHaveAttribute('aria-pressed', 'true')
+    })
+    fail[0]?.()
+    await waitFor(() => {
+      expect(sent).toBe(2)
+    })
+    // Первое не дошло, но на карте — второе: его ещё ждём.
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+    fail[1]?.()
+    expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('КОНТРОЛЬНАЯ ГРУППА: тратить можно, а начисления не обещаем', async () => {
+    const [first, ...rest] = WALLET_DETAIL.memberships
+    stubApi({
+      '/v1/guest/wallet': () =>
+        json({
+          ...WALLET_DETAIL,
+          memberships: [{ ...first, isControlGroup: true }, ...rest],
+          pointsIntent: null,
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(await screen.findByText(t('choice.keepHint'))).toBeInTheDocument()
+    expect(screen.queryByText(t('choice.saveHint'))).toBeNull()
+    expect(screen.getByRole('button', { name: t('choice.spend') })).toBeInTheDocument()
+  })
+
+  it('«Коплю / Трачу» нет, если сервер старше карты', async () => {
+    stubApi({ '/v1/guest/wallet': () => json(WALLET_DETAIL) })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
   })
 
   it('СПЕЦПРЕДЛОЖЕНИЕ СОСЕДА — СВОЕЙ КАРТОЧКОЙ: отсчёт, код карты и «Вступить»', async () => {

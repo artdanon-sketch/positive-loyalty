@@ -189,6 +189,12 @@ model Tenant {
   @@index([pointsNetworkId])
 }
 
+/// «Коплю / Трачу» в карте гостя.
+enum PointsIntent {
+  SAVE
+  SPEND
+}
+
 /// Гость платформы. Один на всю сеть мерчантов: телефон — сквозной идентификатор,
 /// участие в конкретной программе описывает Membership.
 model Guest {
@@ -214,6 +220,9 @@ model Guest {
   locale       String    @default("ru") // ru | en | th | zh
   mode         GuestMode @default(TOURIST) // вычисляемое по поведению
   modeLockedBy String? // 'auto' | 'manual'
+  /// Что делать с баллами на кассе — выбирает сам гость в приложении, кассир не спрашивает
+  /// (владелец 25.12.2026). Один на все заведения, как и код карты. null — ещё не выбирал.
+  pointsIntent PointsIntent?
   birthday     DateTime? // спрашиваем позже, не на входе
   createdAt    DateTime  @default(now())
   lastSeenAt   DateTime?

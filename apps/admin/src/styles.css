@@ -4388,6 +4388,21 @@ a.login__submit:not(.button--primary) {
   font-variant-numeric: tabular-nums;
 }
 
+.till-card__choice {
+  display: inline-block;
+  margin: 8px 0 4px;
+  padding: 7px 13px;
+  border-radius: 12px;
+  background: var(--till-card-chip);
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.till-card__choice[data-spend] {
+  background: var(--till-earn);
+  color: var(--till-earn-ink);
+}
+
 .till-card__meta {
   margin: 4px 0 0;
   font-size: 14px;

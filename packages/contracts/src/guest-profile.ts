@@ -30,3 +30,11 @@ export const UpdateGuestProfileInput = z
   .strict()
 
 export type UpdateGuestProfileInput = z.infer<typeof UpdateGuestProfileInput>
+
+/** Что гость хочет сделать с баллами на кассе: копить или тратить. docs/02, раздел 2.12.1. */
+export const PointsIntent = z.enum(['SAVE', 'SPEND'])
+export type PointsIntent = z.infer<typeof PointsIntent>
+
+/** И запрос, и ответ `PUT /guest/me/points-intent`. */
+export const GuestPointsIntent = z.object({ intent: PointsIntent }).strict()
+export type GuestPointsIntent = z.infer<typeof GuestPointsIntent>

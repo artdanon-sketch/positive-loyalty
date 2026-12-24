@@ -8,6 +8,7 @@ import {
   GuestMe,
   GuestMessageView,
   GuestMessages,
+  GuestPointsIntent,
   GuestCatalog,
   GuestOrders,
   GuestHistory,
@@ -35,6 +36,7 @@ import type {
   CreateReviewInput,
   GuestHistoryGroup,
   GuestNewsSeenInput,
+  PointsIntent,
   UpdateGuestProfileInput,
 } from '@positive/contracts'
 import type { z, ZodType } from 'zod'
@@ -64,8 +66,8 @@ type AuthPut = AuthPost
 export function fetchWallet(authGet: AuthGet): Promise<GuestWallet> {
   // detail=2: с обещанными приветственными (welcomePending), detail=1 их не отдаёт.
   // partner=1: блогер ли гость. Отдельно от detail — его просят и сборки до 173, а поля не знают.
-  // shared=1: у каких заведений баллы общие.
-  return authGet('/guest/wallet?detail=2&partner=1&offers=1&shared=1', GuestWallet)
+  // shared=1: у каких заведений баллы общие. intent=1: «Коплю / Трачу».
+  return authGet('/guest/wallet?detail=2&partner=1&offers=1&shared=1&intent=1', GuestWallet)
 }
 
 /** Токен для показа на кассе. Живёт пять минут — обновляется по таймеру. */
@@ -236,6 +238,14 @@ export function fetchMe(authGet: AuthGet): Promise<GuestMe> {
 /** Указать день рождения — один раз. */
 export function saveBirthday(authPut: AuthPut, date: string): Promise<GuestMe> {
   return authPut('/guest/me/birthday', { date }, GuestMe)
+}
+
+/** «Коплю / Трачу»: кассир увидит выбор, когда прочтёт код. docs/02, раздел 2.12.1. */
+export function savePointsIntent(
+  authPut: AuthPut,
+  intent: PointsIntent,
+): Promise<GuestPointsIntent> {
+  return authPut('/guest/me/points-intent', { intent }, GuestPointsIntent)
 }
 
 /** Визиты, которые можно оценить, и свои отзывы с ответами (docs/02, раздел 2.8). */

@@ -4628,6 +4628,56 @@ describe('Касса: акции в чеке', () => {
     })
   })
 
+  it.each([
+    ['SPEND', 'pos.guest.spends', 'pos.sale.redeem'],
+    ['SAVE', 'pos.guest.saves', 'pos.sale.earn'],
+    [null, 'pos.guest.noChoice', 'pos.sale.earn'],
+  ] as const)(
+    'ГОСТЬ ВЫБРАЛ В ПРИЛОЖЕНИИ (%s): КАССИР НЕ СПРАШИВАЕТ, НУЖНАЯ КНОПКА ПЕРВАЯ',
+    async (pointsIntent, label, first) => {
+      stubApi({
+        '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+        '/v1/pos/guest': () => json({ ...POS_GUEST, pointsIntent }),
+        '/v1/pos/transactions/preview': () =>
+          json({ ...POS_PREVIEW, amount: 90_000, maxRedeemable: 18_000, amountToPay: 90_000 }),
+      })
+      render(<App />)
+      await reachConfirm()
+
+      expect(screen.getByText(t(label))).toBeInTheDocument()
+      const redeem = await screen.findByRole('button', {
+        name: (name) => name.startsWith(t('pos.sale.redeem')),
+      })
+      const earn = screen.getByRole('button', {
+        name: (name) => name.startsWith(t('pos.sale.earn')),
+      })
+      const top =
+        redeem.compareDocumentPosition(earn) & Node.DOCUMENT_POSITION_FOLLOWING ? redeem : earn
+      expect(top).toBe(first === 'pos.sale.redeem' ? redeem : earn)
+      expect(top).toHaveClass('till-action--earn')
+    },
+  )
+
+  it.each([
+    ['SPEND', true],
+    [null, false],
+  ] as const)(
+    'КОНТРОЛЬНАЯ ГРУППА НЕ КОПИТ, НО ТРАТИТ (%s): кассир видит выбор «тратит»',
+    async (pointsIntent, seen) => {
+      stubApi({
+        '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
+        '/v1/pos/guest': () => json({ ...POS_GUEST, isControlGroup: true, pointsIntent }),
+        '/v1/pos/transactions/preview': () =>
+          json({ ...POS_PREVIEW, amount: 90_000, maxRedeemable: 18_000, amountToPay: 90_000 }),
+      })
+      render(<App />)
+      await reachConfirm()
+
+      expect(screen.queryByText(t('pos.guest.spends')) !== null).toBe(seen)
+      expect(screen.queryByText(t('pos.guest.noChoice'))).toBeNull()
+    },
+  )
+
   it('СКИДКА ВМЕСТО БАЛЛОВ: КАССИР ВИДИТ СКИДКУ И СУММУ К ОПЛАТЕ, А НЕ «НАЧИСЛИМ 0»', async () => {
     stubApi({
       '/v1/auth/staff/pin': () => json(CASHIER_TOKENS),
