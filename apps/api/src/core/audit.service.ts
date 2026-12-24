@@ -57,6 +57,10 @@ export type AuditAction =
   | 'OPERATION_REVERSED'
   /** Изменён конфиг программы лояльности. */
   | 'PROGRAM_CONFIG_CHANGED'
+  /** «Единая сеть» баллов включена — в каждом заведении сети. */
+  | 'POINTS_NETWORK_ENABLED'
+  /** «Единая сеть» выключена, балансы разнесены по заведениям последнего визита. */
+  | 'POINTS_NETWORK_DISABLED'
   /** Экспорт базы гостей. */
   | 'DATABASE_EXPORTED'
   /** Вход админа платформы в свой контур. */

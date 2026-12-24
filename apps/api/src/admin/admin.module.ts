@@ -35,6 +35,8 @@ import { StuckReceiptsController } from './stuck-receipts.controller'
 import { StuckReceiptsService } from './stuck-receipts.service'
 import { OffersController } from './offers.controller'
 import { OffersService } from './offers.service'
+import { PointsNetworkController } from './points-network.controller'
+import { PointsNetworkService } from './points-network.service'
 import { SpecialOffersService } from './special-offers.service'
 import { ReportsController } from './reports.controller'
 import { ReportsService } from './reports.service'
@@ -76,6 +78,7 @@ import { StaffService } from './staff.service'
 @Module({
   imports: [CoreModule, IdentityModule],
   controllers: [
+    PointsNetworkController,
     AdminController,
     ProgramSettingsController,
     SaleKindsController,
@@ -123,6 +126,7 @@ import { StaffService } from './staff.service'
     StuckReceiptsService,
     OffersService,
     SpecialOffersService,
+    PointsNetworkService,
     ChannelsService,
     ChannelReportService,
     ReportsService,

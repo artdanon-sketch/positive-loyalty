@@ -10,6 +10,7 @@ import { loadOfferCandidates } from '../rules/offer-candidates'
 import { evaluateOffers } from '../rules/rules-engine'
 
 import { currentGuestId } from './current-guest'
+import { guestNetworkPoints } from '../core/points-network'
 import { GuestVenuesService } from './guest-venues.service'
 
 /** Чек, которого хватит любому порогу: «от 800 ฿» акцию не прячет, порог скажет касса. */
@@ -54,14 +55,17 @@ export class GuestVenueListService {
         select: { ...BRAND_SELECT, category: true, lat: true, lng: true },
       }),
       this.prisma.forGuest(guestId, async (tx) => ({
+        // Все участия, а не только показанных заведений: баланс сети складывается и из тех,
+        // кого в списке нет.
         members: await tx.membership.findMany({
-          where: { guestId, tenantId: { in: ids } },
+          where: { guestId },
           select: {
             tenantId: true,
             pointsBalance: true,
             visitsTotal: true,
             lastVisitAt: true,
             isControlGroup: true,
+            tenant: { select: { pointsNetworkId: true } },
           },
         }),
         guest: await tx.guest.findUnique({ where: { id: guestId }, select: { mode: true } }),
@@ -69,6 +73,14 @@ export class GuestVenueListService {
     ])
     const brandOf = new Map(brands.map((row) => [row.tenantId, row]))
     const memberOf = new Map<string, Member>(own.members.map((row) => [row.tenantId, row]))
+    // «Единая сеть»: у заведений сети — баланс всей сети (core/points-network.ts).
+    const pointsHere = guestNetworkPoints(
+      own.members.map((row) => ({
+        tenantId: row.tenantId,
+        pointsBalance: row.pointsBalance,
+        pointsNetworkId: row.tenant.pointsNetworkId,
+      })),
+    )
 
     const listed: ListedVenue[] = []
     // По одному: каждый запрос — своя транзакция, а соединения с базой общие с кассой.
@@ -81,7 +93,7 @@ export class GuestVenueListService {
         // Контрольной группе касса не начисляет — и ставку не обещаем.
         earnRate: member?.isControlGroup === true ? 0 : venue.earnRate,
         brand: toVenueBrand(brand),
-        points: member?.pointsBalance ?? null,
+        points: member === undefined ? null : (pointsHere.get(venue.tenantId) ?? null),
         rating: await this.orNull(this.ratings.of(venue.tenantId)),
         offer: await this.orNull(
           this.offerNow(venue.tenantId, guestId, member, own.guest?.mode ?? 'RESIDENT', now),

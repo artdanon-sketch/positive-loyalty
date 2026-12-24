@@ -3,6 +3,7 @@ import { CATALOG_PAGE } from '@positive/contracts'
 import type { GuestCatalog } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
+import { guestNetworkPoints } from '../core/points-network'
 
 import { currentGuestId } from './current-guest'
 
@@ -48,13 +49,24 @@ export class GuestCatalogService {
 
       const memberships = await tx.membership.findMany({
         where: { guestId },
-        select: { tenantId: true, pointsBalance: true },
+        select: {
+          tenantId: true,
+          pointsBalance: true,
+          tenant: { select: { pointsNetworkId: true } },
+        },
       })
 
       return { rows: items, balances: memberships }
     })
 
-    const balanceOf = new Map(balances.map((row) => [row.tenantId, row.pointsBalance]))
+    // «Единая сеть»: «хватает на» — по баллам всей сети.
+    const balanceOf = guestNetworkPoints(
+      balances.map((row) => ({
+        tenantId: row.tenantId,
+        pointsBalance: row.pointsBalance,
+        pointsNetworkId: row.tenant.pointsNetworkId,
+      })),
+    )
 
     return {
       items: rows.flatMap((row) =>

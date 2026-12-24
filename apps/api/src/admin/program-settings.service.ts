@@ -23,6 +23,7 @@ import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { MembershipRulesService } from '../core/membership-rules.service'
 import { PrismaService } from '../core/prisma.service'
+import { syncNetworkRules } from '../core/points-network'
 import type { Prisma } from '../generated/prisma/client'
 
 /**
@@ -195,6 +196,8 @@ export class ProgramSettingsService {
         where: { id: tenantId },
         data: { settings: merged as Prisma.InputJsonValue },
       })
+      // «Единая сеть»: ставки, потолок, сгорание и подарок новичку — общие на сеть.
+      await syncNetworkRules(tx)
 
       return { before: pick(current), after: pick(checked) }
     })
@@ -267,6 +270,8 @@ export class ProgramSettingsService {
         where: { id: tenantId },
         data: { settings: merged as Prisma.InputJsonValue },
       })
+      // «Единая сеть»: ставки, потолок, сгорание и подарок новичку — общие на сеть.
+      await syncNetworkRules(tx)
 
       return { before: pickTiers(current), after: pickTiers(checked), config: checked }
     })
