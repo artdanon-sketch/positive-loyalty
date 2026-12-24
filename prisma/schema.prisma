@@ -151,7 +151,7 @@ model Tenant {
   catalogItems           CatalogItem[]
   venueBot               VenueBot?
   brand                  TenantBrand?
-  catalogPictures       CatalogPicture[]
+  catalogPictures        CatalogPicture[]
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
@@ -231,6 +231,35 @@ model Guest {
   messages          GuestMessage[]
   broadcasts        BroadcastRecipient[]
   automationHits    AutomationHit[]
+  /// Карты, которые гость присоединил к своей (он — основная), и наоборот.
+  cardMergesKept    GuestCardMerge[]     @relation("CardMergeSurvivor")
+  cardMergedInto    GuestCardMerge?      @relation("CardMergeAbsorbed")
+}
+
+/// Две карты одного человека стали одной (владелец 22.12.2026). docs/02, раздел 1.3.3.
+///
+/// Это и есть журнал слияния: что с чем слилось, чем подтверждён второй вход и сколько
+/// баллов было и стало в каждом заведении (`venues`). Поглощённая карта остаётся строкой
+/// Guest без входов и сессий: её журнал баллов неизменяем и по-прежнему ссылается на неё,
+/// а основная карта видит его через `merged_guest_ids` (миграция 20261222120000).
+/// Строка не меняется и не удаляется: слияние необратимо.
+model GuestCardMerge {
+  id              String           @id @default(uuid())
+  /// Карта, которая осталась.
+  survivorGuestId String
+  /// Карта, которая влилась. UNIQUE: дважды влить одну карту нельзя — повтор и гонку
+  /// двух подтверждений останавливает база.
+  absorbedGuestId String           @unique
+  /// Каким входом человек подтвердил вторую карту.
+  provider        IdentityProvider
+  /// По заведениям: [{ tenantId, kept, absorbed, after, referredById }] — баллы до и после.
+  venues          Json
+  createdAt       DateTime         @default(now())
+
+  survivor Guest @relation("CardMergeSurvivor", fields: [survivorGuestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  absorbed Guest @relation("CardMergeAbsorbed", fields: [absorbedGuestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([survivorGuestId])
 }
 
 /// Участие гостя в программе конкретного тенанта.
@@ -269,6 +298,10 @@ model Membership {
   /// Выбирает заведение каждому гостю отдельно — владелец 07.12.2026: «и так и так,
   /// в зависимости кому что я выберу». Деньги копятся в ReferralCashEntry.
   referralRewardMode ReferralRewardMode @default(POINTS)
+  /// Участие влито в это при слиянии двух карт одного человека (docs/02, раздел 1.3.3).
+  /// Баланс и счётчики переехали туда; LedgerService пишет всё, что приходит сюда позже
+  /// (отмена старого чека, возврат), в основное участие.
+  mergedIntoId       String?
 
   guest         Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)

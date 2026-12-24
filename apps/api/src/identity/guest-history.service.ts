@@ -9,6 +9,7 @@ import type {
 } from '@positive/contracts'
 import { RECEIPT_REF_TYPES } from '@positive/contracts'
 
+import { CARD_MERGE_KEY_PREFIX } from '../core/ledger.service'
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 
@@ -25,6 +26,9 @@ import { kindOf } from './history-kind'
  * и вебхук опаздывает: смена, досланная вечером, встала бы поверх сегодняшнего
  * кофе и гость решил бы, что мы перепутали. Сортируем по `occurredAt`, а где
  * его нет — по `createdAt`, как это делает аналитика.
+ *
+ * СЛИТЫЕ КАРТЫ (docs/02, раздел 1.3.3): записи влитой карты — тоже история гостя, а пара
+ * переноса остатка при слиянии скрыта: сумма видимых строк и так равна балансу.
  *
  * НА ОДНУ ЗАПИСЬ БОЛЬШЕ, ЧЕМ ПРОСИЛИ — так узнаём, есть ли что показывать
  * дальше, не считая всю историю целиком.
@@ -129,7 +133,9 @@ export class GuestHistoryService {
         JOIN "Tenant" t ON t.id = l."tenantId"
         LEFT JOIN "LedgerEntry" o ON o.id = l."reversalOfId"
         LEFT JOIN "CatalogItem" c ON l."refType" = 'catalog_item' AND c.id = l."refId"
-        WHERE l."guestId" = ${guestId} ${byTenant} ${byGroup}
+        WHERE (l."guestId" = ${guestId} OR l."guestId" IN (SELECT merged_guest_ids(${guestId})))
+          AND l."idempotencyKey" NOT LIKE ${`${CARD_MERGE_KEY_PREFIX}%`}
+          ${byTenant} ${byGroup}
         ORDER BY coalesce(l."occurredAt", l."createdAt") DESC, l."createdAt" DESC, l.id DESC
         OFFSET ${query.offset}
         LIMIT ${query.limit + 1}

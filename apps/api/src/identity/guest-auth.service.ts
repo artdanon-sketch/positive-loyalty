@@ -7,7 +7,13 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common'
-import type { GuestAuthResult, OtpChannel, OtpRequestResult } from '@positive/contracts'
+import type {
+  CardMergeMode,
+  CardMergeOffer,
+  GuestAuthResult,
+  OtpChannel,
+  OtpRequestResult,
+} from '@positive/contracts'
 import jwt from 'jsonwebtoken'
 
 import { hashPin, verifyPin } from '../auth/pin'
@@ -16,6 +22,7 @@ import { signGuestToken } from '../common/tenant/access-token'
 import { maskPhone } from '../common/pii/mask-phone'
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
+import { CardMergeService } from './card-merge.service'
 import { verifyGoogleIdToken, type GoogleAccount } from './google-token'
 
 /**
@@ -70,7 +77,10 @@ interface GuestRefreshClaims {
 export class GuestAuthService {
   private readonly logger = new Logger(GuestAuthService.name)
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cardMerge: CardMergeService,
+  ) {}
 
   private get secret(): string {
     const secret = getEnv().accessTokenSecret
@@ -240,9 +250,13 @@ export class GuestAuthService {
     return this.signInWithIdentity('GOOGLE', await this.googleAccount(idToken), 'en')
   }
 
-  /** Привязать Google к карте вошедшего гостя. */
-  async linkGoogle(guestId: string, idToken: string): Promise<void> {
-    await this.linkIdentity(guestId, 'GOOGLE', await this.googleAccount(idToken))
+  /** Привязать Google к карте вошедшего гостя. Предложение слить карты — на `merge: 'ask'`. */
+  async linkGoogle(
+    guestId: string,
+    idToken: string,
+    merge?: CardMergeMode,
+  ): Promise<CardMergeOffer | null> {
+    return this.linkIdentity(guestId, 'GOOGLE', await this.googleAccount(idToken), merge)
   }
 
   private async googleAccount(idToken: string): Promise<GoogleAccount> {
@@ -275,16 +289,48 @@ export class GuestAuthService {
     guestId: string,
     provider: 'GOOGLE' | 'TELEGRAM',
     account: SocialAccount,
-  ): Promise<void> {
+    merge?: CardMergeMode,
+  ): Promise<CardMergeOffer | null> {
     const known = await this.prisma.guestIdentity.findFirst({
       where: { provider, externalId: account.externalId },
       select: { id: true, guestId: true },
     })
 
     if (known?.guestId === guestId) {
-      return
+      return null
     }
 
+    try {
+      await this.moveIdentity(guestId, provider, account, known)
+      return null
+    } catch (error) {
+      // Две карты с баллами — слияние, если гость о нём спросил (`merge`). Сборки до
+      // 22.12.2026 не спрашивают и получают прежний отказ. docs/02, раздел 1.3.3.
+      if (merge === undefined || known === null || !hasCode(error, 'LOGIN_HAS_OWN_CARD')) {
+        throw error
+      }
+
+      const request = {
+        survivorId: guestId,
+        absorbedId: known.guestId,
+        identityId: known.id,
+        provider,
+      }
+      if (merge === 'ask') {
+        const offer = await this.cardMerge.offer(request)
+        return offer === 'MERGED' ? null : offer
+      }
+      await this.cardMerge.confirm(request)
+      return null
+    }
+  }
+
+  private async moveIdentity(
+    guestId: string,
+    provider: 'GOOGLE' | 'TELEGRAM',
+    account: SocialAccount,
+    known: { id: string; guestId: string } | null,
+  ): Promise<void> {
     // Контур — владельца аккаунта: его участия и заказы и считаем.
     await this.prisma.forGuest(known?.guestId ?? guestId, async (tx) => {
       // Две привязки к одной карте разом — по очереди: иначе обе увидят «свободно».
@@ -569,4 +615,13 @@ export class GuestAuthService {
       isNew,
     }
   }
+}
+
+/** Отказ с этим кодом из `conflict()`. */
+const hasCode = (error: unknown, code: string): boolean => {
+  if (!(error instanceof ConflictException)) {
+    return false
+  }
+  const body = error.getResponse() as { error?: { code?: unknown } }
+  return body.error?.code === code
 }

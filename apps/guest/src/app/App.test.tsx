@@ -1976,6 +1976,53 @@ describe('QR для другого телефона', () => {
     expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
   })
 
+  it('ВТОРАЯ КАРТА С БАЛЛАМИ: СНАЧАЛА «100 + 50 = 150», СЛИВАЕТСЯ ТОЛЬКО ПО КНОПКЕ', async () => {
+    const offer = {
+      state: 'PENDING',
+      merge: {
+        venues: [{ tenantId: KATA_ID, venue: 'Kefir', mine: 10_000, theirs: 5_000, total: 15_000 }],
+      },
+    }
+    const linkBodies: unknown[] = []
+    stubApi({
+      ...bot,
+      '/v1/guest/logins/telegram/start': () =>
+        json({
+          requestId: '44444444-4444-4444-8444-444444444444',
+          claimSecret: 'c'.repeat(48),
+          url: 'https://t.me/positive_bot?start=link',
+          expiresIn: 300,
+          pollAfter: 1,
+        }),
+      '/v1/guest/logins/telegram': (init) => {
+        const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+          merge?: string
+        }
+        linkBodies.push(body)
+        return json(body.merge === 'confirm' ? { state: 'READY' } : offer)
+      },
+      ...logins('GOOGLE'),
+      '/health': () =>
+        json({ ...HEALTH_WITH_PHONE, logins: { google: false, telegram: true, phone: true } }),
+    })
+    render(<App />)
+    await signIn()
+    await goTab('nav.profile')
+    fireEvent.click(await screen.findByRole('button', { name: t('phoneQr.open') }))
+    const sheet = within(await screen.findByRole('dialog'))
+    fireEvent.click(await sheet.findByRole('button', { name: t('profile.link.telegram') }))
+
+    expect(
+      await sheet.findByRole('heading', { name: t('profile.merge.title') }, { timeout: 4_000 }),
+    ).toBeVisible()
+    expect(sheet.getByText('Kefir')).toBeVisible()
+    expect(linkBodies).toEqual([expect.objectContaining({ merge: 'ask' })])
+
+    fireEvent.click(sheet.getByRole('button', { name: t('profile.merge.confirm') }))
+    expect(await sheet.findByText(t('profile.merge.done'))).toBeVisible()
+    expect(linkBodies.at(-1)).toEqual(expect.objectContaining({ merge: 'confirm' }))
+  })
+
   it('профиль: Telegram подключён — сразу QR', async () => {
     stubApi({ ...bot, ...logins('GOOGLE', 'TELEGRAM') })
     render(<App />)

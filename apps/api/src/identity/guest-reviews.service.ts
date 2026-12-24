@@ -88,10 +88,11 @@ export class GuestReviewsService {
     const since = windowStart(new Date())
 
     return this.prisma.forGuest(guestId, async (tx) => {
+      const ownCards = await cardsOf(tx, guestId)
       const [visits, reviews] = await Promise.all([
         tx.ledgerEntry.findMany({
           where: {
-            guestId,
+            guestId: { in: ownCards },
             refType: 'receipt',
             type: 'EARN',
             reversedBy: { is: null },
@@ -150,7 +151,12 @@ export class GuestReviewsService {
     try {
       return await this.prisma.forGuest(guestId, async (tx) => {
         const entry = await tx.ledgerEntry.findFirst({
-          where: { id: input.ledgerEntryId, guestId, refType: 'receipt', type: 'EARN' },
+          where: {
+            id: input.ledgerEntryId,
+            guestId: { in: await cardsOf(tx, guestId) },
+            refType: 'receipt',
+            type: 'EARN',
+          },
           select: {
             id: true,
             tenantId: true,
@@ -215,4 +221,12 @@ export class GuestReviewsService {
       throw error
     }
   }
+}
+
+/** Гость и карты, влитые в его (docs/02, раздел 1.3.3): визиты второй карты тоже его. */
+const cardsOf = async (tx: Prisma.TransactionClient, guestId: string): Promise<string[]> => {
+  const merged = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT merged_guest_ids(${guestId}) AS id
+  `
+  return [guestId, ...merged.map((row) => row.id)]
 }
