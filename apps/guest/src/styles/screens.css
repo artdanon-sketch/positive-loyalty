@@ -652,7 +652,6 @@
   min-height: 60dvh;
   overflow: hidden;
   border-radius: var(--r-block-lg);
-  background: var(--overlay);
 }
 
 .scan__video {
@@ -661,6 +660,25 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Не display: none — скрытому так вебвью вправе не присылать кадры. */
+.scan__video--waiting {
+  opacity: 0;
+}
+
+/* Под рамкой тёмный фон в обеих темах: подпись и подсказка белые. */
+.scan__camera {
+  background: #14121c;
+}
+
+/* Внутри рамки-прицела, по центру. */
+.scan__starting {
+  position: absolute;
+  inset: 50% 16px auto;
+  transform: translateY(-50%);
+  color: #ffffff;
+  text-align: center;
 }
 
 .scan__hint {
@@ -949,6 +967,12 @@
   border-radius: 34px;
 }
 
+/* Под ровным логотипом цвет заведения не нужен: на скруглении он просвечивал красной кромкой
+   вокруг кремовой Избы (25.12.2026). Два класса — `.venue-face` ниже задаёт background. */
+.gate__row .gate__tile:has(.venue-face__logo--blend) {
+  background: var(--bg);
+}
+
 /* Средняя — выше и поверх, соседние выглядывают из-за неё. */
 .gate__tile:nth-child(2) {
   z-index: 1;
@@ -966,6 +990,9 @@
   height: 100%;
   max-width: none;
   border-radius: 0;
+  /* Логотип занимает всю плитку: растворять края не во что, а растворённые пропускали цвет
+     заведения красной рамкой вокруг кремовой Избы (25.12.2026). */
+  mask-image: none;
 }
 
 .gate__body {

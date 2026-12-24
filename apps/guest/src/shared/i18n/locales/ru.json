@@ -274,6 +274,7 @@
   "scan.open": "Сканер QR",
   "scan.title": "Сканер",
   "scan.hint": "Наведите на QR-код заведения или приглашения",
+  "scan.starting": "Включаем камеру…",
   "scan.manual": "Ввести код вручную",
   "scan.manualLabel": "Код или ссылка",
   "scan.manualPlaceholder": "Например, K7MXP2QA",

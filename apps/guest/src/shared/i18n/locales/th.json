@@ -274,6 +274,7 @@
   "scan.open": "สแกน QR",
   "scan.title": "สแกน",
   "scan.hint": "ส่องไปที่ QR ของร้านหรือคำเชิญ",
+  "scan.starting": "กำลังเปิดกล้อง…",
   "scan.manual": "กรอกโค้ดเอง",
   "scan.manualLabel": "โค้ดหรือลิงก์",
   "scan.manualPlaceholder": "เช่น K7MXP2QA",
