@@ -3,7 +3,7 @@ import type { GuestOrderView } from '@positive/contracts'
 
 import { useFormat, useLocale, useT } from '../../../shared/i18n/i18n-context'
 import { localName } from '../../../shared/i18n/local-name'
-import { useOrderSite } from '../../card/order-site'
+import { useOrderSite } from '../../../shared/order/order-site'
 import {
   actionLabel,
   isActiveOrder,
@@ -89,7 +89,12 @@ export function OrderCard({ order }: { order: GuestOrderView }): ReactElement {
 
 function OpenOrder({ order, url }: { order: GuestOrderView; url: string }): ReactElement {
   const t = useT()
-  const { open, pending } = useOrderSite(order.tenantId, url, order.number)
+  const { open, pending } = useOrderSite({
+    url,
+    name: order.venue,
+    venueId: order.tenantId,
+    orderNumber: order.number,
+  })
 
   return (
     <button

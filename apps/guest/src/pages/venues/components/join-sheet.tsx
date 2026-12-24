@@ -79,7 +79,9 @@ export function JoinSheet({
         {join.isPending ? t('venues.joining') : t('venues.join')}
       </button>
       <p className="sheet__hint">{t(consentKey(me.data))}</p>
-      {venue.orderUrl === null ? null : <OrderLink small url={venue.orderUrl} venueId={null} />}
+      {venue.orderUrl === null ? null : (
+        <OrderLink name={venue.brandName} small url={venue.orderUrl} venueId={null} />
+      )}
     </BottomSheet>
   )
 }
