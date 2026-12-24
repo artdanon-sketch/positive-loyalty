@@ -1641,6 +1641,49 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+.points-choice {
+  margin-top: 14px;
+}
+
+/* «Коплю / Трачу»: выбранная — белая бумага, как код рядом; читается на любом цвете карты. */
+.points-choice__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--venue-veil);
+}
+
+.points-choice__button {
+  min-height: 48px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 750;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.points-choice__button[aria-pressed='true'] {
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+}
+
+.points-choice__button:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}
+
+.points-choice__hint {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
 .venue-card__shared {
   margin: 10px 0 0;
   font-size: 14px;

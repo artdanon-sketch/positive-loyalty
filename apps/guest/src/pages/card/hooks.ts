@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
+import type { QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type {
   PartnerProgress,
@@ -20,6 +20,8 @@ import type {
   GuestNewsSeen,
   GuestNewsSeenInput,
   GuestPartner,
+  GuestPointsIntent,
+  PointsIntent,
   UpdateGuestProfileInput,
   GuestCardCodeResult,
   GuestQrToken,
@@ -74,6 +76,7 @@ import {
   joinVenue,
   markNewsSeen,
   saveBirthday,
+  savePointsIntent,
   saveProfile,
 } from './card-api'
 import type { HistoryFilter } from './card-api'
@@ -81,6 +84,7 @@ import { isActiveOrder } from '../orders/order-status'
 import { rememberVenues } from './venue-tone'
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
+const POINTS_INTENT_KEY = ['guest', 'points-intent'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
 export const CARD_CODE_QUERY_KEY = ['guest', 'card-code'] as const
 export const ME_QUERY_KEY = ['guest', 'me'] as const
@@ -439,6 +443,48 @@ export function useSaveBirthday(): UseMutationResult<GuestMe, Error, string> {
     onSuccess: (me) => {
       queryClient.setQueryData(ME_QUERY_KEY, me)
       void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
+    },
+  })
+}
+
+const showIntent = (queryClient: QueryClient, pointsIntent: PointsIntent | null): void => {
+  queryClient.setQueryData<GuestWallet>(WALLET_QUERY_KEY, (wallet) =>
+    wallet === undefined ? wallet : { ...wallet, pointsIntent },
+  )
+}
+
+/**
+ * «Коплю / Трачу». Кнопка переключается сразу: гость стоит у кассы и ждать не будет.
+ * Не сохранилось — возвращаем то, что знает сервер: иначе гость видел бы «Трачу», а кассир нет.
+ *
+ * `scope` — нажатия уходят по очереди, и последним на сервере остаётся последнее.
+ */
+export function useSavePointsIntent(): UseMutationResult<GuestPointsIntent, Error, PointsIntent> {
+  const { authPut } = useSession()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: POINTS_INTENT_KEY,
+    scope: { id: 'points-intent' },
+    // Без сети обязана упасть, а не ждать её молча: у кассы выбора ещё нет.
+    networkMode: 'always',
+    mutationFn: (intent) => savePointsIntent(authPut, intent),
+    onMutate: async (intent) => {
+      await queryClient.cancelQueries({ queryKey: WALLET_QUERY_KEY })
+      const before = queryClient.getQueryData<GuestWallet>(WALLET_QUERY_KEY)?.pointsIntent
+      showIntent(queryClient, intent)
+      return { before }
+    },
+    onError: (_error, _intent, context) => {
+      if (context?.before !== undefined) {
+        showIntent(queryClient, context.before)
+      }
+    },
+    onSettled: () => {
+      // Есть ещё нажатие в очереди — перечитает оно: иначе кнопка мигнула бы обратно.
+      if (queryClient.isMutating({ mutationKey: POINTS_INTENT_KEY }) === 1) {
+        void queryClient.invalidateQueries({ queryKey: WALLET_QUERY_KEY })
+      }
     },
   })
 }

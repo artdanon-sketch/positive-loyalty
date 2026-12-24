@@ -1,11 +1,18 @@
 import type { CSSProperties, ReactElement } from 'react'
-import { CARD_INK, inkOn, type VenuePage, type WalletMembership } from '@positive/contracts'
+import {
+  CARD_INK,
+  inkOn,
+  type PointsIntent,
+  type VenuePage,
+  type WalletMembership,
+} from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { toneStyle, venueTitleId, venueTone } from '../venue-tone'
 import { CodeOnCard } from './code-sheet'
 import { ExpiryNote } from './expiry-note'
+import { PointsChoice } from './points-choice'
 
 /**
  * Карта заведения (макет 3, владелец 16.12.2026): слева баллы и статус, справа код для кассы,
@@ -20,11 +27,14 @@ export function VenueCard({
   membership,
   page,
   sharedWith,
+  intent,
 }: {
   membership: WalletMembership
   page: VenuePage | undefined
   /** Заведения с общими баллами («Kefir, Thainuki»); null — баллы только этого. */
   sharedWith: string | null
+  /** «Коплю / Трачу»: null — не выбирал, undefined — сервер старше карты, кнопок нет. */
+  intent: PointsIntent | null | undefined
 }): ReactElement {
   const t = useT()
   const format = useFormat()
@@ -64,6 +74,9 @@ export function VenueCard({
         </div>
         <CodeOnCard />
       </div>
+
+      {/* Заведение баллами не принимает — выбирать нечего. */}
+      {intent === undefined || page?.redeemRate === 0 ? null : <PointsChoice intent={intent} />}
 
       {sharedWith === null ? null : (
         <p className="venue-card__shared">{t('card.shared').replace('{venues}', sharedWith)}</p>

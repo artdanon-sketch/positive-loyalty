@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { GuestLocale } from './guest-profile.js'
+import { GuestLocale, PointsIntent } from './guest-profile.js'
 import { WelcomeOffer } from './welcome-offer.js'
 
 /**
@@ -318,6 +318,8 @@ export const GuestWallet = z
      * подарков — отдельный экран, которого пока нет.
      */
     vouchers: z.array(WalletVoucher),
+    /** «Коплю / Трачу» (`intent=1`). null — гость ещё не выбирал; нет поля — сервер старше карты. */
+    pointsIntent: PointsIntent.nullable().optional(),
   })
   .strict()
 

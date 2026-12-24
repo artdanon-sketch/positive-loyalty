@@ -1,5 +1,5 @@
 import type { CommitResult, PosGuest, PreviewResult } from '@positive/contracts'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { ApiError } from '../../../shared/api/http'
@@ -204,6 +204,87 @@ export function SaleStep({
     }
   }
 
+  const spends = guest.pointsIntent === 'SPEND' && maxRedeem > 0
+  const earnAction =
+    preview === undefined ? null : (
+      <button
+        key="earn"
+        className={`till-action till-action--${spends ? 'dark' : 'earn'}`}
+        type="button"
+        disabled={busy}
+        onClick={() => void submit(0)}
+      >
+        <span>
+          {t(
+            guest.isControlGroup
+              ? 'pos.sale.noPoints'
+              : preview.discount > 0
+                ? 'pos.sale.discount'
+                : 'pos.sale.earn',
+          )}
+          <small>{fill(t('pos.sale.pays'), { amount: formatBaht(preview.amountToPay) })}</small>
+        </span>
+        <b>
+          {guest.isControlGroup
+            ? ''
+            : preview.discount > 0
+              ? `−${formatBaht(preview.discount)}`
+              : `+${formatPoints(preview.pointsToEarn)}`}
+        </b>
+      </button>
+    )
+  const redeemAction =
+    preview === undefined ? null : maxRedeem > 0 ? (
+      <Fragment key="redeem">
+        <button
+          className={`till-action till-action--${spends ? 'earn' : 'dark'}`}
+          type="button"
+          disabled={busy || redeem === null}
+          onClick={() => void submit(redeem ?? 0)}
+        >
+          <span>
+            {t('pos.sale.redeem')}
+            <small>
+              {redeem === null
+                ? fill(t('pos.sale.redeemMax'), { points: formatPoints(maxRedeem) })
+                : fill(t('pos.sale.pays'), {
+                    amount: formatBaht(preview.amountToPay - redeem),
+                  })}
+            </small>
+          </span>
+          <b>{redeem === null ? '—' : `−${formatPoints(redeem)}`}</b>
+        </button>
+        {part === null ? (
+          <button
+            className="link-button till-part"
+            type="button"
+            onClick={() => {
+              setPart('')
+            }}
+          >
+            {t('pos.sale.part')}
+          </button>
+        ) : (
+          <label className="field">
+            <span className="field__label">
+              {fill(t('pos.sale.partLabel'), { points: formatPoints(maxRedeem) })}
+            </span>
+            <input
+              className="field__input"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              autoFocus
+              value={part}
+              onChange={(event) => {
+                setPart(event.target.value)
+              }}
+            />
+          </label>
+        )}
+      </Fragment>
+    ) : null
+
   // Справочник ведут не все заведения: где его нет, нет и вопроса.
   const kinds = saleKinds.data ?? []
 
@@ -342,83 +423,8 @@ export function SaleStep({
             </button>
           ) : (
             <>
-              <button
-                className="till-action till-action--earn"
-                type="button"
-                disabled={busy}
-                onClick={() => void submit(0)}
-              >
-                <span>
-                  {t(
-                    guest.isControlGroup
-                      ? 'pos.sale.noPoints'
-                      : preview.discount > 0
-                        ? 'pos.sale.discount'
-                        : 'pos.sale.earn',
-                  )}
-                  <small>
-                    {fill(t('pos.sale.pays'), { amount: formatBaht(preview.amountToPay) })}
-                  </small>
-                </span>
-                <b>
-                  {guest.isControlGroup
-                    ? ''
-                    : preview.discount > 0
-                      ? `−${formatBaht(preview.discount)}`
-                      : `+${formatPoints(preview.pointsToEarn)}`}
-                </b>
-              </button>
-
-              {maxRedeem > 0 ? (
-                <>
-                  <button
-                    className="till-action till-action--dark"
-                    type="button"
-                    disabled={busy || redeem === null}
-                    onClick={() => void submit(redeem ?? 0)}
-                  >
-                    <span>
-                      {t('pos.sale.redeem')}
-                      <small>
-                        {redeem === null
-                          ? fill(t('pos.sale.redeemMax'), { points: formatPoints(maxRedeem) })
-                          : fill(t('pos.sale.pays'), {
-                              amount: formatBaht(preview.amountToPay - redeem),
-                            })}
-                      </small>
-                    </span>
-                    <b>{redeem === null ? '—' : `−${formatPoints(redeem)}`}</b>
-                  </button>
-                  {part === null ? (
-                    <button
-                      className="link-button till-part"
-                      type="button"
-                      onClick={() => {
-                        setPart('')
-                      }}
-                    >
-                      {t('pos.sale.part')}
-                    </button>
-                  ) : (
-                    <label className="field">
-                      <span className="field__label">
-                        {fill(t('pos.sale.partLabel'), { points: formatPoints(maxRedeem) })}
-                      </span>
-                      <input
-                        className="field__input"
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        autoFocus
-                        value={part}
-                        onChange={(event) => {
-                          setPart(event.target.value)
-                        }}
-                      />
-                    </label>
-                  )}
-                </>
-              ) : null}
+              {/* Первой и зелёной — то, что гость выбрал в приложении. */}
+              {spends ? [redeemAction, earnAction] : [earnAction, redeemAction]}
 
               <SaleDetails guest={guest} preview={preview} redeemable={maxRedeem > 0} />
             </>

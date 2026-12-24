@@ -4,6 +4,7 @@ import type {
   GuestLoginMethod,
   GuestLogins,
   GuestMe,
+  GuestPointsIntent,
   GuestQrToken,
   GuestSavings,
   GuestWallet,
@@ -167,6 +168,17 @@ export class GuestService {
     return this.me()
   }
 
+  /** «Коплю / Трачу». Баллов не касается: списание проводит кассир обычным чеком. */
+  async setPointsIntent({ intent }: GuestPointsIntent): Promise<GuestPointsIntent> {
+    const guestId = currentGuestId()
+
+    await this.prisma.forGuest(guestId, async (tx) => {
+      await tx.guest.update({ where: { id: guestId }, data: { pointsIntent: intent } })
+    })
+
+    return { intent }
+  }
+
   /**
    * Что сгорит у гостя ближайшим днём, по каждому участию.
    *
@@ -247,6 +259,7 @@ export class GuestService {
     withPartner = false,
     withOffers = false,
     withShared = false,
+    withIntent = false,
   ): Promise<GuestWallet> {
     // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
     const detail = level > 0
@@ -366,7 +379,16 @@ export class GuestService {
         new Map(rows.map((row) => [row.tenantId, row.tenant.brandName])),
         withOffers,
       ),
+      ...(withIntent ? { pointsIntent: await this.pointsIntent(guestId) } : {}),
     }
+  }
+
+  private async pointsIntent(guestId: string): Promise<GuestPointsIntent['intent'] | null> {
+    const guest = await this.prisma.forGuest(guestId, async (tx) =>
+      tx.guest.findFirst({ where: { id: guestId }, select: { pointsIntent: true } }),
+    )
+
+    return guest?.pointsIntent ?? null
   }
 
   /**

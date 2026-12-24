@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { GUEST_PHONE_E164, GuestCardCode, normalizeGuestPhone } from './guest.js'
+import { PointsIntent } from './guest-profile.js'
 import { ReversalReason } from './ledger.js'
 import { PosCashier } from './pos-cashier.js'
 import { AppliedOffer, IssuedGrant, SkippedOffer } from './offer-rules.js'
@@ -151,6 +152,8 @@ export const PosGuest = z
      * кассиру выключен: экран кассы не должен догадываться о настройке.
      */
     tags: z.array(PosTag).default([]),
+    /** «Коплю / Трачу» из приложения гостя: кассир не спрашивает. null — гость не выбирал. */
+    pointsIntent: PointsIntent.nullable().optional(),
   })
   .strict()
 

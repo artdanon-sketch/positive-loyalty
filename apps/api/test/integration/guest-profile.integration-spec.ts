@@ -6,7 +6,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
-import { signGuestToken } from '../../src/common/tenant/access-token'
+import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 
 import { createMembershipFixture, type MembershipFixture } from './ledger-test-context'
@@ -89,6 +89,48 @@ describe('Профиль гостя', () => {
     })
 
     expect(neighbour).toMatchObject({ displayName: 'Соседка', locale: 'en' })
+  })
+
+  it('«КОПЛЮ / ТРАЧУ»: ВЫБОР ВИДЕН ГОСТЮ И КАССЕ, СОСЕДА НЕ ТРОГАЕТ', async () => {
+    const wallet = async (query: string): Promise<Record<string, unknown>> =>
+      (
+        await request(server())
+          .get(`/v1/guest/wallet${query}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+      ).body as Record<string, unknown>
+    const intent = (body: Record<string, unknown>) =>
+      request(server())
+        .put('/v1/guest/me/points-intent')
+        .set('Authorization', `Bearer ${token}`)
+        .send(body)
+    const till = async (): Promise<unknown> => {
+      const found = await request(server())
+        .get(`/v1/pos/guest?membershipId=${mine.membershipId}`)
+        .set(
+          'Authorization',
+          `Bearer ${signAccessToken({ tenantId: mine.tenantId, actorId: null, role: 'POS_LINK' }, SECRET)}`,
+        )
+        .expect(200)
+
+      return (found.body as { pointsIntent: unknown }).pointsIntent
+    }
+
+    expect((await wallet('?intent=1'))['pointsIntent']).toBeNull()
+    expect(await till()).toBeNull()
+    // Прежние сборки поля не знают — без `intent=1` его в ответе нет.
+    expect(await wallet('?detail=2')).not.toHaveProperty('pointsIntent')
+
+    await intent({ intent: 'SPEND' }).expect(200, { intent: 'SPEND' })
+    expect((await wallet('?intent=1'))['pointsIntent']).toBe('SPEND')
+    expect(await till()).toBe('SPEND')
+
+    await intent({ intent: 'ALL' }).expect(400)
+    await intent({ intent: 'SAVE', guestId: other.guestId }).expect(400)
+    await request(server()).put('/v1/guest/me/points-intent').send({ intent: 'SAVE' }).expect(401)
+
+    const neighbour = await prisma.guest.findUniqueOrThrow({ where: { id: other.guestId } })
+    expect(neighbour.pointsIntent).toBeNull()
   })
 
   it('БЕЗ ТОКЕНА ГОСТЯ ПРОФИЛЬ НЕ МЕНЯЕТСЯ', async () => {

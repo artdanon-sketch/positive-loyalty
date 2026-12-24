@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import type { WalletMembership, WalletVoucher } from '@positive/contracts'
+import type { PointsIntent, WalletMembership, WalletVoucher } from '@positive/contracts'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { ActiveOrder } from './components/active-order'
@@ -88,6 +88,7 @@ export function Page(): ReactElement {
                 key={selected.tenantId}
                 membership={selected}
                 sharedWith={sharedVenueNames(memberships, selected.tenantId)}
+                intent={wallet.data.pointsIntent}
                 vouchers={wallet.data.vouchers}
               />
             )}
@@ -132,10 +133,12 @@ function SelectedTop({
 function SelectedVenue({
   membership,
   sharedWith,
+  intent,
   vouchers,
 }: {
   membership: WalletMembership
   sharedWith: string | null
+  intent: PointsIntent | null | undefined
   vouchers: readonly WalletVoucher[]
 }): ReactElement {
   const t = useT()
@@ -147,7 +150,7 @@ function SelectedVenue({
 
   return (
     <>
-      <VenueCard membership={membership} page={page} sharedWith={sharedWith} />
+      <VenueCard membership={membership} page={page} sharedWith={sharedWith} intent={intent} />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
       )}

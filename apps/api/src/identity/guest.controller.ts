@@ -16,7 +16,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
-import { GuestBirthdayInput, UpdateGuestProfileInput } from '@positive/contracts'
+import { GuestBirthdayInput, GuestPointsIntent, UpdateGuestProfileInput } from '@positive/contracts'
 import type {
   GuestCardCodeResult,
   GuestLogins,
@@ -103,6 +103,33 @@ export class GuestController {
     return this.guestService.setBirthday(parsed.data.date)
   }
 
+  @Put('me/points-intent')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: '«Коплю / Трачу» — что сделать с баллами на кассе',
+    description:
+      'Баллы не двигает: только подсказка кассиру, списание он проводит сам. ' +
+      'Выбор один на все заведения и держится, пока гость его не сменит.',
+  })
+  @ApiOkResponse({ description: 'Сохранённый выбор' })
+  @ApiBadRequestResponse({ description: 'Не SAVE и не SPEND' })
+  @ApiUnauthorizedResponse({ description: 'Нет гостевого токена' })
+  async setPointsIntent(@Body() body: unknown): Promise<GuestPointsIntent> {
+    const parsed = GuestPointsIntent.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Выберите: копить или тратить баллы',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.guestService.setPointsIntent(parsed.data)
+  }
+
   @Get('wallet')
   @ApiOperation({
     summary: 'Кошелёк: баллы во всех заведениях',
@@ -112,19 +139,22 @@ export class GuestController {
       'с detail=1 его не знают. Без detail — прежний ответ: строгая схема старых сборок. ' +
       'partner=1 — отметка блогера у участия (partner): сборки до 173 её не знают. ' +
       'offers=1 — карточка спецпредложения у подарка (special): прежние сборки её не знают. ' +
-      'shared=1 — у каких заведений баллы общие (sharedPoints): прежние сборки поля не знают.',
+      'shared=1 — у каких заведений баллы общие (sharedPoints): прежние сборки поля не знают. ' +
+      'intent=1 — выбор «Коплю / Трачу» (pointsIntent): прежние сборки поля не знают.',
   })
   async wallet(
     @Query('detail') detail?: string,
     @Query('partner') partner?: string,
     @Query('offers') offers?: string,
     @Query('shared') shared?: string,
+    @Query('intent') intent?: string,
   ): Promise<GuestWallet> {
     return this.guestService.wallet(
       detail === '2' ? 2 : detail === '1' ? 1 : 0,
       partner === '1',
       offers === '1',
       shared === '1',
+      intent === '1',
     )
   }
 

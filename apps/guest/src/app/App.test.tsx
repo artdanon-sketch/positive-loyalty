@@ -2846,9 +2846,54 @@ describe('«Заказать» и «От соседей»', () => {
     // Кошелёк спрошен с detail=1 — без него новый API отдал бы прежний ответ.
     expect(
       fetchCalls().some(
-        ([input]) => pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1',
+        ([input]) =>
+          pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1&intent=1',
       ),
     ).toBe(true)
+  })
+
+  it('«КОПЛЮ / ТРАЧУ»: выбор уходит на сервер, а не сохранился — кнопка вернулась и сказано почему', async () => {
+    let saved: string | null = null
+    let broken = false
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: saved }),
+      '/v1/guest/me/points-intent': (init) => {
+        if (broken) {
+          return json({ error: { code: 'INTERNAL', message: 'x' } }, 500)
+        }
+        saved = (JSON.parse(init?.body as string) as { intent: string }).intent
+        return json({ intent: saved })
+      },
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const save = await screen.findByRole('button', { name: t('choice.save') })
+    const spend = screen.getByRole('button', { name: t('choice.spend') })
+    // Не выбирал — подсвечено умолчание.
+    expect(save).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(spend)
+    await waitFor(() => {
+      expect(saved).toBe('SPEND')
+    })
+    expect(spend).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(t('choice.spendHint'))).toBeInTheDocument()
+
+    broken = true
+    fireEvent.click(save)
+    expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
+    expect(spend).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('«Коплю / Трачу» нет, если сервер старше карты', async () => {
+    stubApi({ '/v1/guest/wallet': () => json(WALLET_DETAIL) })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
   })
 
   it('СПЕЦПРЕДЛОЖЕНИЕ СОСЕДА — СВОЕЙ КАРТОЧКОЙ: отсчёт, код карты и «Вступить»', async () => {

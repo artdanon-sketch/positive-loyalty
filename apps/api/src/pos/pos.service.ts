@@ -377,6 +377,7 @@ export class PosService {
         isControlGroup: membership.isControlGroup,
         tier: tierBadge(tier),
         tags,
+        pointsIntent: guest.pointsIntent,
       }
     })
   }
@@ -532,6 +533,7 @@ export class PosService {
         isControlGroup: membership.isControlGroup,
         tier: tierBadge(tier),
         tags,
+        pointsIntent: guest.pointsIntent,
       },
     }
   }
