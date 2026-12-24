@@ -171,19 +171,6 @@
   font-size: 13px;
 }
 
-/* Плитка «Моих карт»: значок занимает всю обложку, буква — крупно. */
-.venue-logo--fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-  background: transparent;
-  font-size: 44px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
-}
-
 /* Вывеска: логотип целиком на цвете заведения, без обрезки. */
 .venue-logo--image {
   overflow: hidden;
@@ -195,80 +182,7 @@
   object-fit: contain;
 }
 
-/* Логотип чуть выше середины: внизу обложки лежит плашка с балансом. */
-.venue-logo--fill.venue-logo--image img {
-  width: 76%;
-  height: 64%;
-  margin-bottom: 16px;
-}
-
-/* ── Главная: плитки, ленты, «сэкономили» ─────────────────────────────────── */
-
-.home-tiles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.home-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 104px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
-  color: var(--tx);
-  text-decoration: none;
-}
-
-.home-tile__art {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: var(--tint);
-  color: var(--mint);
-}
-
-.home-tile__art svg {
-  width: 22px;
-  height: 22px;
-}
-
-/* Подарки — монетой из токенов, как монета на карте заведения. */
-.home-tile__art--gifts {
-  background: var(--coin);
-  box-shadow: var(--coin-shadow);
-  border-radius: 50%;
-}
-
-.home-tile__label {
-  font-size: 13.5px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.home-tile__count {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--tx-2);
-}
-
-.home-tile__count--hot {
-  min-width: 22px;
-  padding: 2px 6px;
-  border-radius: var(--r-pill);
-  background: var(--grad);
-  color: var(--on-grad);
-  text-align: center;
-}
+/* ── Главная: ленты, «сэкономили» ─────────────────────────────────── */
 
 .strip__head {
   display: flex;
@@ -492,114 +406,6 @@
   gap: 12px;
   padding: 0;
   list-style: none;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
-  color: var(--tx);
-  text-align: left;
-}
-
-.tile__cover {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 96px;
-  background: var(--tone);
-  box-shadow: inset 0 -30px 40px -30px var(--tone-glow);
-}
-
-.tile__logo {
-  color: var(--venue-ink);
-  font-size: 40px;
-  font-weight: 850;
-  letter-spacing: -0.04em;
-}
-
-.tile__balance {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  margin: -16px 0 0 10px;
-  padding: 4px 10px;
-  border-radius: var(--r-pill);
-  background: var(--tx);
-  color: var(--bg);
-  font-size: 14px;
-  font-weight: 800;
-  position: relative;
-}
-
-.tile__coin {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--coin);
-}
-
-.tile__name {
-  padding: 8px 12px 2px;
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tile__tier {
-  padding: 0 12px 12px;
-  color: var(--tx-2);
-  font-size: 12px;
-}
-
-.tile__tier:empty,
-.tile__name:last-child {
-  padding-bottom: 12px;
-}
-
-/* Заведения с общими баллами — одним блоком: сумма одна, над плитками. */
-.tiles__shared {
-  grid-column: 1 / -1;
-}
-
-.shared-cards {
-  padding: 14px 12px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-}
-
-.shared-cards__head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.shared-cards__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 750;
-}
-
-.shared-cards__balance {
-  align-self: center;
-  margin: 0;
-  font-size: 16px;
-}
-
-.shared-cards__text {
-  margin: 6px 0 12px;
-  color: var(--tx-2);
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 .pill {
@@ -1346,7 +1152,7 @@
 /* На главной название — вывеской у нижнего края, слева, как подпись под витриной. */
 .venue-top__face.venue-face--named {
   place-items: end start;
-  padding-bottom: 16px;
+  padding-bottom: 44px;
 }
 
 .venue-top__face.venue-face--named .venue-face__name {
@@ -1523,12 +1329,12 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: -16px -16px -6px;
+  margin: -16px -16px -18px;
 }
 
 .venue-top__face {
-  height: clamp(148px, 23dvh, 188px);
-  padding-top: 52px;
+  height: clamp(190px, 30dvh, 262px);
+  padding: 52px 0 28px;
 }
 
 .venue-top__bar {
@@ -1562,15 +1368,6 @@
   color: var(--qr-ink);
 }
 
-.venue-top__name {
-  margin: 10px 18px 0;
-  font-size: 26px;
-  font-weight: 850;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-}
-
 .venue-top__about {
   display: flex;
   flex-wrap: wrap;
@@ -1580,65 +1377,8 @@
   font-size: 14.5px;
 }
 
-.visually-hidden + .venue-top__about {
-  margin-top: 10px;
-}
-
 .venue-top__star {
   color: var(--price-ink);
-}
-
-.venue-card--code,
-.status__head {
-  --brand-deep: color-mix(in srgb, var(--brand) 58%, var(--qr-ink));
-}
-
-/* Свой цвет заведения: в глубину темнее — белые цифры читаются и на голубом. */
-.venue-card--code[data-brand],
-.status__head[data-brand] {
-  background: linear-gradient(
-    140deg,
-    color-mix(in srgb, var(--brand) 86%, var(--qr-ink)),
-    var(--brand-deep)
-  );
-}
-
-.venue-card--code[data-ink='dark'],
-.status__head[data-ink='dark'] {
-  --venue-ink: var(--qr-ink);
-  --venue-veil: color-mix(in srgb, var(--qr-ink) 12%, transparent);
-  background: var(--brand);
-  color: var(--qr-ink);
-}
-
-.venue-card--code {
-  gap: 0;
-  box-shadow: none;
-  padding: 16px 16px 14px;
-}
-
-.venue-card__sides {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(116px, 35vw, 136px);
-  gap: 12px;
-}
-
-.venue-card__left {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  container-type: inline-size;
-}
-
-/* Баллы на карте — нажатие открывает историю (владелец 18.12.2026). Вид тот же, что без ссылки. */
-.venue-card__history {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  color: inherit;
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .points-choice {
@@ -1682,49 +1422,6 @@
   margin: 8px 0 0;
   font-size: 14px;
   line-height: 1.35;
-}
-
-.venue-card__shared {
-  margin: 10px 0 0;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-
-.venue-card__label {
-  font-size: 14px;
-  opacity: 0.88;
-}
-
-/* Длинный баланс уменьшается, а не заезжает под код: --len — знаков в числе. */
-.venue-card__points {
-  font-size: 30px;
-  font-size: min(46px, calc(100cqi / (var(--len) * 0.58)));
-  font-weight: 850;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-
-.venue-card__status {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  max-width: 100%;
-  min-height: 44px;
-  margin-top: auto;
-  padding: 6px 14px;
-  border-radius: var(--r-pill);
-  background: var(--venue-veil);
-  color: inherit;
-  font-size: 15px;
-  font-weight: 750;
-  text-decoration: none;
-}
-
-.venue-card__status span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Код для кассы: белая бумага в обеих темах, сканеру нужен контраст. */
@@ -1818,53 +1515,9 @@
   background: var(--good);
 }
 
-.perks:empty {
-  display: none;
-}
-
 .perk .perk__title {
   font-size: 15px;
   overflow-wrap: anywhere;
-}
-
-.perk .perk__note {
-  color: var(--tx-2);
-  font-size: 13px;
-  line-height: 1.35;
-  opacity: 1;
-}
-
-.perk--row {
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-}
-
-.perk__icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  background: var(--friends-bg);
-  color: var(--friends-num);
-}
-
-.perk__icon svg {
-  width: 24px;
-  height: 24px;
-}
-
-.perk__text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.perk__go {
-  color: var(--tx-3);
-  font-size: 26px;
 }
 
 /* ── «Мой статус» (макет 4) ───────────────────────────────────────────────── */
@@ -3071,4 +2724,563 @@ a.savings {
 
 .join-sheet__map {
   font-weight: 750;
+}
+
+/* ── Вид 25.12.2026: «Витрина» + «Вечерний зал» + «Мозаика» ─────────────────── */
+.status__head {
+  --brand-deep: color-mix(in srgb, var(--brand) 58%, var(--qr-ink));
+}
+
+/* Свой цвет заведения: в глубину темнее — белые цифры читаются и на голубом. */
+.status__head[data-brand] {
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--brand) 86%, var(--qr-ink)),
+    var(--brand-deep)
+  );
+}
+
+.status__head[data-ink='dark'] {
+  --venue-ink: var(--qr-ink);
+  --venue-veil: color-mix(in srgb, var(--qr-ink) 12%, transparent);
+  background: var(--brand);
+  color: var(--qr-ink);
+}
+
+:root[data-look] .tabbar {
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--nav) 94%, transparent);
+}
+
+/* «Мои карты» одной строкой и на узком телефоне. */
+.tabbar__label {
+  font-size: min(11px, 3vw);
+  white-space: nowrap;
+}
+
+:root[data-look] .tabbar__tab {
+  color: var(--tx-2);
+}
+
+:root[data-look] .tabbar__tab--on {
+  background: none;
+  color: var(--accent);
+}
+
+.home-plain {
+  display: contents;
+}
+
+/* Логотип уже в чипе или название на листе — второй в углу фото срезал бы край листа. */
+.venue-top__face .venue-face__logo--corner {
+  display: none;
+}
+
+/* Не выбранное заведение с логотипом — одним значком: три помещаются в строку без прокрутки.
+   Без логотипа остаётся название: одна буква ничего не говорит. */
+.venue-top__bar .venue-switch__chip[aria-pressed='false']:has(.venue-logo--image) {
+  padding: 0;
+  background: none;
+}
+
+.venue-top__bar .venue-switch__chip[aria-pressed='false'] .venue-logo--image {
+  width: 44px;
+  height: 44px;
+}
+
+.venue-top__bar .venue-switch__chip[aria-pressed='false'] .venue-logo--image + span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Лист наезжает на фото: скруглённый край виден на любой картинке. */
+.home-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: -28px -16px 0;
+  padding: 20px 16px 0;
+  border-radius: 28px 28px 0 0;
+  background: var(--bg);
+}
+
+.home-sheet .card__first {
+  gap: 16px;
+}
+
+.home-sheet .card__sectionTitle {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.home-sheet .venue-top__about {
+  align-items: center;
+  margin: 0;
+}
+
+.home-sheet .rewards__list {
+  margin-top: 0;
+}
+
+.pay__name {
+  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.pay__sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(112px, 33vw, 132px);
+  gap: 12px;
+}
+
+.pay__left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  container-type: inline-size;
+}
+
+.pay__history {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pay__label {
+  max-width: 100%;
+  color: var(--tx-2);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Длинный баланс уменьшается, а не заезжает под код: --len — знаков в числе. */
+.pay__points {
+  font-size: 32px;
+  font-size: min(50px, calc(100cqi / (var(--len) * 0.6)));
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+:root[data-look='evening'] .pay__points {
+  color: var(--accent);
+}
+
+.how-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 6px 16px;
+  border-radius: var(--r-pill);
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.pay__welcome {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--soft);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+
+.pay__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.home-sheet .card-code {
+  min-height: 140px;
+  border: 1px solid var(--line);
+}
+
+.home-sheet .card-code__digits {
+  font-family: inherit;
+  font-weight: 750;
+}
+
+.home-sheet .points-choice__row {
+  background: var(--soft);
+}
+
+.home-sheet .points-choice__button[aria-pressed='true'] {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.home-sheet .points-choice__hint {
+  color: var(--tx-2);
+}
+
+.home-sheet .order-main,
+.spend .code-button {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+/* Подарки: фото без рамки, под ним название и цена. */
+.home-sheet .rewards {
+  gap: 8px;
+}
+
+.home-sheet .rewards__item {
+  gap: 1px;
+  width: 116px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+}
+
+.home-sheet .rewards__name {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.home-sheet .rewards__price {
+  font-size: 14px;
+}
+
+.home-sheet .gift-art {
+  height: 92px;
+  border-radius: 18px;
+}
+
+:root[data-look='evening'] .home-sheet .rewards__item {
+  text-align: center;
+}
+
+:root[data-look='evening'] .home-sheet .gift-art {
+  width: 108px;
+  height: 108px;
+  margin-inline: auto;
+  border: 5px solid var(--nav);
+  border-radius: 50%;
+}
+
+/* Плитки мозаики: статус, друзья, подарок. */
+.duo {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 10px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 124px;
+  height: 100%;
+  padding: 14px 16px;
+  border-radius: 24px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.block__big {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.block--status {
+  background: var(--leaf);
+  color: var(--leaf-ink);
+}
+
+.block--friend {
+  background: var(--lilac);
+  color: var(--lilac-ink);
+}
+
+.block--gift {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.block--gift .gift-art {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  border-radius: 0;
+}
+
+.block__chip {
+  position: absolute;
+  left: 9px;
+  bottom: 9px;
+  max-width: calc(100% - 18px);
+  padding: 6px 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--pill);
+  color: var(--pill-ink);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «Мои карты»: плитки целиком в цвете заведений. */
+.tiles {
+  gap: 10px;
+}
+
+.tiles__row {
+  grid-column: 1 / -1;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 164px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--tone);
+  color: var(--qr-paper);
+  text-align: left;
+}
+
+.tile[data-ink='dark'] {
+  color: var(--qr-ink);
+}
+
+.tile--wide {
+  flex-direction: row;
+  align-items: center;
+  min-height: 92px;
+}
+
+.venue-logo--fill {
+  width: 78px;
+  height: 78px;
+  flex: none;
+  justify-content: start;
+  background: none;
+  color: inherit;
+  font-size: 52px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.tile--wide .tile__logo.venue-logo--fill {
+  width: 56px;
+  height: 56px;
+  font-size: 40px;
+}
+
+.tile__text {
+  display: grid;
+  min-width: 0;
+}
+
+.tile--wide .tile__text {
+  flex: 1;
+}
+
+.tile__name {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.tile__tier {
+  font-size: 14.5px;
+}
+
+.tile__balance {
+  font-size: clamp(22px, 7.5vw, 32px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* Общие баллы: две плитки и сумма под ними — один блок, стыки почти прямые. */
+.shared-cards {
+  display: grid;
+  gap: 10px;
+}
+
+.shared-cards .tile {
+  border-radius: 24px 24px 8px 8px;
+}
+
+.shared-cards__sum {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-radius: 8px 8px 24px 24px;
+  background: var(--sun);
+  color: var(--sun-ink);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.shared-cards__sum > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.shared-cards__sum .how-link {
+  background: var(--pill);
+  color: var(--pill-ink);
+}
+
+.shared-cards__title {
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.shared-cards__balance {
+  font-size: clamp(24px, calc(64vw / var(--len)), 42px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+/* «Как потратить баллы». */
+.spend__rate {
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: var(--sun);
+  color: var(--sun-ink);
+}
+
+.spend__rate b {
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.spend__steps {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0 4px;
+  counter-reset: step;
+  list-style: none;
+}
+
+.spend__steps li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.spend__steps li::before {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--button);
+  color: var(--button-ink);
+  font-weight: 750;
+  content: counter(step);
+  counter-increment: step;
+}
+
+.spend__steps b,
+.spend__gift b {
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.spend__steps p,
+.spend__gift span span,
+.spend__sample p {
+  color: var(--tx-2);
+  font-size: 14.5px;
+}
+
+.spend__sample,
+.spend__no {
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: var(--soft);
+}
+
+.spend__sample h2 {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.spend__bar {
+  display: flex;
+  height: 28px;
+  margin: 10px 0 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--button);
+}
+
+.spend__bar span:first-child {
+  width: var(--share);
+  background: var(--sun);
+}
+
+/* В вечернем виде кнопка сама золотая — деньги показываем светлым. */
+:root[data-look='evening'] .spend__bar {
+  background: var(--tx);
+}
+
+.spend__gift {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.spend__gift .gift-art {
+  width: 76px;
+  height: 76px;
+  flex: none;
+  margin: 0;
+  border-radius: 18px;
+}
+
+.spend__gift > span:last-child {
+  display: grid;
 }

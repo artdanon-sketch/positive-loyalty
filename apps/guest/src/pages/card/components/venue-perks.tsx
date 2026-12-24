@@ -1,106 +1,59 @@
 import type { ReactElement } from 'react'
-import { Link } from 'react-router-dom'
 import type { VenuePage, WalletMembership, WalletVoucher } from '@positive/contracts'
+import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
-import { FriendsIcon } from '../../../shared/icons'
-import { Bar } from '../../../shared/bar'
-import { useGuestCatalog } from '../hooks'
-import { giftPriceText, nearestGift, venueGifts } from '../nearest-gift'
-import { tierWays } from '../tier-ways'
 import { voucherExpiryText } from '../voucher-expiry'
 
 /**
- * Под картой заведения (макет 3, владелец 16.12.2026): дорога к следующему статусу,
- * ближайший подарок и «Позовите друга». Плитки нет, если сказать нечего.
+ * Две яркие плитки под подарками (вид «Мозаика», владелец 25.12.2026): статус и друзья.
+ * Дорога к следующему статусу — внутри «Моего статуса», в одном нажатии.
  *
- * ПОЛОСКА СТАТУСА — С СЕРВЕРА: условия «любое из», и доля считается по ближайшему
- * (core/tiers.ts, `tierShare`). Сервер старше карты её не прислал — остаются слова.
- *
- * ДРУЗЬЯ — ССЫЛКОЙ НА СВОЙ ЭКРАН, и только там, где приглашение что-то принесёт
- * (`inviteReward`, решает сервер).
+ * СТАВКА — С СЕРВЕРА, посчитанная для статуса гостя тем же кодом, что у кассы. Не пришла —
+ * её нет: обещать процент наугад нельзя.
  */
 export function VenuePerks({
   membership,
-  page,
-  vouchers,
+  terms,
 }: {
   membership: WalletMembership
-  page: VenuePage | undefined
-  vouchers: readonly WalletVoucher[]
+  terms: VenuePage | undefined
 }): ReactElement {
-  const own = vouchers.filter((voucher) => voucher.tenantId === membership.tenantId)
-
   return (
-    <>
-      <div className="perks">
-        <NextTier membership={membership} page={page} />
-        <NearestGift membership={membership} />
-      </div>
-      {own.length > 0 ? <VoucherTile vouchers={own} /> : null}
+    <div className="duo">
+      <StatusTile tier={membership.tier?.name ?? null} terms={terms} />
       {membership.inviteReward === null ? null : (
-        <CallFriend page={page} reward={membership.inviteReward} />
+        <FriendTile page={terms} reward={membership.inviteReward} />
       )}
-    </>
+    </div>
   )
 }
 
-function NextTier({
-  membership: { nextTier },
-  page,
+function StatusTile({
+  tier,
+  terms,
 }: {
-  membership: WalletMembership
-  page: VenuePage | undefined
-}): ReactElement | null {
+  tier: string | null
+  terms: VenuePage | undefined
+}): ReactElement {
   const t = useT()
   const format = useFormat()
-
-  if (nextTier === null) {
-    return null
-  }
-
-  const title = t('status.until').replace('{name}', nextTier.name)
+  const rate =
+    terms === undefined || terms.earnRate === 0
+      ? null
+      : `${format.percent(terms.earnRate)}% ${t(terms.mode === 'DISCOUNT' ? 'rates.discount' : 'rates.back')}`
 
   return (
-    <Link className="perk" to="/status">
-      <b className="perk__title">{title}</b>
-      {page?.progress == null ? null : <Bar label={title} share={page.progress} />}
-      <span className="perk__note">{tierWays(nextTier, t, format)}</span>
+    <Link className="block block--status" to="/status">
+      <span>{t('home.status')}</span>
+      <b className="block__big">{tier ?? t('home.terms')}</b>
+      {rate === null ? null : <span>{rate}</span>}
     </Link>
   )
 }
 
-function NearestGift({ membership }: { membership: WalletMembership }): ReactElement | null {
-  const t = useT()
-  const format = useFormat()
-  const catalog = useGuestCatalog()
-  const gift = catalog.isSuccess
-    ? nearestGift(venueGifts(catalog.data.items, membership.tenantId))
-    : null
-
-  if (gift === null) {
-    return null
-  }
-
-  return (
-    <Link className="perk" to={`/gift/${gift.id}`}>
-      <b className="perk__title">{t('gift.near')}</b>
-      <Bar
-        done={gift.affordable}
-        label={gift.name}
-        share={gift.affordable ? 1 : membership.points / gift.pointsPrice}
-      />
-      <span className="perk__note">
-        {gift.name} —{' '}
-        {gift.affordable
-          ? t('gift.enough')
-          : giftPriceText(gift, membership.points, t, format.points)}
-      </span>
-    </Link>
-  )
-}
-
-function CallFriend({
+/** Есть только там, где приглашение что-то принесёт (`inviteReward`, решает сервер). */
+export function FriendTile({
   page,
   reward,
 }: {
@@ -110,31 +63,38 @@ function CallFriend({
   const t = useT()
   const format = useFormat()
   // Кому заведение платит за друзей деньгами, тому «50 баллов» — неправда.
-  const mine = page?.friendReward === 'CASH' ? format.bahtShort : format.points
-  const gains = [
-    reward > 0 ? t('home.friendMe').replace('{amount}', mine(reward)) : t('home.friendShare'),
-    page?.welcome == null
-      ? null
-      : t('home.friendHim').replace('{amount}', format.points(page.welcome.amount)),
-  ]
+  const cash = page?.friendReward === 'CASH'
 
   return (
-    <Link className="perk perk--row" to="/friends">
-      <span className="perk__icon" aria-hidden="true">
-        <FriendsIcon />
-      </span>
-      <span className="perk__text">
-        <b className="perk__title">{t('home.friend')}</b>
-        <span className="perk__note">{gains.filter((gain) => gain !== null).join(', ')}</span>
-      </span>
-      <span className="perk__go" aria-hidden="true">
-        ›
-      </span>
+    <Link className="block block--friend" to="/friends">
+      <span>{t('home.friend')}</span>
+      {/* Условия не пришли — деньги это или баллы, неизвестно: сумму не называем. */}
+      {page === undefined ? null : reward > 0 ? (
+        <>
+          <b className="block__big" data-numeric="">
+            +{cash ? format.bahtShort(reward) : format.pointsNumber(reward)}
+          </b>
+          <span>
+            {cash
+              ? t('home.friendCash')
+              : t('home.friendPoints').replace('{unit}', format.pointsUnit(reward))}
+          </span>
+        </>
+      ) : (
+        <span>{t('home.friendShare')}</span>
+      )}
+      {page?.welcome == null ? null : (
+        <span>{t('home.friendHim').replace('{amount}', format.points(page.welcome.amount))}</span>
+      )}
     </Link>
   )
 }
 
-function VoucherTile({ vouchers }: { vouchers: readonly WalletVoucher[] }): ReactElement | null {
+export function VoucherTile({
+  vouchers,
+}: {
+  vouchers: readonly WalletVoucher[]
+}): ReactElement | null {
   const t = useT()
   const [first] = vouchers
 

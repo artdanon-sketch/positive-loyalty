@@ -1180,7 +1180,7 @@ PUT /v1/guest/me   { "displayName": "Анна", "locale": "ru" }
 | `VALIDATION_FAILED` | имя короче двух знаков, неизвестный язык, лишнее поле |
 | `UNAUTHORIZED` | нет токена гостя |
 
-### 2.12.1 «Коплю / Трачу» (25.12.2026, ждёт выкладки)
+### 2.12.1 «Коплю / Трачу» (выложено 25.12.2026)
 
 ```http
 PUT /v1/guest/me/points-intent   { "intent": "SPEND" }   → { "intent": "SPEND" }

@@ -63,7 +63,7 @@ export function VenueSwitch({
             size="xs"
             tenantId={membership.tenantId}
           />
-          {membership.brandName}
+          <span>{membership.brandName}</span>
         </button>
       ))}
       {addable ? (

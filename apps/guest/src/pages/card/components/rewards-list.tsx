@@ -16,9 +16,7 @@ import { GiftTiles } from './gift-tiles'
  * ТОЛЬКО ВЫБРАННОЕ ЗАВЕДЕНИЕ: баллы тратятся там, где начислены, и награда
  * соседа с ценой «ещё 96» дразнила бы тем, чего здесь не взять.
  *
- * ПУСТО ИЛИ ОДНА НАГРАДА — БЛОКА НЕТ. Пустой заголовок заведению не нужен, а
- * единственная награда уже стоит выше «ближайшим подарком» — два блока подряд
- * про одно и то же (ревью вида A+C).
+ * ПУСТО — БЛОКА НЕТ: пустой заголовок заведению не нужен.
  *
  * Взять награду кнопкой гость пока не может: плитка открывает экран подарка с кодом для
  * кассы, а списание проводит касса.
@@ -29,22 +27,15 @@ export function RewardsList({ membership }: { membership: WalletMembership }): R
 
   const items = catalog.isSuccess ? venueGifts(catalog.data.items, membership.tenantId) : []
 
-  if (items.length < 2) {
+  if (items.length === 0) {
     return null
   }
 
   return (
     <section className="rewards" aria-labelledby="rewards-title">
-      <div className="rewards__head">
-        <h2 className="card__sectionTitle" id="rewards-title">
-          {t('rewards.title')}
-        </h2>
-        <span className="rewards__count">
-          {t('rewards.count').replace('{n}', String(items.length))}
-        </span>
-      </div>
-      <p className="rewards__hint">{t('rewards.hint')}</p>
-
+      <h2 className="card__sectionTitle" id="rewards-title">
+        {t('rewards.title')}
+      </h2>
       <GiftTiles items={items} points={membership.points} />
     </section>
   )

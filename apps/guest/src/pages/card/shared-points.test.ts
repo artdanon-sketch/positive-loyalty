@@ -1,7 +1,7 @@
 import type { WalletMembership } from '@positive/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { groupCards, sharedVenueNames } from './shared-points'
+import { groupCards, otherSharedNames, sharedVenueNames } from './shared-points'
 
 const card = (tenantId: string, sharedPoints?: string | null): WalletMembership => ({
   tenantId,
@@ -43,5 +43,7 @@ describe('общие баллы сети', () => {
     const cards = [card('Kefir', 'n'), card('Thainuki', 'n'), card('Izba', null)]
     expect(sharedVenueNames(cards, 'Thainuki')).toBe('Kefir, Thainuki')
     expect(sharedVenueNames(cards, 'Izba')).toBeNull()
+    expect(otherSharedNames(cards, 'Thainuki')).toBe('Kefir')
+    expect(otherSharedNames(cards, 'Izba')).toBeNull()
   })
 })

@@ -5,16 +5,13 @@ import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { openExternal } from '../../../shared/native/open-external'
 import { VenueFace } from '../../../shared/venue/venue-face'
 import { mapUrl } from '../../venues/venue-filter'
-import { venueTitleId } from '../venue-tone'
 
 /**
- * Верх главной — лицо заведения, а не приложения (макет 3, владелец 16.12.2026). Поверх
- * шапки — выбор заведения, сканер и колокольчик: одной строкой, карту с кодом вниз не
- * сдвигают, сколько бы заведений ни было.
+ * Верх главной — фото заведения во всю ширину (вид «Витрина», владелец 25.12.2026). Поверх
+ * него — выбор заведения, сканер и колокольчик; карта с кодом наезжает листом снизу.
  *
- * ПОД НАЗВАНИЕМ — ТОЛЬКО НАСТОЯЩЕЕ: нет отзывов — нет и строки рейтинга, а не «0,0».
- * Название уже написано в шапке (логотипа и фото нет) — второй раз его не показываем,
- * но читалке экрана заголовок остаётся.
+ * НАЗВАНИЕ ВИДНО ОДИН РАЗ: в выбранном чипе или в самой шапке, когда фото нет. Заведение одно
+ * и с фото — чипа нет, и название стоит на листе. Читалке экрана заголовок остаётся всегда.
  */
 export function VenueTop({
   membership,
@@ -25,10 +22,7 @@ export function VenueTop({
   page: VenuePage | undefined
   children: ReactNode
 }): ReactElement {
-  const format = useFormat()
   const { tenantId, brandName } = membership
-  const named = page?.brand.logo == null && page?.brand.cover == null
-  const rating = page?.rating ?? null
 
   return (
     <header className="venue-top">
@@ -40,22 +34,36 @@ export function VenueTop({
       >
         <div className="venue-top__bar">{children}</div>
       </VenueFace>
-      <h2 className={named ? 'visually-hidden' : 'venue-top__name'} id={venueTitleId(tenantId)}>
-        {brandName}
-      </h2>
-      {rating === null && page?.address == null ? null : (
-        <p className="venue-top__about">
-          {rating === null ? null : (
-            <span>
-              <b className="venue-top__star">★ {format.decimal(rating.average)}</b>
-              {' · '}
-              {format.count('reviews', rating.count)}
-            </span>
-          )}
-          {page?.address == null ? null : <MapLink address={page.address} brandName={brandName} />}
-        </p>
-      )}
     </header>
+  )
+}
+
+/** Рейтинг и адрес — под картой. Нет отзывов — нет и строки, а не «0,0». */
+export function VenueAbout({
+  brandName,
+  page,
+}: {
+  brandName: string
+  page: VenuePage | undefined
+}): ReactElement | null {
+  const format = useFormat()
+  const rating = page?.rating ?? null
+
+  if (rating === null && page?.address == null) {
+    return null
+  }
+
+  return (
+    <p className="venue-top__about">
+      {rating === null ? null : (
+        <span>
+          <b className="venue-top__star">★ {format.decimal(rating.average)}</b>
+          {' · '}
+          {format.count('reviews', rating.count)}
+        </span>
+      )}
+      {page?.address == null ? null : <MapLink address={page.address} brandName={brandName} />}
+    </p>
   )
 }
 
