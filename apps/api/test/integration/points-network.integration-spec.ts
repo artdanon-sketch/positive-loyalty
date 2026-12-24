@@ -283,7 +283,7 @@ describe('Единая сеть баллов', () => {
 
     const wallet = (
       await http()
-        .get('/v1/guest/wallet')
+        .get('/v1/guest/wallet?shared=1')
         .set(...bearer(signGuestToken({ guestId }, SECRET)))
         .expect(200)
     ).body as GuestWallet
@@ -293,6 +293,14 @@ describe('Единая сеть баллов', () => {
     expect(pointsAt(kefir.tenantId)).toBe(1_200)
     expect(pointsAt(thai.tenantId)).toBe(1_200)
     expect(pointsAt(other.tenantId)).toBe(50)
+
+    // Одна сумма, а не две: карта узнаёт общие заведения по метке, итог её не удваивает.
+    const sharedAt = (tenantId: string) =>
+      wallet.memberships.find((row) => row.tenantId === tenantId)?.sharedPoints
+    expect(sharedAt(kefir.tenantId)).toEqual(expect.any(String))
+    expect(sharedAt(thai.tenantId)).toBe(sharedAt(kefir.tenantId))
+    expect(sharedAt(other.tenantId)).toBeNull()
+    expect(wallet.totalPoints).toBe(1_250)
   })
 
   it('ЧУЖОЕ ЗАВЕДЕНИЕ, МЕНЕДЖЕР, ВХОД НЕ ИЗ POSIK — НЕ ВКЛЮЧАЮТ', async () => {

@@ -23,11 +23,14 @@ export function VenueRow({
   venue,
   gifts,
   meters,
+  shared,
   onCard,
 }: {
   venue: ListedVenue
   gifts: readonly WalletVoucher[]
   meters: number | null
+  /** Баллы здесь общие с другим заведением гостя. */
+  shared: boolean
   /** Открыть карту этого заведения. */
   onCard: () => void
 }): ReactElement {
@@ -81,7 +84,10 @@ export function VenueRow({
       </div>
       <div className="place__side">
         {mine && venue.points !== null && venue.points > 0 ? (
-          <b className="place__points">{format.points(venue.points)}</b>
+          <b className="place__points">
+            {format.points(venue.points)}
+            {shared ? <small className="place__shared">{t('venues.shared')}</small> : null}
+          </b>
         ) : null}
         {!mine ? (
           <button

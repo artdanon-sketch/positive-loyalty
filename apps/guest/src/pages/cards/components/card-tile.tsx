@@ -10,9 +10,12 @@ import { toneStyle, venueTone } from '../../card/venue-tone'
 export function CardTile({
   membership,
   brand,
+  shared = false,
 }: {
   membership: WalletMembership
   brand: VenueBrand | undefined
+  /** Баллы общие с соседними плитками: сумма стоит над ними, здесь её не повторяем. */
+  shared?: boolean
 }): ReactElement {
   const format = useFormat()
   const t = useT()
@@ -40,11 +43,13 @@ export function CardTile({
           tenantId={membership.tenantId}
         />
       </span>
-      <span className="tile__balance" data-numeric="">
-        {format.pointsNumber(membership.points)}
-        <span className="tile__coin" aria-hidden="true" />
-        <span className="visually-hidden">{` ${format.pointsUnit(membership.points)}`}</span>
-      </span>
+      {shared ? null : (
+        <span className="tile__balance" data-numeric="">
+          {format.pointsNumber(membership.points)}
+          <span className="tile__coin" aria-hidden="true" />
+          <span className="visually-hidden">{` ${format.pointsUnit(membership.points)}`}</span>
+        </span>
+      )}
       <span className="tile__name">{membership.brandName}</span>
       {membership.tier === null ? null : (
         <span className="tile__tier">
