@@ -68,7 +68,8 @@ export function FriendTile({
   return (
     <Link className="block block--friend" to="/friends">
       <span>{t('home.friend')}</span>
-      {reward > 0 ? (
+      {/* Условия не пришли — деньги это или баллы, неизвестно: сумму не называем. */}
+      {page === undefined ? null : reward > 0 ? (
         <>
           <b className="block__big" data-numeric="">
             +{cash ? format.bahtShort(reward) : format.pointsNumber(reward)}

@@ -102,11 +102,11 @@ export function VenueCard({
 }
 
 /** «Как потратить ›» — на главной и у общей суммы в «Моих картах». */
-export function HowLink(): ReactElement {
+export function HowLink({ onOpen }: { onOpen?: () => void }): ReactElement {
   const t = useT()
 
   return (
-    <Link className="how-link" to="/spend">
+    <Link className="how-link" to="/spend" onClick={onOpen}>
       {t('spend.how')}
       <span aria-hidden="true">›</span>
     </Link>

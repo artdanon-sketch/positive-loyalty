@@ -1011,6 +1011,22 @@ describe('Пригласить друга', () => {
 
   it('ССЫЛКА С КОДОМ И СКОЛЬКО ДРУЗЕЙ ПРИШЛО — ТОЛЬКО ТАМ, ГДЕ ЗА ДРУЗЕЙ ДАЮТ БАЛЛЫ', async () => {
     stubApi({
+      // «+50 баллов» обещаем, только когда сервер сказал, что платят баллами, а не деньгами.
+      [`/v1/guest/venues/${KATA_ID}/page`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brand: { color: null, logo: null, cover: null },
+          vertical: 'RESTAURANT',
+          address: null,
+          mode: 'CASHBACK',
+          earnRate: 5,
+          redeemRate: 50,
+          rating: null,
+          friendReward: 'POINTS',
+          welcome: null,
+          progress: null,
+          tiers: [],
+        }),
       [`/v1/guest/venues/${KATA_ID}/referral`]: () =>
         json({
           tenantId: KATA_ID,
@@ -1031,7 +1047,9 @@ describe('Пригласить друга', () => {
 
     // На главной — что это даст; код приглашения при взгляде на карту не заводится.
     const call = await screen.findByRole('link', { name: new RegExp(t('home.friend')) })
-    expect(call).toHaveTextContent('+50баллов вам')
+    await waitFor(() => {
+      expect(call).toHaveTextContent('+50баллов вам')
+    })
     expect(fetchCalls().some(([input]) => /\/referral(\?|$)/.test(pathOf(input)))).toBe(false)
 
     const writeText = vi.fn().mockResolvedValue(undefined)

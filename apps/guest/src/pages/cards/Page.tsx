@@ -10,7 +10,7 @@ import { useTrouble } from '../../shared/errors/use-trouble'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { GiftArt } from '../card/components/gift-art'
 import { FriendTile } from '../card/components/venue-perks'
-import { useGuestCatalog, useVenuePage, useWallet } from '../card/hooks'
+import { useGuestCatalog, useSelectedVenue, useVenuePage, useWallet } from '../card/hooks'
 import { nearestGift } from '../card/nearest-gift'
 import { groupCards } from '../card/shared-points'
 import { useVenueBrands } from '../card/use-venue-brands'
@@ -111,7 +111,8 @@ function Extras({
   const gift = catalog.isSuccess
     ? nearestGift(catalog.data.items.filter((item) => item.imageUrl !== null))
     : null
-  const inviting = memberships.find((membership) => membership.inviteReward !== null)
+  // Тот же выбор, что в «Друзьях»: плитка ведёт туда.
+  const [inviting] = useSelectedVenue(memberships.filter((item) => item.inviteReward !== null))
 
   return (
     <>
