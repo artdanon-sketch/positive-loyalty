@@ -110,6 +110,19 @@ export const GuestSource = z.enum(['ORGANIC', 'CATALOG', 'REFERRAL', 'STAFF', 'I
 export type GuestSource = z.infer<typeof GuestSource>
 
 /** Гость в списке бэк-офиса — участие плюс витринные поля гостя. */
+/**
+ * Дата рождения гостя. Год — только владельцу, остальным null: решает сервер по роли, как с телефоном.
+ */
+export const AdminBirthday = z
+  .object({
+    day: z.number().int().min(1).max(31),
+    month: z.number().int().min(1).max(12),
+    year: z.number().int().nullable(),
+  })
+  .strict()
+
+export type AdminBirthday = z.infer<typeof AdminBirthday>
+
 export const AdminGuestRow = z
   .object({
     /** Идентификатор участия: все действия на экране адресуются к нему. */
@@ -139,6 +152,8 @@ export const AdminGuestRow = z
      * настроек, поэтому здесь тот же статус, что в карточке. null — статуса нет.
      */
     tier: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+    /** Только при `detail=1`: старые сборки разбирают ответ строгой схемой. null — гость не указал. */
+    birthday: AdminBirthday.nullable().optional(),
   })
   .strict()
 
@@ -177,6 +192,8 @@ export const AdminGuestsQuery = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
     offset: z.coerce.number().int().min(0).default(0),
+    /** Вернуть и дату рождения. */
+    detail: z.literal('1').optional(),
     q: z.string().trim().max(64).optional(),
     /** Турист или резидент. */
     mode: z.enum(['TOURIST', 'RESIDENT']).optional(),
@@ -228,7 +245,7 @@ export type AdminGuestsQuery = z.infer<typeof AdminGuestsQuery>
  * `sort` сюда входит ради выгрузки — файл в том же порядке, что и экран; условие
  * отбора его не читает.
  */
-export type AdminGuestFilters = Omit<AdminGuestsQuery, 'limit' | 'offset'>
+export type AdminGuestFilters = Omit<AdminGuestsQuery, 'limit' | 'offset' | 'detail'>
 
 /**
  * Выгрузка гостей. Только владелец, причина обязательна и уходит в аудит:
@@ -237,7 +254,7 @@ export type AdminGuestFilters = Omit<AdminGuestsQuery, 'limit' | 'offset'>
 export const GuestExportInput = z
   .object({
     reason: z.string().trim().min(8).max(300),
-    filters: AdminGuestsQuery.omit({ limit: true, offset: true }).default({}),
+    filters: AdminGuestsQuery.omit({ limit: true, offset: true, detail: true }).default({}),
     /** Язык заголовков и подписей в файле. */
     locale: z.enum(['ru', 'en']).default('ru'),
   })
@@ -249,6 +266,8 @@ export type GuestExportInput = z.infer<typeof GuestExportInput>
 export const AdminGuestCardQuery = z
   .object({
     locale: z.enum(['ru', 'en', 'th', 'zh']).default('ru'),
+    /** Вернуть и дату рождения. */
+    detail: z.literal('1').optional(),
   })
   .strict()
 
@@ -366,10 +385,40 @@ export const AdminGuestCard = z
     timelineLimit: z.number().int().positive(),
     /** Показано не всё: старое — в «Операциях». */
     timelineTruncated: z.boolean(),
+    /** Только при `detail=1`. null — гость не указал. */
+    birthday: AdminBirthday.nullable().optional(),
   })
   .strict()
 
 export type AdminGuestCard = z.infer<typeof AdminGuestCard>
+
+export const AdminBirthdaysQuery = z
+  .object({ days: z.coerce.number().int().min(1).max(90).default(30) })
+  .strict()
+
+/** Ближайшие дни рождения и сколько гостей дату не указали — иначе пустой блок читался бы «праздников нет». */
+export const AdminBirthdays = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          guestId: z.uuid(),
+          displayName: z.string().nullable(),
+          phone: z.string().min(1).nullable(),
+          birthday: AdminBirthday,
+          /** 0 — сегодня по часам заведения. */
+          inDays: z.number().int().nonnegative(),
+        })
+        .strict(),
+    ),
+    /** Всего именинников в окне: показаны могут быть не все. */
+    total: z.number().int().nonnegative(),
+    guests: z.number().int().nonnegative(),
+    withoutBirthday: z.number().int().nonnegative(),
+  })
+  .strict()
+
+export type AdminBirthdays = z.infer<typeof AdminBirthdays>
 
 // ─── Дашборд ─────────────────────────────────────────────────────────────────
 

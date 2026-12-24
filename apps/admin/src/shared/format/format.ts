@@ -69,6 +69,16 @@ export function formatDate(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
+/** День рождения: «14.02.1990», без года — «14.02»; не указан — null, подпись решает экран. */
+export function formatBirthday(birthday: {
+  day: number
+  month: number
+  year: number | null
+}): string {
+  const two = (value: number): string => String(value).padStart(2, '0')
+  return [two(birthday.day), two(birthday.month), birthday.year].filter(Boolean).join('.')
+}
+
 const pointsFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
 
 /** Баллы: 54800 → «548», 3150 → «31,5». Один балл — один бат, но это не деньги: без «฿». */

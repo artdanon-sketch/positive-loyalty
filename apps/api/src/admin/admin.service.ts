@@ -24,6 +24,7 @@ import { needsReferrals, resolveTier } from '../core/tiers'
 import { networkTotals, pointsOf } from '../core/points-network'
 import { guestsCsv } from './guest-export'
 import { GuestAudienceService } from './guest-audience.service'
+import { birthdayView } from './guest-birthdays.service'
 import { ledgerDetails } from './ledger-detail'
 
 /**
@@ -40,7 +41,7 @@ const EXPORT_LIMIT = 10_000
 
 /** Витринные поля гостя, которые нужны списку и выгрузке. */
 const GUEST_ROW_INCLUDE = {
-  guest: { select: { displayName: true, phoneE164: true, mode: true } },
+  guest: { select: { displayName: true, phoneE164: true, mode: true, birthday: true } },
 } as const
 
 /**
@@ -170,7 +171,7 @@ export class AdminService {
   async listGuests(query: AdminGuestsQuery): Promise<AdminGuestsList> {
     const { tenantId, role } = TenantContext.getOrThrow()
     const showFullPhone = role === 'OWNER'
-    const { limit, offset, ...filters } = query
+    const { limit, offset, detail, ...filters } = query
 
     return this.prisma.forTenant(tenantId, async (tx) => {
       const where = await this.audience.where(tx, tenantId, filters)
@@ -211,6 +212,7 @@ export class AdminService {
             row.tierId === null || tierName === undefined
               ? null
               : { id: row.tierId, name: tierName },
+          ...(detail === '1' ? { birthday: birthdayView(row.guest.birthday, role ?? '') } : {}),
         }
       })
 
@@ -309,7 +311,7 @@ export class AdminService {
    * Подарки — только выданные этим заведением: чужие подарки гостя — чужая
    * программа, и их коды здесь делать нечего.
    */
-  async guestCard(guestId: string, locale: string): Promise<AdminGuestCard> {
+  async guestCard(guestId: string, locale: string, detail = false): Promise<AdminGuestCard> {
     const { tenantId, role } = TenantContext.getOrThrow()
     const now = new Date()
 
@@ -317,7 +319,7 @@ export class AdminService {
       const membership = await tx.membership.findFirst({
         where: { guestId, tenantId },
         include: {
-          guest: { select: { displayName: true, phoneE164: true, mode: true } },
+          guest: { select: { displayName: true, phoneE164: true, mode: true, birthday: true } },
           channel: { select: { id: true, name: true } },
         },
       })
@@ -540,6 +542,7 @@ export class AdminService {
       timeline,
       timelineLimit: TIMELINE_LIMIT,
       timelineTruncated: entries.length > TIMELINE_LIMIT || grants.length > TIMELINE_LIMIT,
+      ...(detail ? { birthday: birthdayView(membership.guest.birthday, role ?? '') } : {}),
     }
   }
 

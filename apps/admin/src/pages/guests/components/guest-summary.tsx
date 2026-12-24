@@ -2,7 +2,12 @@ import type { ReactElement } from 'react'
 import type { AdminGuestCard } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht, formatDate, formatDateTime } from '../../../shared/format/format'
+import {
+  formatBaht,
+  formatBirthday,
+  formatDate,
+  formatDateTime,
+} from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { SOURCE_LABELS } from '../labels'
 
@@ -44,6 +49,12 @@ export function GuestSummary({ card }: { card: AdminGuestCard }): ReactElement {
         <div>
           <dt>{t('guestCard.phone')}</dt>
           <dd className="data-table__mono">{card.phone ?? t('guestCard.noPhone')}</dd>
+        </div>
+        <div>
+          <dt>{t('guests.col.birthday')}</dt>
+          <dd>
+            {card.birthday == null ? t('guests.birthday.none') : formatBirthday(card.birthday)}
+          </dd>
         </div>
         <div>
           <dt>{t('guestCard.since')}</dt>

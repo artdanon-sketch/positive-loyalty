@@ -41,6 +41,21 @@ export const birthdayYearInWindow = (
   return null
 }
 
+/** Через сколько дней ближайший день рождения: 0 — сегодня. 29 февраля в невисокосный год — 28-го. */
+export const daysUntilBirthday = (birthday: Date, today: Date): number => {
+  const month = birthday.getUTCMonth()
+  const day = birthday.getUTCDate()
+  const inYear = (year: number): number =>
+    Math.round(
+      (Date.UTC(year, month, month === 1 && day === 29 && !isLeap(year) ? 28 : day) -
+        today.getTime()) /
+        DAY_MS,
+    )
+  const thisYear = inYear(today.getUTCFullYear())
+
+  return thisYear >= 0 ? thisYear : inYear(today.getUTCFullYear() + 1)
+}
+
 /**
  * День рождения в окне фильтра гостей: сегодня, в ближайшие семь дней или в этом
  * месяце. docs/02, раздел 5.2.

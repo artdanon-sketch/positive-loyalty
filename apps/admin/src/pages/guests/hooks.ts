@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
+  AdminBirthdays,
   AdminGuestCard,
   AdminGuestsList,
   GuestExportInput,
@@ -30,6 +31,7 @@ export function useGuestsPage(
       const params = new URLSearchParams({
         limit: String(GUESTS_PAGE_SIZE),
         offset: String(offset),
+        detail: '1',
       })
 
       if (search !== '') {
@@ -89,7 +91,19 @@ export function useGuestCard(guestId: string): UseQueryResult<AdminGuestCard, Er
   return useQuery({
     queryKey: ['admin', 'guest-card', guestId, locale],
     queryFn: () =>
-      authFetch<AdminGuestCard>(`/admin/guests/${encodeURIComponent(guestId)}?locale=${locale}`),
+      authFetch<AdminGuestCard>(
+        `/admin/guests/${encodeURIComponent(guestId)}?locale=${locale}&detail=1`,
+      ),
+  })
+}
+
+/** Дни рождения на 30 дней вперёд. */
+export function useNearestBirthdays(): UseQueryResult<AdminBirthdays, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: ['admin', 'guests', 'birthdays'],
+    queryFn: () => authFetch<AdminBirthdays>('/admin/guests/birthdays?days=30'),
   })
 }
 

@@ -64,7 +64,7 @@ const ask = async (
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    return response.ok ? ((await response.json()) as unknown) : null
+    return response.ok ? await response.json() : null
   } catch {
     return null
   }

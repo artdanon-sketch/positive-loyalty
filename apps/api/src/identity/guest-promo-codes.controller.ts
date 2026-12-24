@@ -17,7 +17,7 @@ import { Public } from '../common/tenant/public.decorator'
 import { GuestGuard } from './guest.guard'
 import { GuestPromoCodesService } from './guest-promo-codes.service'
 
-/** Промокоды POSitive в приложении гостя: свои коды и ввод кода. docs/02, раздел 5.16. */
+/** Промокоды POSitive в приложении гостя: свои коды и ввод кода. docs/02, раздел 2.19. */
 @ApiTags('guest')
 @Controller('guest/promo-codes')
 @Public()

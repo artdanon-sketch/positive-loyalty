@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { birthdayInWindow, birthdayYearInWindow } from './birthday'
+import { birthdayInWindow, birthdayYearInWindow, daysUntilBirthday } from './birthday'
 
 const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`)
 
@@ -46,6 +46,16 @@ describe('День рождения в фильтре гостей', () => {
     expect(birthdayInWindow(day('1990-10-14'), today, 'week')).toBe(true)
     expect(birthdayInWindow(day('1990-10-15'), today, 'week')).toBe(false)
     expect(birthdayInWindow(day('1990-10-07'), today, 'week')).toBe(false)
+  })
+
+  it('ЧЕРЕЗ СКОЛЬКО ДНЕЙ: СЕГОДНЯ — 0, ВЧЕРА — ПОЧТИ ГОД, 29 ФЕВРАЛЯ — 28-ГО', () => {
+    expect(daysUntilBirthday(day('1990-10-08'), day('2026-10-08'))).toBe(0)
+    expect(daysUntilBirthday(day('1990-10-07'), day('2026-10-08'))).toBe(364)
+    expect(daysUntilBirthday(day('1985-01-02'), day('2026-12-29'))).toBe(4)
+    expect(daysUntilBirthday(day('2000-02-29'), day('2027-02-27'))).toBe(1)
+    expect(daysUntilBirthday(day('2000-02-29'), day('2028-02-28'))).toBe(1)
+    // 28 февраля уже прошло, а следующий год високосный — до 29-го.
+    expect(daysUntilBirthday(day('2000-02-29'), day('2027-03-01'))).toBe(365)
   })
 
   it('НЕДЕЛЯ ПЕРЕХОДИТ ЧЕРЕЗ НОВЫЙ ГОД', () => {
