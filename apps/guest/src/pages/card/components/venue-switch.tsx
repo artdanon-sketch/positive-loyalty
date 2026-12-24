@@ -3,6 +3,8 @@ import type { WalletMembership } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { useVenueBrands } from '../use-venue-brands'
+import { VenueLogo } from './venue-logo'
 
 /**
  * Переключатель заведений в шапке главной: чипы одной строкой, листаются пальцем.
@@ -34,6 +36,7 @@ export function VenueSwitch({
   addable?: boolean
 }): ReactElement | null {
   const t = useT()
+  const brands = useVenueBrands()
 
   if (memberships.length === 0) {
     return null
@@ -54,6 +57,12 @@ export function VenueSwitch({
             onSelect(membership.tenantId)
           }}
         >
+          <VenueLogo
+            brand={brands.get(membership.tenantId)}
+            name={membership.brandName}
+            size="xs"
+            tenantId={membership.tenantId}
+          />
           {membership.brandName}
         </button>
       ))}
