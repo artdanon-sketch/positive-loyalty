@@ -9,6 +9,7 @@ import { Page as GiftsPage } from '../pages/gifts/Page'
 import { Page as HistoryPage } from '../pages/history/Page'
 import { Page as MessagesPage } from '../pages/messages/Page'
 import { Page as NotificationsPage } from '../pages/notifications/Page'
+import { Page as OrderPage } from '../pages/order/Page'
 import { Page as OrdersPage } from '../pages/orders/Page'
 import { Page as ProfilePage } from '../pages/profile/Page'
 import { Page as ScanPage } from '../pages/scan/Page'
@@ -92,6 +93,15 @@ export function AppRoutes(): ReactElement {
           element={
             <RequireGuest>
               <ScanPage />
+            </RequireGuest>
+          }
+        />
+        {/* Меню заведения — тоже во весь экран: внутри сайт, у него своя корзина внизу. */}
+        <Route
+          path="/order"
+          element={
+            <RequireGuest>
+              <OrderPage />
             </RequireGuest>
           }
         />
