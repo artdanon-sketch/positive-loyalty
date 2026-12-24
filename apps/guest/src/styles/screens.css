@@ -3326,13 +3326,12 @@ a.savings {
   transform-origin: 0 0;
 }
 
-.order-screen__frame[data-hidden='true'] {
-  visibility: hidden;
-}
-
+/* Заставка лежит ПОВЕРХ сайта, а сам фрейм не прячем: в спрятанном браузер останавливает
+   отрисовку, сайт не досылает «нарисовано», и гость ждал бы лишние десять секунд. */
 .order-screen__wait {
   position: absolute;
   inset: 0;
+  background: var(--bg);
   display: grid;
   place-content: center;
   justify-items: center;

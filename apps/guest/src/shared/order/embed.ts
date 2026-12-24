@@ -75,6 +75,8 @@ const SiteMessage = z.discriminatedUnion('type', [
     url: z.string().max(4096).refine(isOutsideUrl),
     kind: z.enum(['pay', 'link']).catch('link'),
   }),
+  /** Оплата, открытая отдельным окном, прошла. */
+  z.object({ type: z.literal('paid') }),
   z.object({ type: z.literal('close') }),
 ])
 export type SiteMessage = z.infer<typeof SiteMessage>

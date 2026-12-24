@@ -140,6 +140,8 @@ describe('экран заказа', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Открыть оплату' }))
     await pass(0)
     expect(open).toHaveBeenCalledTimes(2)
+    say({ type: 'paid' })
+    expect(screen.queryByRole('button', { name: 'Открыть оплату' })).toBeNull()
   })
 
   it('«закрыть» с сайта и «назад» уводят на карту', async () => {

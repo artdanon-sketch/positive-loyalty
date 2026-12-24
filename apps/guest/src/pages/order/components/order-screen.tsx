@@ -47,7 +47,6 @@ export function OrderScreen({ target }: { target: OrderTarget }): ReactElement {
               <iframe
                 ref={frame}
                 className="order-screen__frame"
-                data-hidden={hidden}
                 name={frameName(locale)}
                 src={site.src}
                 title={target.name}

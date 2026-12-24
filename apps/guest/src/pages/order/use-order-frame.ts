@@ -137,6 +137,9 @@ export function useOrderFrame(
         case 'open':
           open(message)
           break
+        case 'paid':
+          setOutside(null)
+          break
         case 'close':
           onClose()
           break
