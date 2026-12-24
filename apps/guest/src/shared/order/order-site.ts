@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { openExternal } from '../native/open-external'
-import { embedOrigin, frameRefused, type OrderTarget } from './embed'
+import { embedOrigin, frameRefused, ORDER_PATH, type OrderTarget } from './embed'
 import { useOrderTicket } from './use-order-ticket'
 
 /**
@@ -34,7 +34,7 @@ export function useOrderSite({ url, name, venueId, orderNumber }: OrderTarget): 
     const origin = embedOrigin(url)
     if (origin !== null && !frameRefused(origin)) {
       const target: OrderTarget = { url, name, venueId, orderNumber }
-      void navigate('/order', { state: target })
+      void navigate(ORDER_PATH, { state: target })
       return
     }
     setPending(true)

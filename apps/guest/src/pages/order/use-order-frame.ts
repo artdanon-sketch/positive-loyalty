@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { openOutside } from '../../shared/native/open-external'
 import {
   embedOrigin,
+  forgetRefusal,
   readSiteMessage,
   rememberRefusal,
   type OrderTarget,
@@ -15,6 +16,8 @@ import { ORDERS_QUERY_KEY } from '../card/hooks'
 const SILENT_MS = 2_000
 /** Сеть так и не привезла сайт. */
 const LOST_MS = 25_000
+/** Билет не пришёл за это время — открываем меню без узнавания гостя, а не ждём бесконечно. */
+const TICKET_MS = 7_000
 /** Сайт отозвался, но «нарисовано» не прислал — дальше прячет уже наша заставка. */
 const DRAWN_MS = 10_000
 
@@ -73,11 +76,12 @@ export function useOrderFrame(
   }, [origin])
 
   useEffect(() => {
-    let cancelled = false
+    let settled = false
     const show = (url: string): void => {
-      if (cancelled) {
+      if (settled) {
         return
       }
+      settled = true
       setSrc(url)
       wait(LOST_MS, () => {
         setPhase('failed')
@@ -86,6 +90,9 @@ export function useOrderFrame(
     if (issue.current === null) {
       show(target.url)
     } else {
+      wait(TICKET_MS, () => {
+        show(target.url)
+      })
       // Билет с чужим адресом не откроем: фрейм ждёт сообщений только от `origin`.
       issue.current().then(
         (url) => {
@@ -97,7 +104,7 @@ export function useOrderFrame(
       )
     }
     return () => {
-      cancelled = true
+      settled = true
       window.clearTimeout(timer.current)
     }
   }, [attempt, origin, target.url, wait])
@@ -118,6 +125,7 @@ export function useOrderFrame(
         case 'ready':
           answered.current = true
           if (message.store) {
+            forgetRefusal(origin)
             wait(DRAWN_MS, () => {
               setPhase('shown')
             })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useCanGoBack } from '../../shared/navigation/go-back'
+import { ORDER_PATH } from '../../shared/order/embed'
 
 const STEP_MS = 300
 const MAX_STEPS = 8
@@ -33,7 +34,10 @@ export function useLeave(): { readonly leave: () => void; readonly leaving: bool
       }
       void navigate(-1)
       timer.current = window.setTimeout(() => {
-        step(left - 1)
+        // Адрес сменился, а экран ещё рисуется (медленный телефон) — второй шаг увёл бы дальше карты.
+        if (window.location.pathname === ORDER_PATH) {
+          step(left - 1)
+        }
       }, STEP_MS)
     }
     step(MAX_STEPS)

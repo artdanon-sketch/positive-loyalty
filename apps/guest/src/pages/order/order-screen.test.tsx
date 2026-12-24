@@ -95,6 +95,23 @@ describe('экран заказа', () => {
     expect(frame().getAttribute('src')).toBe(TARGET.url)
   })
 
+  it('запрос билета завис — меню открывается без него, поздний билет не перезагружает', async () => {
+    let answer: (issued: { url: string }) => void = () => undefined
+    authPost.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    await show()
+    expect(screen.queryByTitle('Kefir')).toBeNull()
+    await pass(7_000)
+    expect(frame().getAttribute('src')).toBe(TARGET.url)
+
+    answer({ url: `${KEFIR}/#lt=abc` })
+    await pass(0)
+    expect(frame().getAttribute('src')).toBe(TARGET.url)
+  })
+
   it('сайт загрузился, но молчит — предлагает отдельное окно и помнит отказ', async () => {
     await show()
     fireEvent.load(frame())
@@ -103,6 +120,11 @@ describe('экран заказа', () => {
     expect(screen.getByRole('alert').textContent).toContain('Меню не открылось')
     expect(screen.getByRole('button', { name: 'Открыть сайт' })).toBeTruthy()
     expect(frameRefused(KEFIR)).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /ещё раз/ }))
+    await pass(0)
+    say({ type: 'ready', store: true })
+    expect(frameRefused(KEFIR)).toBe(false)
   })
 
   it('хранилище во фрейме закрыто — тоже отдельное окно', async () => {

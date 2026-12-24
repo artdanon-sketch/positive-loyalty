@@ -23,6 +23,9 @@ export function embedOrigin(url: string): string | null {
   }
 }
 
+/** Экран с меню заведения. */
+export const ORDER_PATH = '/order'
+
 const REFUSED_KEY = 'positive.guest.orderFrameRefused'
 /** Сайт отказал (старая версия, выключатель) — час открываем отдельным окном, без второй попытки. */
 const REFUSED_MS = 60 * 60_000
@@ -41,6 +44,15 @@ export function rememberRefusal(origin: string): void {
     window.localStorage.setItem(`${REFUSED_KEY}.${origin}`, String(Date.now()))
   } catch {
     // Не запомнили — в следующий раз снова покажем кнопку «открыть отдельно».
+  }
+}
+
+/** Сайт ответил — прошлый отказ был случайным (моргнула связь). */
+export function forgetRefusal(origin: string): void {
+  try {
+    window.localStorage.removeItem(`${REFUSED_KEY}.${origin}`)
+  } catch {
+    // Хранилища нет — и отказ не записан.
   }
 }
 
