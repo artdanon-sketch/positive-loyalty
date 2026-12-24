@@ -120,6 +120,20 @@ describe('Ссылка в заведение внутри Telegram', () => {
     expect(readInvite()).toBeNull()
   })
 
+  it('КНОПКА КАРТЫ В ЧАТЕ БОТА (?venue=&ref=): ПЕРВЫЙ РАЗ ПРИНИМАЕТСЯ, ПОВТОРНОЕ НАЖАТИЕ — НЕТ', () => {
+    const search = `?venue=${VENUE}&ref=7KQ2MX4P`
+
+    openInTelegram(undefined, search)
+    captureInvite()
+    expect(readInvite()).toEqual({ kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' })
+    expect(window.location.search).toBe('')
+    clearInvite()
+
+    openInTelegram(undefined, search)
+    captureInvite()
+    expect(readInvite()).toBeNull()
+  })
+
   it('чужой параметр не запоминается', () => {
     openInTelegram('promo2026')
     captureInvite()

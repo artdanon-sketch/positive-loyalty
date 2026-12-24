@@ -71,6 +71,23 @@ describe('Бот: ответ на вход', () => {
     expect(api.sendMessageWithCard).toHaveBeenCalledWith('42', 'Ваша карта', CARD)
   })
 
+  it('QR ДРУГА: «ЗАПУСТИТЬ» С ПРИГЛАШЕНИЕМ — ПРИВЕТСТВИЕ И КАРТА С ТЕМ ЖЕ КОДОМ, ВХОД НЕ ТРОГАЕМ', async () => {
+    const venue = '3f6c8a52-6b1e-4d8f-9c2a-7e5b4d3c2a10'
+
+    // Пролежало час (сервер выкладывали) — всё равно отвечаем: приглашение не стареет.
+    await updates.handle(start(`/start ${venue}_ref_7KQ2MX4P`, 3_600), NOW)
+
+    expect(login.confirm).not.toHaveBeenCalled()
+    expect(api.sendMessageWithCard).toHaveBeenCalledWith(
+      '42',
+      expect.stringMatching(/пригласили/),
+      {
+        text: 'Открыть карту',
+        url: `${CARD_URL}/?venue=${venue}&ref=7KQ2MX4P`,
+      },
+    )
+  })
+
   it('НАЖАЛИ «ЗАПУСТИТЬ» ВО ВРЕМЯ ВЫКЛАДКИ — ОТВЕЧАЕМ; ПРОЛЕЖАЛО БОЛЬШЕ ПЯТИ МИНУТ — МОЛЧИМ', async () => {
     login.confirm.mockResolvedValue({ text: '?', approveData: 'login:abc', approveLabel: 'Это я' })
 

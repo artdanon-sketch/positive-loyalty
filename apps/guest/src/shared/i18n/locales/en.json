@@ -429,6 +429,7 @@
   "phoneQr.toBrowser": "No Telegram? Open in the browser",
   "phoneQr.toTelegram": "Open in Telegram",
   "phoneQr.inviteBrowserHint": "Point another phone's camera at it — a page with your invitation will open",
+  "phoneQr.inviteTelegramHint": "Point the other phone’s camera here — a chat with our bot opens. Tap “Start” and the bot sends the card with your invitation",
   "phoneQr.ownBrowserHint": "Point the camera and sign in the same way as here to see this card",
   "phoneQr.linkFirst": "Connect Telegram first — otherwise a new, empty card will open on the other phone",
   "phoneQr.altTelegram": "QR for another phone's camera, opens Telegram",

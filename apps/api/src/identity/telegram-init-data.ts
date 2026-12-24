@@ -32,6 +32,16 @@ export interface TelegramMiniAppUser {
   readonly displayName: string | null
   /** Язык интерфейса Telegram: «ru», «en», «th». Пусто — не сказали. */
   readonly languageCode: string | null
+  /**
+   * Человек разрешил боту писать ему (`allows_write_to_pm`). Без этого первое сообщение от бота
+   * Telegram не доставит: чата с ботом у того, кто открыл приложение мимо чата, ещё нет.
+   */
+  readonly allowsWriteToPm: boolean
+  /**
+   * Открыто по ссылке с параметром (`t.me/<бот>?startapp=…`): QR, табличка. Из чата бота —
+   * кнопкой или «Моей картой» — параметра нет.
+   */
+  readonly openedByLink: boolean
 }
 
 export class TelegramInitDataError extends Error {}
@@ -93,7 +103,7 @@ export function verifyTelegramInitData(
     throw new TelegramInitDataError('время подписи из будущего')
   }
 
-  return readUser(params.get('user'))
+  return { ...readUser(params.get('user')), openedByLink: (params.get('start_param') ?? '') !== '' }
 }
 
 /** Сравнение подписей за постоянное время: длина hex-строки всегда одна. */
@@ -108,7 +118,7 @@ const sameHex = (left: string, right: string): boolean => {
  * Человек из поля `user`. Оно приходит строкой JSON — Telegram кладёт туда
  * объект целиком, и подпись считается по этой самой строке.
  */
-const readUser = (raw: string | null): TelegramMiniAppUser => {
+const readUser = (raw: string | null): Omit<TelegramMiniAppUser, 'openedByLink'> => {
   if (raw === null || raw === '') {
     // Так бывает у мини-приложения, открытого из канала: подпись верна,
     // но человека в ней нет. Входить некому.
@@ -143,5 +153,6 @@ const readUser = (raw: string | null): TelegramMiniAppUser => {
     id: String(id),
     displayName: displayName === '' ? null : displayName,
     languageCode: typeof language === 'string' && language !== '' ? language : null,
+    allowsWriteToPm: user['allows_write_to_pm'] === true,
   }
 }
