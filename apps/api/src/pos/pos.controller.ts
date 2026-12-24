@@ -50,6 +50,7 @@ import type {
   VoidPosGrantResult,
   PosConfig,
   PosGuest,
+  PosPromoGuest,
   PosRefundResult,
   PosVoidResult,
   PreviewResult,
@@ -160,6 +161,20 @@ export class PosController {
     }
 
     return this.posService.findGuestByPhone(phone as string)
+  }
+
+  @Get('guest/promo-ref')
+  @Roles('POS_LINK')
+  @ApiOperation({
+    summary: 'Чьи промокоды искать после скана карты',
+    description:
+      'Сервер кассы POSitive: гость, слитые с ним карты, телефон и его участия в этой сети. ' +
+      'Кассиру телефон не показывается — роль только у связки.',
+  })
+  @ApiOkResponse({ description: 'Номера гостя для поиска его промокодов' })
+  @ApiNotFoundResponse({ description: 'Нет такого участника в этом заведении' })
+  async promoGuest(@Query('membershipId') membershipId: string): Promise<PosPromoGuest> {
+    return this.posService.promoGuest(String(membershipId ?? ''))
   }
 
   @Post('guest/:membershipId/tags')

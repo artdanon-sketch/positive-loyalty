@@ -163,6 +163,13 @@ const EnvSchema = z
     PUBLIC_API_URL: z.string().url().optional(),
 
     /**
+     * Адрес API POSitive — у неё спрашиваем промокоды гостя («Мои промокоды»).
+     * Пусто на боевой — её постоянный адрес; пусто в разработке и тестах — раздел
+     * выключен, чтобы локальный стенд не стучался в боевую кассу.
+     */
+    POSITIVE_API_URL: z.string().url().optional(),
+
+    /**
      * Касса POSitive гасит подарки кошелька сама (15.12.2026, «единая лояльность»).
      * `1` — кошелёк перестаёт писать гостю «касса этот код не гасит, покажите
      * администратору». Отдельный выключатель, а не код: лояльность выкладывается
@@ -214,6 +221,10 @@ const EnvSchema = z
     telegramBotToken: raw.TELEGRAM_BOT_TOKEN?.trim() ?? '',
     guestAppUrl: raw.GUEST_APP_URL?.trim() ?? '',
     publicApiUrl: raw.PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '',
+    positiveApiUrl: (
+      raw.POSITIVE_API_URL?.trim() ??
+      (raw.NODE_ENV === 'production' ? 'https://api-production-b615.up.railway.app/api/v1' : '')
+    ).replace(/\/+$/, ''),
     posTillRedeemsCodes: raw.POS_TILL_REDEEMS_CODES === '1',
     posTicketSecret: raw.POS_LOYALTY_TICKET_SECRET?.trim() ?? '',
     vapidPublicKey: raw.VAPID_PUBLIC_KEY?.trim() ?? '',

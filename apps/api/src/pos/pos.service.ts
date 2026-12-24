@@ -12,6 +12,7 @@ import type {
   IssuedGrant,
   PosConfig,
   PosGuest,
+  PosPromoGuest,
   ProgramConfig,
   RedeemRewardInput,
   RedeemRewardResult,
@@ -58,6 +59,7 @@ import {
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
 import { membershipPoints, pointsOf } from '../core/points-network'
+import { promoGuestOf } from '../core/promo-guest'
 import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
 import type { Prisma } from '../generated/prisma/client'
@@ -341,6 +343,20 @@ export class PosService {
       })
     }
     return found
+  }
+
+  /** Чьи промокоды искать кассе POSitive после скана карты. Участие — только своё. */
+  async promoGuest(membershipId: string): Promise<PosPromoGuest> {
+    const { tenantId } = TenantContext.getOrThrow()
+    const membership = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.membership.findFirst({ where: { id: membershipId, tenantId }, select: { guestId: true } }),
+    )
+    if (membership === null) {
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Гость здесь не участник' },
+      })
+    }
+    return promoGuestOf(this.prisma, membership.guestId, tenantId)
   }
 
   /** Участник этого заведения — как его видит касса. null — такого здесь нет. */

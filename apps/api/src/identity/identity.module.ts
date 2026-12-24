@@ -33,6 +33,8 @@ import { GuestCatalogController } from './guest-catalog.controller'
 import { GuestCatalogService } from './guest-catalog.service'
 import { GuestPromoController } from './guest-promo.controller'
 import { GuestPromoService } from './guest-promo.service'
+import { GuestPromoCodesController } from './guest-promo-codes.controller'
+import { GuestPromoCodesService } from './guest-promo-codes.service'
 import { GuestHistoryController } from './guest-history.controller'
 import { GuestHistoryService } from './guest-history.service'
 import { GuestNewsController } from './guest-news.controller'
@@ -76,6 +78,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     VenueBotLinkController,
     GuestCatalogController,
     GuestPromoController,
+    GuestPromoCodesController,
     GuestHistoryController,
     GuestNewsController,
     GuestPushController,
@@ -100,6 +103,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     VenueBotUpdatesService,
     GuestCatalogService,
     GuestPromoService,
+    GuestPromoCodesService,
     GuestHistoryService,
     GuestNewsService,
     GuestPushService,
