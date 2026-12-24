@@ -28,6 +28,20 @@ export const groupCards = (memberships: readonly WalletMembership[]): readonly C
       : []
   })
 
+/** «Thainuki» — с кем ещё у заведения один счёт, без него самого; null — баллы только его. */
+export const otherSharedNames = (
+  memberships: readonly WalletMembership[],
+  tenantId: string,
+): string | null => {
+  const membership = memberships.find((item) => item.tenantId === tenantId)
+  const others =
+    membership === undefined
+      ? []
+      : togetherWith(memberships, membership).filter((item) => item !== membership)
+
+  return others.length === 0 ? null : others.map((item) => item.brandName).join(', ')
+}
+
 /** «Kefir, Thainuki» — заведения, с которыми баллы общие, включая само; null — баллы свои. */
 export const sharedVenueNames = (
   memberships: readonly WalletMembership[],

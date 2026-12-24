@@ -1,97 +1,85 @@
 import type { CSSProperties, ReactElement } from 'react'
-import {
-  CARD_INK,
-  inkOn,
-  type PointsIntent,
-  type VenuePage,
-  type WalletMembership,
-} from '@positive/contracts'
+import { type PointsIntent, type VenuePage, type WalletMembership } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
-import { toneStyle, venueTitleId, venueTone } from '../venue-tone'
+import { toneStyle, venueTitleId } from '../venue-tone'
 import { CodeOnCard } from './code-sheet'
 import { ExpiryNote } from './expiry-note'
 import { PointsChoice } from './points-choice'
 
 /**
- * Карта заведения (макет 3, владелец 16.12.2026): слева баллы и статус, справа код для кассы,
- * ниже — сколько возвращают и какую долю чека можно оплатить баллами.
+ * Баллы и код для кассы (вид «Витрина», владелец 25.12.2026): слева число и «Как потратить»,
+ * справа код, под ними «Коплю / Трачу».
  *
  * КОД СРАЗУ НА КАРТЕ, без нажатия: гость открывает её у стойки ради него.
- *
- * СТАВКИ — С СЕРВЕРА, посчитанные для статуса гостя тем же кодом, что у кассы. Не пришли —
- * строки нет: обещать процент наугад нельзя.
  */
 export function VenueCard({
   membership,
-  page,
+  terms,
+  titled,
   sharedWith,
   intent,
 }: {
   membership: WalletMembership
-  page: VenuePage | undefined
-  /** Заведения с общими баллами («Kefir, Thainuki»); null — баллы только этого. */
+  /** Ставки гостя с сервера; undefined — ещё не пришли, обещать нечего. */
+  terms: VenuePage | undefined
+  /** Название показать на листе: в шапке и чипе его нет. */
+  titled: boolean
+  /** С кем ещё общие баллы («Thainuki»); null — баллы только этого заведения. */
   sharedWith: string | null
   /** «Коплю / Трачу»: null — не выбирал, undefined — сервер старше карты, кнопок нет. */
   intent: PointsIntent | null | undefined
 }): ReactElement {
   const t = useT()
   const format = useFormat()
-  const { tier, welcomePending } = membership
+  const { welcomePending } = membership
   const points = format.pointsNumber(membership.points)
+  // Заведение баллами не принимает — ни тратить, ни выбирать нечего.
+  const spends = terms?.redeemRate !== 0
 
   return (
-    <section
-      className="venue-card venue-card--code"
-      style={cardTone(membership.tenantId, page)}
-      data-ink={page?.brand.color == null ? undefined : inkOn(page.brand.color, CARD_INK)}
-      data-brand={page?.brand.color == null ? undefined : ''}
-      aria-labelledby={venueTitleId(membership.tenantId)}
-    >
-      <div className="venue-card__sides">
-        <div className="venue-card__left">
-          <Link className="venue-card__history" to="/history" aria-label={t('card.openHistory')}>
-            <span className="venue-card__label">{t('card.points')}</span>
+    <section className="pay" aria-labelledby={venueTitleId(membership.tenantId)}>
+      <h2
+        className={titled ? 'pay__name' : 'visually-hidden'}
+        id={venueTitleId(membership.tenantId)}
+      >
+        {membership.brandName}
+      </h2>
+
+      <div className="pay__sides">
+        <div className="pay__left">
+          <Link className="pay__history" to="/history" aria-label={t('card.openHistory')}>
+            <span className="pay__label">{t('card.points')}</span>
             <b
-              className="venue-card__points"
+              className="pay__points"
               style={{ '--len': points.length } as CSSProperties}
               data-numeric=""
               aria-live="polite"
             >
               {points}
             </b>
-            <span className="venue-card__label">
-              {t('card.worth').replace('{amount}', format.bahtShort(membership.points))}
+            <span className="pay__label">
+              {sharedWith === null
+                ? t('card.worth').replace('{amount}', format.bahtShort(membership.points))
+                : t('card.shared').replace('{venues}', sharedWith)}
             </span>
           </Link>
-          {/* Владелец 18.12.2026: «хочется тыкнуть на карту и увидеть либо историю, либо условия начисления баллов и
-              статус» — строка видна и без уровней: «Мой статус» показывает ставки заведения. */}
-          <Link className="venue-card__status" to="/status">
-            <span>{tier === null ? t('card.terms') : `★ ${tier.name}`}</span>
-            <span aria-hidden="true">›</span>
-          </Link>
+          {spends ? <HowLink /> : null}
         </div>
         <CodeOnCard />
       </div>
 
-      {/* Заведение баллами не принимает — выбирать нечего. */}
-      {intent === undefined || page?.redeemRate === 0 ? null : (
+      {intent === undefined || !spends ? null : (
         <PointsChoice
           intent={intent}
-          earns={page?.mode !== 'DISCOUNT' && !membership.isControlGroup}
+          earns={terms?.mode !== 'DISCOUNT' && !membership.isControlGroup}
         />
       )}
 
-      {sharedWith === null ? null : (
-        <p className="venue-card__shared">{t('card.shared').replace('{venues}', sharedWith)}</p>
-      )}
-
-      {page === undefined ? null : <Rates page={page} />}
-
       {/* Обещанные приветственные — пока их не начислили (владелец 15.12.2026). */}
       {welcomePending ? (
-        <p className="venue-card__welcome">
+        <p className="pay__welcome">
           🎁{' '}
           {t(
             welcomePending.trigger === 'ON_JOIN'
@@ -102,7 +90,7 @@ export function VenueCard({
       ) : null}
 
       {membership.expiring === null && !membership.isControlGroup ? null : (
-        <p className="venue-card__meta">
+        <p className="pay__meta">
           <ExpiryNote membership={membership} />
           {membership.isControlGroup ? (
             <span className="venue-card__badge">{t('card.venues.control')}</span>
@@ -113,13 +101,19 @@ export function VenueCard({
   )
 }
 
-/** Свой цвет заведения — он же у карты; нет — тон из палитры. */
-const cardTone = (tenantId: string, page: VenuePage | undefined): CSSProperties => ({
-  ...toneStyle(venueTone(tenantId)),
-  ...(page?.brand.color == null ? {} : { '--brand': page.brand.color }),
-})
+/** «Как потратить ›» — на главной и у общей суммы в «Моих картах». */
+export function HowLink(): ReactElement {
+  const t = useT()
 
-/** «5% возвращаем · до 50% чека баллами» — на карте и в «Моём статусе». */
+  return (
+    <Link className="how-link" to="/spend">
+      {t('spend.how')}
+      <span aria-hidden="true">›</span>
+    </Link>
+  )
+}
+
+/** «5% возвращаем · до 50% чека баллами» — в «Моём статусе». */
 export function Rates({ page }: { page: VenuePage }): ReactElement | null {
   const t = useT()
   const format = useFormat()

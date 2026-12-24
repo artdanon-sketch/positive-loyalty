@@ -257,6 +257,73 @@
 }
 
 /* ============================================================
+   Вид главной и «Как потратить» под заведение (25.12.2026, только apps/guest).
+
+   --look и --look-deep ставит shared/venue/venue-look.ts: цвет заведения и он же,
+   притемнённый до 4,5:1 под белыми буквами. «evening» — у заведения с тёмным цветом.
+   ============================================================ */
+
+[data-skin] {
+  /* Акцент экрана: ссылки и главная кнопка. Без заведения — акцент скина. */
+  --accent: var(--mint);
+  --button: var(--tx);
+  --button-ink: var(--bg);
+  --soft: var(--tint);
+  --nav: var(--bg);
+
+  /* Мозаика: яркие плитки, одинаковые в обеих темах. */
+  --sun: #ffc531;
+  --sun-ink: #201a33;
+  --leaf: #17694a;
+  --leaf-ink: #ffffff;
+  --lilac: #cdbdff;
+  --lilac-ink: #201a33;
+  --pill: #201a33;
+  --pill-ink: #ffffff;
+}
+
+:root[data-look='day'][data-skin] {
+  --accent: color-mix(in srgb, var(--look-deep) 45%, #ffffff);
+  --button: var(--look-deep);
+  --button-ink: #ffffff;
+  --soft: color-mix(in srgb, var(--look) 22%, var(--bg));
+  --price-ink: var(--accent);
+}
+
+:root[data-look='day'][data-theme='light'][data-skin] {
+  --bg: #ffffff;
+  --line: #e6e9ee;
+  --accent: var(--look-deep);
+  --soft: color-mix(in srgb, var(--look) 9%, #ffffff);
+}
+
+:root[data-look='evening'][data-skin] {
+  color-scheme: dark;
+
+  --bg: var(--look);
+  --surf: color-mix(in srgb, var(--look) 88%, #ffffff);
+  --surf-2: color-mix(in srgb, var(--look) 84%, #ffffff);
+  --surf-3: color-mix(in srgb, var(--look) 76%, #ffffff);
+  --line: color-mix(in srgb, var(--look) 82%, #ffffff);
+  --line-2: color-mix(in srgb, var(--look) 70%, #ffffff);
+  --tx: #ffeedd;
+  --tx-2: #efcdbd;
+  --tx-3: #d8b2a2;
+  --mint: #ffcf70;
+  --good: #5fe0ae;
+  --bad: #ffab9f;
+  --accent: #ffcf70;
+  --price-ink: #ffcf70;
+  --button: #ffcf70;
+  --button-ink: #2b0a0f;
+  --soft: color-mix(in srgb, var(--look) 84%, #ffffff);
+  --nav: color-mix(in srgb, var(--look) 78%, #000000);
+  --tint: rgba(255, 255, 255, 0.08);
+  --friends-bg: color-mix(in srgb, var(--look) 70%, #ffffff);
+  --friends-num: #ffcf70;
+}
+
+/* ============================================================
    Палитра графиков — отдельная от бренда, одна на обе темы.
 
    Набор прогнан через валидатор: попадает в диапазон светлоты для тёмной

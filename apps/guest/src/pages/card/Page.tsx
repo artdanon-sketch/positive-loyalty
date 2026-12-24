@@ -9,7 +9,6 @@ import { CardLoading } from './components/card-loading'
 import { CodeSheet } from './components/code-sheet'
 import { EarnedStrip } from './components/earned-strip'
 import { HeadButtons } from './components/head-buttons'
-import { HomeTiles } from './components/home-tiles'
 import { InviteClaim } from './components/invite-claim'
 import { NeighbourGifts } from './components/neighbour-gifts'
 import { NewVenuesStrip } from './components/new-venues-strip'
@@ -20,26 +19,28 @@ import { RewardsList } from './components/rewards-list'
 import { SpecialOffer } from './components/special-offer'
 import { VenueBotInviteButton } from './components/venue-bot-invite'
 import { EmptyVenueCard, VenueCard } from './components/venue-card'
-import { VenuePerks } from './components/venue-perks'
+import { VenuePerks, VoucherTile } from './components/venue-perks'
 import { VenuePartner } from './components/venue-partner'
 import { VenueSwitch } from './components/venue-switch'
-import { VenueTop } from './components/venue-top'
+import { VenueAbout, VenueTop } from './components/venue-top'
 import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
+import { useVenueLook } from '../../shared/venue/venue-look'
 import { SavingsCard } from '../profile/savings-card'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
-import { sharedVenueNames } from './shared-points'
+import { otherSharedNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
+import { venueTone } from './venue-tone'
 
 /**
- * Главная — страница заведения. docs/02, раздел 2.1 · макет 3 утвердил владелец 16.12.2026:
- * «да, делай приложение по этим макетам». Вид — прежний «гибрид A+C» (12.12.2026).
+ * Главная — страница заведения. docs/02, раздел 2.1. Вид выбрал владелец 25.12.2026 из пяти
+ * вариантов: «Витрина нравится, Вечерний зал нравится, Мозаика нравится».
  *
- * СВЕРХУ ВНИЗ: лицо заведения с выбором поверх него, карта с баллами и КОДОМ ДЛЯ КАССЫ
- * сразу, «Меню и доставка», статус и ближайший подарок, друзья. Гость открывает её у
+ * СВЕРХУ ВНИЗ: фото заведения с выбором поверх него, лист с баллами и КОДОМ ДЛЯ КАССЫ
+ * сразу, «Меню и доставка», подарки за баллы, статус и друзья. Гость открывает её у
  * стойки: баланс и код — под пальцем, без единого нажатия.
  *
- * НИЖЕ ПЕРВОГО ЭКРАНА — «Мои карты · Подарки · Сканер», лента «Начислили», день рождения,
+ * НИЖЕ ПЕРВОГО ЭКРАНА — рейтинг и адрес, лента «Начислили», день рождения,
  * отзыв, промо, «Новые заведения», «Сэкономили». Остальное — на своих экранах меню.
  *
  * Ответ на приглашение друга — над картой: гость пришёл по ссылке и ждёт
@@ -62,54 +63,56 @@ export function Page(): ReactElement {
         </SelectedTop>
       )}
 
-      <InviteClaim onPartner={select} />
-      <ActiveOrder />
+      <div className={selected === null ? 'home-plain' : 'home-sheet'}>
+        <InviteClaim onPartner={select} />
+        <ActiveOrder />
 
-      {trouble !== null ? (
-        <Trouble
-          error={trouble}
-          onRetry={() => {
-            void wallet.refetch()
-          }}
-        />
-      ) : wallet.data === undefined ? (
-        <CardLoading />
-      ) : (
-        <>
-          <div className="card__first">
-            {selected === null ? (
-              <>
-                <EmptyVenueCard />
-                <CodeSheet />
-              </>
-            ) : (
-              // key — чтобы кнопка бота не переезжала к соседнему заведению.
-              <SelectedVenue
-                key={selected.tenantId}
-                membership={selected}
-                sharedWith={sharedVenueNames(memberships, selected.tenantId)}
-                intent={wallet.data.pointsIntent}
-                vouchers={wallet.data.vouchers}
-              />
-            )}
-          </div>
+        {trouble !== null ? (
+          <Trouble
+            error={trouble}
+            onRetry={() => {
+              void wallet.refetch()
+            }}
+          />
+        ) : wallet.data === undefined ? (
+          <CardLoading />
+        ) : (
+          <>
+            <div className="card__first">
+              {selected === null ? (
+                <>
+                  <EmptyVenueCard />
+                  <CodeSheet />
+                </>
+              ) : (
+                // key — чтобы кнопка бота не переезжала к соседнему заведению.
+                <SelectedVenue
+                  key={selected.tenantId}
+                  membership={selected}
+                  only={memberships.length === 1}
+                  sharedWith={otherSharedNames(memberships, selected.tenantId)}
+                  intent={wallet.data.pointsIntent}
+                  vouchers={wallet.data.vouchers}
+                />
+              )}
+            </div>
 
-          <HomeTiles cards={memberships.length} gifts={wallet.data.vouchers.length} />
-          <EarnedStrip />
+            <EarnedStrip />
 
-          {/* День рождения и оценка визита — ниже карты и плиток: вопрос задаётся один
+            {/* День рождения и оценка визита — ниже карты и плиток: вопрос задаётся один
               раз и не должен отодвигать код для кассы. Без заведений спрашивать не о чем. */}
-          {memberships.length > 0 ? (
-            <>
-              <BirthdayPrompt />
-              <ReviewPrompt />
-            </>
-          ) : null}
-          <PromoList />
-          <NewVenuesStrip />
-          <SavingsCard hideZero />
-        </>
-      )}
+            {memberships.length > 0 ? (
+              <>
+                <BirthdayPrompt />
+                <ReviewPrompt />
+              </>
+            ) : null}
+            <PromoList />
+            <NewVenuesStrip />
+            <SavingsCard hideZero />
+          </>
+        )}
+      </div>
     </main>
   )
 }
@@ -122,6 +125,7 @@ function SelectedTop({
   children: ReactNode
 }): ReactElement {
   const page = useVenuePage(membership.tenantId)
+  useVenueLook(venueTone(membership.tenantId), page.face?.brand.color ?? null)
 
   return (
     <VenueTop membership={membership} page={page.face}>
@@ -132,25 +136,37 @@ function SelectedTop({
 
 function SelectedVenue({
   membership,
+  only,
   sharedWith,
   intent,
   vouchers,
 }: {
   membership: WalletMembership
+  /** Заведение у гостя одно: чипа с названием нет. */
+  only: boolean
   sharedWith: string | null
   intent: PointsIntent | null | undefined
   vouchers: readonly WalletVoucher[]
 }): ReactElement {
   const t = useT()
   const { tenantId, orderUrl } = membership
-  const { face: page } = useVenuePage(tenantId)
+  // Вывеску помним с прошлого раза, ставки гостя — только с сервера.
+  const { face: page, data: terms } = useVenuePage(tenantId)
   const special = venueSpecial(vouchers, tenantId)
   // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
   const gifts = plainVouchers(vouchers, special?.grantId)
+  const own = gifts.filter((voucher) => voucher.tenantId === tenantId)
+  const pictured = page?.brand.logo != null || page?.brand.cover != null
 
   return (
     <>
-      <VenueCard membership={membership} page={page} sharedWith={sharedWith} intent={intent} />
+      <VenueCard
+        membership={membership}
+        terms={terms}
+        titled={only && pictured}
+        sharedWith={sharedWith}
+        intent={intent}
+      />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
       )}
@@ -164,9 +180,11 @@ function SelectedVenue({
         />
       ) : null}
       <NeighbourGifts tenantId={tenantId} vouchers={gifts} />
-      <VenuePerks membership={membership} page={page} vouchers={gifts} />
-      {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
+      {own.length > 0 ? <VoucherTile vouchers={own} /> : null}
       <RewardsList membership={membership} />
+      <VenuePerks membership={membership} terms={terms} />
+      {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
+      <VenueAbout brandName={membership.brandName} page={page} />
       <VenueBotInviteButton tenantId={tenantId} available={membership.venueBot} />
     </>
   )
