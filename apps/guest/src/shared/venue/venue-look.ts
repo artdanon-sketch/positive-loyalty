@@ -1,12 +1,14 @@
 import { luminance } from '@positive/contracts'
 import { useLayoutEffect } from 'react'
 
+import { useTheme } from '../theme/theme-context'
+
 /**
  * Вид главной под заведение (владелец 25.12.2026: «Витрина», «Вечерний зал», «Мозаика»).
  *
- * ТЁМНЫЙ ЦВЕТ ЗАВЕДЕНИЯ — ВЕЧЕРНИЙ ВИД: весь экран в его цвете, буквы светлые, кнопки
- * золотые. Любой другой — светлый лист, а цвет заведения достаётся кнопкам и ссылкам.
- * Отдельной настройки нет: её никто не нашёл бы.
+ * ТЁМНЫЙ ЦВЕТ ЗАВЕДЕНИЯ В ТЁМНОЙ ТЕМЕ — ВЕЧЕРНИЙ ВИД: весь экран в его цвете, буквы
+ * светлые, кнопки золотые. В светлой теме (она по умолчанию, 25.12.2026) у любого заведения
+ * лист светлый, а цвет заведения достаётся кнопкам и ссылкам.
  */
 const EVENING = 0.05
 /** Белый текст на такой заливке — не меньше 4,5 : 1. */
@@ -29,9 +31,11 @@ export const isEvening = (color: string | null): boolean =>
 
 /** Пока экран открыт, цвета стоят на корне: нижнее меню вне экрана, а выглядит с ним одним целым. */
 export function useVenueLook(tone: number, color: string | null): void {
+  const { theme } = useTheme()
+
   useLayoutEffect(() => {
     const root = document.documentElement
-    root.dataset.look = isEvening(color) ? 'evening' : 'day'
+    root.dataset.look = theme === 'dark' && isEvening(color) ? 'evening' : 'day'
     root.style.setProperty('--look', color ?? `var(--venue-${String(tone)}-mark)`)
     root.style.setProperty(
       '--look-deep',
@@ -43,5 +47,5 @@ export function useVenueLook(tone: number, color: string | null): void {
       root.style.removeProperty('--look')
       root.style.removeProperty('--look-deep')
     }
-  }, [tone, color])
+  }, [tone, color, theme])
 }
