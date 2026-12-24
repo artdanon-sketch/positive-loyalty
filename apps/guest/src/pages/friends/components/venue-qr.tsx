@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { WalletMembership } from '@positive/contracts'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { inviteLink, telegramLink } from '../../../shared/invite/invite-link'
+import { inviteLink, telegramChatLink } from '../../../shared/invite/invite-link'
 import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { useSheet } from '../../../shared/sheet/use-sheet'
 import { PhoneQr } from '../../../shared/sheet/phone-qr'
@@ -57,8 +57,9 @@ function InviteQr({
       {code !== null && bot !== undefined ? (
         <PhoneQr
           telegramUrl={
-            bot === null ? null : telegramLink(bot, { kind: 'referral', tenantId, code })
+            bot === null ? null : telegramChatLink(bot, { kind: 'referral', tenantId, code })
           }
+          telegramHint={t('phoneQr.inviteTelegramHint')}
           browserUrl={inviteLink(tenantId, code)}
           browserHint={t('phoneQr.inviteBrowserHint')}
         />

@@ -30,6 +30,7 @@ import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
 import { welcomeAwaiting } from '../core/welcome-offer'
+import { guestNetworkPoints } from '../core/points-network'
 import type { UpdateGuestProfileInput } from '@positive/contracts'
 
 import { currentGuestId } from './current-guest'
@@ -256,9 +257,27 @@ export class GuestService {
     const rows = await this.prisma.forGuest(guestId, async (tx) =>
       tx.membership.findMany({
         where: { guestId },
-        include: { tenant: { select: { brandName: true, settings: true } } },
+        include: {
+          tenant: { select: { brandName: true, settings: true, pointsNetworkId: true } },
+        },
         orderBy: [{ lastVisitAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
       }),
+    )
+    // Сети, где гость уже покупал: подарок новичку там больше не положен нигде.
+    const veterans = new Set(
+      rows.flatMap((row) =>
+        row.tenant.pointsNetworkId !== null && row.visitsTotal > 0
+          ? [row.tenant.pointsNetworkId]
+          : [],
+      ),
+    )
+    // «Единая сеть»: у заведений сети — баланс всей сети (core/points-network.ts).
+    const pointsHere = guestNetworkPoints(
+      rows.map((row) => ({
+        tenantId: row.tenantId,
+        pointsBalance: row.pointsBalance,
+        pointsNetworkId: row.tenant.pointsNetworkId,
+      })),
     )
 
     // У каких заведений свой бот (`detail`). Таблица ботов гостю закрыта (там ключ) —
@@ -291,7 +310,7 @@ export class GuestService {
       return {
         tenantId: row.tenantId,
         brandName: row.tenant.brandName,
-        points: row.pointsBalance,
+        points: pointsHere.get(row.tenantId) ?? row.pointsBalance,
         visitsTotal: row.visitsTotal,
         lastVisitAt: row.lastVisitAt?.toISOString() ?? null,
         isControlGroup: row.isControlGroup,
@@ -312,10 +331,13 @@ export class GuestService {
               venueBot: withBot.has(row.tenantId),
               ...(level === 2
                 ? {
-                    welcomePending: welcomePending(
-                      program.success ? program.data.welcomeBonus : null,
-                      row,
-                    ),
+                    // Подарок новичку — один на сеть: покупал в соседнем заведении сети —
+                    // здесь не обещаем (касса не даст: MembershipRulesService.welcomeDue).
+                    welcomePending:
+                      row.tenant.pointsNetworkId !== null &&
+                      veterans.has(row.tenant.pointsNetworkId)
+                        ? null
+                        : welcomePending(program.success ? program.data.welcomeBonus : null, row),
                   }
                 : {}),
             }),

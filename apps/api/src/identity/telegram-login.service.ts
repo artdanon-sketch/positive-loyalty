@@ -17,6 +17,7 @@ import { TelegramBotService } from './telegram-bot.service'
 import { verifyTelegramInitData } from './telegram-init-data'
 import type { TelegramMiniAppUser } from './telegram-init-data'
 import { LOGIN_APPROVE_PREFIX } from './telegram-api'
+import { NEW_GUEST_WELCOME } from './telegram-welcome'
 import type { TelegramLoginApproval, TelegramStart } from './telegram-api'
 
 /**
@@ -492,7 +493,7 @@ export class TelegramLoginService {
       })
     }
 
-    return this.guestAuth.loginWithTelegram(
+    const result = await this.guestAuth.loginWithTelegram(
       {
         externalId: user.id,
         // Почты Telegram не даёт: к карте из Google он привязывается вручную.
@@ -501,5 +502,42 @@ export class TelegramLoginService {
       },
       user.languageCode ?? 'ru',
     )
+
+    // Из чата бота (кнопка приветствия, «Моя карта») чат уже есть — второе приветствие ни к чему.
+    if (result.isNew && user.allowsWriteToPm && user.openedByLink) {
+      // Вход не ждёт Telegram: приветствие — вежливость, а не условие входа.
+      void this.greet(user.id)
+    }
+
+    return result
+  }
+
+  /**
+   * Первое сообщение бота новому гостю, открывшему карту мимо чата: старый QR друга
+   * (`t.me/<бот>?startapp=…`), ссылка таблички. Владелец 23.12.2026: «бот не запускается, и
+   * поэтому второй раз найти бота в тг нет возможности». Чат появляется у человека, как только
+   * бот ему написал, — дальше карта в один шаг из списка чатов.
+   *
+   * ОДИН РАЗ: только при заведении гостя (`isNew`) — второго «нового» входа того же аккаунта
+   * Telegram не бывает. И только если человек разрешил боту писать (`allows_write_to_pm`):
+   * иначе Telegram сообщение не доставит.
+   */
+  private async greet(telegramUserId: string): Promise<void> {
+    const url = getEnv().guestAppUrl
+
+    try {
+      if (url === '') {
+        await this.bot.api.sendMessage(telegramUserId, NEW_GUEST_WELCOME)
+      } else {
+        await this.bot.api.sendMessageWithCard(telegramUserId, NEW_GUEST_WELCOME, {
+          text: 'Открыть карту',
+          url,
+        })
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Приветствие новому гостю в Telegram не ушло: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+    }
   }
 }

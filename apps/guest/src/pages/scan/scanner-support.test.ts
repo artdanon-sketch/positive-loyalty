@@ -21,6 +21,11 @@ describe('Сканер: что прочитали', () => {
       kind: 'link',
       invite: { kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' },
     })
+    // QR друга с 23.12 ведёт в чат бота — тот же параметр в `start`.
+    expect(classifyScan(`https://t.me/positive_bot?start=${VENUE}_ref_7KQ2MX4P`)).toEqual({
+      kind: 'link',
+      invite: { kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' },
+    })
   })
 
   it('QR «Открыть на другом телефоне» — узнаём свой, а не «код не наш»', () => {

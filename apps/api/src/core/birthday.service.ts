@@ -7,6 +7,7 @@ import { IdempotencyKeyReusedError } from './ledger.errors'
 import { LedgerService } from './ledger.service'
 import { OfferGrantService } from './offer-grant.service'
 import { PrismaService } from './prisma.service'
+import { membershipPoints } from './points-network'
 
 /** Начало ключа подарка ко дню рождения — по нему история гостя узнаёт запись. */
 export const BIRTHDAY_KEY_PREFIX = 'birthday:'
@@ -172,7 +173,10 @@ export class BirthdayService {
           { tenantId: target.tenantId },
         )
 
-        return result.entry.balanceAfter
+        // В сети — баланс сети, как его видят гость и кассир.
+        return await this.prisma.forTenant(target.tenantId, async (tx) =>
+          membershipPoints(tx, target.tenantId, result.entry.membershipId),
+        )
       }
 
       const certificateId = config.reward.certificateId

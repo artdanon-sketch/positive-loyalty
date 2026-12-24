@@ -4,14 +4,18 @@ import { inkOn } from '@positive/contracts'
 import type { ListedVenue } from '@positive/contracts'
 
 import { getApiUrl } from '../../../shared/config/api-url'
-import { toneStyle, venueTone } from '../../card/venue-tone'
+import { nameInitial, toneStyle, venueTone } from '../../card/venue-tone'
 import { kindOf } from '../venue-kind'
 
 import { KindIcon } from './kind-icon'
 
-/** Фото; нет — логотип на цвете заведения; нет и его — значок категории. Битый адрес — как нет. */
+/**
+ * Фото; нет — логотип на цвете заведения; нет и его — буква на тоне заведения со значком
+ * категории в углу (вариант В «Монограмма», 23.12.2026): одинаковая «вилка» у всех не
+ * отличала одно заведение от другого. Битый адрес — как нет.
+ */
 export function VenueThumb({
-  venue: { tenantId, brand, category, vertical },
+  venue: { tenantId, brandName, brand, category, vertical },
   distance,
 }: {
   venue: ListedVenue
@@ -33,7 +37,14 @@ export function VenueThumb({
       style={style}
     >
       {image == null ? (
-        <KindIcon kind={kindOf({ category, vertical })} />
+        <>
+          <b className="place__initial" aria-hidden="true">
+            {nameInitial(brandName)}
+          </b>
+          <span className="place__kindMark">
+            <KindIcon kind={kindOf({ category, vertical })} />
+          </span>
+        </>
       ) : (
         <img
           alt=""

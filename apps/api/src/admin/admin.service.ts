@@ -21,6 +21,7 @@ import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../core/prisma.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { needsReferrals, resolveTier } from '../core/tiers'
+import { networkTotals, pointsOf } from '../core/points-network'
 import { guestsCsv } from './guest-export'
 import { GuestAudienceService } from './guest-audience.service'
 import { ledgerDetails } from './ledger-detail'
@@ -184,6 +185,11 @@ export class AdminService {
         tx.membership.count({ where }),
         this.tierNames(tx, tenantId),
       ])
+      // «Единая сеть»: баланс гостя по всей сети (core/points-network.ts).
+      const network = await networkTotals(
+        tx,
+        rows.map((row) => row.guestId),
+      )
 
       const items: AdminGuestRow[] = rows.map((row) => {
         const tierName = row.tierId === null ? undefined : tierNames.get(row.tierId)
@@ -194,7 +200,7 @@ export class AdminService {
           displayName: row.guest.displayName,
           phone: showFullPhone ? row.guest.phoneE164 : maskPhone(row.guest.phoneE164),
           mode: row.guest.mode,
-          pointsBalance: row.pointsBalance,
+          pointsBalance: network.get(row.guestId) ?? row.pointsBalance,
           visitsTotal: row.visitsTotal,
           spentTotal: row.spentTotal,
           lastVisitAt: row.lastVisitAt?.toISOString() ?? null,
@@ -243,6 +249,12 @@ export class AdminService {
         timezone: tenant?.timezone ?? 'Asia/Bangkok',
       }
     })
+    const network = await this.prisma.forTenant(tenantId, async (tx) =>
+      networkTotals(
+        tx,
+        rows.map((row) => row.guestId),
+      ),
+    )
 
     await this.audit.writeOrThrow({
       action: 'DATABASE_EXPORTED',
@@ -263,7 +275,7 @@ export class AdminService {
         mode: row.guest.mode,
         tier: row.tierId === null ? null : (tierNames.get(row.tierId) ?? null),
         source: row.source,
-        points: row.pointsBalance,
+        points: network.get(row.guestId) ?? row.pointsBalance,
         visits: row.visitsTotal,
         spent: row.spentTotal,
         since: row.firstVisitAt,
@@ -313,6 +325,9 @@ export class AdminService {
       if (membership === null) {
         return null
       }
+
+      // «Единая сеть»: баланс гостя по всей сети (core/points-network.ts).
+      const points = await pointsOf(tx, guestId, membership.pointsBalance)
 
       // На одну больше лимита: так без отдельного count видно, что показано не всё.
       const [entries, grants] = await Promise.all([
@@ -448,7 +463,7 @@ export class AdminService {
         rewarded,
       }
 
-      return { membership, shown, entries, grants, reversals, staff, tier, tags, referral }
+      return { membership, points, shown, entries, grants, reversals, staff, tier, tags, referral }
     })
 
     if (data === null) {
@@ -457,7 +472,8 @@ export class AdminService {
       })
     }
 
-    const { membership, shown, entries, grants, reversals, staff, tier, tags, referral } = data
+    const { membership, points, shown, entries, grants, reversals, staff, tier, tags, referral } =
+      data
     const reversedIds = new Set(reversals.map((row) => row.reversalOfId))
     const staffNames = new Map(staff.map((person) => [person.id, person.displayName]))
 
@@ -510,7 +526,7 @@ export class AdminService {
             },
       firstVisitAt: membership.firstVisitAt?.toISOString() ?? null,
       lastVisitAt: membership.lastVisitAt?.toISOString() ?? null,
-      pointsBalance: membership.pointsBalance,
+      pointsBalance: points,
       visitsTotal: membership.visitsTotal,
       spentTotal: membership.spentTotal,
       note: membership.note,

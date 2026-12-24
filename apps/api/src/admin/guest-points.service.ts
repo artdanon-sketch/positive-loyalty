@@ -5,6 +5,7 @@ import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
 import { IdempotencyKeyReusedError, InsufficientBalanceError } from '../core/ledger.errors'
 import { LedgerService } from '../core/ledger.service'
+import { membershipPoints } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
 
 /**
@@ -78,7 +79,10 @@ export class GuestPointsService {
       return {
         entryId: result.entry.id,
         amount: result.entry.amount,
-        balance: result.entry.balanceAfter,
+        // «Единая сеть»: баланс, который увидят гость и кассир, — по всей сети.
+        balance: await this.prisma.forTenant(tenantId, async (tx) =>
+          membershipPoints(tx, tenantId, result.entry.membershipId),
+        ),
         replayed: result.replayed,
       }
     } catch (error) {

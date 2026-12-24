@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { apiRequest } from '../../shared/api/api-client'
 import { isNativeApp } from '../../shared/config/platform'
-import { telegramLink } from '../../shared/invite/invite-link'
+import { telegramChatLink, telegramLink } from '../../shared/invite/invite-link'
 import type { PendingInvite } from '../../shared/invite/pending-invite'
 import { insideTelegram } from '../../shared/telegram/mini-app'
 import { fetchTelegramBot } from '../../shared/telegram/use-telegram-bot'
@@ -88,7 +88,13 @@ export function useOpenWays(pending: PendingInvite | null): OpenWaysState {
 
   return {
     loading: enabled && bot.isPending,
-    telegramUrl: bot.data == null ? null : telegramLink(bot.data, invite),
+    // С приглашением — в чат бота (`?start=`): иначе чата у друга не появится (владелец 23.12.2026).
+    telegramUrl:
+      bot.data == null
+        ? null
+        : invite === null
+          ? telegramLink(bot.data)
+          : telegramChatLink(bot.data, invite),
     android:
       apk.data === undefined
         ? null

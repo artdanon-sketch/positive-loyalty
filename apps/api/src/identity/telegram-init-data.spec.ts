@@ -41,7 +41,27 @@ describe('Вход через мини-приложение Telegram', () => {
   it('ПОДПИСЬ СОШЛАСЬ — ОТДАЁМ ЧЕЛОВЕКА: НОМЕР, ИМЯ И ЯЗЫК', () => {
     const result = verifyTelegramInitData(sign(fresh()), BOT, NOW)
 
-    expect(result).toEqual({ id: '4242', displayName: 'Аня К', languageCode: 'ru' })
+    expect(result).toEqual({
+      id: '4242',
+      displayName: 'Аня К',
+      languageCode: 'ru',
+      allowsWriteToPm: false,
+      openedByLink: false,
+    })
+  })
+
+  it('ОТКРЫТО ПО ССЫЛКЕ С ПАРАМЕТРОМ — ВИДНО ИЗ ПОДПИСИ', () => {
+    expect(verifyTelegramInitData(sign(fresh({ start_param: 'abc' })), BOT, NOW).openedByLink).toBe(
+      true,
+    )
+  })
+
+  it('РАЗРЕШИЛ БОТУ ПИСАТЬ — ТОЛЬКО ПРИ ЯВНОМ true В ПОДПИСАННОМ ПОЛЕ', () => {
+    const allowed = sign(fresh({ user: user({ allows_write_to_pm: true }) }))
+    expect(verifyTelegramInitData(allowed, BOT, NOW).allowsWriteToPm).toBe(true)
+
+    const text = sign(fresh({ user: user({ allows_write_to_pm: 'true' }) }))
+    expect(verifyTelegramInitData(text, BOT, NOW).allowsWriteToPm).toBe(false)
   })
 
   it('ЧУЖОЙ БОТ ПОДПИСАЛ — НЕ ПУСКАЕМ', () => {
@@ -93,6 +113,8 @@ describe('Вход через мини-приложение Telegram', () => {
       id: '77',
       displayName: null,
       languageCode: null,
+      allowsWriteToPm: false,
+      openedByLink: false,
     })
   })
 })

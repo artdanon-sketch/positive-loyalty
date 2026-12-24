@@ -78,6 +78,7 @@ import {
 } from './card-api'
 import type { HistoryFilter } from './card-api'
 import { isActiveOrder } from '../orders/order-status'
+import { rememberVenues } from './venue-tone'
 
 export const WALLET_QUERY_KEY = ['guest', 'wallet'] as const
 export const QR_QUERY_KEY = ['guest', 'qr'] as const
@@ -123,6 +124,7 @@ export function useWallet(): UseQueryResult<GuestWallet, Error> {
     queryFn: async () => {
       const keep = lastCardKeeper()
       const fresh = await fetchWallet(authGet)
+      rememberVenues(fresh.memberships.map((membership) => membership.tenantId))
       keep.wallet(fresh)
       return fresh
     },
@@ -613,7 +615,12 @@ export function useVenueDirectory(enabled = true): UseQueryResult<GuestVenueDire
 
   return useQuery({
     queryKey: DIRECTORY_QUERY_KEY,
-    queryFn: () => fetchVenueDirectory(authGet),
+    queryFn: async () => {
+      const directory = await fetchVenueDirectory(authGet)
+      rememberVenues(directory.items.filter((venue) => venue.joined).map((venue) => venue.tenantId))
+      rememberVenues(directory.items.map((venue) => venue.tenantId))
+      return directory
+    },
     enabled: enabled && session !== null,
     staleTime: 60_000,
   })
@@ -625,7 +632,15 @@ export function useVenueList(): UseQueryResult<VenueList, Error> {
 
   return useQuery({
     queryKey: [...DIRECTORY_QUERY_KEY, 'list'],
-    queryFn: () => fetchVenueList(authGet),
+    queryFn: async () => {
+      const list = await fetchVenueList(authGet)
+      // Свои — первыми: им свободные цвета нужнее, чем тем, куда гость ещё не вступил.
+      rememberVenues(
+        list.items.filter((venue) => venue.points !== null).map((venue) => venue.tenantId),
+      )
+      rememberVenues(list.items.map((venue) => venue.tenantId))
+      return list
+    },
     enabled: session !== null,
     // Акция «до 11:00» кончается сама, а вкладку держат открытой и возвращаются к ней
     // наутро: спрашиваем при возврате и раз в пять минут.

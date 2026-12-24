@@ -1,11 +1,19 @@
 import type { ReactElement } from 'react'
-import type { WalletMembership } from '@positive/contracts'
+import type { VenueBrand, WalletMembership } from '@positive/contracts'
 import { useNavigate } from 'react-router-dom'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { rememberSelectedVenue } from '../../card/hooks'
-import { nameInitial, toneStyle, venueTone } from '../../card/venue-tone'
+import { VenueLogo } from '../../card/components/venue-logo'
+import { toneStyle, venueTone } from '../../card/venue-tone'
 
-export function CardTile({ membership }: { membership: WalletMembership }): ReactElement {
+/** Плитка карты: вывеска заведения на его цвете, нет вывески — буква на его тоне. */
+export function CardTile({
+  membership,
+  brand,
+}: {
+  membership: WalletMembership
+  brand: VenueBrand | undefined
+}): ReactElement {
   const format = useFormat()
   const t = useT()
   const navigate = useNavigate()
@@ -14,14 +22,23 @@ export function CardTile({ membership }: { membership: WalletMembership }): Reac
     <button
       className="tile"
       type="button"
-      style={toneStyle(venueTone(membership.tenantId))}
+      style={{
+        ...toneStyle(venueTone(membership.tenantId)),
+        ...(brand?.color == null ? {} : { '--tone': brand.color }),
+      }}
       onClick={() => {
         rememberSelectedVenue(membership.tenantId)
         void navigate('/')
       }}
     >
       <span className="tile__cover" aria-hidden="true">
-        <span className="tile__logo">{nameInitial(membership.brandName)}</span>
+        <VenueLogo
+          brand={brand}
+          className="tile__logo"
+          name={membership.brandName}
+          size="fill"
+          tenantId={membership.tenantId}
+        />
       </span>
       <span className="tile__balance" data-numeric="">
         {format.pointsNumber(membership.points)}

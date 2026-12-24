@@ -7,6 +7,7 @@ import { giftKey, readGiftAttempts } from './first-purchase-gifts'
 import { IdempotencyKeyReusedError } from './ledger.errors'
 import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
+import { membershipPoints, welcomeTakenInNetwork } from './points-network'
 import { ReferralCashService } from './referral-cash.service'
 import { REFERRAL_REWARD_KEY_PREFIX, referralRewardKey } from './referral-shares'
 import { checkRates, needsReferrals, resolveTier } from './tiers'
@@ -238,11 +239,24 @@ export class MembershipRulesService {
     // Подарок уже у гостя. Проверяем заранее, а не повтором журнала: если владелец
     // с тех пор поменял сумму, повтор с новой суммой журнал справедливо счёл бы
     // чужой операцией — и сканирование гостя упало бы.
-    const { active } = await this.prisma.forTenant(tenantId, async (tx) =>
-      readGiftAttempts(tx, tenantId, welcomeKey(membership.id)),
-    )
+    const { active, takenInNetwork } = await this.prisma.forTenant(tenantId, async (tx) => {
+      const attempts = await readGiftAttempts(tx, tenantId, welcomeKey(membership.id))
+      if (attempts.active !== null) {
+        return { active: attempts.active, takenInNetwork: false }
+      }
+      // «Единая сеть»: подарок новичку один на сеть (владелец 23.12.2026). Гость, который
+      // уже покупал или получил подарок в соседнем заведении, здесь не новичок.
+      const row = await tx.membership.findFirst({
+        where: { id: membership.id, tenantId },
+        select: { guestId: true },
+      })
+      return {
+        active: null,
+        takenInNetwork: row !== null && (await welcomeTakenInNetwork(tx, row.guestId)),
+      }
+    })
 
-    return active === null ? offer.amount : 0
+    return active === null && !takenInNetwork ? offer.amount : 0
   }
 
   async grantWelcome(
@@ -274,7 +288,10 @@ export class MembershipRulesService {
         { tenantId },
       )
 
-      return result.entry.balanceAfter
+      // В сети гость и кассир видят баланс сети, а не одного участия.
+      return await this.prisma.forTenant(tenantId, async (tx) =>
+        membershipPoints(tx, tenantId, result.entry.membershipId),
+      )
     } catch (error) {
       // Две кассы и смена суммы посередине: подарок уже записан первой.
       if (error instanceof IdempotencyKeyReusedError) {

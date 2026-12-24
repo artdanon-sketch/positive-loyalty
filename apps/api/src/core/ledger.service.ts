@@ -32,6 +32,7 @@ import {
   LedgerWriteConflictError,
   MembershipNotFoundError,
 } from './ledger.errors'
+import { planNetworkSplit, pointsOf, type NetworkMember } from './points-network'
 import { PrismaService } from './prisma.service'
 
 /**
@@ -93,6 +94,8 @@ const RETRY_MAX_DELAY_MS = 200
  */
 const TRANSACTION_TIMEOUT_MS = 10_000
 const TRANSACTION_MAX_WAIT_MS = 5_000
+/** Выключение единой сети — все гости сети одной транзакцией (dissolveNetwork). */
+const NETWORK_SPLIT_TIMEOUT_MS = 120_000
 
 /** `Membership.pointsBalance` и `LedgerEntry.balanceAfter` — PostgreSQL integer (int4). */
 const INT32_MAX = 2_147_483_647
@@ -622,8 +625,10 @@ export class LedgerService {
 
         // Проверка достаточности — ВНУТРИ транзакции. Снаружи она бесполезна:
         // между чтением баланса и вставкой пролезает второе списание.
-        if (membership.pointsBalance < parsed.amount) {
-          throw new InsufficientBalanceError(membership.id, membership.pointsBalance, parsed.amount)
+        // В сети — баланс всей сети (points-network.ts): участие может уйти в минус.
+        const available = await pointsOf(tx, membership.guestId, membership.pointsBalance)
+        if (available < parsed.amount) {
+          throw new InsufficientBalanceError(membership.id, available, parsed.amount)
         }
 
         const balanceAfter = shiftBalance(membership.pointsBalance, -parsed.amount, membership.id)
@@ -812,12 +817,11 @@ export class LedgerService {
 
         // Проверка достаточности — ВНУТРИ транзакции, как у redeem: снаружи её
         // обгоняет параллельное списание.
-        if (!opts.allowNegative && membership.pointsBalance + parsed.amount < 0) {
-          throw new InsufficientBalanceError(
-            membership.id,
-            membership.pointsBalance,
-            -parsed.amount,
-          )
+        if (!opts.allowNegative && parsed.amount < 0) {
+          const available = await pointsOf(tx, membership.guestId, membership.pointsBalance)
+          if (available + parsed.amount < 0) {
+            throw new InsufficientBalanceError(membership.id, available, -parsed.amount)
+          }
         }
 
         const balanceAfter = shiftBalance(membership.pointsBalance, parsed.amount, membership.id)
@@ -961,7 +965,10 @@ export class LedgerService {
         const membership = await loadMembership(tx, parsed.membershipId, scope.tenantId)
 
         // Внутри транзакции: снаружи расчёт обгоняет оплата баллами на кассе.
-        const amount = Math.min(parsed.amount, membership.pointsBalance)
+        // В сети — не больше баланса сети: баллы, накопленные здесь и потраченные в соседнем
+        // заведении, уже не у гостя, и сгореть второй раз им нечем.
+        const network = await pointsOf(tx, membership.guestId, membership.pointsBalance)
+        const amount = Math.min(parsed.amount, membership.pointsBalance, network)
 
         if (amount <= 0) {
           throw new InsufficientBalanceError(membership.id, membership.pointsBalance, parsed.amount)
@@ -1301,6 +1308,7 @@ export class LedgerService {
     operation: string,
     tenantId: string,
     work: (tx: TransactionClient) => Promise<T>,
+    timeoutMs: number = TRANSACTION_TIMEOUT_MS,
   ): Promise<T> {
     if (tenantId === '') {
       throw new Error(
@@ -1322,7 +1330,7 @@ export class LedgerService {
           },
           {
             isolationLevel: 'Serializable',
-            timeout: TRANSACTION_TIMEOUT_MS,
+            timeout: timeoutMs,
             maxWait: TRANSACTION_MAX_WAIT_MS,
           },
         )
@@ -1345,6 +1353,139 @@ export class LedgerService {
     }
 
     throw new LedgerWriteConflictError(operation, MAX_ATTEMPTS, { cause: lastError })
+  }
+
+  /**
+   * Выключить «единую сеть»: весь баланс гостя в сети — в заведение, где он был последним
+   * (решение владельца 23.12.2026, вопрос 4), и снять отметку сети со всех её заведений.
+   *
+   * У каждого гостя с картами в нескольких заведениях сети участия, кроме целевого,
+   * обнуляются записью ADJUST, целевое получает их сумму — тоже ADJUST, ссылка
+   * `network_split`. Сумма по сети до и после одна: ничего не теряется и не удваивается.
+   * Отрицательный остаток (тратил здесь больше, чем копил) переносится так же, со знаком.
+   *
+   * ОДНА ТРАНЗАКЦИЯ, Serializable: перенос всех гостей и снятие отметки вместе. Иначе между
+   * ними гость успел бы потратить «чужие» баллы и после выключения остался бы в минусе.
+   * Записи в разные заведения — переобъявлением `app.tenant_id`: политики RLS проверяют
+   * каждую строку своим заведением. Сбой посередине не оставляет полупереноса.
+   *
+   * Владелец — из подписанного токена: функция points_network_disable сверяет его с
+   * owner_network_venues.
+   */
+  async dissolveNetwork(
+    params: { staffId: string; posOwnerId: string; splitId: string },
+    scope: TenantScope,
+  ): Promise<{ venues: string[]; guests: number; moved: number }> {
+    return this.runSerializable(
+      'network-split',
+      scope.tenantId,
+      async (tx) => {
+        const plan = await planNetworkSplit(tx)
+
+        // Строки журнала и новые балансы — по заведениям: одна смена `app.tenant_id`,
+        // одна вставка и одно обновление на заведение, а не по запросу на гостя.
+        interface Row {
+          readonly member: NetworkMember
+          readonly guestId: string
+          readonly amount: number
+          readonly balanceAfter: number
+          readonly key: string
+        }
+        const byTenant = new Map<string, Row[]>()
+        const add = (row: Row): void => {
+          const list = byTenant.get(row.member.tenantId) ?? []
+          list.push(row)
+          byTenant.set(row.member.tenantId, list)
+        }
+
+        let moved = 0
+        for (const guest of plan) {
+          if (guest.moves.length === 0) {
+            continue
+          }
+          for (const { from } of guest.moves) {
+            add({
+              member: from,
+              guestId: guest.guestId,
+              amount: -from.pointsBalance,
+              balanceAfter: 0,
+              key: `network-split:${params.splitId}:${from.membershipId}`,
+            })
+            moved += Math.abs(from.pointsBalance)
+          }
+          add({
+            member: guest.target,
+            guestId: guest.guestId,
+            amount: guest.incoming,
+            balanceAfter: shiftBalance(
+              guest.target.pointsBalance,
+              guest.incoming,
+              guest.target.membershipId,
+            ),
+            key: `network-split:${params.splitId}:${guest.target.membershipId}:in`,
+          })
+        }
+
+        for (const [tenantId, rows] of byTenant) {
+          await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`
+          const tenant = await tx.tenant.findFirst({
+            where: { id: tenantId },
+            select: { currency: true },
+          })
+          await tx.ledgerEntry.createMany({
+            data: rows.map((row) => ({
+              tenantId,
+              guestId: row.guestId,
+              membershipId: row.member.membershipId,
+              type: 'ADJUST' as const,
+              amount: row.amount,
+              balanceAfter: row.balanceAfter,
+              basisAmount: null,
+              currency: tenant?.currency ?? 'THB',
+              refType: 'network_split',
+              refId: params.splitId,
+              idempotencyKey: row.key,
+              offerId: null,
+              saleKindId: null,
+              occurredAt: null,
+              source: 'SYSTEM' as const,
+              actorType: 'OWNER' as const,
+              actorId: params.staffId,
+            })),
+          })
+          const zeroed = rows
+            .filter((row) => row.balanceAfter === 0)
+            .map((row) => row.member.membershipId)
+          if (zeroed.length > 0) {
+            await tx.membership.updateMany({
+              where: { tenantId, id: { in: zeroed } },
+              data: { pointsBalance: 0 },
+            })
+          }
+          for (const row of rows.filter((item) => item.balanceAfter !== 0)) {
+            await tx.membership.update({
+              where: { id: row.member.membershipId },
+              data: { pointsBalance: row.balanceAfter },
+            })
+          }
+        }
+
+        await tx.$executeRaw`SELECT set_config('app.tenant_id', ${scope.tenantId}, true)`
+        const venues = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT points_network_disable(
+            ${scope.tenantId}::text, ${params.staffId}::text, ${params.posOwnerId}::text
+          ) AS id
+        `
+
+        return {
+          venues: venues.map((row) => row.id),
+          guests: plan.filter((guest) => guest.moves.length > 0).length,
+          moved,
+        }
+      },
+      // Вся сеть одной транзакцией: обычных десяти секунд операции журнала тут мало.
+      NETWORK_SPLIT_TIMEOUT_MS,
+    )
   }
 
   /** Логируем id записи, но никогда — сам ключ: в нём бывает nonce подписанного QR. */
