@@ -201,32 +201,34 @@ function EnabledNetwork({ state }: { state: PointsNetworkState }): ReactElement 
           {report.error.message}
         </p>
       ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{t('pointsNetwork.venue')}</th>
-              <th scope="col" className="data-table__num">
-                {t('pointsNetwork.earned')}
-              </th>
-              <th scope="col" className="data-table__num">
-                {t('pointsNetwork.redeemed')}
-              </th>
-              <th scope="col" className="data-table__num">
-                {t('pointsNetwork.outstanding')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.data.rows.map((row) => (
-              <tr key={row.tenantId}>
-                <td>{row.brandName}</td>
-                <td className="data-table__num">{formatPoints(row.earned)}</td>
-                <td className="data-table__num">{formatPoints(row.redeemed)}</td>
-                <td className="data-table__num">{formatPoints(row.outstanding)}</td>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('pointsNetwork.venue')}</th>
+                <th scope="col" className="data-table__num">
+                  {t('pointsNetwork.earned')}
+                </th>
+                <th scope="col" className="data-table__num">
+                  {t('pointsNetwork.redeemed')}
+                </th>
+                <th scope="col" className="data-table__num">
+                  {t('pointsNetwork.outstanding')}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {report.data.rows.map((row) => (
+                <tr key={row.tenantId}>
+                  <td>{row.brandName}</td>
+                  <td className="data-table__num">{formatPoints(row.earned)}</td>
+                  <td className="data-table__num">{formatPoints(row.redeemed)}</td>
+                  <td className="data-table__num">{formatPoints(row.outstanding)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className="field__hint">{t('pointsNetwork.reportHint')}</p>
 

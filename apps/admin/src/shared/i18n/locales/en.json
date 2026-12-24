@@ -1497,7 +1497,7 @@
   "pointsNetwork.outstanding": "Left on cards",
   "pointsNetwork.reportHint": "Points only, no money. A minus means guests spend here points earned at neighbouring venues.",
   "pointsNetwork.turnOff": "Split points",
-  "pointsNetwork.confirmOff": "Split points? {guests} guests’ points ({points}) move to the venue they visited last. Each guest keeps the same total.",
+  "pointsNetwork.confirmOff": "Split points? Points move to the venue the guest visited last (guests: {guests}, points: {points}). Each guest keeps the same total. The points rules stay as they are now, the old ones do not come back: adjust them in each venue’s settings.",
   "orderLink.title": "Ordering from the guest app",
   "orderLink.hint": "The website where guests place orders, e.g. https://kefir.asia. The venue card gets an “Order” button that opens this site. The guest's phone and other data are never added to the address. Leave empty to hide the button.",
   "orderLink.url": "Ordering website",
