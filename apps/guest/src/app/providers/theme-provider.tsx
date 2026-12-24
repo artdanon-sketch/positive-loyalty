@@ -8,14 +8,17 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
-  // Уже применённая: её до отрисовки ставит index.html, а внутри Telegram — telegram-look.ts.
+  // Уже применённая: её до отрисовки ставит index.html.
   const [theme, setTheme] = useState<Theme>(getCurrentTheme)
 
-  // Синхронизация DOM с состоянием — без записи в хранилище: предпочтение системы
-  // не должно превратиться в осознанный выбор и перестать следовать за настройками
-  // устройства. Запоминает только toggleTheme — там выбор действительно осознанный.
+  // Синхронизация DOM с состоянием — без записи в хранилище: тема по умолчанию не должна
+  // превратиться в выбор гостя. Запоминает только toggleTheme.
   useEffect(() => {
     applyTheme(theme, false)
+    // Полоса браузера — в тон выбранной теме.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0a0e14' : '#fbf7f2')
   }, [theme])
 
   const toggleTheme = useCallback(() => {

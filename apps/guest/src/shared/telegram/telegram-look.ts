@@ -1,31 +1,18 @@
-import { applyTheme, THEME_ATTRIBUTE, THEME_STORAGE_KEY } from '@positive/ui'
+import { THEME_ATTRIBUTE } from '@positive/ui'
 
-import { insideTelegram, telegramColorScheme, telegramPaint } from './mini-app'
-
-const chosenByGuest = (): boolean => {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) !== null
-  } catch {
-    return false
-  }
-}
+import { insideTelegram, telegramPaint } from './mini-app'
 
 const paint = (): void => {
   telegramPaint(getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())
 }
 
 /**
- * Вид внутри Telegram: тема — как в самом мессенджере, пока гость не выбрал свою в карте,
- * шапка — в цвет фона и перекрашивается вместе с темой.
+ * Вид внутри Telegram: шапка — в цвет фона и перекрашивается вместе с темой. Саму тему
+ * мессенджера не берём: без выбора гостя карта всегда светлая (владелец 25.12.2026).
  */
 export function applyTelegramLook(): void {
   if (!insideTelegram()) {
     return
-  }
-
-  const scheme = telegramColorScheme()
-  if (scheme !== null && !chosenByGuest()) {
-    applyTheme(scheme, false)
   }
 
   paint()

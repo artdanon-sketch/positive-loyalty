@@ -1,7 +1,10 @@
 import { luminance } from '@positive/contracts'
+import { renderHook } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 
-import { deepen, isEvening } from './venue-look'
+import { ThemeContext } from '../theme/theme-context'
+import { deepen, isEvening, useVenueLook } from './venue-look'
 
 describe('вид под цвет заведения', () => {
   it('тёмно-вишнёвый — вечерний; голубой, жёлтый и «цвета нет» — светлый', () => {
@@ -17,4 +20,28 @@ describe('вид под цвет заведения', () => {
       expect(1.05 / (luminance(deepen(color)) + 0.05)).toBeGreaterThanOrEqual(4.5)
     },
   )
+})
+
+describe('вечерний вид и тема', () => {
+  it.each([
+    ['light', 'day'],
+    ['dark', 'evening'],
+  ] as const)('тёмный цвет заведения в теме %s даёт вид %s', (theme, look) => {
+    const { unmount } = renderHook(
+      () => {
+        useVenueLook(1, '#610805')
+      },
+      {
+        wrapper: ({ children }: { children: ReactNode }) =>
+          createElement(
+            ThemeContext.Provider,
+            { value: { theme, toggleTheme: () => undefined } },
+            children,
+          ),
+      },
+    )
+
+    expect(document.documentElement.dataset.look).toBe(look)
+    unmount()
+  })
 })

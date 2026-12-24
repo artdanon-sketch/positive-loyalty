@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru" data-theme="dark" data-skin="violet">
+<html lang="ru" data-theme="light" data-skin="violet">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="light dark" />
     <!-- Сайтам заведений («Заказать») адрес карты не отдаём: вкладка открывается заранее
          и получает адрес отсюда, так что rel="noreferrer" ссылки здесь уже не работает. -->
     <meta name="referrer" content="no-referrer" />
@@ -16,10 +16,10 @@
     -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/card-192.png" />
-    <meta name="theme-color" content="#0a0e14" />
+    <meta name="theme-color" content="#fbf7f2" />
     <!-- iPhone открывает добавленную карту без адресной строки только с этим. -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Моя карта" />
     <title>POSitive — моя карта</title>
     <!--
@@ -29,15 +29,15 @@
       при изменении ключа в дизайн-системе правится и эта строка.
     -->
     <script>
+      // Без выбора гостя — всегда светлая (владелец 25.12.2026): тему телефона и Telegram не берём.
       try {
-        var stored = localStorage.getItem('positive:theme')
-        var prefersLight =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-color-scheme: light)').matches
         document.documentElement.dataset.theme =
-          stored === 'light' || stored === 'dark' ? stored : prefersLight ? 'light' : 'dark'
+          localStorage.getItem('positive:theme') === 'dark' ? 'dark' : 'light'
       } catch (error) {
-        document.documentElement.dataset.theme = 'dark'
+        document.documentElement.dataset.theme = 'light'
+      }
+      if (document.documentElement.dataset.theme === 'dark') {
+        document.querySelector('meta[name="theme-color"]').content = '#0a0e14'
       }
       // Скин карты (src/shared/theme/skin.ts, ключ SKIN_STORAGE_KEY) — тоже до отрисовки.
       try {
