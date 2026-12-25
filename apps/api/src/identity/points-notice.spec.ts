@@ -121,6 +121,11 @@ describe('Сообщения о баллах', () => {
       'Покупки ваших друзей принесли вам 5 баллов за сутки.',
     ])
     expect(rows.map(isReferralShare)).toEqual([false, true, true, true])
+    // После простоя сервера сводка может прийти и ночью — тогда без звука.
+    expect(composePoints(rows, 'ru').messages.map((message) => message.awaited)).toEqual([
+      false,
+      false,
+    ])
   })
 
   it('сводка в ноль или минус — молчим', () => {

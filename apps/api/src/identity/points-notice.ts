@@ -130,7 +130,8 @@ export const composePoints = (
         messages.push({
           noticeIds: idsOf(rows),
           text: singleText('FRIENDS_DIGEST', total, lang),
-          awaited: true,
+          // Приходит в одиннадцать утра, но после простоя сервера — когда он поднялся, хоть ночью.
+          awaited: false,
         })
       }
     } else if (key.startsWith('check:')) {

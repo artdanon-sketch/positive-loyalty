@@ -104,13 +104,13 @@ export class PointsNoticeService {
         tx.guest.findUnique({ where: { id: guestId }, select: { pointsNotices: true } }),
         tx.guestIdentity.findFirst({
           where: { guestId, provider: 'TELEGRAM' },
-          select: { id: true },
+          select: { createdAt: true },
         }),
         // Прошлое сообщение упёрлось в закрытого бота — и это, скорее всего, упрётся.
         tx.guestPointsNotice.findFirst({
           where: { tenantId, guestId, outcome: { in: ['SENT', 'NO_CHANNEL'] } },
           orderBy: { doneAt: 'desc' },
-          select: { outcome: true },
+          select: { outcome: true, doneAt: true },
         }),
         this.push.reachable(tx, [guestId]),
       ])
@@ -118,8 +118,13 @@ export class PointsNoticeService {
       if (guest?.pointsNotices === false) {
         return 'MUTED'
       }
-      const viaTelegram =
-        this.telegram.enabled && identity !== null && last?.outcome !== 'NO_CHANNEL'
+      // Отказ, случившийся до того, как гость подключил Telegram, о Telegram ничего не говорит.
+      const refused =
+        last?.outcome === 'NO_CHANNEL' &&
+        last.doneAt !== null &&
+        identity !== null &&
+        last.doneAt > identity.createdAt
+      const viaTelegram = this.telegram.enabled && identity !== null && !refused
 
       return viaTelegram || devices.length > 0 ? 'WILL_SEND' : 'NO_CHANNEL'
     })

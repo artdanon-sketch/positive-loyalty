@@ -278,7 +278,17 @@ export class CardMergeService {
       data: { revokedAt: new Date(), revokedReason: 'CARD_MERGED' },
     })
 
+    // Отказ от сообщений о баллах — отказ человека, а не карты: склейка его не отменяет.
+    await asGuest(tx, absorbed.id)
+    const theirs = await tx.guest.findUnique({
+      where: { id: absorbed.id },
+      select: { pointsNotices: true },
+    })
     await asGuest(tx, survivor.id)
+    if (theirs?.pointsNotices === false) {
+      await tx.guest.update({ where: { id: survivor.id }, data: { pointsNotices: false } })
+    }
+
     await tx.guestCardMerge.create({
       data: {
         id: mergeId,

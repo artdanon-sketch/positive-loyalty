@@ -272,6 +272,20 @@ describe('Ручная правка', () => {
     expect(await outcomes(venue)).toEqual(['NO_CHANNEL', 'SENT'])
   })
 
+  it('ПОДКЛЮЧИЛ TELEGRAM ПОСЛЕ ОТКАЗА — ВЛАДЕЛЕЦ ВИДИТ «ПОЛУЧИТ СООБЩЕНИЕ»', async () => {
+    const venue = await openVenue({ telegram: false })
+    await adjust(venue, 10_000)
+    await deliver(venue)
+    expect(await outcomes(venue)).toEqual(['NO_CHANNEL'])
+
+    await owner.guestIdentity.create({
+      data: { guestId: venue.guestId, provider: 'TELEGRAM', externalId: `tg-${venue.guestId}` },
+    })
+    expect((await adjust(venue, 100)).notice).toBe('WILL_SEND')
+    await deliver(venue)
+    expect(telegram).toHaveBeenCalledTimes(1)
+  })
+
   it('НОЧЬЮ — БЕЗ ЗВУКА В TELEGRAM; У КОГО ТОЛЬКО ПРИЛОЖЕНИЕ — УТРОМ', async () => {
     const venue = await openVenue()
     await adjust(venue, 10_000)
