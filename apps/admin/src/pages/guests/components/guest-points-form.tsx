@@ -70,7 +70,10 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
 
   const turn = (next: Direction): void => {
     // Подсказка прежнего направления новому не подходит; своё слово остаётся.
-    if (REASONS[direction].some((option) => t(option) === reason)) {
+    const isPreset = (side: Direction): boolean =>
+      REASONS[side].some((option) => t(option) === reason)
+
+    if (isPreset(direction) && !isPreset(next)) {
       setReason('')
     }
 

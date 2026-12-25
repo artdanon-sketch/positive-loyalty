@@ -141,6 +141,7 @@ export function RedeemPanel(): ReactElement {
             type="button"
             onClick={() => {
               redeem.reset()
+              setTried(false)
               setOpen(false)
             }}
           >
