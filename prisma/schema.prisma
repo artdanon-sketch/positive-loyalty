@@ -563,6 +563,7 @@ model Staff {
   sessions Session[]
 
   posOwnerAccesses PosOwnerAccess[]
+  channels         AcquisitionChannel[]
 
   @@unique([tenantId, posStaffRef])
   @@unique([tenantId, posUserId])
@@ -2027,13 +2028,18 @@ model AcquisitionChannel {
   /// Код ссылки: восемь знаков без 0, O, 1, I и L. Выдаёт сервер.
   code      String
   isActive  Boolean  @default(true)
+  /// Чей QR из приложения («Касса · Анна»): источник заводится сам, один на человека.
+  /// null — завёл владелец (табличка, Instagram) или это источник блогера. docs/02, раздел 3.9.
+  staffId   String?
   createdAt DateTime @default(now())
 
   tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staff       Staff?       @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   memberships Membership[]
   partner     Partner?
 
   @@unique([tenantId, code])
+  @@unique([tenantId, staffId])
   @@index([tenantId, isActive])
 }
 

@@ -281,6 +281,23 @@ describe('Источники: отчёт', () => {
     expect(body.unattributed).toEqual({ guests: 1, buyers: 1, revenue: 20_000 })
   })
 
+  it('ИСТОЧНИК СОТРУДНИКА: ПУСТОЙ В ОТЧЁТ НЕ ПОПАДАЕТ, С ГОСТЕМ — ПОПАДАЕТ', async () => {
+    const staff = await prisma.staff.create({
+      data: { tenantId, displayName: 'Анна', role: 'CASHIER' },
+    })
+    const own = await prisma.acquisitionChannel.create({
+      data: { tenantId, staffId: staff.id, name: 'Касса · Анна', code: 'ANNA2345' },
+    })
+    const ids = async (): Promise<string[]> =>
+      ((await report(managerToken)).body as ReportBody).channels.map((row) => row.channelId)
+
+    expect(await ids()).toEqual([table.id, flyer.id])
+
+    const guestId = await createGuest()
+    expect((await join(guestId, tenantId, own.code)).body).toMatchObject({ joined: true })
+    expect(await ids()).toContain(own.id)
+  })
+
   it('кассиру отчёт закрыт, неизвестный период — 400, соседу наши источники не видны', async () => {
     expect((await report(cashierToken)).status).toBe(403)
     expect((await report(ownerToken, '1y')).status).toBe(400)

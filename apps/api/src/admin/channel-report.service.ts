@@ -57,7 +57,7 @@ export class ChannelReportService {
         tx.acquisitionChannel.findMany({
           where: { tenantId },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          select: { id: true, name: true, code: true, isActive: true },
+          select: { id: true, name: true, code: true, isActive: true, staffId: true },
         }),
         tx.$queryRaw<ReportRow[]>`
           WITH bounds AS (
@@ -120,12 +120,18 @@ export class ChannelReportService {
     )
 
     const report = channels
-      .map((channel) => ({
-        channelId: channel.id,
-        name: channel.name,
-        code: channel.code,
-        isActive: channel.isActive,
-        ...(counts.get(channel.id) ?? ZERO),
+      .map((channel) => ({ ...channel, ...(counts.get(channel.id) ?? ZERO) }))
+      // Источник сотрудника появляется, стоит ему открыть «Пригласить»: пустой строкой
+      // за период он только засорял бы отчёт.
+      .filter((row) => row.staffId === null || row.guests + row.buyers + row.revenue > 0)
+      .map(({ id, name, code, isActive, guests, buyers, revenue }) => ({
+        channelId: id,
+        name,
+        code,
+        isActive,
+        guests,
+        buyers,
+        revenue,
       }))
       // Выручка сверху: владелец открывает отчёт, чтобы понять, что окупается.
       .sort((a, b) => b.revenue - a.revenue || b.guests - a.guests)
