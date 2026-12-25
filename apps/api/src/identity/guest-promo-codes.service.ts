@@ -9,6 +9,9 @@ import type { PositiveLink } from '../integrations/positive-promos'
 
 import { currentGuestId } from './current-guest'
 
+/** Отказы, которые уступают место ответу другого аккаунта. */
+const VAGUE = new Set<string>(['unavailable', 'not_found', 'too_many'])
+
 interface LinkedVenue extends PositiveLink {
   tenantId: string
 }
@@ -56,8 +59,8 @@ export class GuestPromoCodesService {
       if (reply === null) continue
       if (reply.ok) return { ok: true, already: reply.already, item: reply.item }
       for (const merchant of reply.covers) covered.add(merchant)
-      // «Истёк» одного аккаунта точнее, чем «нет такого» другого.
-      if (refusal.ok || refusal.problem === 'unavailable' || refusal.problem === 'not_found') {
+      // «Истёк» одного аккаунта точнее, чем «нет такого» или «много попыток» другого.
+      if (refusal.ok || VAGUE.has(refusal.problem)) {
         refusal = { ok: false, problem: reply.problem }
       }
     }

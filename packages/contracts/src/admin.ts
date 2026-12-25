@@ -109,7 +109,6 @@ export type AdminListQuery = z.infer<typeof AdminListQuery>
 export const GuestSource = z.enum(['ORGANIC', 'CATALOG', 'REFERRAL', 'STAFF', 'IMPORT'])
 export type GuestSource = z.infer<typeof GuestSource>
 
-/** Гость в списке бэк-офиса — участие плюс витринные поля гостя. */
 /**
  * Дата рождения гостя. Год — только владельцу, остальным null: решает сервер по роли, как с телефоном.
  */
@@ -123,6 +122,7 @@ export const AdminBirthday = z
 
 export type AdminBirthday = z.infer<typeof AdminBirthday>
 
+/** Гость в списке бэк-офиса — участие плюс витринные поля гостя. */
 export const AdminGuestRow = z
   .object({
     /** Идентификатор участия: все действия на экране адресуются к нему. */

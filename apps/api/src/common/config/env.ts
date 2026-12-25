@@ -167,7 +167,10 @@ const EnvSchema = z
      * Пусто на боевой — её постоянный адрес; пусто в разработке и тестах — раздел
      * выключен, чтобы локальный стенд не стучался в боевую кассу.
      */
-    POSITIVE_API_URL: z.string().url().optional(),
+    POSITIVE_API_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().url().optional(),
+    ),
 
     /**
      * Касса POSitive гасит подарки кошелька сама (15.12.2026, «единая лояльность»).
