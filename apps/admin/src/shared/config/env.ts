@@ -35,6 +35,9 @@ if (typeof raw !== 'string' || !/^https?:\/\//.test(raw)) {
 export const API_URL: string =
   typeof raw === 'string' && /^https?:\/\//.test(raw) ? raw.replace(/\/+$/, '') : NATIVE_PLACEHOLDER
 
+/** Страница скачивания программ BonusOK (репозиторий кассы POSitive, `apps/downloads/bonusok`). */
+export const APPS_URL = 'https://get.pro-positive.com/bonusok'
+
 /**
  * Приложение гостя — туда ведут ссылки источников и таблички на столах.
  *

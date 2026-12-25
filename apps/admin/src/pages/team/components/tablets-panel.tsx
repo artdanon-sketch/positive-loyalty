@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 
+import { APPS_URL } from '../../../shared/config/env'
 import { isNativeApp } from '../../../shared/config/platform'
 import { formatDateTime } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
@@ -207,6 +208,18 @@ function TabletInvite({ issued }: { issued: CreateTabletResult }): ReactElement 
           </b>
         </p>
         <p className="state__hint">{t('tablets.expires')}</p>
+        <p className="state__hint">
+          {t('tablets.noApp')}{' '}
+          {/* Адрес набирают руками: перенос по дефису читался бы как часть адреса. */}
+          <a
+            href={`${APPS_URL}/#cashier`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ whiteSpace: 'nowrap' }}
+          >
+            {APPS_URL.replace('https://', '')}
+          </a>
+        </p>
         {url === null ? null : (
           <button
             className="button"
