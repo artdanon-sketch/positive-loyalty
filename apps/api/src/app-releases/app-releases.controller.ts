@@ -1,4 +1,11 @@
-import { BadRequestException, Controller, Get, NotFoundException, Param } from '@nestjs/common'
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Header,
+  NotFoundException,
+  Param,
+} from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
@@ -28,7 +35,13 @@ const RELEASE_NOT_FOUND = {
 export class AppReleasesController {
   constructor(private readonly releases: AppReleasesService) {}
 
+  /**
+   * `*`: номер сборки и публичная ссылка — не секрет, а спрашивает их ещё и страница скачивания
+   * get.pro-positive.com/bonusok, когда GitHub упёрся в лимит на адрес. В `CORS_ORIGINS` её
+   * не вписываем: там домены, которым открыт весь API.
+   */
   @Get(':app')
+  @Header('Access-Control-Allow-Origin', '*')
   @ApiOperation({ summary: 'Номер последней сборки APK и ссылка на файл' })
   @ApiOkResponse({ description: '{ app, build, apkUrl }' })
   @ApiBadRequestResponse({ description: 'Приложение не из guest, owner, cashier' })

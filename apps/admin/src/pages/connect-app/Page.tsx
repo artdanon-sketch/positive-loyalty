@@ -5,6 +5,7 @@ import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../../shared/auth/auth-context'
+import { APPS_URL } from '../../shared/config/env'
 import { fill } from '../../shared/format/fill'
 import { useT } from '../../shared/i18n'
 import { useNetworkAccess } from '../../shared/network/use-network'
@@ -44,6 +45,12 @@ export function ConnectAppPage(): ReactElement {
       ) : (
         <CodeDialog />
       )}
+      <p className="field__hint">
+        {t('connectApp.noApp')}{' '}
+        <a href={`${APPS_URL}/#owner`} target="_blank" rel="noreferrer">
+          {t('connectApp.download')}
+        </a>
+      </p>
     </section>
   )
 }

@@ -61,6 +61,8 @@ describe('GET /app-releases/:app', () => {
 
     expect(AppReleaseResponse.parse(response.body)).toEqual(MANIFEST)
     expect(github.mock.calls[0]?.[0]).toBe(`${RELEASES_BASE}/android-guest/latest.json`)
+    // Читает и страница скачивания с чужого домена.
+    expect(response.headers['access-control-allow-origin']).toBe('*')
   })
 
   it('неизвестное приложение — 400, на GitHub не ходит', async () => {

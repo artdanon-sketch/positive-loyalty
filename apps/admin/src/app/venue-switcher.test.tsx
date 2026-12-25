@@ -475,6 +475,11 @@ describe('Подключить приложение кодом из POSik', () =
     })
     render(<App />)
 
+    // Приложения на телефоне может ещё не быть — где его взять, сказано до кода.
+    expect(await screen.findByRole('link', { name: t('connectApp.download') })).toHaveAttribute(
+      'href',
+      'https://get.pro-positive.com/bonusok/#owner',
+    )
     fireEvent.click(await screen.findByRole('button', { name: t('connectApp.show') }))
     expect(await screen.findByRole('alertdialog', { name: /Android, Pixel 8/ })).toBeInTheDocument()
 
