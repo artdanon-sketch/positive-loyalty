@@ -652,7 +652,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .tile__value {
-  font-size: 34px;
+  font-size: clamp(26px, 7vw, 34px);
   font-weight: 700;
   /* Цифры в плитках и таблицах выравниваются по разрядам. */
   font-variant-numeric: tabular-nums;

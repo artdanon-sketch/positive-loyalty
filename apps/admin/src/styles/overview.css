@@ -426,6 +426,12 @@
   align-self: flex-start;
 }
 
+@media (max-width: 899.98px) {
+  .bars__tick--extra {
+    visibility: hidden;
+  }
+}
+
 .bars--week .bars__col:last-child .bars__tick {
   color: var(--tx);
   font-weight: 650;

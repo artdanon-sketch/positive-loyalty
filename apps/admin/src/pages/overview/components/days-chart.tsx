@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { DashboardDay } from '@positive/contracts'
 
-import { formatDay, tickStep, weekday } from '../../../shared/format/day'
+import { formatDay, tickClass, tickStep, weekday } from '../../../shared/format/day'
 import { useLocale, useT } from '../../../shared/i18n'
 
 /**
@@ -127,7 +127,7 @@ export function DaysChart({
                   не читается — по нему видно форму, но не видно, когда.
                   На длинных периодах подписи прореживаются, иначе они
                   сливаются в серую полосу. */}
-              <span className="bars__tick">
+              <span className={tickClass(index, days.length)}>
                 {index % tickStep(days.length) === 0
                   ? isShort
                     ? weekday(day.date, locale)

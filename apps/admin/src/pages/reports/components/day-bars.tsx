@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { formatDay, tickStep } from '../../../shared/format/day'
+import { formatDay, tickClass, tickStep } from '../../../shared/format/day'
 import { useT } from '../../../shared/i18n'
 
 /**
@@ -78,7 +78,7 @@ export function DayBars({
                   style={{ height: `${(day.value / max) * 100}%` }}
                 />
               </span>
-              <span className="bars__tick">
+              <span className={tickClass(index, days.length)}>
                 {index % tickStep(days.length) === 0 ? formatDay(day.date) : ''}
               </span>
             </span>
