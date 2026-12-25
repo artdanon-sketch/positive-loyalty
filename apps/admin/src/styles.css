@@ -481,6 +481,8 @@ textarea {
 .login {
   min-height: 100dvh;
   display: grid;
+  /* Иначе крупное поле кода распирает карточку шире телефона. */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   position: relative;
@@ -536,6 +538,7 @@ textarea {
 }
 
 .login__input {
+  min-width: 0;
   font: inherit;
   color: var(--tx);
   background: var(--surf-2);

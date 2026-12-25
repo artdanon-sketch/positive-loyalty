@@ -290,6 +290,10 @@
   cursor: pointer;
 }
 
+.app-account .theme-toggle__label {
+  display: inline;
+}
+
 .app-account__out:hover,
 .app-account .theme-toggle:hover {
   background: var(--side-hover);
