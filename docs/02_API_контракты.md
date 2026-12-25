@@ -1049,6 +1049,42 @@ POST /v1/guest/messages   { "tenantId": "3333…", "kind": "COMPLAINT", "text": 
 | `VENUE_NOT_FOUND` | гость в этом заведении не бывал — 404 |
 | `MESSAGE_LIMIT_REACHED` | три обращения без ответа этому заведению — 409 |
 
+#### 2.10.1 Переписка с заведением — работает
+
+Одна переписка на пару «заведение + гость». Обращение из 2.10 — сообщение внутри неё с видом
+`COMPLAINT` / `SUGGESTION`; `/v1/guest/messages` остаётся для прежних приложений, новое читает
+ответы отсюда.
+
+```http
+GET  /v1/guest/dialogs
+GET  /v1/guest/dialogs/{tenantId}?before={messageId}
+POST /v1/guest/dialogs/{tenantId}/messages   { "text": "Зайду завтра", "key": "5c5c…" }
+POST /v1/guest/dialogs/{tenantId}/read       { "upTo": "7c1e…" }
+POST /v1/guest/dialogs/{tenantId}/stop       { "stopped": true }
+```
+
+```json
+{ "tenantId": "3333…", "venue": "Kata Beach Kitchen", "stopped": false, "hasMore": false,
+  "messages": [ { "id": "7c1e…", "author": "TEAM", "text": "Вы забыли у нас зонт",
+                  "kind": null, "createdAt": "2026-12-25T09:40:00.000Z" } ] }
+```
+
+- `key` — ключ нажатия: повтор с ним вернёт ту же переписку, а не второе сообщение.
+- **Остановка касается только переписки**, на рассылки (5.4) не влияет. Гость написал сам —
+  переписка открывается снова.
+- **Ответ боту — в тот же диалог.** В боте заведения сообщение идёт этому заведению; в общем —
+  тому, на чьё сообщение гость ответил; без «ответить» — единственному, кто писал ему за две
+  недели. Таких несколько — бот не гадает, а просит ответить на нужное сообщение. Повтор обновления Telegram второго сообщения не создаёт. `/stop` в боте заведения
+  останавливает переписку с ним, в общем боте — все.
+- Кто именно из команды написал, гостю не показываем: пишет заведение.
+- Не больше десяти сообщений гостя одному заведению за десять минут.
+
+| Код | Когда |
+|---|---|
+| `VALIDATION_FAILED` | текст пустой или длиннее тысячи — 400 |
+| `VENUE_NOT_FOUND` | гость в этом заведении не бывал — 404 |
+| `DIALOG_TOO_OFTEN` | больше десяти сообщений за десять минут — 429 |
+
 ### 2.10 Уведомления в приложении — работает
 
 **Второй канал связи после Telegram**, и единственный для тех, у кого Telegram нет.
@@ -4796,6 +4832,47 @@ POST /v1/admin/messages/{id}/reply   { "text": "Починили, извинит
 | `VALIDATION_FAILED` | ответ пустой или длиннее тысячи, неизвестный вид или фильтр |
 | `FORBIDDEN` | кассир |
 | `NOT_FOUND` | обращения нет в этом заведении — 404 |
+
+#### 5.15.1 Переписка с гостем — работает
+
+Вкладка «Общение → Переписка». Менеджер и владелец; кассиру — `403`.
+
+```http
+GET  /v1/admin/dialogs?filter=waiting&limit=20&offset=0      filter: waiting | complaints | suggestions
+GET  /v1/admin/dialogs/unread
+GET  /v1/admin/dialogs/{guestId}?before={messageId}
+POST /v1/admin/dialogs/{guestId}/messages   { "text": "Вы забыли у нас зонт" }   + Idempotency-Key
+POST /v1/admin/dialogs/{guestId}/read       { "upTo": "7c1e…" }
+```
+
+```json
+{ "guest": { "guestId": "9999…", "membershipId": "8888…", "displayName": "Аня", "phone": "+66812344821" },
+  "reach": { "refusal": null, "telegram": "READY", "push": false },
+  "hasMore": false,
+  "messages": [ { "id": "7c1e…", "author": "TEAM", "staffName": "Мария", "text": "Вы забыли у нас зонт",
+                  "kind": null, "delivery": "SENT", "channels": ["TELEGRAM"], "failure": null,
+                  "createdAt": "2026-12-25T09:40:00.000Z" } ] }
+```
+
+- `reach` — куда уйдёт сообщение, **до** отправки. `refusal`: `STOPPED` — гость остановил
+  переписку, `LEFT` — вышел из программы, `NO_APP` — ни Telegram, ни входа в приложение.
+  Отказ проверяет сервер при самой отправке, а не кнопка.
+- `delivery`: `PENDING` → `SENT` | `IN_APP` (уведомить некуда, ждёт в приложении) | `FAILED`
+  (`BOT_BLOCKED` — гость заблокировал бота). Заблокировал бота заведения — через общий не пишем.
+- Не больше пяти сообщений заведения подряд за сутки, пока гость не ответил.
+- Прежний `POST /v1/admin/messages/{id}/reply` работает и кладёт ответ в ту же переписку.
+- Видно только своё заведение, и у сети тоже: пишет заведение, а не сеть.
+- В аудит — сам факт отправки, без текста.
+
+| Код | Когда |
+|---|---|
+| `VALIDATION_FAILED` | текст пустой или длиннее тысячи — 400 |
+| `IDEMPOTENCY_KEY_REQUIRED` | нет заголовка `Idempotency-Key` — 400 |
+| `FORBIDDEN` | кассир — 403 |
+| `NOT_FOUND` | гость не из этого заведения — 404 |
+| `DIALOG_STOPPED` / `DIALOG_GUEST_LEFT` / `DIALOG_NO_APP` | связаться нельзя, см. `reach.refusal` — 409 |
+| `IDEMPOTENCY_KEY_REUSED` | тем же ключом уже отправлено другое сообщение — 409 |
+| `DIALOG_UNANSWERED_LIMIT` | пять сообщений подряд без ответа — 429 |
 
 ### 5.16 Интеграция с кассой — работает
 

@@ -3518,6 +3518,14 @@ a.savings {
   list-style: none;
 }
 
+/* Размер явно: `:lang(th)` прибавляет пиксель на каждом уровне вложенности. */
+.dialog-list .menu__label {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .dialog-list li + li {
   border-top: 1px solid var(--line);
 }
@@ -3589,6 +3597,11 @@ a.savings {
 .dialog-screen__note {
   margin: 0;
   color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.dialog-screen__note .review__link,
+.bubbles__event .review__link {
   font-size: 13.5px;
 }
 
@@ -3671,6 +3684,7 @@ a.savings {
   flex: 1;
   /* Мельче 16 пикселей iPhone увеличивает страницу при нажатии на поле. */
   font-size: 16px;
+  line-height: 1.35;
   resize: none;
 }
 
@@ -3683,6 +3697,7 @@ a.savings {
   background: var(--grad);
   color: var(--on-grad);
   font: inherit;
+  font-size: 15px;
   font-weight: 700;
 }
 

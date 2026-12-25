@@ -5112,7 +5112,6 @@ a.button:not(.button--primary) {
 .dialogs {
   display: grid;
   grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  align-items: start;
   gap: var(--sp-4);
 }
 

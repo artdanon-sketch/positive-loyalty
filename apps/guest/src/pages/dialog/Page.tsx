@@ -190,7 +190,7 @@ function Composer({ tenantId }: { tenantId: string }): ReactElement {
           className="review__input composer__input"
           aria-label={t('dialogs.input')}
           placeholder={t('dialogs.input')}
-          rows={2}
+          rows={3}
           maxLength={DIALOG_TEXT_MAX}
           value={text}
           readOnly={send.isPending}
