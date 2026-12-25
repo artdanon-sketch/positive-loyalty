@@ -26,6 +26,7 @@ import { guestsCsv } from './guest-export'
 import { GuestAudienceService } from './guest-audience.service'
 import { birthdayView } from './guest-birthdays.service'
 import { ledgerDetails } from './ledger-detail'
+import { guestSiteOrders } from './site-orders'
 
 /**
  * Сколько последних операций и сколько последних подарков идёт в карточку.
@@ -311,7 +312,11 @@ export class AdminService {
    * Подарки — только выданные этим заведением: чужие подарки гостя — чужая
    * программа, и их коды здесь делать нечего.
    */
-  async guestCard(guestId: string, locale: string, detail = false): Promise<AdminGuestCard> {
+  async guestCard(
+    guestId: string,
+    locale: string,
+    { detail = false, orders = false } = {},
+  ): Promise<AdminGuestCard> {
     const { tenantId, role } = TenantContext.getOrThrow()
     const now = new Date()
 
@@ -465,7 +470,23 @@ export class AdminService {
         rewarded,
       }
 
-      return { membership, points, shown, entries, grants, reversals, staff, tier, tags, referral }
+      const siteOrders = orders
+        ? await guestSiteOrders(tx, tenantId, guestId, TIMELINE_LIMIT)
+        : undefined
+
+      return {
+        membership,
+        points,
+        shown,
+        entries,
+        grants,
+        reversals,
+        staff,
+        tier,
+        tags,
+        referral,
+        siteOrders,
+      }
     })
 
     if (data === null) {
@@ -543,6 +564,7 @@ export class AdminService {
       timelineLimit: TIMELINE_LIMIT,
       timelineTruncated: entries.length > TIMELINE_LIMIT || grants.length > TIMELINE_LIMIT,
       ...(detail ? { birthday: birthdayView(membership.guest.birthday, role ?? '') } : {}),
+      ...(data.siteOrders === undefined ? {} : { orders: data.siteOrders }),
     }
   }
 

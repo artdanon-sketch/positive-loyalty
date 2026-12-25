@@ -73,6 +73,9 @@ import { CatalogService } from './catalog.service'
 import { VenueBotController } from './venue-bot.controller'
 import { VenueBotService } from './venue-bot.service'
 import { NewsService } from './news.service'
+import { NetworkGuestsService } from './network-guests.service'
+import { OverviewController, OwnerNetworkController } from './overview.controller'
+import { OverviewService } from './overview.service'
 import { TodayController } from './today.controller'
 import { TodayService } from './today.service'
 import { StaffService } from './staff.service'
@@ -110,6 +113,8 @@ import { StaffService } from './staff.service'
     TenantProfileController,
     BroadcastsController,
     TodayController,
+    OverviewController,
+    OwnerNetworkController,
     SecurityController,
     NewsController,
   ],
@@ -153,6 +158,8 @@ import { StaffService } from './staff.service'
     GuestAudienceService,
     GuestBirthdaysService,
     TodayService,
+    OverviewService,
+    NetworkGuestsService,
     SecurityService,
     NewsService,
   ],

@@ -268,6 +268,8 @@ export const AdminGuestCardQuery = z
     locale: z.enum(['ru', 'en', 'th', 'zh']).default('ru'),
     /** Вернуть и дату рождения. */
     detail: z.literal('1').optional(),
+    /** Вернуть и заказы с сайта. Старые сборки разбирают ответ строго и этого не просят. */
+    orders: z.literal('1').optional(),
   })
   .strict()
 
@@ -342,6 +344,20 @@ export const AdminTimelineItem = z.discriminatedUnion('kind', [
 
 export type AdminTimelineItem = z.infer<typeof AdminTimelineItem>
 
+/** Заказ с сайта в карточке гостя. Состав есть только здесь: касса его не присылает. */
+export const AdminGuestOrder = z
+  .object({
+    id: z.string(),
+    number: z.number().int(),
+    at: z.iso.datetime(),
+    /** Сатанги. Чек по этому заказу может стоять рядом отдельной строкой. */
+    total: z.number().int().nonnegative(),
+    items: z.array(z.object({ name: z.string(), qty: z.number().int() }).strict()),
+  })
+  .strict()
+
+export type AdminGuestOrder = z.infer<typeof AdminGuestOrder>
+
 /**
  * Карточка гостя: кто он для заведения и что с ним происходило.
  *
@@ -387,6 +403,8 @@ export const AdminGuestCard = z
     timelineTruncated: z.boolean(),
     /** Только при `detail=1`. null — гость не указал. */
     birthday: AdminBirthday.nullable().optional(),
+    /** Только при `orders=1`: заказы гостя с сайта заведения, новые сверху. */
+    orders: z.array(AdminGuestOrder).optional(),
   })
   .strict()
 
