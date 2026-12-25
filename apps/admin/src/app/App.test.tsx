@@ -788,95 +788,168 @@ describe('Безопасность', () => {
   })
 })
 
-describe('Жалобы и предложения', () => {
-  const MESSAGE = {
+describe('Переписка с гостями', () => {
+  const GUEST = {
+    guestId: '96969696-9696-4969-8969-969696969696',
+    membershipId: '95959595-9595-4959-8959-959595959595',
+    displayName: 'Гость Аня',
+    phone: '+66812340000',
+  }
+  const ITEM = {
+    guest: GUEST,
+    lastText: 'Кондиционер не работает второй день',
+    lastAuthor: 'GUEST',
+    lastKind: 'COMPLAINT',
+    lastMessageAt: '2026-12-25T09:40:00.000Z',
+    unread: 1,
+    stopped: false,
+  }
+  const COMPLAINT = {
     id: '7c7c7c7c-7c7c-47c7-87c7-7c7c7c7c7c7c',
+    author: 'GUEST',
+    staffName: null,
+    text: ITEM.lastText,
     kind: 'COMPLAINT',
-    text: 'Кондиционер не работает второй день',
-    reply: null,
-    repliedAt: null,
-    createdAt: '2026-09-16T09:40:00.000Z',
-    guest: {
-      guestId: '96969696-9696-4969-8969-969696969696',
-      membershipId: '95959595-9595-4959-8959-959595959595',
-      displayName: 'Гость Аня',
-      phone: '+66812340000',
-    },
+    delivery: null,
+    channels: [],
+    failure: null,
+    createdAt: ITEM.lastMessageAt,
   }
+  const THREAD = {
+    guest: GUEST,
+    reach: { refusal: null, telegram: 'READY', push: false },
+    messages: [COMPLAINT],
+    hasMore: false,
+  }
+  const api = (thread: object = THREAD, items: readonly object[] = [ITEM]) => ({
+    '/v1/admin/dialogs/unread': () => json({ unread: items.length }),
+    [`/v1/admin/dialogs/${GUEST.guestId}/read`]: () => json({ ok: true }),
+    [`/v1/admin/dialogs/${GUEST.guestId}`]: () => json(thread),
+    '/v1/admin/dialogs': () => json({ total: items.length, waiting: items.length, items }),
+  })
 
-  const openMessages = async (): Promise<HTMLElement> => {
+  const openDialogs = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.reviews') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('communication.tab.messages') }))
-    return screen.findByRole('region', { name: t('messages.title') })
+    fireEvent.click(await screen.findByRole('link', { name: new RegExp(t('nav.reviews')) }))
+    fireEvent.click(
+      await screen.findByRole('tab', { name: new RegExp(t('communication.tab.messages')) }),
+    )
+    return screen.findByRole('region', { name: t('dialogs.title') })
   }
+  const openThread = async (): Promise<HTMLElement> => {
+    const view = await openDialogs()
+    fireEvent.click(await within(view).findByRole('button', { name: /Гость Аня/ }))
+    await within(view).findByRole('heading', { name: 'Гость Аня' })
+    return view
+  }
+  const posted = (mock: ReturnType<typeof vi.fn>, tail: string) =>
+    mock.mock.calls.filter(
+      ([input, init]) =>
+        requestOf(input as RequestInfo | URL).endsWith(tail) &&
+        (init as RequestInit | undefined)?.method === 'POST',
+    )
 
-  it('ЖАЛОБА ВИДНА С ЧИСЛОМ ЖДУЩИХ ОТВЕТА, ОТВЕТ УХОДИТ ОДНИМ ШАГОМ', async () => {
-    const fetchMock = stubApi({
-      '/v1/admin/messages': (init) =>
-        init?.method === 'POST'
-          ? json({ ...MESSAGE, reply: 'Починили', repliedAt: '2026-09-16T10:20:00.000Z' })
-          : json({ total: 1, unanswered: 1, items: [MESSAGE] }),
-    })
+  it('ГОСТЬ ОТВЕТИЛ — СЧЁТЧИК В МЕНЮ, И ПУНКТ ВЕДЁТ В ПЕРЕПИСКУ', async () => {
+    stubApi(api())
     render(<App />)
+    await fillAndSubmitLogin()
 
-    const list = await openMessages()
-    expect(
-      await within(list).findByText(t('messages.unanswered').replace('{n}', '1')),
-    ).toBeInTheDocument()
+    const unread = fill(t('dialogs.unread'), { n: 1 })
+    const nav = await screen.findByRole('navigation')
+    expect(await within(nav).findByLabelText(unread)).toBeInTheDocument()
 
-    const card = await within(list).findByRole('article', { name: /Гость Аня/ })
-    expect(within(card).getByText(t('messages.kind.COMPLAINT'))).toBeInTheDocument()
-
-    fireEvent.change(within(card).getByLabelText(t('messages.replyLabel')), {
-      target: { value: ' Починили ' },
-    })
-    fireEvent.click(within(card).getByRole('button', { name: t('messages.send') }))
-
-    await waitFor(() => {
-      const post = fetchMock.mock.calls.find(
-        ([input, init]) =>
-          requestOf(input as RequestInfo | URL).includes('/admin/messages/') &&
-          (init as RequestInit | undefined)?.method === 'POST',
-      )
-      expect(post).toBeDefined()
-      expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({ text: 'Починили' })
-    })
+    fireEvent.click(within(nav).getByRole('link', { name: new RegExp(t('nav.reviews')) }))
+    const view = await screen.findByRole('region', { name: t('dialogs.title') })
+    expect(await within(view).findByText(fill(t('dialogs.waiting'), { n: 1 }))).toBeInTheDocument()
   })
 
-  it('ФИЛЬТР СУЖАЕТ ЗАПРОС И ВОЗВРАЩАЕТ НА ПЕРВУЮ СТРАНИЦУ', async () => {
+  it('ВИДНО, КУДА УЙДЁТ; ОТВЕТ УХОДИТ С КЛЮЧОМ, ПОВТОР ПОСЛЕ СБОЯ — С ТЕМ ЖЕ', async () => {
+    let attempts = 0
     const fetchMock = stubApi({
-      '/v1/admin/messages': () => json({ total: 25, unanswered: 0, items: [MESSAGE] }),
+      [`/v1/admin/dialogs/${GUEST.guestId}/messages`]: () => {
+        attempts += 1
+        return attempts === 1 ? OFFLINE : json(THREAD)
+      },
+      ...api(),
     })
-    const asked = (tail: string): boolean =>
-      fetchMock.mock.calls.some(([input]) =>
-        requestOf(input as RequestInfo | URL).endsWith(`/admin/messages${tail}`),
-      )
-
     render(<App />)
 
-    const list = await openMessages()
-    await within(list).findByRole('article', { name: /Гость Аня/ })
+    const view = await openThread()
+    expect(within(view).getByText(t('dialogs.reach.telegram'))).toBeInTheDocument()
+    const messages = within(view).getByRole('list', { name: t('dialogs.messages') })
+    expect(within(messages).getByText(t('dialogs.kind.COMPLAINT'))).toBeInTheDocument()
 
-    // Ушли на вторую страницу — фильтр обязан вернуть на первую.
-    fireEvent.click(within(list).getByRole('button', { name: t('messages.next') }))
+    // Открыли — прочитано до последнего сообщения гостя.
     await waitFor(() => {
-      expect(asked('?offset=20')).toBe(true)
+      const [read] = posted(fetchMock, '/read')
+      expect((read?.[1] as RequestInit).body).toBe(JSON.stringify({ upTo: COMPLAINT.id }))
     })
 
-    fireEvent.click(within(list).getByRole('button', { name: t('messages.filter.unanswered') }))
+    const field = within(view).getByLabelText(t('dialogs.input'))
+    fireEvent.change(field, { target: { value: ' Починили ' } })
+    fireEvent.click(within(view).getByRole('button', { name: t('dialogs.send') }))
+    await within(view).findByRole('alert')
+    fireEvent.click(await within(view).findByRole('button', { name: t('dialogs.send') }))
     await waitFor(() => {
-      expect(asked('?answered=no')).toBe(true)
+      expect(field).toHaveValue('')
     })
+
+    const sent = posted(fetchMock, '/messages').map(([, init]) => init as RequestInit)
+    expect(sent).toHaveLength(2)
+    expect(JSON.parse(sent[0]?.body as string)).toEqual({ text: 'Починили' })
+    const keys = sent.map((init) => new Headers(init.headers).get('Idempotency-Key'))
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
   })
 
-  it('ОБРАЩЕНИЙ НЕТ — СПИСОК ГОВОРИТ ОБ ЭТОМ ПРЯМО', async () => {
-    stubApi({ '/v1/admin/messages': () => json({ total: 0, unanswered: 0, items: [] }) })
+  it('ГОСТЬ ОСТАНОВИЛ ПЕРЕПИСКУ — ПОЛЯ НЕТ, СКАЗАНО ПОЧЕМУ', async () => {
+    stubApi(api({ ...THREAD, reach: { ...THREAD.reach, refusal: 'STOPPED' } }))
     render(<App />)
 
-    const list = await openMessages()
-    expect(await within(list).findByText(t('messages.empty'))).toBeInTheDocument()
-    expect(within(list).getByText(t('messages.allAnswered'))).toBeInTheDocument()
+    const view = await openThread()
+    expect(within(view).getByText(t('dialogs.refusal.STOPPED'))).toBeInTheDocument()
+    expect(within(view).queryByLabelText(t('dialogs.input'))).not.toBeInTheDocument()
+  })
+
+  it('БОТ ЗАБЛОКИРОВАН — У СООБЩЕНИЯ «НЕ ДОСТАВЛЕНО» И КТО ПИСАЛ', async () => {
+    stubApi(
+      api({
+        ...THREAD,
+        reach: { refusal: null, telegram: 'BLOCKED', push: false },
+        messages: [
+          {
+            ...COMPLAINT,
+            author: 'TEAM',
+            staffName: 'Мария',
+            kind: null,
+            delivery: 'FAILED',
+            failure: 'BOT_BLOCKED',
+          },
+        ],
+      }),
+    )
+    render(<App />)
+
+    const view = await openThread()
+    expect(within(view).getByText(t('dialogs.delivery.blocked'))).toBeInTheDocument()
+    expect(within(view).getByText(/Мария/)).toBeInTheDocument()
+    expect(within(view).getByText(t('dialogs.reach.appBlocked'))).toBeInTheDocument()
+  })
+
+  it('ФИЛЬТР СУЖАЕТ ЗАПРОС; ПЕРЕПИСОК НЕТ — СКАЗАНО ПРЯМО', async () => {
+    const fetchMock = stubApi(api(THREAD, []))
+    render(<App />)
+
+    const view = await openDialogs()
+    expect(await within(view).findByText(t('dialogs.empty'))).toBeInTheDocument()
+    fireEvent.click(within(view).getByRole('button', { name: t('dialogs.filter.complaints') }))
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          requestOf(input as RequestInfo | URL).includes('/admin/dialogs?filter=complaints'),
+        ),
+      ).toBe(true)
+    })
   })
 })
 

@@ -9,6 +9,8 @@ import { ReviewReplies } from '../card/components/review-replies'
 import { VenueNews } from '../card/components/venue-news'
 import { VoucherList } from '../card/components/voucher-list'
 import { useGuestNews, useWallet } from '../card/hooks'
+import { useUnreadMessages } from '../messages/hooks'
+import { MenuLink } from '../profile/components/menu-link'
 
 /**
  * «Уведомления» — колокольчик главной. Что заведения сказали гостю: новости, ответы
@@ -22,8 +24,13 @@ export function Page(): ReactElement {
   const news = useGuestNews()
   const wallet = useWallet()
   const vouchers = wallet.data?.vouchers ?? []
+  const messages = useUnreadMessages()
   const empty =
-    news.isSuccess && news.data.items.length === 0 && wallet.isSuccess && vouchers.length === 0
+    messages === 0 &&
+    news.isSuccess &&
+    news.data.items.length === 0 &&
+    wallet.isSuccess &&
+    vouchers.length === 0
 
   // Прочитано то, что показали: новости пришли — запоминаем самую свежую.
   useEffect(() => {
@@ -35,6 +42,11 @@ export function Page(): ReactElement {
   return (
     <main className="card screen">
       <ScreenHead title={t('notifications.title')} back />
+      {messages > 0 ? (
+        <nav className="menu" aria-label={t('profile.messages')}>
+          <MenuLink to="/messages" icon="💬" label={t('dialogs.fresh')} count={messages} />
+        </nav>
+      ) : null}
       {vouchers.length > 0 ? <VoucherList vouchers={vouchers} /> : null}
       <VenueNews />
       <ReviewReplies />

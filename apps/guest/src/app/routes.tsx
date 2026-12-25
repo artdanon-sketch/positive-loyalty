@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { Page as CardPage } from '../pages/card/Page'
 import { Page as CardsPage } from '../pages/cards/Page'
+import { Page as DialogPage } from '../pages/dialog/Page'
 import { Page as FriendsPage } from '../pages/friends/Page'
 import { Page as GiftPage } from '../pages/gift/Page'
 import { Page as GiftsPage } from '../pages/gifts/Page'
@@ -104,6 +105,15 @@ export function AppRoutes(): ReactElement {
           element={
             <RequireGuest>
               <OrderPage />
+            </RequireGuest>
+          }
+        />
+        {/* Переписка с заведением: поле ввода — на клавиатуре, меню под ним мешало бы. */}
+        <Route
+          path="/messages/:tenantId"
+          element={
+            <RequireGuest>
+              <DialogPage />
             </RequireGuest>
           }
         />

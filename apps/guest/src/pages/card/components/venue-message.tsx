@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { GUEST_MESSAGE_TEXT_MAX } from '@positive/contracts'
 import type { GuestMessageKind, WalletMembership } from '@positive/contracts'
+import { useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../../shared/api/api-client'
 import type { TranslationKey } from '../../../shared/i18n/dictionaries'
 import { useErrorText } from '../../../shared/errors/error-text'
 import { useT } from '../../../shared/i18n/i18n-context'
-import { useCreateGuestMessage, useGuestMessages } from '../hooks'
+import { useCreateGuestMessage } from '../hooks'
 
 /**
  * «Написать заведению» на карте гостя. docs/02, раздел 2.10.
@@ -15,8 +16,7 @@ import { useCreateGuestMessage, useGuestMessages } from '../hooks'
  * СВЁРНУТО ДО НАЖАТИЯ. Гость открывает карту у стойки ради кода; форма на пол-экрана
  * отодвинула бы заведения вниз ради того, чем пользуются раз в месяц.
  *
- * ОТВЕТЫ — ТУТ ЖЕ, под формой: обращение без видимого ответа выглядит как письмо
- * в пустоту, и второй раз гость уже не напишет.
+ * ОТПРАВИЛИ — ОТКРЫВАЕТСЯ ПЕРЕПИСКА: обращение уже в ней, туда же придёт ответ.
  *
  * ЗАВЕДЕНИЕ ВЫБИРАЕТ ГОСТЬ, в отличие от отзыва: обращение не привязано к визиту.
  * Заведений нет — блока нет: писать некому.
@@ -41,7 +41,7 @@ export function VenueMessage({
 }): ReactElement | null {
   const t = useT()
   const errorText = useErrorText()
-  const messages = useGuestMessages()
+  const navigate = useNavigate()
   const send = useCreateGuestMessage()
   const [open, setOpen] = useState(false)
   const [tenantId, setTenantId] = useState('')
@@ -55,7 +55,6 @@ export function VenueMessage({
   const venue = tenantId === '' ? memberships[0]?.tenantId : tenantId
   const trimmed = text.trim()
   const ready = venue !== undefined && trimmed.length >= 2
-  const answered = (messages.data?.items ?? []).filter((item) => item.reply !== null)
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
@@ -68,8 +67,7 @@ export function VenueMessage({
       { tenantId: venue, kind, text: trimmed },
       {
         onSuccess: () => {
-          setText('')
-          setOpen(false)
+          void navigate(`/messages/${venue}`)
         },
       },
     )
@@ -169,20 +167,6 @@ export function VenueMessage({
         >
           {t('message.open')}
         </button>
-      )}
-
-      {answered.length === 0 ? null : (
-        <ul className="review__list">
-          {answered.slice(0, 3).map((item) => (
-            <li className="review__item" key={item.id}>
-              <span className="review__venue">
-                {`${item.venue} · ${t(KIND_LABELS[item.kind])}`}
-              </span>
-              <p className="review__comment">{item.text}</p>
-              <p className="review__reply">{item.reply}</p>
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   )

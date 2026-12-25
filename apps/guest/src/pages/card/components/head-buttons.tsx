@@ -5,16 +5,18 @@ import { Link } from 'react-router-dom'
 import { useT } from '../../../shared/i18n/i18n-context'
 import { BellIcon, ScanIcon } from '../../../shared/icons'
 import { freshCount } from '../../../shared/notifications/bell-seen'
+import { useUnreadMessages } from '../../messages/hooks'
 import { useGuestNews } from '../hooks'
 
 /**
  * Сканер и колокольчик. Колокольчик считает новости, вышедшие после последнего открытия
- * «Уведомлений» (bell-seen.ts).
+ * «Уведомлений» (bell-seen.ts), и непрочитанные сообщения заведений.
  */
 export function HeadButtons(): ReactElement {
   const t = useT()
   const items = useGuestNews().data?.items
-  const fresh = useMemo(() => freshCount(items ?? []), [items])
+  const messages = useUnreadMessages()
+  const fresh = useMemo(() => freshCount(items ?? []), [items]) + messages
 
   return (
     <div className="card__headSide">

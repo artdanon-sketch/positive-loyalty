@@ -55,6 +55,8 @@ import { TenantBrandController } from './tenant-brand.controller'
 import { TenantBrandService } from './tenant-brand.service'
 import { TenantProfileController } from './tenant-profile.controller'
 import { TenantProfileService } from './tenant-profile.service'
+import { DialogsController } from './dialogs.controller'
+import { DialogsService } from './dialogs.service'
 import { GuestAudienceService } from './guest-audience.service'
 import { GuestBirthdaysService } from './guest-birthdays.service'
 import { MessagesController } from './messages.controller'
@@ -99,6 +101,7 @@ import { StaffService } from './staff.service'
     CertificatesController,
     ReviewsController,
     MessagesController,
+    DialogsController,
     AutomationController,
     IntegrationController,
     VenueBotController,
@@ -134,6 +137,7 @@ import { StaffService } from './staff.service'
     CertificatesService,
     ReviewsService,
     MessagesService,
+    DialogsService,
     BroadcastsService,
     BroadcastSendService,
     BroadcastGiftService,

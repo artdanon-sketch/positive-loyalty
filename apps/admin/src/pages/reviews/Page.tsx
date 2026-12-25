@@ -4,17 +4,19 @@ import { useSearchParams } from 'react-router-dom'
 import type { DashboardPeriod } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
+import { fill } from '../../shared/format/fill'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { PERIODS } from '../overview/hooks'
 import { AutomationView } from './components/automation-view'
 import { BroadcastsView } from './components/broadcasts-view'
+import { DialogsView } from './components/dialogs-view'
 import { ReviewCard } from './components/review-card'
-import { MessagesView } from './components/messages-view'
 import { NewsView } from './components/news-view'
 import { ReviewSummaryView } from './components/review-summary'
 import { filtersFromParams, REVIEWS_PAGE, writeFilters } from './filters'
 import type { ReviewAnswered, ReviewFilters } from './filters'
+import { useDialogsUnread } from './dialogs-hooks'
 import { useReviews } from './hooks'
 
 /**
@@ -52,7 +54,7 @@ const COMMUNICATION_TABS: ReadonlyArray<{ value: CommunicationTab; label: Transl
 ]
 
 /**
- * Вкладка из адреса: ссылку на жалобы можно переслать так же, как на новости.
+ * Вкладка из адреса: ссылку на переписку можно переслать так же, как на новости.
  *
  * Рассылки и автосценарии — только владельцу: сервер всё равно откажет менеджеру,
  * а вкладка, которая всегда отвечает «нельзя», — это обещание, которое мы не держим.
@@ -71,6 +73,7 @@ export function ReviewsPage(): ReactElement {
   const isOwner = useAuth().session?.subject.role === 'OWNER'
   const tab = tabFromParams(params.get('tab'), isOwner)
   const filters = filtersFromParams(params)
+  const unread = useDialogsUnread()
   const [period, setPeriod] = useState<DashboardPeriod>('30d')
 
   // Страница сбрасывается, когда меняются период или фильтры: вторая страница
@@ -138,6 +141,11 @@ export function ReviewsPage(): ReactElement {
             }}
           >
             {t(option.label)}
+            {option.value === 'messages' && unread > 0 ? (
+              <span className="count-badge" aria-label={fill(t('dialogs.unread'), { n: unread })}>
+                {unread}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -149,7 +157,7 @@ export function ReviewsPage(): ReactElement {
       ) : tab === 'automation' ? (
         <AutomationView />
       ) : tab === 'messages' ? (
-        <MessagesView />
+        <DialogsView />
       ) : reviews.isPending ? (
         <div className="state" role="status">
           <p className="state__title">{t('common.loading')}</p>

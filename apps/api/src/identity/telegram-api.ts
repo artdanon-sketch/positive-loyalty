@@ -46,15 +46,21 @@ const Sender = z.object({
   language_code: z.string().optional(),
 })
 
+/** Отправленное сообщение: по его номеру узнаём, на что именно ответил гость. */
+const Sent = z.object({ message_id: z.number().int() })
+
 const Update = z.object({
   update_id: z.number().int(),
   message: z
     .object({
+      message_id: z.number().int().optional(),
       from: Sender.optional(),
       chat: z.object({ id: z.number().int(), type: z.string() }),
       /** Когда отправлено, секунды Unix. */
       date: z.number().int().optional(),
       text: z.string().optional(),
+      /** На какое сообщение гость ответил жестом «Ответить». */
+      reply_to_message: Sent.optional(),
     })
     .optional(),
   /** Нажатие кнопки под сообщением бота — так гость подтверждает вход. */
@@ -141,6 +147,51 @@ export const parseStart = (update: TelegramUpdate): TelegramStart | null => {
   }
 }
 
+/** Обычное сообщение гостя боту — всё, что не «Запустить». */
+export interface TelegramText {
+  readonly updateId: number
+  readonly messageId: number
+  readonly userId: string
+  readonly chatId: string
+  /** Язык Telegram: для ответа тому, чьей карты мы не знаем. */
+  readonly locale: string
+  /** null — фото, голосовое, стикер: пересылаем только текст. */
+  readonly text: string | null
+  /** На какое сообщение бота ответил гость. */
+  readonly replyTo: number | null
+  /** Когда отправлено, миллисекунды Unix. null — Telegram не сказал. */
+  readonly sentAt: number | null
+}
+
+/** `null` — не личное сообщение человека или команда «Запустить» (её разбирает parseStart). */
+export const parseText = (update: TelegramUpdate): TelegramText | null => {
+  const message = update.message
+  const from = message?.from
+
+  if (
+    message?.message_id === undefined ||
+    message.chat.type !== 'private' ||
+    from === undefined ||
+    from.is_bot ||
+    /^\/start(?:@\S+)?(?:\s|$)/.test(message.text ?? '')
+  ) {
+    return null
+  }
+
+  const text = message.text?.trim() ?? ''
+
+  return {
+    updateId: update.update_id,
+    messageId: message.message_id,
+    userId: String(from.id),
+    chatId: String(message.chat.id),
+    locale: toLocale(from.language_code),
+    text: text === '' ? null : text,
+    replyTo: message.reply_to_message?.message_id ?? null,
+    sentAt: message.date === undefined ? null : message.date * 1_000,
+  }
+}
+
 /** Префикс данных кнопки «Это я, войти». Код попытки — после двоеточия. */
 export const LOGIN_APPROVE_PREFIX = 'login:'
 
@@ -186,6 +237,11 @@ export const parseLoginApproval = (update: TelegramUpdate): TelegramLoginApprova
     messageId: query.message.message_id,
     nonce: match[1],
   }
+}
+
+const sentId = (result: unknown): number | null => {
+  const parsed = Sent.safeParse(result)
+  return parsed.success ? parsed.data.message_id : null
 }
 
 export class TelegramApi {
@@ -294,9 +350,12 @@ export class TelegramApi {
     return parsed.data
   }
 
-  /** Пишет гостю в чат. Ошибку не глушим: молчащий бот — это поломка входа. */
-  async sendMessage(chatId: string, text: string): Promise<void> {
-    await this.call('sendMessage', { chat_id: chatId, text }, 10_000)
+  /**
+   * Пишет гостю в чат. Ошибку не глушим: молчащий бот — это поломка входа.
+   * Возвращает номер сообщения; null — Telegram принял, но номера не назвал.
+   */
+  async sendMessage(chatId: string, text: string): Promise<number | null> {
+    return sentId(await this.call('sendMessage', { chat_id: chatId, text }, 10_000))
   }
 
   /** Вопрос с одной кнопкой, нажатие которой придёт обратно как callback_query. */
@@ -377,15 +436,19 @@ export class TelegramApi {
     chatId: string,
     text: string,
     button: { readonly text: string; readonly url: string },
-  ): Promise<void> {
-    await this.call(
-      'sendMessage',
-      {
-        chat_id: chatId,
-        text,
-        reply_markup: { inline_keyboard: [[{ text: button.text, web_app: { url: button.url } }]] },
-      },
-      10_000,
+  ): Promise<number | null> {
+    return sentId(
+      await this.call(
+        'sendMessage',
+        {
+          chat_id: chatId,
+          text,
+          reply_markup: {
+            inline_keyboard: [[{ text: button.text, web_app: { url: button.url } }]],
+          },
+        },
+        10_000,
+      ),
     )
   }
 }

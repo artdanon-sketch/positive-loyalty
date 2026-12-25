@@ -36,6 +36,7 @@ const ACTIONS: Readonly<Record<string, TranslationKey>> = {
   CERTIFICATE_UPDATED: 'security.action.CERTIFICATE_UPDATED',
   REVIEW_REPLIED: 'security.action.REVIEW_REPLIED',
   GUEST_MESSAGE_REPLIED: 'security.action.GUEST_MESSAGE_REPLIED',
+  GUEST_DIALOG_SENT: 'security.action.GUEST_DIALOG_SENT',
   BROADCAST_CREATED: 'security.action.BROADCAST_CREATED',
   AUTOMATION_CHANGED: 'security.action.AUTOMATION_CHANGED',
 }

@@ -1,10 +1,11 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { GUEST_MESSAGES_MAX, GUEST_MESSAGES_PENDING_MAX } from '@positive/contracts'
 import type { CreateGuestMessageInput, GuestMessageView, GuestMessages } from '@positive/contracts'
 
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
 import { currentGuestId } from './current-guest'
+import { DialogService } from './dialog.service'
 
 /**
  * Жалобы и предложения гостя. docs/02, раздел 2.10.
@@ -55,7 +56,12 @@ const toView = (row: MessageRow): GuestMessageView => ({
 
 @Injectable()
 export class GuestMessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(GuestMessagesService.name)
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dialogs: DialogService,
+  ) {}
 
   /** Свои обращения с ответами — свежие сверху. */
   async list(): Promise<GuestMessages> {
@@ -76,7 +82,7 @@ export class GuestMessagesService {
   async create(input: CreateGuestMessageInput): Promise<GuestMessageView> {
     const guestId = currentGuestId()
 
-    return this.prisma.forGuest(guestId, async (tx) => {
+    const view = await this.prisma.forGuest(guestId, async (tx) => {
       // Участие проверяем явно: под владельцем базы (тесты, миграции) политика молчит,
       // а без неё обращения стали бы каналом к незнакомому заведению.
       const membership = await tx.membership.findFirst({
@@ -109,5 +115,17 @@ export class GuestMessagesService {
 
       return toView(row)
     })
+
+    // Обращение — часть переписки с заведением. Не вышло — оно уже записано, и список
+    // бэк-офиса перенесёт его сам (`adopt_guest_messages`).
+    try {
+      await this.prisma.forTenant(input.tenantId, (tx) => this.dialogs.adoptMessages(tx))
+    } catch (error) {
+      this.logger.warn(
+        `Обращение ${view.id} не попало в переписку сразу: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+    }
+
+    return view
   }
 }

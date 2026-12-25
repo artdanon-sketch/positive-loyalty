@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { Injectable, NotFoundException } from '@nestjs/common'
 import type {
   AdminGuestMessage,
@@ -11,9 +13,14 @@ import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
+import { DialogService } from '../identity/dialog.service'
+import { dialogRefused } from './dialog-refused'
 
 /**
  * Жалобы и предложения в бэк-офисе. docs/02, раздел 5.15 · docs/03, раздел 8.
+ *
+ * ЭКРАН ТЕПЕРЬ — «ПЕРЕПИСКА» (dialogs.service.ts), обращения внутри неё. Эти маршруты
+ * держим ради приложений владельца прежних сборок.
  *
  * ЖДУТ ОТВЕТА — ПО ВСЕМУ ЗАВЕДЕНИЮ, А НЕ ПО ФИЛЬТРУ. Владелец, открывший «предложения»,
  * должен видеть, что где-то висят три неотвеченные жалобы, — иначе фильтр прячет работу.
@@ -46,6 +53,7 @@ export class MessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly dialogs: DialogService,
   ) {}
 
   async list(query: AdminMessagesQuery): Promise<AdminMessagesList> {
@@ -89,31 +97,43 @@ export class MessagesService {
   async reply(id: string, input: ReplyGuestMessageInput): Promise<AdminGuestMessage> {
     const { tenantId, actorId, role } = TenantContext.getOrThrow()
 
-    const { before, after } = await this.prisma.forTenant(tenantId, async (tx) => {
-      const current = await tx.guestMessage.findFirst({
+    const before = await this.prisma.forTenant(tenantId, (tx) =>
+      tx.guestMessage.findFirst({
         where: { id, tenantId },
-        select: { reply: true },
+        select: { reply: true, guestId: true },
+      }),
+    )
+
+    if (before === null) {
+      // Чужое обращение — 404, а не 403: по ответу не должно быть видно, что оно есть.
+      throw new NotFoundException({
+        error: { code: 'NOT_FOUND', message: 'Обращение не найдено' },
       })
+    }
 
-      if (current === null) {
-        // Чужое обращение — 404, а не 403: по ответу не должно быть видно, что оно есть.
-        throw new NotFoundException({
-          error: { code: 'NOT_FOUND', message: 'Обращение не найдено' },
-        })
-      }
+    // Ответ — сообщение переписки: гость получит его в Telegram и в приложении, а отказ
+    // от переписки проверится там же. Прежний экран живёт в приложениях владельца на руках.
+    const sent = await this.dialogs.send({
+      tenantId,
+      guestId: before.guestId,
+      staffId: actorId,
+      text: input.text,
+      dedupeKey: `reply:${id}:${createHash('sha256').update(input.text).digest('hex')}`,
+      answers: id,
+    })
 
-      const row = await tx.guestMessage.update({
+    if (sent.refusal !== null) {
+      throw dialogRefused(sent.refusal)
+    }
+
+    const after = await this.prisma.forTenant(tenantId, async (tx) => {
+      const row = await tx.guestMessage.findUniqueOrThrow({
         where: { id },
-        data: { reply: input.text, repliedAt: new Date(), repliedBy: actorId },
         select: MESSAGE_SELECT,
       })
-
       const memberships = await this.membershipIds(tx, tenantId, [row])
 
-      return {
-        before: current,
-        after: toAdminMessage(row, memberships.get(row.guestId) ?? null, role === 'OWNER'),
-      }
+      return toAdminMessage(row, memberships.get(row.guestId) ?? null, role === 'OWNER')
     })
 
     await this.audit.write({
