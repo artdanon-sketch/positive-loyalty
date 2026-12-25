@@ -3,6 +3,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -12,6 +14,11 @@ import type {
   AccountState,
   AuthTokens,
   ChangePasswordInput,
+  OwnerCodeClaimed,
+  OwnerCodeCreated,
+  OwnerCodeRedeemed,
+  OwnerCodeState,
+  OwnerNetworkAccess,
   OwnerVenue,
   Role,
   TabletLoginInput,
@@ -25,9 +32,12 @@ import { liveTablet, tabletDeviceId, tabletOfDevice } from '../common/tenant/tab
 import type { Prisma } from '../generated/prisma/client'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { TenantContext } from '../common/tenant/tenant-context'
+import { ownerNetworkRequired, ownerNetworkVenues, type OwnerSession } from '../core/owner-network'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 
+import { deviceLabel } from './device-label'
+import { OwnerCodeService, type OwnerCodeOwner } from './owner-code.service'
 import { hashPin, verifyPin } from './pin'
 import { TabletsService } from './tablets.service'
 import {
@@ -108,13 +118,6 @@ interface SessionOrigin {
   readonly posOwnerId?: string | null
 }
 
-/** Кто просит переключатель — всё из подписанного токена. */
-export interface OwnerSession {
-  readonly tenantId: string
-  readonly staffId: string
-  readonly posOwnerId: string | null
-}
-
 /** Откуда пришёл обмен билета — в аудит. */
 export interface RequestMeta {
   readonly ip: string | null
@@ -131,6 +134,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly tablets: TabletsService,
+    private readonly ownerCodes: OwnerCodeService,
   ) {}
 
   private get secret(): string {
@@ -739,22 +743,10 @@ export class AuthService {
    * POSitive в сессии нет, и список пуст: пароль одного заведения не открывает сеть.
    */
   async ownerVenues(session: OwnerSession): Promise<OwnerVenue[]> {
-    return (await this.networkVenues(session)).map(({ tenantId, brandName }) => ({
+    return (await ownerNetworkVenues(this.prisma, session)).map(({ tenantId, brandName }) => ({
       tenantId,
       brandName,
     }))
-  }
-
-  private async networkVenues({
-    tenantId,
-    staffId,
-    posOwnerId,
-  }: OwnerSession): Promise<Array<{ tenantId: string; staffId: string; brandName: string }>> {
-    return posOwnerId === null
-      ? []
-      : this.prisma.$queryRaw`
-          SELECT * FROM owner_network_venues(${tenantId}::text, ${staffId}::text, ${posOwnerId}::text)
-        `
   }
 
   /**
@@ -766,7 +758,7 @@ export class AuthService {
     targetTenantId: string,
     meta: RequestMeta,
   ): Promise<AuthTokens> {
-    const venue = (await this.networkVenues(session)).find(
+    const venue = (await ownerNetworkVenues(this.prisma, session)).find(
       (item) => item.tenantId === targetTenantId,
     )
     if (venue === undefined) {
@@ -793,6 +785,139 @@ export class AuthService {
     })
 
     return tokens
+  }
+
+  /**
+   * До какого числа открыта сеть: ближайший срок среди её заведений. null — вход паролем.
+   * Приложение напоминает заранее, а не молча теряет заведения.
+   */
+  async networkAccess(session: OwnerSession): Promise<OwnerNetworkAccess> {
+    const { posOwnerId } = session
+    if (posOwnerId === null) {
+      return { until: null }
+    }
+
+    const rows = await Promise.all(
+      (await ownerNetworkVenues(this.prisma, session)).map((venue) =>
+        this.prisma.forTenant(venue.tenantId, (tx) =>
+          tx.posOwnerAccess.findUnique({
+            where: { tenantId_posUserId: { tenantId: venue.tenantId, posUserId: posOwnerId } },
+            select: { expiresAt: true },
+          }),
+        ),
+      ),
+    )
+    const times = rows.flatMap((row) => (row === null ? [] : [row.expiresAt.getTime()]))
+
+    return { until: times.length === 0 ? null : new Date(Math.min(...times)).toISOString() }
+  }
+
+  /** Код для приложения «Владелец». Выдаёт только сессия, подтверждённая POSik. */
+  async createOwnerCode(session: OwnerSession): Promise<OwnerCodeCreated> {
+    return this.ownerCodes.create(await this.confirmedOwner(session))
+  }
+
+  async ownerCodeState(session: OwnerSession, id: string): Promise<OwnerCodeState> {
+    return this.ownerCodes.state(id, await this.confirmedOwner(session))
+  }
+
+  /** «Это мой телефон» / «Не мой» — на странице, показавшей код. */
+  async decideOwnerCode(
+    session: OwnerSession,
+    id: string,
+    allow: boolean,
+    meta: RequestMeta,
+  ): Promise<OwnerCodeState> {
+    const owner = await this.confirmedOwner(session)
+    const decided = this.ownerCodes.decide(id, owner, allow)
+    if (decided === null) {
+      throw ownerCodeClosed()
+    }
+
+    await this.audit.write({
+      action: allow ? 'OWNER_APP_ALLOWED' : 'OWNER_APP_REFUSED',
+      actorType: 'OWNER',
+      actorId: owner.staffId,
+      tenantId: owner.tenantId,
+      entityType: 'Staff',
+      entityId: owner.staffId,
+      newValue: { posUserId: owner.posOwnerId, device: decided.device },
+      ...meta,
+    })
+
+    return this.ownerCodes.state(id, owner)
+  }
+
+  /** Приложение ввело код. Входа ещё нет — только ключ, с которым его ждут. */
+  claimOwnerCode(code: string, meta: RequestMeta): OwnerCodeClaimed {
+    const result = this.ownerCodes.claim(code, deviceLabel(meta.userAgent), meta.ip ?? 'неизвестен')
+
+    if (result.kind === 'limited') {
+      throw new HttpException(
+        {
+          error: {
+            code: 'RATE_LIMITED',
+            message: 'Слишком много неверных кодов. Подождите десять минут',
+          },
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      )
+    }
+    if (result.kind === 'missing') {
+      this.logger.warn('Приложение не подключено: код неверен, использован или истёк')
+      throw ownerCodeClosed()
+    }
+
+    return {
+      claimToken: result.claimToken,
+      expiresAt: new Date(result.expiresAt).toISOString(),
+    }
+  }
+
+  /**
+   * Приложение забирает вход. Доступ владельца сети проверяется ЕЩЁ РАЗ: между кодом
+   * и этим запросом его могли отозвать. Срок доступа вход по коду не продлевает —
+   * продлевает только билет POSik.
+   */
+  async redeemOwnerCode(claimToken: string, meta: RequestMeta): Promise<OwnerCodeRedeemed> {
+    const result = this.ownerCodes.redeem(claimToken)
+
+    if (result.kind === 'waiting') {
+      return { tokens: null }
+    }
+    if (result.kind === 'closed') {
+      throw ownerCodeClosed()
+    }
+
+    const { tenantId, staffId, posOwnerId } = result.owner
+    await this.confirmedOwner(result.owner)
+
+    const tokens = await this.prisma.forTenant(tenantId, async (tx) => {
+      const staff = await tx.staff.findUniqueOrThrow({ where: { id: staffId } })
+      return this.openSession(tx, tenantId, staff, {}, { sessionId: result.id, posOwnerId })
+    })
+
+    await this.audit.write({
+      action: 'OWNER_APP_CONNECTED',
+      actorType: 'OWNER',
+      actorId: staffId,
+      tenantId,
+      entityType: 'Session',
+      entityId: result.id,
+      newValue: { posUserId: posOwnerId },
+      ...meta,
+    })
+
+    return { tokens }
+  }
+
+  /** Живой владелец сети из этой сессии. Пароль, отозванный и просроченный доступ — 403. */
+  private async confirmedOwner(session: OwnerSession): Promise<OwnerCodeOwner> {
+    const { tenantId, staffId, posOwnerId } = session
+    if (posOwnerId === null || (await ownerNetworkVenues(this.prisma, session)).length === 0) {
+      throw ownerNetworkRequired()
+    }
+    return { tenantId, staffId, posOwnerId }
   }
 
   /**
@@ -1124,6 +1249,14 @@ export class AuthService {
     }
   }
 }
+
+const ownerCodeClosed = (): BadRequestException =>
+  new BadRequestException({
+    error: {
+      code: 'OWNER_CODE_INVALID',
+      message: 'Код не подошёл или устарел. Возьмите новый на странице, открытой из POSik',
+    },
+  })
 
 /** Роль сотрудника → субъект аудита. */
 const actorFor = (role: string | null): AuditActorType =>

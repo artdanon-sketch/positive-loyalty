@@ -1,18 +1,26 @@
-import type { OwnerVenue } from '@positive/contracts'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
 import type { ReactElement } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
+import { filtersFromParams, hasFilters } from '../pages/guests/filters'
+import { useNetworkOverview } from '../pages/overview/hooks'
 import { usePosMe } from '../pages/pos/hooks'
 import { useAuth } from '../shared/auth/auth-context'
-import { useT } from '../shared/i18n'
+import { fill } from '../shared/format/fill'
+import { useT, useTPlural } from '../shared/i18n'
+import { setNetworkView, useNetwork, useNetworkAccess } from '../shared/network/use-network'
+import { Sheet } from '../shared/ui/sheet'
+import { VenueMark, VenuePick } from '../shared/ui/venue-pick'
+import { sectionOf } from './sections'
+import { useShowsAllHere } from './use-shows-all-here'
 
 /**
- * Какое заведение открыто — и переключатель для владельца сети (16.12.2026,
- * «один вход — три заведения»).
+ * Какое заведение открыто — и выбор для владельца (16 и 26.12.2026).
  *
- * Список решает сервер: заведения того же человека, подтверждённые билетом POSitive.
- * Одно заведение — переключать нечего, остаётся имя. Менеджеру список даже
- * не запрашивается. Не загрузился — тоже молчит: бэк-офис работает и без него.
+ * Список решает сервер: заведения того же человека, подтверждённые POSik. Вошли
+ * паролем — открыто одно, и вместо молчания здесь путь к остальным. Менеджеру список
+ * даже не запрашивается: у него заведение одно.
  */
 export function VenueSwitcher(): ReactElement {
   const { session } = useAuth()
@@ -32,58 +40,159 @@ function VenueName({ name }: { name: string }): ReactElement {
   )
 }
 
-function VenueMark({ name }: { name: string }): ReactElement {
+function OwnerVenues({ name }: { name: string }): ReactElement {
+  const t = useT()
+  const { session } = useAuth()
+  const { venues, hasNetwork } = useNetwork()
+  const access = useNetworkAccess()
+  const showsAll = useShowsAllHere()
+  const [isOpen, setIsOpen] = useState(false)
+
+  const own = venues.find((venue) => venue.tenantId === session?.subject.tenantId)
+  const current = own?.brandName ?? name
+  const isPassword = access.data?.until === null
+
+  // Одно заведение и вход через POSik: выбирать не из чего и подтверждать нечего.
+  if (!hasNetwork && !isPassword) {
+    return <VenueName name={current} />
+  }
+
+  const close = (): void => {
+    setIsOpen(false)
+  }
+
   return (
-    <span className="venue__mark" aria-hidden="true">
-      {name.trim().charAt(0).toUpperCase()}
-    </span>
+    <>
+      <button
+        className="venue venue--choice"
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        onClick={() => {
+          setIsOpen(true)
+        }}
+      >
+        <VenueMark name={showsAll ? null : current} />
+        <span className="visually-hidden">{t('venues.label')}: </span>
+        <span className="venue__name">{showsAll ? t('venues.all') : current}</span>
+        <svg className="venue__arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {isOpen ? (
+        hasNetwork ? (
+          <NetworkSheet onClose={close} />
+        ) : (
+          <PasswordSheet name={current} onClose={close} />
+        )
+      ) : null}
+    </>
   )
 }
 
-function OwnerVenues({ name }: { name: string }): ReactElement {
+/** Все заведения или одно — в одно нажатие. */
+function NetworkSheet({ onClose }: { onClose: () => void }): ReactElement {
   const t = useT()
-  const { authFetch, session, switchVenue } = useAuth()
-  const venues = useQuery({
-    queryKey: ['owner-venues'],
-    queryFn: () => authFetch<OwnerVenue[]>('/auth/staff/venues'),
-  })
-  const change = useMutation({ mutationFn: switchVenue })
+  const tp = useTPlural()
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const { session, switchVenue } = useAuth()
+  const { venues } = useNetwork()
+  const showsAll = useShowsAllHere()
+  const today = useNetworkOverview('today')
 
-  const list = venues.data ?? []
-  if (list.length < 2) {
-    return <VenueName name={list[0]?.brandName ?? name} />
+  const change = useMutation({
+    mutationFn: async (tenantId: string) => {
+      // Начало раздела, а не точный адрес: карточка партнёра в другом заведении не найдётся.
+      await switchVenue(tenantId, sectionOf(pathname)?.pages[0]?.to ?? '/')
+    },
+  })
+
+  const pickAll = (): void => {
+    setNetworkView('all')
+    onClose()
+    if (pathname !== '/' && pathname !== '/guests') {
+      void navigate('/')
+    } else if (hasFilters(filtersFromParams(new URLSearchParams(search)))) {
+      // Срез считается по одному заведению: с ним «все» не открылись бы.
+      void navigate(pathname)
+    }
   }
 
-  // Пока идёт переход, показываем выбранное: иначе список «отпрыгивает» назад.
-  const current = change.isPending ? change.variables : session?.subject.tenantId
-  const shown = list.find((venue) => venue.tenantId === current)?.brandName ?? name
+  const pickOne = (tenantId: string): void => {
+    if (tenantId === session?.subject.tenantId) {
+      setNetworkView('one')
+      onClose()
+      return
+    }
+    change.mutate(tenantId)
+  }
+
+  const guestsToday = (tenantId: string): string | null => {
+    const guests = today.data?.venues.find((venue) => venue.tenantId === tenantId)?.totals.guests
+    return guests === undefined
+      ? null
+      : fill(t('venues.today'), { guests: fill(tp('overview.guests', guests), { n: guests }) })
+  }
 
   return (
-    <div className="venue venue--choice">
-      <VenueMark name={shown} />
-      <select
-        className="venue__select"
-        aria-label={t('venues.label')}
-        value={current}
-        disabled={change.isPending}
-        onChange={(event) => {
-          change.mutate(event.target.value)
-        }}
-      >
-        {list.map((venue) => (
-          <option key={venue.tenantId} value={venue.tenantId}>
-            {venue.brandName}
-          </option>
+    <Sheet title={t('venues.title')} onClose={onClose} anchored>
+      <ul className="pick">
+        <VenuePick
+          name={null}
+          title={t('venues.all')}
+          hint={t('venues.allHint')}
+          isOn={showsAll && !change.isPending}
+          disabled={change.isPending}
+          onPick={pickAll}
+        />
+        {venues.map((venue) => (
+          <VenuePick
+            key={venue.tenantId}
+            name={venue.brandName}
+            title={venue.brandName}
+            hint={guestsToday(venue.tenantId)}
+            isOn={
+              change.isPending
+                ? change.variables === venue.tenantId
+                : !showsAll && venue.tenantId === session?.subject.tenantId
+            }
+            disabled={change.isPending}
+            onPick={() => {
+              pickOne(venue.tenantId)
+            }}
+          />
         ))}
-      </select>
-      <svg className="venue__arrow" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      </ul>
       {change.isError ? (
         <p className="venue__error" role="alert">
           {t('venues.error')}
         </p>
       ) : null}
-    </div>
+    </Sheet>
+  )
+}
+
+/** Пароль открывает одно заведение: говорим об этом и ведём к остальным. */
+function PasswordSheet({ name, onClose }: { name: string; onClose: () => void }): ReactElement {
+  const t = useT()
+  const navigate = useNavigate()
+
+  return (
+    <Sheet title={t('venues.titleOne')} onClose={onClose} anchored>
+      <ul className="pick">
+        <VenuePick name={name} title={name} hint={t('venues.openNow')} isOn onPick={onClose} />
+      </ul>
+      <p className="page__subtitle">{fill(t('venues.password'), { name })}</p>
+      <button
+        className="button button--primary"
+        type="button"
+        onClick={() => {
+          void navigate('/connect')
+        }}
+      >
+        {t('venues.connect')}
+      </button>
+    </Sheet>
   )
 }

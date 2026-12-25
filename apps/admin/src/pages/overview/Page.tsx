@@ -1,161 +1,254 @@
 import { useQueryClient } from '@tanstack/react-query'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import type { ReactElement } from 'react'
-import type { AdminDashboard, AdminToday, DashboardPeriod } from '@positive/contracts'
+import type { ReactElement, ReactNode } from 'react'
+import type { Overview, OverviewPeriod } from '@positive/contracts'
 
+import { useAuth } from '../../shared/auth/auth-context'
 import { fill } from '../../shared/format/fill'
 import { useT, useTPlural } from '../../shared/i18n'
+import type { TranslationKey } from '../../shared/i18n'
+import { useNetwork } from '../../shared/network/use-network'
 import { DaysChart } from './components/days-chart'
-import { EmptyState } from './components/empty-state'
 import { ErrorState } from './components/error-state'
 import { HoursChart } from './components/hours-chart'
 import { LoadingState } from './components/loading-state'
+import { ConnectAppLink, HowLink, NetworkEnds } from './components/overview-links'
+import { OverviewFacts, PointsHeld } from './components/overview-facts'
 import { PeriodSummary } from './components/period-summary'
 import { RecentFeed } from './components/recent-feed'
-import { SetupCards } from './components/setup-cards'
-import { TodayFacts } from './components/today-facts'
+import { SetupLine } from './components/setup-line'
 import { TodoList } from './components/todo-list'
-import { PERIODS, RECENT_KEY, TODAY_KEY, useDashboard, useToday } from './hooks'
+import { VenueRows } from './components/venue-rows'
+import {
+  OVERVIEW_KEY,
+  OVERVIEW_PERIODS,
+  useDashboard,
+  useNetworkOverview,
+  useVenueOverview,
+} from './hooks'
 import { useLiveFeed } from './use-live-feed'
 
 /**
- * Экран «Обзор» — `/` (docs/03, раздел 2). Вид «День», выбран владельцем 25.12.2026.
+ * Экран «Обзор» — `/` (docs/03, раздел 2). Вид «День», 25.12.2026; первый экран — всегда
+ * статистика, 26.12.2026.
  *
- * «Владелец заходит на две минуты»: заголовок сам отвечает, как прошёл день, под ним
- * четыре числа, дальше — что сделать и что происходит. Графики внизу объясняют,
- * откуда взялось первое. Переключатель периода стоит у графиков: верх экрана — всегда
- * про сегодня, и кнопка «30 дней» рядом с ним обещала бы другое.
+ * Владелец сети видит все заведения сразу, остальные — своё. Покупок ещё не было —
+ * нули и последние события, а не стена инструкций: незавершённое — одной строкой.
  */
 export function OverviewPage(): ReactElement {
-  const t = useT()
-  const [period, setPeriod] = useState<DashboardPeriod>('7d')
-  const query = useDashboard(period)
-  const today = useToday()
-  const isEmpty = query.data?.isEmpty === true
+  const network = useNetwork()
 
-  // Поток открывается, только когда есть что показывать рядом: в первый день лента
-  // висела бы пустой над чеклистом и мешала.
-  const feed = useLiveFeed(query.data !== undefined && !isEmpty)
+  if (network.isPending) {
+    return (
+      <section className="page overview">
+        <LoadingState />
+      </section>
+    )
+  }
+
+  return network.showsAll ? <NetworkOverview /> : <VenueOverview />
+}
+
+function NetworkOverview(): ReactElement {
+  const t = useT()
+  const [period, setPeriod] = useState<OverviewPeriod>('today')
+  const query = useNetworkOverview(period)
+
+  return (
+    <OverviewLayout
+      query={query}
+      period={period}
+      onPeriod={setPeriod}
+      subtitle={(data) =>
+        fill(t('overview.network.subtitle'), {
+          venues: data.venues.map((venue) => venue.brandName).join(', '),
+        })
+      }
+    >
+      {(data) => (
+        <>
+          <div className="overview__part overview__part--start">
+            <NetworkEnds />
+            <VenueRows venues={data.venues} />
+            <PointsHeld points={data.pointsHeld} />
+            <HowLink />
+            <ConnectAppLink />
+          </div>
+          <div className="overview__part overview__part--charts">
+            <DaysChart days={data.days} />
+          </div>
+          <div className="overview__part overview__part--feed">
+            <RecentFeed events={data.events} status="polling" />
+          </div>
+        </>
+      )}
+    </OverviewLayout>
+  )
+}
+
+function VenueOverview(): ReactElement {
+  const t = useT()
+  const isOwner = useAuth().session?.subject.role === 'OWNER'
+  const [period, setPeriod] = useState<OverviewPeriod>('today')
+  const query = useVenueOverview(period)
+  // Советы, часы и сравнение — за тот же срок, что и график: у «Сегодня» это неделя.
+  const dashboard = useDashboard(period === '30d' ? '30d' : '7d')
+  const feed = useLiveFeed(query.isSuccess)
   useRefreshOn(feed.events[0]?.id)
 
   return (
-    <section className="page overview">
-      <header className="page__head">
-        <h1 className="page__title overview__headline">
-          <Headline today={today.data} series={query.data?.series} />
-        </h1>
-        {today.data === undefined ? null : (
-          <p className="page__subtitle">
-            {fill(t('today.totalGuests'), { n: today.data.totalGuests })}
-            {today.data.newGuests === 0
-              ? null
-              : `, ${fill(t('today.newGuests'), { n: today.data.newGuests })}`}
-          </p>
-        )}
-      </header>
-
-      {/* Первый день: ни одной покупки за всё время — вместо строки нулей чеклист ниже. */}
-      {today.data === undefined || isEmpty ? null : (
-        <TodayFacts today={today.data} liability={query.data?.pointsLiability.value} />
-      )}
-
-      {query.isPending ? (
-        <LoadingState />
-      ) : query.isError ? (
+    <OverviewLayout
+      query={query}
+      period={period}
+      onPeriod={setPeriod}
+      subtitle={(data) => fill(t('overview.totalGuests'), { n: data.totalGuests })}
+    >
+      {(data) => (
         <>
-          <ErrorState
-            onRetry={() => {
-              void query.refetch()
-            }}
-          />
-          <SetupCards />
-        </>
-      ) : isEmpty ? (
-        <>
-          <SetupCards />
-          <EmptyState />
-        </>
-      ) : (
-        <div className="overview__columns">
-          <div className="overview__main">
-            <TodoList advice={query.data.advice} />
-            <SetupCards />
+          <div className="overview__part overview__part--start">
+            <NetworkEnds />
+            <TodoList advice={dashboard.data?.advice ?? []} />
+            {isOwner ? <SetupLine /> : null}
+            <PointsHeld points={data.pointsHeld} />
+            {/* Ставки программы — у владельца, менеджеру страница ответила бы отказом. */}
+            {isOwner ? <HowLink /> : null}
+            <ConnectAppLink />
+          </div>
+          <div className="overview__part overview__part--charts">
             <DaysChart
-              days={query.data.series}
-              isPartial={query.data.isPartialPeriod}
-              summary={<PeriodSummary data={query.data} />}
-              controls={<PeriodSwitch value={period} onChange={setPeriod} />}
+              days={data.days}
+              isPartial={dashboard.data?.isPartialPeriod}
+              summary={
+                dashboard.data === undefined || dashboard.data.isEmpty ? null : (
+                  <PeriodSummary data={dashboard.data} />
+                )
+              }
             />
-            <HoursChart hourly={query.data.hourly} advice={query.data.advice} />
+            {dashboard.data === undefined || dashboard.data.isEmpty ? null : (
+              <HoursChart hourly={dashboard.data.hourly} advice={dashboard.data.advice} />
+            )}
           </div>
-          <div className="overview__side">
-            <RecentFeed isConnected={feed.isConnected} />
+          <div className="overview__part overview__part--feed">
+            <RecentFeed events={data.events} status={feed.isConnected ? 'live' : 'reconnecting'} />
           </div>
-        </div>
+        </>
+      )}
+    </OverviewLayout>
+  )
+}
+
+/** Общее у сети и заведения: ответ заголовком, период, шесть чисел. */
+function OverviewLayout({
+  query,
+  period,
+  onPeriod,
+  subtitle,
+  children,
+}: {
+  query: UseQueryResult<Overview, Error>
+  period: OverviewPeriod
+  onPeriod: (next: OverviewPeriod) => void
+  subtitle: (data: Overview) => string
+  children: (data: Overview) => ReactNode
+}): ReactElement {
+  const t = useT()
+  const { data } = query
+
+  return (
+    // data-quiet-update: ничего не набирают и не проводят — сюда можно поставить новую сборку.
+    <section className="page overview" data-quiet-update="">
+      <div className="overview__top">
+        <header className="page__head">
+          <h1 className="page__title overview__headline">
+            {data === undefined ? t('overview.title') : <Headline data={data} />}
+          </h1>
+          {data === undefined ? null : <p className="page__subtitle">{subtitle(data)}</p>}
+        </header>
+        <PeriodSwitch value={period} onChange={onPeriod} />
+      </div>
+
+      {data !== undefined ? (
+        <>
+          <OverviewFacts totals={data.totals} />
+          <div className="overview__columns">{children(data)}</div>
+        </>
+      ) : query.isError ? (
+        <ErrorState
+          onRetry={() => {
+            void query.refetch()
+          }}
+        />
+      ) : (
+        <LoadingState />
       )}
     </section>
   )
 }
 
-/** Прошло начисление — день и лента перечитываются сразу, а не через минуту. */
+/** Прошло начисление — экран перечитывается сразу, а не через минуту. */
 function useRefreshOn(eventId: string | undefined): void {
   const queryClient = useQueryClient()
 
   useEffect(() => {
     if (eventId !== undefined) {
-      void queryClient.invalidateQueries({ queryKey: RECENT_KEY })
-      void queryClient.invalidateQueries({ queryKey: TODAY_KEY })
+      void queryClient.invalidateQueries({ queryKey: OVERVIEW_KEY })
     }
   }, [eventId, queryClient])
 }
 
-/**
- * «Сегодня 38 гостей, 7 из них впервые».
- *
- * «Впервые» — пришедшие в первый раз (сегодняшний столбец графика), а не вступившие
- * в программу: вступить можно и без покупки. Столбца за сегодня ещё нет — хвоста нет.
- */
-function Headline({
-  today,
-  series,
-}: {
-  today: AdminToday | undefined
-  series: AdminDashboard['series'] | undefined
-}): ReactElement {
+/** «Сегодня 14 гостей, 3 из них впервые». Подпись — про тот срок, что в данных. */
+function Headline({ data }: { data: Overview }): ReactElement {
   const t = useT()
   const tp = useTPlural()
+  const { guests, newGuests } = data.totals
 
-  if (today === undefined) {
-    return <>{t('overview.title')}</>
+  if (guests === 0) {
+    return <>{t(HEAD_NONE[data.period])}</>
   }
 
-  if (today.buyers === 0) {
-    return <>{t('overview.headline.none')}</>
-  }
-
-  const fresh = Math.min(series?.find((day) => day.date === today.date)?.new ?? 0, today.buyers)
   const tail =
-    fresh === 0
+    newGuests === 0
       ? ''
-      : fresh === today.buyers
-        ? t(fresh === 1 ? 'overview.headline.first' : 'overview.headline.allFirst')
-        : fill(t('overview.headline.someFirst'), { n: fresh })
+      : newGuests === guests
+        ? t(newGuests === 1 ? 'overview.headline.first' : 'overview.headline.allFirst')
+        : fill(t('overview.headline.someFirst'), { n: newGuests })
+  const count = fill(tp('overview.guests', guests), { n: guests })
 
-  return <>{fill(tp('overview.headline', today.buyers), { n: today.buyers }) + tail}</>
+  return <>{fill(t(HEAD[data.period]), { guests: count }) + tail}</>
+}
+
+const HEAD: Readonly<Record<OverviewPeriod, TranslationKey>> = {
+  today: 'overview.head.today',
+  '7d': 'overview.head.7d',
+  '30d': 'overview.head.30d',
+}
+
+const HEAD_NONE: Readonly<Record<OverviewPeriod, TranslationKey>> = {
+  today: 'overview.none.today',
+  '7d': 'overview.none.7d',
+  '30d': 'overview.none.30d',
+}
+
+/** Подписи периодов — ключами словаря, а не текстом в разметке. */
+const PERIOD_LABEL: Readonly<Record<OverviewPeriod, TranslationKey>> = {
+  today: 'overview.period.today',
+  '7d': 'overview.period.7d',
+  '30d': 'overview.period.30d',
 }
 
 function PeriodSwitch({
   value,
   onChange,
 }: {
-  value: DashboardPeriod
-  onChange: (next: DashboardPeriod) => void
+  value: OverviewPeriod
+  onChange: (next: OverviewPeriod) => void
 }): ReactElement {
   const t = useT()
 
   return (
     <div className="period" role="group" aria-label={t('overview.period.label')}>
-      {PERIODS.map((option) => (
+      {OVERVIEW_PERIODS.map((option) => (
         <button
           className={`period__option ${option === value ? 'period__option--on' : ''}`}
           key={option}
@@ -171,10 +264,3 @@ function PeriodSwitch({
     </div>
   )
 }
-
-/** Подписи периодов — ключами словаря, а не текстом в разметке. */
-const PERIOD_LABEL = {
-  '7d': 'overview.period.7d',
-  '30d': 'overview.period.30d',
-  '90d': 'overview.period.90d',
-} as const

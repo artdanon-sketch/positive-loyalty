@@ -123,7 +123,6 @@ const DASHBOARD = {
   isEmpty: false,
 }
 
-/** Заведение первого дня: плиток нет, вместо них онбординг-чеклист. */
 /** «Сегодня»: настройка пройдена — карточек нет, остальные тесты их не видят. */
 const TODAY = {
   date: '2026-09-16',
@@ -144,14 +143,54 @@ const TODAY = {
   ],
 }
 
-const DASHBOARD_EMPTY = {
-  ...DASHBOARD,
-  guestsViaProgram: { value: 0, prev: 0, changePct: null, newGuests: 0 },
-  pointsLiability: { value: 0, prev: 0 },
-  series: [],
-  hourly: [],
-  advice: [],
-  isEmpty: true,
+/** Первый экран. Числа разные во всех полях — по той же причине, что и выше. */
+const OVERVIEW_TOTALS = {
+  guests: 14,
+  newGuests: 3,
+  returned: 11,
+  purchases: 1_864_000,
+  receipts: 16,
+  pointsEarned: 93_200,
+  pointsSpent: 41_000,
+}
+
+const OVERVIEW_EVENT = {
+  id: '99999999-9999-4999-8999-999999999999',
+  at: '2026-08-27T13:28:26.597Z',
+  kind: 'PURCHASE',
+  tenantId: '33333333-3333-4333-8333-333333333333',
+  venue: 'Kata Beach Kitchen',
+  guestId: '44444444-4444-4444-8444-444444444444',
+  guestName: 'Анна К.',
+  points: 6_250,
+  amount: 125_000,
+  title: null,
+}
+
+const OVERVIEW = {
+  period: 'today',
+  totals: OVERVIEW_TOTALS,
+  pointsHeld: 1_240_000,
+  totalGuests: 412,
+  days: DASHBOARD.series,
+  venues: [
+    {
+      tenantId: OVERVIEW_EVENT.tenantId,
+      brandName: OVERVIEW_EVENT.venue,
+      totals: OVERVIEW_TOTALS,
+    },
+  ],
+  events: [] as Array<typeof OVERVIEW_EVENT>,
+}
+
+const NOTHING_YET = {
+  guests: 0,
+  newGuests: 0,
+  returned: 0,
+  purchases: 0,
+  receipts: 0,
+  pointsEarned: 0,
+  pointsSpent: 0,
 }
 
 /**
@@ -282,6 +321,9 @@ const stubApi = (
     }
     if (path.startsWith('/v1/admin/today')) {
       return Promise.resolve(json(TODAY))
+    }
+    if (path.startsWith('/v1/admin/overview')) {
+      return Promise.resolve(json(OVERVIEW))
     }
     if (path.startsWith('/v1/admin/dashboard')) {
       return Promise.resolve(json(DASHBOARD))
@@ -473,28 +515,40 @@ describe('Операции (круг 2, В2 и В3)', () => {
 })
 
 describe('Обзор', () => {
-  it('показывает три ответа владельцу: гостей, обязательство и дельту', async () => {
+  it('ПЕРВЫЙ ЭКРАН — СТАТИСТИКА: ГОСТИ, ПОКУПКИ, БАЛЛЫ И ЧТО НА РУКАХ', async () => {
     stubApi()
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByText('147')).toBeInTheDocument()
-    // Обязательство хранится целым в сатангах, показывается в батах.
-    expect(screen.getByText(/^12\s400 ฿$/)).toBeInTheDocument()
+    // 14 по-русски — форма «many».
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Сегодня 14 гостей, 3 из них впервые' }),
+    ).toBeInTheDocument()
+    // Деньги и баллы лежат в сатангах, показываются в батах.
+    expect(screen.getByText(/^18\s640 ฿$/)).toBeInTheDocument()
+    // Слова «выручка» нет: чеки без карты сюда не входят.
+    expect(screen.getByText(t('overview.fact.purchasesHint'))).toBeInTheDocument()
+    expect(screen.getByText('932')).toBeInTheDocument()
+    expect(screen.getByText('410')).toBeInTheDocument()
+    expect(screen.getByText(/^12\s400$/)).toBeInTheDocument()
     expect(screen.getByText('↑ +18,5%')).toBeInTheDocument()
-    // Формулировка задана ТЗ дословно — она и продаёт смысл цифры.
-    expect(screen.getByText(t('overview.tile.liabilityHint'))).toBeInTheDocument()
   })
 
-  it('заведение первого дня видит онбординг вместо плиток', async () => {
-    stubApi({ '/v1/admin/dashboard': () => json(DASHBOARD_EMPTY) })
+  it('ПОКУПОК НЕ БЫЛО — НУЛИ И ТЕ ЖЕ БЛОКИ, А НЕ ИНСТРУКЦИЯ НА ВЕСЬ ЭКРАН', async () => {
+    stubApi({
+      '/v1/admin/overview': () => json({ ...OVERVIEW, totals: NOTHING_YET, days: [] }),
+      '/v1/admin/dashboard': () => json({ ...DASHBOARD, advice: [], isEmpty: true }),
+    })
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByText(t('overview.empty.title'))).toBeInTheDocument()
-    expect(screen.queryByText(t('overview.tile.liability'))).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: t('overview.none.today') }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(t('overview.fact.purchases'))).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t('overview.feed.title') })).toBeInTheDocument()
   })
 
   it('совет показывается карточкой с одним действием', async () => {
@@ -518,7 +572,7 @@ describe('Обзор', () => {
 
     await fillAndSubmitLogin()
 
-    await screen.findByText('147')
+    await screen.findByText('↑ +18,5%')
     expect(screen.queryByText(t('overview.advice.title'))).not.toBeInTheDocument()
   })
 
@@ -544,13 +598,13 @@ describe('Обзор', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    await screen.findByText('147')
+    await screen.findByText(t('overview.fact.purchases'))
 
     fireEvent.click(screen.getByRole('button', { name: t('overview.period.30d') }))
 
     await waitFor(() => {
       const asked = fetchMock.mock.calls.some(([input]) =>
-        requestOf(input as RequestInfo | URL).includes('period=30d'),
+        requestOf(input as RequestInfo | URL).includes('/admin/overview?period=30d'),
       )
       expect(asked).toBe(true)
     })
@@ -568,20 +622,7 @@ describe('Сегодня', () => {
     ],
   }
 
-  it('ВЫРУЧКА ДНЯ, ПОКУПАТЕЛИ И БАЛЛЫ — НАД ПЛИТКАМИ ПЕРИОДА', async () => {
-    stubApi()
-    render(<App />)
-
-    await fillAndSubmitLogin()
-
-    expect(await screen.findByText(/^3\s865 ฿$/)).toBeInTheDocument()
-    expect(
-      screen.getByText(new RegExp(`^${t('today.purchases').replace('{n}', '9')}`)),
-    ).toBeInTheDocument()
-    expect(screen.getByText(t('today.voided').replace('{n}', '1'))).toBeInTheDocument()
-  })
-
-  it('ВЛАДЕЛЕЦ ВИДИТ КАРТОЧКИ ТОЛЬКО НЕСДЕЛАННЫХ ШАГОВ — СО ССЫЛКОЙ В НУЖНЫЙ РАЗДЕЛ', async () => {
+  it('НЕДОДЕЛАННАЯ НАСТРОЙКА — ОДНОЙ СТРОКОЙ С ОДНИМ ДЕЙСТВИЕМ', async () => {
     stubApi({
       '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
       '/v1/admin/today': () => json(HALF_SET_UP),
@@ -591,25 +632,70 @@ describe('Сегодня', () => {
     await fillAndSubmitLogin()
 
     const setup = await screen.findByRole('region', { name: t('today.setup.title') })
-    expect(
-      within(setup).getByRole('link', { name: new RegExp(t('today.setup.CASHIER')) }),
-    ).toHaveAttribute('href', '/team')
-    expect(
-      within(setup).getByRole('link', { name: new RegExp(t('today.setup.CHANNEL')) }),
-    ).toHaveAttribute('href', '/settings')
-    expect(
-      within(setup).queryByRole('link', { name: new RegExp(t('today.setup.PROGRAM')) }),
-    ).not.toBeInTheDocument()
+    expect(within(setup).getByText(t('today.setup.CASHIER'))).toBeInTheDocument()
+    expect(within(setup).getByText('Осталось 2 из 4')).toBeInTheDocument()
+    expect(within(setup).getAllByRole('link')).toHaveLength(1)
+    expect(within(setup).getByRole('link')).toHaveAttribute('href', '/team')
   })
 
-  it('МЕНЕДЖЕРУ КАРТОЧЕК НАСТРОЙКИ НЕТ — ЭТО РАЗДЕЛЫ ВЛАДЕЛЬЦА', async () => {
+  it('«СДЕЛАТЬ ТАБЛИЧКУ» ВЕДЁТ ТУДА, ГДЕ ЕЁ ПЕЧАТАЮТ', async () => {
+    stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      '/v1/admin/today': () =>
+        json({
+          ...TODAY,
+          setup: TODAY.setup.map((item) => ({ ...item, done: item.step !== 'CHANNEL' })),
+        }),
+    })
+    render(<App />)
+
+    await fillAndSubmitLogin()
+
+    expect(
+      await screen.findByRole('link', { name: t('today.setup.CHANNEL.action') }),
+    ).toHaveAttribute('href', '/settings?section=sources')
+  })
+
+  it('МЕНЕДЖЕРУ СТРОКИ НАСТРОЙКИ НЕТ — ЭТО РАЗДЕЛЫ ВЛАДЕЛЬЦА', async () => {
     stubApi({ '/v1/admin/today': () => json(HALF_SET_UP) })
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    await screen.findByText(t('today.revenue'))
+    await screen.findByText(t('overview.fact.purchases'))
     expect(screen.queryByRole('region', { name: t('today.setup.title') })).not.toBeInTheDocument()
+  })
+})
+
+describe('Как это работает', () => {
+  const open = async (program: unknown): Promise<void> => {
+    stubApi({
+      '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+      '/v1/admin/settings/program': () => json(program),
+    })
+    render(<App />)
+    await fillAndSubmitLogin()
+    fireEvent.click((await screen.findAllByRole('link', { name: t('how.title') }))[0]!)
+  }
+
+  it('ПРИМЕР ЧЕКА — ПО СТАВКАМ ЭТОГО ЗАВЕДЕНИЯ, КАК ПОСЧИТАЛА БЫ КАССА', async () => {
+    await open({ ...PROGRAM_SETTINGS, mode: 'CASHBACK', baseEarnRate: 7, baseRedeemRate: 5 })
+
+    // Начислено 70, но списать можно не больше 5% чека — 50.
+    expect(await screen.findByText('+70')).toBeInTheDocument()
+    expect(screen.getByText('−50')).toBeInTheDocument()
+    expect(screen.getByText('950 ฿')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('how.change') })).toHaveAttribute(
+      'href',
+      '/settings?section=program',
+    )
+  })
+
+  it('СКИДКА СРАЗУ — ПРИМЕР БЕЗ БАЛЛОВ', async () => {
+    await open({ ...PROGRAM_SETTINGS, mode: 'DISCOUNT', baseEarnRate: 10, baseRedeemRate: 5 })
+
+    expect(await screen.findByText('900 ฿')).toBeInTheDocument()
+    expect(screen.queryByText(t('how.bill.earned'))).not.toBeInTheDocument()
   })
 })
 
@@ -1713,19 +1799,19 @@ describe('Судьба отложенного чека на экране', () =>
 })
 
 describe('Живая лента', () => {
-  /** Журнал пуст, пока поток не сказал о новом начислении: строка появится перечитыванием. */
-  const ledgerAfterEvent = (): (() => Response) => {
+  /** Событий нет, пока поток не сказал о новом начислении: строка появится перечитыванием. */
+  const overviewAfterEvent = (): (() => Response) => {
     let reads = 0
 
     return () => {
       reads += 1
-      return json(reads === 1 ? EMPTY_LEDGER : { items: [LEDGER_ENTRY], total: 1 })
+      return json(reads === 1 ? OVERVIEW : { ...OVERVIEW, events: [OVERVIEW_EVENT] })
     }
   }
 
   it('показывает начисление, пришедшее потоком', async () => {
     stubApi({
-      '/v1/admin/ledger': ledgerAfterEvent(),
+      '/v1/admin/overview': overviewAfterEvent(),
       '/v1/admin/stream': () =>
         sseResponse([
           // Сердцебиение и событие в одном куске: разбор обязан пережить
@@ -1739,9 +1825,9 @@ describe('Живая лента', () => {
     await fillAndSubmitLogin()
 
     // Имя ведёт в карточку гостя: дальше почти всегда нужно «а кто это».
-    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: OVERVIEW_EVENT.guestName })).toHaveAttribute(
       'href',
-      `/guests?guest=${LEDGER_ENTRY.guestId}`,
+      `/guests?guest=${OVERVIEW_EVENT.guestId}`,
     )
   })
 
@@ -1752,21 +1838,21 @@ describe('Живая лента', () => {
     const cut = Math.floor(payload.length / 2)
 
     stubApi({
-      '/v1/admin/ledger': ledgerAfterEvent(),
+      '/v1/admin/overview': overviewAfterEvent(),
       '/v1/admin/stream': () => sseResponse([payload.slice(0, cut), payload.slice(cut)]),
     })
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: OVERVIEW_EVENT.guestName })).toBeInTheDocument()
   })
 
   it('незнакомое событие не роняет ленту', async () => {
     // На сервере появится второй вид события раньше, чем этот экран о нём
     // узнает. Пропустить незнакомое правильнее, чем упасть.
     stubApi({
-      '/v1/admin/ledger': ledgerAfterEvent(),
+      '/v1/admin/overview': overviewAfterEvent(),
       '/v1/admin/stream': () =>
         sseResponse([
           'data: {"kind":"ledger.something.new","чего":"не знаем"}\n\n',
@@ -1777,7 +1863,7 @@ describe('Живая лента', () => {
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: OVERVIEW_EVENT.guestName })).toBeInTheDocument()
   })
 
   it('пока событий нет, лента говорит, что ждёт, а не молчит', async () => {
@@ -5948,6 +6034,97 @@ describe('Плашка «Доступна новая версия» (прило�
     fireEvent.click(screen.getByRole('button', { name: t('update.action') }))
     expect(await screen.findByRole('button', { name: t('update.loading') })).toBeDisabled()
     expect(live.update).toHaveBeenLastCalledWith(web)
+  })
+})
+
+describe('Обновление само, без вопроса', () => {
+  const WEB = {
+    app: 'owner',
+    build: 5,
+    shell: 1,
+    sha256: 'a'.repeat(64),
+    signature: 'ab'.repeat(256),
+    url: 'https://example.test/positive-owner-web-5.zip',
+  }
+
+  /** Оболочка, которая скачивает сборку, пока тест не решит иначе. */
+  const shell = (update: () => Promise<void>): ReturnType<typeof vi.fn> => {
+    const spy = vi.fn(update)
+    build.installed = 4
+    vi.stubGlobal('Capacitor', {
+      isPluginAvailable: (name: string) => name === 'LiveUpdate',
+      Plugins: {
+        LiveUpdate: {
+          state: () => Promise.resolve({ shell: 1, failedBuild: 0 }),
+          ready: () => Promise.resolve(),
+          update: spy,
+        },
+      },
+    })
+    stubApi({ '/v1/app-releases/owner/web': () => json(WEB) })
+    return spy
+  }
+
+  const wait = (ms: number): Promise<void> =>
+    new Promise((resolve) => {
+      window.setTimeout(resolve, ms)
+    })
+
+  it('ЗАПУСТИЛИ И НЕ ТРОГАЛИ — СТАВИТСЯ САМА, ЭКРАН НА ЭТО ВРЕМЯ ЗАКРЫТ', async () => {
+    const update = shell(() => new Promise(() => undefined))
+    render(<App />)
+
+    expect(await screen.findByText(t('update.quiet'), undefined, { timeout: 4_000 })).toBeVisible()
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
+  it('НАЧАЛИ ВВОДИТЬ — НИЧЕГО НЕ ТРОГАЕМ, ОСТАЁТСЯ ПЛАШКА', async () => {
+    const update = shell(() => new Promise(() => undefined))
+    render(<App />)
+
+    fireEvent.change(await screen.findByLabelText(t('login.email')), { target: { value: 'a@b.c' } })
+    await wait(2_600)
+
+    expect(update).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: t('update.action') })).toBeVisible()
+  })
+
+  it('ЧЕК ЖДЁТ ОТПРАВКИ — НЕ СТАВИТСЯ', async () => {
+    const update = shell(() => new Promise(() => undefined))
+    window.localStorage.setItem(
+      'positive.pos.queue',
+      JSON.stringify([
+        {
+          receiptId: 'r-1',
+          tenantId: 't-1',
+          target: { kind: 'PHONE', phone: '+66811111111' },
+          amount: 10_000,
+          queuedAt: 1,
+          attempts: 1,
+        },
+      ]),
+    )
+    render(<App />)
+
+    await screen.findByRole('button', { name: t('update.action') })
+    await wait(2_600)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('НЕ СКАЧАЛОСЬ — ЭКРАН ВОЗВРАЩАЕТСЯ, И В ЭТОМ ЗАПУСКЕ БОЛЬШЕ НЕ ПРОБУЕТ', async () => {
+    const update = shell(() => Promise.reject(new Error('NETWORK')))
+    render(<App />)
+
+    await waitFor(
+      () => {
+        expect(update).toHaveBeenCalledTimes(1)
+      },
+      { timeout: 4_000 },
+    )
+    await wait(2_600)
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(t('update.quiet'))).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('update.action') })).toBeVisible()
   })
 })
 

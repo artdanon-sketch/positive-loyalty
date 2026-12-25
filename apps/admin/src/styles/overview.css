@@ -3,8 +3,16 @@
  * Блоки разделяют линии и воздух, а не карточки.
  */
 
+.overview__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
 .overview__headline {
-  max-width: 22ch;
+  max-width: 24ch;
 }
 
 .overview__title {
@@ -23,20 +31,20 @@
 
 .overview__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
-  gap: 52px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 40px 56px;
   align-items: start;
 }
 
-.overview__main {
+.overview__part {
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 16px;
   min-width: 0;
 }
 
-.overview__side {
-  min-width: 0;
+.overview__part--charts {
+  gap: 40px;
 }
 
 .overview__more {
@@ -212,11 +220,6 @@
   color: var(--bad);
 }
 
-.now__skeleton {
-  height: 40px;
-  margin: 8px 0;
-}
-
 .now__empty {
   margin: 12px 0 0;
   color: var(--tx-2);
@@ -253,6 +256,7 @@
 }
 
 .chart__toggle {
+  margin-block: -8px;
   min-height: 40px;
   padding: 0 10px;
   border: 0;
@@ -453,79 +457,72 @@
   background: var(--s3);
 }
 
-/* ── Настройте за 5 минут ──────────────────────────────────────────────────── */
+/* Обзор — на всю ширину экрана: три колонки помещаются без прокрутки. */
+@media (min-width: 1240px) {
+  .app-main:has(> .overview) {
+    max-width: 1760px;
+  }
 
-.setup {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px 20px;
-  border-radius: var(--r-card);
-  background: var(--tint);
+  .overview__headline {
+    max-width: none;
+  }
+
+  .overview .facts__item b {
+    font-size: 26px;
+  }
 }
 
-.setup__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.setup__card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  height: 100%;
-  padding: 14px 16px;
-  border-radius: var(--r-sm-lg);
-  background: var(--bg);
-  color: inherit;
-  text-decoration: none;
-}
-
-.setup__card:hover {
-  background: var(--soft);
-}
-
-.setup__cardHint {
-  color: var(--tx-2);
-  font-size: var(--fs-secondary-lg);
-}
-
-@media (max-width: 1100px) {
+@media (max-width: 1239.98px) {
   .overview__columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  /* В одну колонку лента идёт сразу под делами: графики длинные. */
-  .overview__main {
-    display: contents;
+  .overview__part--charts {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+
+/* Шесть чисел в ряд на планшете сжимают подписи до столбика: два ряда по три. */
+@media (min-width: 760.02px) and (max-width: 1239.98px) {
+  .overview .facts {
+    flex-wrap: wrap;
   }
 
-  .overview__columns > .overview__side,
-  .overview__main > .overview__part {
-    order: -1;
+  .overview .facts__item {
+    flex: 0 0 33.333%;
+  }
+
+  .overview .facts__item:nth-child(n + 4) {
+    border-top: 1px solid var(--line);
+  }
+
+  .overview .facts__item:nth-child(3n + 1) {
+    padding-left: 0;
+    border-left: 0;
   }
 }
 
 @media (max-width: 760px) {
+  .overview__columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+
   .facts {
     flex-wrap: wrap;
   }
 
   .facts__item {
     flex: 0 0 50%;
-    padding: 13px 12px 13px 0;
+    padding: 12px 12px 12px 0;
   }
 
   .facts__item + .facts__item {
     padding-left: 16px;
   }
 
-  .facts__item:nth-child(3) {
+  .facts__item:nth-child(odd) {
     padding-left: 0;
     border-left: 0;
   }

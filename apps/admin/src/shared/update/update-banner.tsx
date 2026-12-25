@@ -1,16 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useState, type ReactElement } from 'react'
 
-import { shouldOfferUpdate, type WebReleaseResponse } from '@positive/contracts'
+import { shouldOfferUpdate } from '@positive/contracts'
 
 import { useT } from '../i18n'
-import { findUpdate, getDismissedBuild, installedBuild, setDismissedBuild } from './app-update'
+import { getDismissedBuild, installedBuild, setDismissedBuild } from './app-update'
 import { installWebRelease } from './live-update'
-
-/** Чаще незачем: сборки выходят раз в дни, а сервер и так держит ответ 10 минут. */
-const EVERY_MS = 3 * 60 * 60_000
-/** Возврат в приложение спрашивает не чаще раза в час: переключаются туда-сюда постоянно. */
-const MIN_GAP_MS = 60 * 60_000
+import { useAppUpdate } from './use-app-update'
+import { useQuietUpdate } from './use-quiet-update'
 
 /**
  * «Доступна новая версия · Обновить» в приложениях «Владелец» и «Касса» для Android.
@@ -19,25 +16,35 @@ const MIN_GAP_MS = 60 * 60_000
  * почему так и решения владельца 14 и 16.12.2026). Общего React-пакета у фронтов нет,
  * поэтому копия; правишь одну — поправь и другую.
  *
+ * ЗДЕСЬ ОНА ЗАПАСНАЯ (владелец 26.12.2026): обычно новая сборка ставится сама, пока
+ * программой не пользуются, — use-quiet-update.ts. У карты гостя так не сделано.
+ *
  * «Обновить» меняет экраны без установки; «Скачать» (сменилась оболочка) — обычная ссылка
  * на APK: браузер скачивает, Android спрашивает «Установить?», подтверждает человек.
  */
-export function UpdateBanner(): ReactElement | null {
+export function UpdateBanner({
+  hasUnsent,
+}: {
+  /** Есть чеки, ждущие отправки: пока они на устройстве, сами ничего не меняем. */
+  hasUnsent: () => boolean
+}): ReactElement | null {
   const t = useT()
   const [installed] = useState(installedBuild)
   const [dismissed, setDismissed] = useState(getDismissedBuild)
-  const [progress, setProgress] = useState<'idle' | 'loading' | 'failed'>('idle')
+  const install = useMutation({ mutationFn: installWebRelease })
 
-  // Опрос — средствами TanStack Query: при запуске, при возврате в приложение
-  // (не чаще раза в час — staleTime) и раз в три часа. Таймер в фоне не идёт.
-  const { data: update } = useQuery({
-    queryKey: ['app-release'],
-    queryFn: () => (installed === null ? null : findUpdate(installed)),
-    enabled: installed !== null,
-    staleTime: MIN_GAP_MS,
-    refetchInterval: EVERY_MS,
-    refetchOnWindowFocus: true,
-  })
+  const { data: update } = useAppUpdate()
+  const isInstalling = useQuietUpdate(update, hasUnsent)
+
+  if (isInstalling) {
+    return (
+      <div className="splash splash--over" role="status">
+        <span className="app-header__mark" aria-hidden="true" />
+        <p className="state__title">{t('update.quiet')}</p>
+        <p className="state__hint">{t('update.quietHint')}</p>
+      </div>
+    )
+  }
 
   if (installed === null || !update || !shouldOfferUpdate(installed, update.build, dismissed)) {
     return null
@@ -48,20 +55,13 @@ export function UpdateBanner(): ReactElement | null {
     setDismissed(update.build)
   }
 
-  const install = (release: WebReleaseResponse): void => {
-    setProgress('loading')
-    installWebRelease(release).catch(() => {
-      setProgress('failed')
-    })
-  }
-
   return (
     <div className="update-banner" role="status">
       <span className="update-banner__text">
         {t(
           update.kind === 'apk'
             ? 'update.install'
-            : progress === 'failed'
+            : install.isError
               ? 'update.failed'
               : 'update.ready',
         )}
@@ -73,16 +73,16 @@ export function UpdateBanner(): ReactElement | null {
       ) : (
         <button
           className="update-banner__action"
-          disabled={progress === 'loading'}
+          disabled={install.isPending}
           type="button"
           onClick={() => {
-            install(update.release)
+            install.mutate(update.release)
           }}
         >
-          {t(progress === 'loading' ? 'update.loading' : 'update.action')}
+          {t(install.isPending ? 'update.loading' : 'update.action')}
         </button>
       )}
-      {progress === 'loading' ? null : (
+      {install.isPending ? null : (
         <button className="update-banner__later" type="button" onClick={later}>
           {t('update.later')}
         </button>

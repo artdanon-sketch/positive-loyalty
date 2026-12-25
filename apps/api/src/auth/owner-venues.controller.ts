@@ -8,7 +8,6 @@ import {
   HttpStatus,
   Ip,
   Post,
-  UnauthorizedException,
 } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
@@ -20,13 +19,13 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger'
 import { SwitchVenueInput } from '@positive/contracts'
-import type { AuthTokens, OwnerVenue } from '@positive/contracts'
+import type { AuthTokens, OwnerNetworkAccess, OwnerVenue } from '@positive/contracts'
 
 import { Roles } from '../common/tenant/roles.decorator'
-import { TenantContext } from '../common/tenant/tenant-context'
 
 import { requestMeta } from './auth.controller'
-import { AuthService, type OwnerSession } from './auth.service'
+import { AuthService } from './auth.service'
+import { currentOwner } from './current-owner'
 
 /**
  * Переключатель заведений владельца сети (16.12.2026, «один вход — три заведения»).
@@ -47,6 +46,13 @@ export class OwnerVenuesController {
   @ApiOkResponse({ description: 'Своё заведение и остальные того же владельца' })
   async list(): Promise<OwnerVenue[]> {
     return this.authService.ownerVenues(currentOwner())
+  }
+
+  @Get('access')
+  @ApiOperation({ summary: 'До какого числа открыта сеть — напомнить заранее' })
+  @ApiOkResponse({ description: 'until: null — вход паролем, открыто одно заведение' })
+  async access(): Promise<OwnerNetworkAccess> {
+    return this.authService.networkAccess(currentOwner())
   }
 
   @Post('switch')
@@ -72,15 +78,4 @@ export class OwnerVenuesController {
       requestMeta(ip, userAgent),
     )
   }
-}
-
-/** Владелец — строка сотрудника. Токен без сотрудника сюда не подходит. */
-const currentOwner = (): OwnerSession => {
-  const { tenantId, actorId, posOwnerId } = TenantContext.getOrThrow()
-  if (actorId === null) {
-    throw new UnauthorizedException({
-      error: { code: 'UNAUTHORIZED', message: 'Нужен вход владельца' },
-    })
-  }
-  return { tenantId, staffId: actorId, posOwnerId: posOwnerId ?? null }
 }

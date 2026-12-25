@@ -10,7 +10,17 @@ import type { ReactElement } from 'react'
  */
 
 export type NavIconName =
-  'overview' | 'guests' | 'reviews' | 'offers' | 'reports' | 'partners' | 'venue' | 'pos' | 'more'
+  | 'overview'
+  | 'guests'
+  | 'reviews'
+  | 'offers'
+  | 'reports'
+  | 'partners'
+  | 'venue'
+  | 'pos'
+  | 'more'
+  | 'help'
+  | 'phone'
 
 const PATHS: Readonly<Record<NavIconName, string>> = {
   overview: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
@@ -24,6 +34,9 @@ const PATHS: Readonly<Record<NavIconName, string>> = {
     'M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   venue: 'M4 9.5 5.5 4h13L20 9.5zM5.5 9.5V20h13V9.5M10 20v-5.5h4V20',
   pos: 'M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M4 12h16',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.8v.2',
+  phone:
+    'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3ZM11 18h2',
   more: 'M4.6 12a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M11.1 12a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0M17.6 12a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0',
 }
 

@@ -35,6 +35,8 @@ export function useAdjustPoints(
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'guest-card', guestId] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'guests'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'network-guest', guestId] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'network-guests'] })
     },
   })
 }
