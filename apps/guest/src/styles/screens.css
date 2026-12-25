@@ -3510,3 +3510,182 @@ a.savings {
   color: var(--tx-2);
   font-size: 22px;
 }
+
+/* ── Переписка с заведением (pages/dialog) ────────────────────────────────── */
+.dialog-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.dialog-list__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dialog-list__last {
+  overflow: hidden;
+  color: var(--tx-2);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-list__time {
+  flex: none;
+  color: var(--tx-3);
+  font-size: 12px;
+}
+
+.dialog-screen {
+  /* Место и высоту задаёт use-visible-box.ts: клавиатура не должна закрывать поле. */
+  position: fixed;
+  z-index: 15;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--bg);
+}
+
+.dialog-screen .screen-head {
+  flex: none;
+  padding: max(4px, env(safe-area-inset-top)) 16px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-screen .screen-head__title {
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-screen__body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog-screen__foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surf);
+}
+
+.dialog-screen__note {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 13.5px;
+}
+
+.dialog-screen__stop {
+  align-self: center;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--tx-3);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.bubbles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bubbles__event {
+  align-self: center;
+  color: var(--tx-3);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: 84%;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 16px 4px;
+  background: var(--surf);
+}
+
+.bubble--mine {
+  align-self: flex-end;
+  border-color: transparent;
+  border-radius: 16px 16px 4px;
+  background: color-mix(in srgb, var(--mint) 18%, var(--surf));
+}
+
+.bubble__kind {
+  color: var(--tx-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bubble__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bubble__time {
+  display: block;
+  margin-top: 2px;
+  color: var(--tx-3);
+  font-size: 11px;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.composer__input {
+  flex: 1;
+  /* Мельче 16 пикселей iPhone увеличивает страницу при нажатии на поле. */
+  font-size: 16px;
+  resize: none;
+}
+
+.composer__send {
+  flex: none;
+  min-height: var(--hit-target);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--grad);
+  color: var(--on-grad);
+  font: inherit;
+  font-weight: 700;
+}
+
+.composer__send:disabled {
+  opacity: 0.55;
+}

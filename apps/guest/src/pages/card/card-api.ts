@@ -7,7 +7,6 @@ import {
   ClaimedPromoCertificate,
   GuestMe,
   GuestMessageView,
-  GuestMessages,
   GuestPointsIntent,
   GuestCatalog,
   GuestOrders,
@@ -340,11 +339,6 @@ export function fetchLogins(authGet: AuthGet): Promise<GuestLogins> {
 /** «Сэкономили за всё время»: оплаты баллами во всех заведениях (docs/02, раздел 2.1). */
 export function fetchSavings(authGet: AuthGet): Promise<GuestSavings> {
   return authGet('/guest/savings', GuestSavings)
-}
-
-/** Свои жалобы и предложения с ответами заведений (docs/02, раздел 2.10). */
-export function fetchMessages(authGet: AuthGet): Promise<GuestMessages> {
-  return authGet('/guest/messages', GuestMessages)
 }
 
 /** Написать заведению: жалоба или предложение. */

@@ -3,8 +3,10 @@ import type { ReactElement } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import { usePosMe } from '../pages/pos/hooks'
+import { useDialogsUnread } from '../pages/reviews/dialogs-hooks'
 import { useAuth } from '../shared/auth/auth-context'
 import { isCashierApp } from '../shared/config/product'
+import { fill } from '../shared/format/fill'
 import { useT } from '../shared/i18n'
 import type { TranslationKey } from '../shared/i18n'
 import { readTabletKey } from '../shared/tablet/tablet-key'
@@ -90,6 +92,7 @@ export function AppShell(): ReactElement {
   // бэк-офиса на экране нет.
   const isCashier = subject?.role === 'CASHIER' || isCashierApp()
   const isOwner = subject?.role === 'OWNER'
+  const unread = useDialogsUnread(subject !== null && !isCashier)
 
   // Открытое меню закрывается клавишей Esc — как любое выдвижное окно.
   useEffect(() => {
@@ -117,18 +120,31 @@ export function AppShell(): ReactElement {
   const navClass = ({ isActive }: { isActive: boolean }): string =>
     isActive ? 'app-nav__link app-nav__link--active' : 'app-nav__link'
 
-  const renderLink = (item: NavItem): ReactElement => (
-    <NavLink
-      key={item.to}
-      className={navClass}
-      to={item.to}
-      end={item.end ?? false}
-      onClick={closeMenu}
-    >
-      <NavIcon name={item.icon} />
-      <span>{t(item.label)}</span>
-    </NavLink>
-  )
+  // Гости ответили — счётчик у «Общения», и пункт ведёт сразу в переписку.
+  const unreadBadge =
+    unread > 0 ? (
+      <span className="count-badge" aria-label={fill(t('dialogs.unread'), { n: unread })}>
+        {unread}
+      </span>
+    ) : null
+
+  const renderLink = (item: NavItem): ReactElement => {
+    const badge = item.to === '/reviews' ? unreadBadge : null
+
+    return (
+      <NavLink
+        key={item.to}
+        className={navClass}
+        to={badge === null ? item.to : `${item.to}?tab=messages`}
+        end={item.end ?? false}
+        onClick={closeMenu}
+      >
+        <NavIcon name={item.icon} />
+        <span>{t(item.label)}</span>
+        {badge}
+      </NavLink>
+    )
+  }
 
   const brand = (
     <div className="app-header__brand">
@@ -205,6 +221,7 @@ export function AppShell(): ReactElement {
             }}
           >
             <NavIcon name="menu" />
+            {unreadBadge}
           </button>
           <GlobalSearch />
         </header>

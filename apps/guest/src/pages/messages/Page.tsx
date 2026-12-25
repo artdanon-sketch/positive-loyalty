@@ -5,9 +5,10 @@ import { ScreenHead } from '../../shared/navigation/screen-head'
 import { ReviewPrompt } from '../card/components/review-prompt'
 import { VenueMessage } from '../card/components/venue-message'
 import { useWallet } from '../card/hooks'
+import { DialogList } from './components/dialog-list'
 
 /**
- * «Сообщения и отзывы» — написать заведению и оценить визит. Строки профиля
+ * «Сообщения и отзывы» — переписки с заведениями, обращение и оценка визита. Строки профиля
  * «Сообщения» и «Обратная связь» ведут сюда: у нас это один разговор с заведением.
  */
 export function Page(): ReactElement {
@@ -19,6 +20,7 @@ export function Page(): ReactElement {
     <main className="card screen">
       <ScreenHead title={t('messages.title')} back />
       {memberships.length > 0 ? <ReviewPrompt /> : null}
+      <DialogList memberships={memberships} />
       <VenueMessage memberships={memberships} />
     </main>
   )
