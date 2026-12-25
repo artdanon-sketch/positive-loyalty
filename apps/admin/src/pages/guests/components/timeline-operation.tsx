@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import type { AdminTimelineOperation } from '@positive/contracts'
 
-import { formatBaht, formatDateTime, formatSignedBaht } from '../../../shared/format/format'
+import { fill } from '../../../shared/format/fill'
+import { formatDateTime, formatMoney, formatSignedPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 
@@ -41,11 +42,17 @@ export function TimelineOperation({
 }): ReactElement {
   const t = useT()
 
-  const details = [
-    item.receiptId === null ? null : `${t('guestCard.op.receipt')} ${item.receiptId}`,
-    item.basisAmount === null ? null : formatBaht(item.basisAmount),
+  // На виду — сумма чека и что продали. Кто провёл и длинный номер нужны в споре,
+  // а не при каждом взгляде: они строкой ниже и мельче.
+  const sale = [
+    item.basisAmount === null
+      ? null
+      : fill(t('overview.feed.receipt'), { amount: formatMoney(item.basisAmount) }),
     item.saleKind,
+  ].filter((part): part is string => part !== null)
+  const origin = [
     item.staffName,
+    item.receiptId === null ? null : fill(t('guestCard.op.number'), { id: item.receiptId }),
   ].filter((part): part is string => part !== null)
 
   const tone = item.amount > 0 ? 'amount--in' : item.amount < 0 ? 'amount--out' : ''
@@ -60,12 +67,19 @@ export function TimelineOperation({
             <span className="chip chip--bad">{t('guestCard.op.reversed')}</span>
           ) : null}
         </p>
-        {details.length > 0 ? <p className="timeline__details">{details.join(' · ')}</p> : null}
+        {sale.length > 0 ? <p className="timeline__sale">{sale.join(' · ')}</p> : null}
+        {origin.length > 0 ? (
+          <p className="timeline__origin">
+            {origin.map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </p>
+        ) : null}
         {item.type === 'EARN' && item.amount === 0 && controlGroup ? (
           <p className="timeline__why">{t('guestCard.op.zeroControl')}</p>
         ) : null}
       </div>
-      <span className={`timeline__amount ${tone}`}>{formatSignedBaht(item.amount)}</span>
+      <span className={`timeline__amount ${tone}`}>{formatSignedPoints(item.amount)}</span>
     </li>
   )
 }

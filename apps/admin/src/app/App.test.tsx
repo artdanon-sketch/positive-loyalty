@@ -2023,12 +2023,12 @@ describe('Настройки программы', () => {
     await openSettings()
 
     // 5% от 1 000 ฿ и 20% оплаты баллами.
-    expect(screen.getByText('50,00 ฿')).toBeInTheDocument()
-    expect(screen.getByText('200,00 ฿')).toBeInTheDocument()
+    expect(screen.getByText('50')).toBeInTheDocument()
+    expect(screen.getByText('200')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(t('settings.earn.label')), { target: { value: '10' } })
 
-    expect(await screen.findByText('100,00 ฿')).toBeInTheDocument()
+    expect(await screen.findByText('100')).toBeInTheDocument()
   })
 
   it('ПОКАЗ В ПРИЛОЖЕНИИ ГОСТЯ: ВЫКЛЮЧЕН, ВЛАДЕЛЕЦ ВКЛЮЧАЕТ — НА СЕРВЕР УХОДИТ listed', async () => {
@@ -2254,7 +2254,7 @@ describe('Настройки программы', () => {
     expect(screen.getByLabelText(t('settings.discount.label'))).toBeInTheDocument()
     expect(screen.getByText(t('settings.example.discount'))).toBeInTheDocument()
     expect(screen.getByText('950,00 ฿')).toBeInTheDocument()
-    expect(screen.getByText('190,00 ฿')).toBeInTheDocument()
+    expect(screen.getByText('190')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: t('settings.save') }))
 
@@ -2428,9 +2428,9 @@ describe('Настройки программы', () => {
     expect(
       within(section).getByText(
         fill(t('referral.levels.example'), {
-          l1: formatBaht(5_000),
-          l2: formatBaht(3_000),
-          l3: formatBaht(1_000),
+          l1: '50',
+          l2: '30',
+          l3: '10',
         }),
       ),
     ).toBeInTheDocument()
@@ -3403,9 +3403,10 @@ describe('Гости: поиск и карточка', () => {
 
     // Средний чек 1 508,75 ฿ — разряды разделены неразрывным пробелом.
     expect(within(card).getByText(/1\s508,75 ฿/)).toBeInTheDocument()
-    expect(
-      within(card).getByText('чек 1041 · 900,00 ฿ · Абонемент · Кассир Лек'),
-    ).toBeInTheDocument()
+    // Сумма чека на виду, номер и кассир — отдельной строкой мельче.
+    expect(within(card).getByText('Чек 900 ฿ · Абонемент')).toBeInTheDocument()
+    expect(within(card).getByText('Кассир Лек')).toBeInTheDocument()
+    expect(within(card).getByText('№ 1041')).toBeInTheDocument()
     expect(within(card).getByText(t('guestCard.op.reversed'))).toBeInTheDocument()
     expect(within(card).getByText(/погашен .*чек 1042/)).toBeInTheDocument()
     expect(within(card).getByText(`${t('guestCard.gift.code')} …K7QX`)).toBeInTheDocument()
@@ -4617,7 +4618,7 @@ describe('Касса: акции в чеке', () => {
 
     const applied = await screen.findByRole('list', { name: t('pos.offers.applied') })
     expect(within(applied).getByText('Кэшбэк 5%')).toBeInTheDocument()
-    expect(within(applied).getByText(`+${formatBaht(4_500)}`)).toBeInTheDocument()
+    expect(within(applied).getByText('+45')).toBeInTheDocument()
     expect(within(applied).getByText(t('pos.offers.afterPayment'))).toBeInTheDocument()
 
     const skipped = screen.getByRole('list', { name: t('pos.offers.skipped') })

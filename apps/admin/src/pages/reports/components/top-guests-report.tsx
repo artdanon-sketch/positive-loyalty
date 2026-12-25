@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 import type { DashboardPeriod } from '@positive/contracts'
 
-import { formatBaht, formatDate } from '../../../shared/format/format'
+import { formatBaht, formatDate, formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { useTopGuestsReport } from '../hooks'
 import { ReportState } from './report-state'
@@ -61,7 +61,7 @@ export function TopGuestsReportView({ period }: { period: DashboardPeriod }): Re
                       <td>{row.tier?.name ?? '—'}</td>
                       <td className="data-table__num">{row.purchases}</td>
                       <td className="data-table__num">{formatBaht(row.turnover)}</td>
-                      <td className="data-table__num">{formatBaht(row.pointsBalance)}</td>
+                      <td className="data-table__num">{formatPoints(row.pointsBalance)}</td>
                       <td className="data-table__num">{formatDate(row.lastVisitAt)}</td>
                     </tr>
                   ))}

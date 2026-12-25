@@ -93,6 +93,11 @@ export function formatPoints(minor: number): string {
   return pointsFormat.format(minor / 100)
 }
 
+/** Баллы со знаком: «+181,3», «−50». Без «฿»: значок стоит только у денег. */
+export function formatSignedPoints(minor: number): string {
+  return `${minor > 0 ? '+' : minor < 0 ? '−' : ''}${formatPoints(Math.abs(minor))}`
+}
+
 const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' })
 
 /** Время на часах устройства: «21:40». */
@@ -109,6 +114,14 @@ export function formatWhen(iso: string, now = new Date()): string {
   return date.toDateString() === now.toDateString()
     ? timeFormat.format(date)
     : dayMonthFormat.format(date)
+}
+
+/** Сколько полуночей назад: 0 — сегодня, 1 — вчера. По часам устройства. */
+export function daysAgo(iso: string, now = new Date()): number {
+  const midnight = (date: Date): number =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())
+
+  return (midnight(now) - midnight(new Date(iso))) / 86_400_000
 }
 
 /** «24.12» в этом году, «24.12.2025» в прошлом — для узких строк списка. */

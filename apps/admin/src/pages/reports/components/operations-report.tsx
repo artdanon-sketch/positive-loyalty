@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { DashboardPeriod } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatBaht, formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { useOperationsReport } from '../hooks'
 import { DayBars } from './day-bars'
@@ -50,8 +50,8 @@ export function OperationsReportView({ period }: { period: DashboardPeriod }): R
               <h2 className="tile__label">{t('reports.operations.points')}</h2>
               <b className="tile__value">
                 {fill(t('reports.operations.pointsValue'), {
-                  earned: formatBaht(data.earned),
-                  redeemed: formatBaht(data.redeemed),
+                  earned: formatPoints(data.earned),
+                  redeemed: formatPoints(data.redeemed),
                 })}
               </b>
               <p className="tile__meta">
@@ -65,7 +65,7 @@ export function OperationsReportView({ period }: { period: DashboardPeriod }): R
               {fill(t('reports.operations.teamTest'), {
                 n: data.teamTest.purchases,
                 turnover: formatBaht(data.teamTest.turnover),
-                earned: formatBaht(data.teamTest.earned),
+                earned: formatPoints(data.teamTest.earned),
               })}
             </p>
           )}

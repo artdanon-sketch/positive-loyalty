@@ -4,7 +4,7 @@ import { POINTS_ADJUST_MAX } from '@positive/contracts'
 
 import { bahtToMinor } from '../../../shared/format/baht-input'
 import { fill } from '../../../shared/format/fill'
-import { formatBaht, formatSignedBaht } from '../../../shared/format/format'
+import { formatPoints, formatSignedPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { useAdjustPoints } from '../card-hooks'
 
@@ -72,8 +72,8 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
         {adjust.isSuccess ? (
           <p className="gift__done" role="status">
             {fill(t('pointsForm.done'), {
-              amount: formatSignedBaht(adjust.data.amount),
-              balance: formatBaht(adjust.data.balance),
+              amount: formatSignedPoints(adjust.data.amount),
+              balance: formatPoints(adjust.data.balance),
             })}
           </p>
         ) : null}

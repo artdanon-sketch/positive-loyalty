@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import type { CatalogItem } from '@positive/contracts'
 
 import { fill } from '../../shared/format/fill'
-import { formatBaht } from '../../shared/format/format'
+import { formatBaht, formatPoints } from '../../shared/format/format'
 import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import { ItemForm } from './components/item-form'
@@ -31,7 +31,7 @@ export function CatalogPage(): ReactElement {
     const points =
       item.pointsPrice === null
         ? null
-        : fill(t('catalog.pointsShort'), { amount: formatBaht(item.pointsPrice) })
+        : fill(t('catalog.pointsShort'), { amount: formatPoints(item.pointsPrice) })
 
     return [money, points].filter((part) => part !== null).join(' · ')
   }

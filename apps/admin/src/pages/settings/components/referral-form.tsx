@@ -4,7 +4,7 @@ import { NO_REFERRAL_LEVELS } from '@positive/contracts'
 import type { ReferralSettings } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useSaveReferralSettings } from '../hooks'
@@ -165,9 +165,9 @@ export function ReferralForm({ initial }: { initial: ReferralSettings }): ReactE
                   checked.settings.levels ?? NO_REFERRAL_LEVELS,
                 )
                 return fill(t('referral.levels.example'), {
-                  l1: formatBaht(first),
-                  l2: formatBaht(second),
-                  l3: formatBaht(third),
+                  l1: formatPoints(first),
+                  l2: formatPoints(second),
+                  l3: formatPoints(third),
                 })
               })()}
             </p>

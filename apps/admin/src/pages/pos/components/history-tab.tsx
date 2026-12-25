@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { formatBaht, formatDateTime } from '../../../shared/format/format'
+import { formatBaht, formatDateTime, formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { usePosHistory } from '../hooks'
@@ -74,7 +74,7 @@ export function HistoryTab(): ReactElement {
               {item.reversed ? (
                 <span className="chip chip--muted">{t('pos.history.voided')}</span>
               ) : (
-                <span className="pos-history__points">+{formatBaht(item.points)}</span>
+                <span className="pos-history__points">+{formatPoints(item.points)}</span>
               )}
             </li>
           ))}

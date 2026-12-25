@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 import { Face } from '../../../shared/face'
 import { fill } from '../../../shared/format/fill'
 import {
+  daysAgo,
   formatBirthday,
   formatMoney,
   formatPoints,
@@ -44,9 +45,17 @@ export function GuestList({
       return `${String(row.visitsTotal)} ${tp('guests.visits', row.visitsTotal)}`
     }
 
-    return row.lastVisitAt === null
-      ? t('guests.noVisits')
-      : fill(t('guests.wasAt'), { date: formatShortDate(row.lastVisitAt) })
+    if (row.lastVisitAt === null) {
+      return t('guests.noVisits')
+    }
+
+    const ago = daysAgo(row.lastVisitAt)
+
+    return ago === 0
+      ? t('birthdays.today')
+      : ago === 1
+        ? t('guests.yesterday')
+        : fill(t('guests.wasAt'), { date: formatShortDate(row.lastVisitAt) })
   }
 
   return (

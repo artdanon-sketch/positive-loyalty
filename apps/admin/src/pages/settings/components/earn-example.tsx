@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import type { ProgramMode } from '@positive/contracts'
 
-import { formatBaht } from '../../../shared/format/format'
+import { formatBaht, formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 
 /**
@@ -51,7 +51,9 @@ export function EarnExample({
         </div>
         <div>
           <dt>{t(mode === 'DISCOUNT' ? 'settings.example.discount' : 'settings.example.earn')}</dt>
-          <dd className="example__accent">{formatBaht(reward)}</dd>
+          <dd className="example__accent">
+            {mode === 'DISCOUNT' ? formatBaht(reward) : formatPoints(reward)}
+          </dd>
         </div>
         {mode === 'DISCOUNT' ? (
           <div>
@@ -62,7 +64,7 @@ export function EarnExample({
         <div>
           <dt>{t('settings.example.redeem')}</dt>
           <dd>
-            {formatBaht(redeemable)}
+            {formatPoints(redeemable)}
             <span className="example__note">{t('settings.example.redeemNote')}</span>
           </dd>
         </div>

@@ -1565,6 +1565,22 @@ a.login__submit:not(.button--primary) {
   overflow-wrap: anywhere;
 }
 
+.timeline__sale {
+  margin: 4px 0 0;
+  font-size: var(--fs-secondary-lg);
+}
+
+/* Кто провёл и номер чека — для спора, а не для каждого взгляда. */
+.timeline__origin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 2px 0 0;
+  color: var(--tx-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
 .timeline__why {
   margin: 4px 0 0;
   font-size: var(--fs-secondary);

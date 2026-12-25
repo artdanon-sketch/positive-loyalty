@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
 
 import { fill } from '../../shared/format/fill'
-import { formatBaht, formatDateTime, formatSignedBaht } from '../../shared/format/format'
+import { formatDateTime, formatPoints, formatSignedPoints } from '../../shared/format/format'
 import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
@@ -172,9 +172,9 @@ export function OperationsPage(): ReactElement {
                     <td
                       className={`data-table__num ${entry.amount > 0 ? 'amount--in' : entry.amount < 0 ? 'amount--out' : ''}`}
                     >
-                      {formatSignedBaht(entry.amount)}
+                      {formatSignedPoints(entry.amount)}
                     </td>
-                    <td className="data-table__num">{formatBaht(entry.balanceAfter)}</td>
+                    <td className="data-table__num">{formatPoints(entry.balanceAfter)}</td>
                   </tr>
                 ))}
               </tbody>

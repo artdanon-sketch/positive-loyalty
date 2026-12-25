@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { AppliedOffer, IssuedGrant, SkippedOffer } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 
 /**
@@ -35,7 +35,7 @@ export function OfferLines({
               <b>
                 {offer.grantAfterPayment
                   ? t('pos.offers.afterPayment')
-                  : `+${formatBaht(offer.earnDelta)}`}
+                  : `+${formatPoints(offer.earnDelta)}`}
               </b>
             </li>
           ))}
