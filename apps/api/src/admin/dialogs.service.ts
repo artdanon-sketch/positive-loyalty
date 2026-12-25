@@ -120,9 +120,10 @@ export class DialogsService {
     const { tenantId } = TenantContext.getOrThrow()
 
     return {
-      unread: await this.prisma.forTenant(tenantId, (tx) =>
-        tx.guestDialog.count({ where: { tenantId, teamUnread: { gt: 0 } } }),
-      ),
+      unread: await this.prisma.forTenant(tenantId, async (tx) => {
+        await this.dialogs.adoptMessages(tx)
+        return tx.guestDialog.count({ where: { tenantId, teamUnread: { gt: 0 } } })
+      }),
     }
   }
 

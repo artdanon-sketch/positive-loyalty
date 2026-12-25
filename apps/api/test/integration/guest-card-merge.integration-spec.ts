@@ -291,6 +291,9 @@ describe('Слияние двух карт одного человека', () =>
     await dialog(kefir!, mine, 'С моей')
     await dialog(kefir!, theirs, 'Со второй', true)
     await dialog(thai!, theirs, 'ThaiNuki')
+    await owner.guestMessage.create({
+      data: { tenantId: thai!, guestId: theirs, kind: 'COMPLAINT', text: 'Шумно' },
+    })
     await owner.venueBotChat.create({
       data: { tenantId: thai!, guestId: theirs, chatId: freshTelegramId() },
     })
@@ -317,6 +320,7 @@ describe('Слияние двух карт одного человека', () =>
     expect(merged.find((row) => row.tenantId === thai)?.messages).toHaveLength(1)
     expect(await owner.venueBotChat.count({ where: { tenantId: thai!, guestId: mine } })).toBe(1)
     expect(await owner.guestDialogMessage.count({ where: { guestId: theirs } })).toBe(0)
+    expect(await owner.guestMessage.count({ where: { guestId: theirs } })).toBe(0)
   })
 
   it('ЧУЖАЯ СЕТЬ: КАРТЫ РАЗНЫХ ВЛАДЕЛЬЦЕВ НЕ СЛИВАЮТСЯ НИКОГДА', async () => {

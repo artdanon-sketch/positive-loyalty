@@ -157,6 +157,9 @@ export class DialogService {
     const { tenantId, guestId } = message
 
     const written = await this.prisma.forTenant(tenantId, async (tx) => {
+      // Сначала обращения: ответ, записанный в непереписанное обращение, перенёсся бы потом
+      // вторым сообщением.
+      await this.adoptMessages(tx)
       const reach = await this.reach(tx, tenantId, guestId)
       if (reach === null) {
         return { refusal: 'NOT_FOUND' as const }

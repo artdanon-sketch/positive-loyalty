@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common'
 
 import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 
 import { dialogTexts } from './dialog-texts'
 import { DialogService } from './dialog.service'
@@ -93,24 +94,21 @@ export class DialogBotService {
 
     await this.guarded(message.locale, reply, async () => {
       const found = await this.prisma.forTenant(tenantId, async (tx) => {
-        const chat = await tx.venueBotChat.findFirst({
-          where: { tenantId, chatId: message.chatId },
-          orderBy: { startedAt: 'desc' },
-          select: { id: true, guestId: true, blockedAt: true },
-        })
-        if (chat === null) {
+        const guestId = await cardOfChat(tx, tenantId, message.chatId)
+        if (guestId === null) {
           return null
         }
-        if (chat.blockedAt !== null) {
-          // Пишет — значит, разблокировал.
-          await tx.venueBotChat.update({ where: { id: chat.id }, data: { blockedAt: null } })
-        }
+        // Пишет — значит, разблокировал.
+        await tx.venueBotChat.updateMany({
+          where: { tenantId, chatId: message.chatId, blockedAt: { not: null } },
+          data: { blockedAt: null },
+        })
         const [guest, tenant] = await Promise.all([
-          tx.guest.findUnique({ where: { id: chat.guestId }, select: { locale: true } }),
+          tx.guest.findUnique({ where: { id: guestId }, select: { locale: true } }),
           tx.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { brandName: true } }),
         ])
         return {
-          guestId: chat.guestId,
+          guestId,
           locale: guest?.locale ?? message.locale,
           venue: tenant.brandName,
         }
@@ -277,6 +275,55 @@ interface Conversation {
   readonly stopped: boolean
   /** Заведение писало за последние две недели. */
   readonly recent: boolean
+}
+
+/**
+ * Чья карта за чатом бота заведения. Один человек мог подключить бота к двум своим картам:
+ * отвечает он на ту переписку, что шла последней. Влитая карта — это карта, в которую влили.
+ */
+const cardOfChat = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  chatId: string,
+): Promise<string | null> => {
+  const chats = await tx.venueBotChat.findMany({
+    where: { tenantId, chatId },
+    orderBy: { startedAt: 'desc' },
+    select: { guestId: true },
+  })
+  const guestIds: string[] = []
+  for (const { guestId } of chats) {
+    guestIds.push(await currentCard(tx, tenantId, guestId))
+  }
+
+  const latest =
+    guestIds.length < 2
+      ? null
+      : await tx.guestDialog.findFirst({
+          where: { tenantId, guestId: { in: guestIds } },
+          orderBy: { lastMessageAt: 'desc' },
+          select: { guestId: true },
+        })
+  return latest?.guestId ?? guestIds[0] ?? null
+}
+
+/** Карту могли влить в другую, а ту — в третью. Замкнуться цепочка не может: счётчик — от сбоя. */
+const currentCard = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  guestId: string,
+): Promise<string> => {
+  let card = await tx.membership.findFirst({
+    where: { tenantId, guestId },
+    select: { guestId: true, mergedIntoId: true },
+  })
+  for (let step = 0; step < 10 && card !== null && card.mergedIntoId !== null; step += 1) {
+    card = await tx.membership.findFirst({
+      where: { tenantId, id: card.mergedIntoId },
+      select: { guestId: true, mergedIntoId: true },
+    })
+  }
+  return card?.guestId ?? guestId
 }
 
 const names = (dialogs: readonly { readonly venue: string }[]): string =>

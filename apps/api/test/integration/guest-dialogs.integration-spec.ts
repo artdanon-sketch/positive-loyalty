@@ -656,6 +656,48 @@ describe('Бот заведения', () => {
   })
 })
 
+describe('Один чат бота у двух карт', () => {
+  const connected = async () => {
+    const kefir = await venue('Kefir')
+    const first = await person(kefir)
+    const second = await person(kefir)
+    const chatId = `8${first.telegramId}`
+    await owner.venueBot.create({
+      data: { tenantId: kefir.id, token: VENUE_TOKEN, username: `bot_${randomUUID().slice(0, 8)}` },
+    })
+    await owner.venueBotChat.create({
+      data: { tenantId: kefir.id, guestId: first.id, chatId, startedAt: new Date(1_000) },
+    })
+    await owner.venueBotChat.create({ data: { tenantId: kefir.id, guestId: second.id, chatId } })
+    const say = (text: string) => bot.fromVenue(kefir.id, venueApi, words(first, text, { chatId }))
+    return { kefir, first, second, say }
+  }
+
+  it('ОТВЕТ — В ТУ ПЕРЕПИСКУ, ГДЕ ПИСАЛИ, А НЕ НА КАРТУ, ПОДКЛЮЧЁННУЮ ПОЗЖЕ', async () => {
+    const { kefir, first, second, say } = await connected()
+    await teamSend(kefir.owner, first.id, 'Вы забыли зонт').expect(200)
+    await say('Зайду завтра')
+
+    expect(await texts(first.id, kefir.id)).toEqual(['Зайду завтра'])
+    expect(await texts(second.id, kefir.id)).toEqual([])
+  })
+
+  it('КАРТУ ВЛИЛИ В ДРУГУЮ — ОТВЕТ У ДЕЙСТВУЮЩЕЙ', async () => {
+    const { kefir, first, second, say } = await connected()
+    const into = await owner.membership.findFirstOrThrow({
+      where: { tenantId: kefir.id, guestId: first.id },
+      select: { id: true },
+    })
+    await owner.membership.updateMany({
+      where: { tenantId: kefir.id, guestId: second.id },
+      data: { mergedIntoId: into.id },
+    })
+    await say('Я тут')
+
+    expect(await texts(first.id, kefir.id)).toEqual(['Я тут'])
+  })
+})
+
 describe('Жалобы и предложения — внутри переписки', () => {
   const complain = (guestId: string, tenantId: string, text: string) =>
     request(server())
@@ -695,6 +737,30 @@ describe('Жалобы и предложения — внутри перепис
     await reply().expect(200)
     expect(sent).toHaveLength(1)
     expect((await teamThread(kefir.owner, anna.id)).messages).toHaveLength(2)
+  })
+
+  it('ОТВЕТИЛИ НА ОБРАЩЕНИЕ, КОТОРОГО В ПЕРЕПИСКЕ ЕЩЁ НЕТ, — ОТВЕТ ОДИН', async () => {
+    const kefir = await venue('Kefir')
+    const anna = await person(kefir)
+    const { id } = await owner.guestMessage.create({
+      data: { tenantId: kefir.id, guestId: anna.id, kind: 'COMPLAINT', text: 'Холодно' },
+      select: { id: true },
+    })
+    expect(await unread(kefir.owner)).toEqual({ unread: 1 })
+
+    await owner.guestMessage.create({
+      data: { tenantId: kefir.id, guestId: anna.id, kind: 'COMPLAINT', text: 'И шумно' },
+    })
+    await request(server())
+      .post(`/v1/admin/messages/${id}/reply`)
+      .set('Authorization', kefir.owner)
+      .send({ text: 'Включили отопление' })
+      .expect(200)
+    await inbox(kefir.owner)
+
+    expect(
+      (await teamThread(kefir.owner, anna.id)).messages.map((message) => message.text),
+    ).toEqual(['Холодно', 'И шумно', 'Включили отопление'])
   })
 
   it('НАКОПЛЕННОЕ ДО ОБНОВЛЕНИЯ ПЕРЕНОСИТСЯ С ОТВЕТАМИ И ОДИН РАЗ', async () => {

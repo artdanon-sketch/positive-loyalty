@@ -444,6 +444,13 @@ const moveConversation = async (
     await tx.venueBotChat.update({ where: { id: chats[0].id }, data: { guestId: toGuestId } })
   }
 
+  // Обращения — вместе с перепиской: чужую строку база гостю не покажет, и пометка
+  // «Жалоба» пропала бы, а непереписанное обращение ушло бы на пустую карту.
+  await tx.guestMessage.updateMany({
+    where: { tenantId, guestId: fromGuestId },
+    data: { guestId: toGuestId },
+  })
+
   const dialogs = await tx.guestDialog.findMany({
     where: { tenantId, guestId: { in: [fromGuestId, toGuestId] } },
   })
