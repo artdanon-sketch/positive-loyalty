@@ -435,8 +435,8 @@ textarea {
   background: color-mix(in srgb, var(--good) 12%, transparent);
 }
 
-/* Выбранный фильтр, язык, день недели — это выбор, а не «хорошо»: синий, как в меню. */
-.chip--good:is(.filter-chip, .weekday) {
+/* Выбранный день недели — это выбор, а не «хорошо»: синий, как в меню. */
+.weekday.chip--good {
   color: var(--soft-ink);
   background: var(--soft-hover);
 }
