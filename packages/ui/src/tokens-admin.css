@@ -1,76 +1,90 @@
 /**
- * Бэк-офис: вид «День» (выбран владельцем 25.12.2026).
+ * Бэк-офис: вид «День» (выбран владельцем 25.12.2026), цвет — голубовато-синий
+ * (владелец 26.12.2026: «стилистика зеленоватая мне не нравится давай сделаем в
+ * стилистике голубовато синей для лояльности бэк офис»).
  *
- * Белый лист, один зелёный акцент, разделы отделяет линия, а не рамка с тенью.
- * Имена токенов общие с tokens.css, меняются значения — поэтому новый вид получают
- * сразу все экраны. Подключается только в apps/admin, ПОСЛЕ tokens.css: гость
- * остаётся со своими скинами.
+ * Белый лист, один синий акцент, разделы отделяет линия, а не рамка с тенью.
+ * Имена токенов общие с tokens.css, меняются значения — поэтому вид получают сразу
+ * все экраны, и «Касса» тоже. Подключается только в apps/admin, ПОСЛЕ tokens.css:
+ * гость остаётся со своими скинами.
  *
- * Селекторы — `:root`, а не голый `[data-theme]`: программа кассира ставит
- * data-theme и data-skin='till' на свой экран, и её палитру перебивать нельзя.
+ * --mint здесь — «акцент»: синий, имя историческое. Зелёный — только --good:
+ * «начислено», «работает», рост. Выбранное и нажимаемое красит --mint или --soft.
+ * Контраст и отсутствие зелени в остальных токенах сторожит palette.test.ts.
  */
 
 :root {
   color-scheme: dark;
 
-  --bg: #0f1613;
-  --surf: #131c18;
-  --surf-2: #1c2723;
-  --surf-3: #26342e;
-  --line: #26352f;
-  --line-2: #3b4e46;
+  --bg: #0e141c;
+  --surf: #121a23;
+  --surf-2: #1a2530;
+  --surf-3: #243240;
+  --line: #243240;
+  --line-2: #3c4c5d;
 
-  --tx: #e9f2ed;
-  --tx-2: #a8bab1;
-  --tx-3: #93a69c;
+  --tx: #ebf1f7;
+  --tx-2: #acbbc8;
+  --tx-3: #95a5b4;
 
-  --mint: #6fd3a6;
-  --cyan: #8ab8f5;
+  --mint: #75bbf6;
+  --cyan: #7fd4e0;
   --amber: #f0b968;
-  --coral: #ff9b7d;
+  --coral: #ffa294;
   --violet: #bda9f7;
-  --grad: #6fd3a6;
-  --on-grad: #06231a;
+  --grad: #75bbf6;
+  --on-grad: #061c31;
 
-  --good: #6fd3a6;
+  --good: #78d694;
   --warn: #f0b968;
-  --bad: #ff9b7d;
+  --bad: #ffa294;
 
-  --s1: #46b988;
-  --s2: #b5e4cc;
+  --s1: #4393e1;
+  --s2: #aed7f5;
   --s3: #f0b968;
 
-  --shadow-raised: 0 24px 60px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px #26352f;
-  --overlay: rgba(4, 9, 7, 0.66);
-  --track: #1c2723;
-  --tint: #1a2520;
+  --shadow-raised: 0 24px 60px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px #243240;
+  --overlay: rgba(4, 7, 12, 0.66);
+  --track: #1a2530;
+  --tint: #172029;
 
   /* боковое меню */
-  --side: #131c18;
-  --side-ink: #b9cac1;
-  --side-hover: #1c2723;
-  --side-on: #1d3b2f;
-  --side-on-ink: #a5ecc9;
+  --side: #121a23;
+  --side-ink: #b9c8d6;
+  --side-hover: #1a2530;
+  --side-on: #153758;
+  --side-on-ink: #b4defc;
 
   /* мягкая кнопка и выбранная строка */
-  --soft: #1d3b2f;
-  --soft-ink: #a5ecc9;
-  --soft-hover: #25493b;
-  --hover: #17211d;
-  --grad-hover: #86dfb8;
+  --soft: #153758;
+  --soft-ink: #b4defc;
+  --soft-hover: #1d456b;
+  --hover: #161f29;
+  --grad-hover: #99cefb;
 
-  --badge: #ff9b7d;
-  --badge-ink: #2b0d04;
+  --badge: #ffa294;
+  --badge-ink: #2f0906;
 
   /* кружки с инициалами: четыре спокойных тона */
-  --face-1: #1d3b2f;
-  --face-1-ink: #a5ecc9;
+  --face-1: #153758;
+  --face-1-ink: #b4defc;
   --face-2: #43301c;
   --face-2-ink: #fbd3a4;
-  --face-3: #24324f;
-  --face-3-ink: #bcd2ff;
+  --face-3: #332d57;
+  --face-3-ink: #d3c9fb;
   --face-4: #43283a;
   --face-4-ink: #f8c3e0;
+
+  /* «Касса»: свой фон под белыми карточками и крупные кнопки. На светлой теме
+     буквы на кнопках не ниже 7:1 — экран стоит под ярким светом. */
+  --till-bg: #0e141c;
+  --till-card: #153758;
+  --till-card-ink: #ffffff;
+  --till-card-chip: rgba(0, 0, 0, 0.28);
+  --till-earn: #78d694;
+  --till-earn-ink: #06210f;
+  --till-dark: #99cefb;
+  --till-dark-ink: #061c31;
 }
 
 :root[data-theme='light'] {
@@ -78,59 +92,70 @@
 
   --bg: #ffffff;
   --surf: #ffffff;
-  --surf-2: #f0f4f2;
-  --surf-3: #e2e9e5;
-  --line: #e2e9e5;
-  --line-2: #c6d2cb;
+  --surf-2: #eef3f8;
+  --surf-3: #dfe7ef;
+  --line: #dfe7ef;
+  --line-2: #c2d0dc;
 
-  --tx: #10231c;
-  --tx-2: #56685f;
-  --tx-3: #5d7067;
+  --tx: #142030;
+  --tx-2: #546271;
+  --tx-3: #5c6b7a;
 
-  --mint: #0a6e4e;
-  --cyan: #23448f;
+  --mint: #0868b5;
+  --cyan: #0e7490;
   --amber: #8a4b00;
   --coral: #b4451f;
   --violet: #5b3fb8;
-  --grad: #0a6e4e;
+  --grad: #0868b5;
   --on-grad: #ffffff;
 
-  --good: #0a6e4e;
+  --good: #197037;
   --warn: #8a4b00;
-  --bad: #b4451f;
+  --bad: #b3261e;
 
-  --s1: #0a6e4e;
-  --s2: #9bd7b5;
+  --s1: #045094;
+  --s2: #4896d3;
   --s3: #c98500;
 
-  --shadow-raised: 0 24px 60px -16px rgba(16, 35, 28, 0.28), 0 0 0 1px #e2e9e5;
-  --overlay: rgba(16, 35, 28, 0.42);
-  --track: #f0f4f2;
-  --tint: #f3f7f5;
+  --shadow-raised: 0 24px 60px -16px rgba(20, 32, 48, 0.28), 0 0 0 1px #dfe7ef;
+  --overlay: rgba(20, 32, 48, 0.42);
+  --track: #eef3f8;
+  --tint: #f2f7fb;
 
-  --side: #f3f7f5;
-  --side-ink: #33463d;
-  --side-hover: #e8efec;
-  --side-on: #d5ebdf;
-  --side-on-ink: #07452f;
+  --side: #f2f7fb;
+  --side-ink: #344455;
+  --side-hover: #e5eef6;
+  --side-on: #cae3f9;
+  --side-on-ink: #003c6c;
 
-  --soft: #e3f3ea;
-  --soft-ink: #0a5a40;
-  --soft-hover: #d3ebdf;
-  --hover: #f7faf8;
-  --grad-hover: #0c8059;
+  --soft: #dfeffd;
+  --soft-ink: #004f8b;
+  --soft-hover: #cee7fb;
+  --hover: #f6fafd;
+  --grad-hover: #005496;
 
-  --badge: #b4451f;
+  --badge: #b3261e;
   --badge-ink: #ffffff;
 
-  --face-1: #e3f3ea;
-  --face-1-ink: #0a5a40;
+  --face-1: #dfeffd;
+  --face-1-ink: #004f8b;
   --face-2: #fde7d3;
   --face-2-ink: #7a3b06;
-  --face-3: #dfe8fb;
-  --face-3-ink: #23448f;
+  --face-3: #e9e4fb;
+  --face-3-ink: #4b3796;
   --face-4: #f6dfea;
   --face-4-ink: #7d2250;
+
+  /* «Касса»: свой фон под белыми карточками и крупные кнопки. На светлой теме
+     буквы на кнопках не ниже 7:1 — экран стоит под ярким светом. */
+  --till-bg: #eaf1f8;
+  --till-card: #045094;
+  --till-card-ink: #ffffff;
+  --till-card-chip: rgba(0, 0, 0, 0.22);
+  --till-earn: #15592b;
+  --till-earn-ink: #ffffff;
+  --till-dark: #004885;
+  --till-dark-ink: #ffffff;
 }
 
 /* ── Шрифт и форма ─────────────────────────────────────────────────────────

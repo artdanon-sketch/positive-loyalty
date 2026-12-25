@@ -37,6 +37,8 @@ export default defineConfig(({ mode }) => ({
     env: { VITE_API_URL: 'http://localhost:3000/v1' },
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Без этого vitest отдаёт пустую строку вместо стилей — и palette.test.ts проверял бы пустоту.
+    css: true,
     restoreMocks: true,
     coverage: {
       provider: 'v8',

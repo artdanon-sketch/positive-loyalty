@@ -2,7 +2,6 @@ import type { CommitResult, PosGuest } from '@positive/contracts'
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { useTheme } from '../../app/theme-context'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
@@ -36,8 +35,8 @@ import type { OfflineQueueState } from './use-offline-queue'
  *   • подарки гостя видны, а не спрятаны за кнопкой;
  *   • результат — число, которое кассир зачитывает вслух, и отмена под рукой.
  *
- * Цвета — свой скин `till` (packages/ui/tokens.css): тёплый, как карта гостя. Он стоит
- * на самом экране, поэтому у владельца внутри бэк-офиса касса выглядит так же.
+ * Цвета — те же, что у бэк-офиса (packages/ui/tokens-admin.css), плюс `--till-*` для
+ * крупных кнопок. Тёплая палитра 16.12.2026 уступила синей 26.12.2026.
  */
 
 type Stage =
@@ -62,7 +61,6 @@ const TAB_LABEL: Readonly<Record<PosTab, TranslationKey>> = {
  */
 export function PosPage(): ReactElement {
   const t = useT()
-  const { theme } = useTheme()
   const [stage, setStage] = useState<Stage>({ kind: 'FIND' })
   const [tab, setTab] = useState<PosTab>('sale')
   const queue = useOfflineQueue()
@@ -75,7 +73,7 @@ export function PosPage(): ReactElement {
   const active: PosTab = tabs?.includes(tab) === true ? tab : 'sale'
 
   return (
-    <section className="till" data-skin="till" data-theme={theme}>
+    <section className="till">
       <h1 className="sr-only">{t('pos.title')}</h1>
       <QueueBanner queue={queue} />
 

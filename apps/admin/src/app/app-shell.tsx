@@ -21,7 +21,6 @@ import { NavIcon } from './nav-icon'
 import { pagesFor, PHONE_SECTIONS, sectionOf, SECTIONS } from './sections'
 import type { Section } from './sections'
 import { VenueSwitcher } from './venue-switcher'
-import { useTheme } from './theme-context'
 import { useShowsAllHere } from './use-shows-all-here'
 
 /**
@@ -282,12 +281,11 @@ function PhoneNav(): ReactElement {
 function TillShell(): ReactElement {
   const t = useT()
   const auth = useAuth()
-  const { theme } = useTheme()
   const me = usePosMe()
   const name = auth.session?.subject.displayName ?? ''
 
   return (
-    <div className="app-shell app-shell--till" data-skin="till" data-theme={theme}>
+    <div className="app-shell app-shell--till">
       <a className="app-shell__skip" href="#main">
         {t('app.skipToContent')}
       </a>

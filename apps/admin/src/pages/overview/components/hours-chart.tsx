@@ -27,6 +27,7 @@ export function HoursChart({
 
   const quiet = advice.find((item) => item.kind === 'QUIET_HOURS')
   const open = openHours(hourly)
+  const labelled = labelledHours(open.map((point) => point.hour))
   const max = Math.max(0.01, ...open.map((point) => point.guests))
 
   return (
@@ -53,7 +54,7 @@ export function HoursChart({
                 title={`${String(point.hour).padStart(2, '0')}:00 · ${point.guests}`}
               >
                 <span className="hours__bar" style={{ height: `${(point.guests / max) * 100}%` }} />
-                <span className="hours__tick">{point.hour}</span>
+                <span className="hours__tick">{labelled.has(point.hour) ? point.hour : null}</span>
               </span>
             )
           })}
@@ -68,6 +69,26 @@ export function HoursChart({
       )}
     </section>
   )
+}
+
+/** Столько двузначных подписей помещается в ряд на телефоне шириной 360 px. */
+const MAX_LABELS = 14
+
+/**
+ * Часы с подписью. Длинный день подписываем реже — края и каждые шесть часов: 0, 6, 12,
+ * 18, 23. Иначе цифры слипаются в одну строку. Число гостей каждого часа — в `title`.
+ */
+function labelledHours(hours: readonly number[]): ReadonlySet<number> {
+  const first = hours[0]
+  const last = hours[hours.length - 1]
+
+  if (hours.length <= MAX_LABELS || first === undefined || last === undefined) {
+    return new Set(hours)
+  }
+
+  // Подпись вплотную к краю столкнулась бы с крайней.
+  const inner = hours.filter((hour) => hour % 6 === 0 && hour - first > 2 && last - hour > 2)
+  return new Set([first, ...inner, last])
 }
 
 /**

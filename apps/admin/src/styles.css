@@ -435,6 +435,12 @@ textarea {
   background: color-mix(in srgb, var(--good) 12%, transparent);
 }
 
+/* Выбранный день недели — это выбор, а не «хорошо»: синий, как в меню. */
+.weekday.chip--good {
+  color: var(--soft-ink);
+  background: var(--soft-hover);
+}
+
 .chip--bad {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 12%, transparent);
@@ -757,7 +763,7 @@ a.login__submit:not(.button--primary) {
 
 /* Начисление — главное число экрана: его кассир зачитывает вслух. */
 .pos__row--accent dd {
-  color: var(--mint);
+  color: var(--good);
   font-size: 22px;
 }
 
@@ -851,7 +857,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .pos__earned {
-  color: var(--mint);
+  color: var(--good);
   font-size: 30px;
   font-variant-numeric: tabular-nums;
 }
@@ -953,7 +959,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .pos-history__points {
-  color: var(--mint);
+  color: var(--good);
   font-size: var(--fs-secondary-lg);
   font-variant-numeric: tabular-nums;
 }
@@ -997,7 +1003,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .pos-offers__item--applied b {
-  color: var(--mint);
+  color: var(--good);
   font-variant-numeric: tabular-nums;
 }
 
@@ -2082,7 +2088,7 @@ a.login__submit:not(.button--primary) {
   margin-left: 0;
 }
 
-/* Цвет тега — подложкой и рамкой, текст в текстовом токене: светлый мятный
+/* Цвет тега — подложкой и рамкой, текст в текстовом токене: светлый тон
    на светлой теме не читается, а подложка читается в обеих. */
 .tag-chip {
   color: var(--tx);
@@ -2095,7 +2101,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .tag-chip--mint {
-  --tag: var(--mint);
+  --tag: var(--good);
 }
 
 .tag-chip--sky {
@@ -2802,7 +2808,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .feed__amount {
-  color: var(--mint);
+  color: var(--good);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3648,8 +3654,8 @@ a.login__submit:not(.button--primary) {
 }
 
 /* ── Программа кассира ─────────────────────────────────────────────────────
-   Вид утверждён владельцем 16.12.2026. Своя палитра — скин `till`
-   (packages/ui/tokens.css). Порядок экрана решает ширина: от 900 px — два столбца
+   Вид утверждён владельцем 16.12.2026, цвета — бэк-офиса с 26.12.2026
+   (`--till-*` в packages/ui/tokens-admin.css). Порядок экрана решает ширина: от 900 px — два столбца
    и клавиатура на экране (use-wide.ts), уже — один.
    ------------------------------------------------------------------------- */
 
@@ -3672,7 +3678,7 @@ a.login__submit:not(.button--primary) {
 .app-shell:not(.app-shell--till) .till {
   padding: 16px;
   border-radius: 24px;
-  background: var(--bg);
+  background: var(--till-bg);
 }
 
 .till-top {
@@ -3722,6 +3728,12 @@ a.login__submit:not(.button--primary) {
   border: 1px solid var(--line-2);
   background: var(--surf);
   color: var(--tx);
+}
+
+/* Поле на фоне кассы: серая заливка с ним сливается, поэтому белое и с рамкой. */
+.till .field__input {
+  border: 1px solid var(--line-2);
+  background: var(--surf);
 }
 
 .till-grid {
@@ -3817,8 +3829,8 @@ a.login__submit:not(.button--primary) {
 }
 
 .till-card__choice[data-spend] {
-  background: var(--till-earn);
-  color: var(--till-earn-ink);
+  background: var(--till-card-ink);
+  color: var(--till-card);
 }
 
 .till-card__meta {
@@ -4021,7 +4033,7 @@ a.login__submit:not(.button--primary) {
   margin: 0;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--till-calm);
+  background: color-mix(in srgb, var(--good) 14%, var(--surf));
   font-weight: 700;
 }
 
@@ -4109,16 +4121,16 @@ a.login__submit:not(.button--primary) {
 
 .problem {
   padding: 13px 15px;
-  border: 1px solid var(--till-bad-line);
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--surf));
   border-radius: 16px;
-  background: var(--till-bad);
+  background: color-mix(in srgb, var(--bad) 9%, var(--surf));
   font-size: 15px;
   line-height: 1.4;
 }
 
 .problem--calm {
-  border-color: var(--till-calm-line);
-  background: var(--till-calm);
+  border-color: var(--soft-hover);
+  background: var(--soft);
 }
 
 .problem__title {
@@ -4152,7 +4164,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .till-done__big {
-  color: var(--till-earn-text);
+  color: var(--good);
   font-size: 60px;
   font-weight: 900;
   line-height: 1;

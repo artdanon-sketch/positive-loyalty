@@ -430,6 +430,15 @@
   align-self: flex-start;
 }
 
+/* Крайние подписи шире столбца: прижаты внутрь, иначе «23» обрезает край графика. */
+.hours__col:first-child .hours__tick {
+  align-self: flex-start;
+}
+
+.hours__col:last-child .hours__tick {
+  align-self: flex-end;
+}
+
 @media (max-width: 899.98px) {
   .bars__tick--extra {
     visibility: hidden;
