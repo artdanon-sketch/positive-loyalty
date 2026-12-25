@@ -3,6 +3,8 @@ import type { FormEvent, ReactElement } from 'react'
 import { GUEST_TAGS_MAX } from '@positive/contracts'
 import type { Tag } from '@positive/contracts'
 
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import { useCreateTag, useTags } from '../../../shared/tags/hooks'
 import { useSetGuestTags } from '../card-hooks'
@@ -29,6 +31,7 @@ export function GuestTagsForm({
   const [editing, setEditing] = useState(false)
   const [selected, setSelected] = useState<readonly string[]>(current.map((tag) => tag.id))
   const [newName, setNewName] = useState('')
+  const [nameMissing, setNameMissing] = useState(false)
 
   const full = selected.length >= GUEST_TAGS_MAX
 
@@ -41,7 +44,13 @@ export function GuestTagsForm({
   const addTag = (): void => {
     const name = newName.trim()
 
-    if (name === '' || create.isPending) {
+    if (create.isPending) {
+      return
+    }
+
+    if (name === '') {
+      setNameMissing(true)
+      focusField('guest-tags-new')
       return
     }
 
@@ -96,6 +105,7 @@ export function GuestTagsForm({
           onClick={() => {
             setTags.reset()
             create.reset()
+            setNameMissing(false)
             setSelected(current.map((tag) => tag.id))
             setEditing(true)
           }}
@@ -160,18 +170,20 @@ export function GuestTagsForm({
             type="text"
             maxLength={40}
             autoComplete="off"
+            aria-invalid={nameMissing}
+            aria-describedby={nameMissing ? 'guest-tags-new-error' : undefined}
             value={newName}
             onChange={(event) => {
               setNewName(event.target.value)
+              setNameMissing(false)
             }}
           />
+          <FieldError
+            id="guest-tags-new-error"
+            text={nameMissing ? t('tagsForm.newMissing') : null}
+          />
         </div>
-        <button
-          className="button"
-          type="button"
-          disabled={newName.trim() === '' || create.isPending}
-          onClick={addTag}
-        >
+        <button className="button" type="button" disabled={create.isPending} onClick={addTag}>
           {t('tagsForm.create')}
         </button>
       </div>

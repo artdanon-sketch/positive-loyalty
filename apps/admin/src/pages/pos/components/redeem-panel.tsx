@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 
 import { ApiError } from '../../../shared/api/http'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { generateReceiptId, useRedeemGrant } from '../hooks'
@@ -43,15 +45,23 @@ export function RedeemPanel(): ReactElement {
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
   const [receipt, setReceipt] = useState('')
+  const [tried, setTried] = useState(false)
   const [fallbackReceipt, setFallbackReceipt] = useState(generateReceiptId)
 
   const normalized = normalize(code)
-  const ready = normalized.length >= 4 && !redeem.isPending
+  const codeOk = normalized.length >= 4
+  const codeError = tried && !codeOk ? t('pos.redeem.codeMissing') : null
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready) {
+    if (redeem.isPending) {
+      return
+    }
+
+    if (!codeOk) {
+      setTried(true)
+      focusField('pos-redeem-code')
       return
     }
 
@@ -59,6 +69,7 @@ export function RedeemPanel(): ReactElement {
       { code: normalized, receiptId: receipt.trim() === '' ? fallbackReceipt : receipt.trim() },
       {
         onSuccess: () => {
+          setTried(false)
           setCode('')
           setReceipt('')
           setFallbackReceipt(generateReceiptId())
@@ -95,7 +106,10 @@ export function RedeemPanel(): ReactElement {
         <label className="field">
           <span className="field__label">{t('pos.redeem.code')}</span>
           <input
+            id="pos-redeem-code"
             className="field__input field__input--mono"
+            aria-invalid={codeError !== null}
+            aria-describedby={codeError === null ? undefined : 'pos-redeem-code-error'}
             type="text"
             autoComplete="off"
             autoCapitalize="characters"
@@ -106,6 +120,7 @@ export function RedeemPanel(): ReactElement {
               setCode(event.target.value)
             }}
           />
+          <FieldError id="pos-redeem-code-error" text={codeError} />
         </label>
         <label className="field">
           <span className="field__label">{t('pos.redeem.receipt')}</span>
@@ -126,12 +141,13 @@ export function RedeemPanel(): ReactElement {
             type="button"
             onClick={() => {
               redeem.reset()
+              setTried(false)
               setOpen(false)
             }}
           >
             {t('pos.redeem.close')}
           </button>
-          <button className="button button--primary" type="submit" disabled={!ready}>
+          <button className="button button--primary" type="submit" disabled={redeem.isPending}>
             {redeem.isPending ? t('common.loading') : t('pos.redeem.submit')}
           </button>
         </div>

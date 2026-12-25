@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { GiftValue } from './offer-rules.js'
+
 /**
  * Подарок гостю из карточки. docs/10, раздел 5.2 · docs/02, раздел 5.2.1.
  *
@@ -16,6 +18,26 @@ export type GiftReason = z.infer<typeof GiftReason>
 
 export const GIFT_TITLE_MAX = 80
 export const GIFT_VALIDITY_MAX_DAYS = 90
+
+/**
+ * Что даёт подарок, названный словами. «Скидка 10%» — это процент от чека, а не блюдо
+ * с таким названием: записанную блюдом касса POSitive предложит отдать целиком даром
+ * (кассир выбирает блюдо, и оно становится ฿0). Всё остальное — «Десерт», «Кофе» —
+ * блюдо, какое именно, решают у стойки.
+ *
+ * Узнаём ТОЛЬКО чистую скидку: «Десерт со скидкой 50%» — не скидка на весь чек.
+ */
+const PERCENT_GIFT =
+  /^(?:(?:скидка|discount)\s*(?:в\s*)?[-−–]?\s*(\d{1,3})\s*%|[-−–]?\s*(\d{1,3})\s*%\s*(?:скидка|скидки|off|discount)?)$/iu
+
+export const giftValueOf = (title: string): GiftValue => {
+  const match = PERCENT_GIFT.exec(title.trim())
+  const percent = Number(match?.[1] ?? match?.[2] ?? 0)
+
+  return percent >= 1 && percent <= 100
+    ? { kind: 'PERCENT_OFF', percent, maxDiscount: null }
+    : { kind: 'FREE_ITEM', itemName: title }
+}
 
 export const IssueGiftInput = z
   .object({

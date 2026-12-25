@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
-import { POINTS_ADJUST_MAX } from '@positive/contracts'
+import { POINTS_ADJUST_MAX, POINTS_REASON_MIN } from '@positive/contracts'
 
 import { bahtToMinor } from '../../../shared/format/baht-input'
 import { fill } from '../../../shared/format/fill'
 import { formatPoints, formatSignedPoints } from '../../../shared/format/format'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
+import type { TranslationKey } from '../../../shared/i18n'
 import { useAdjustPoints } from '../card-hooks'
 
 /**
@@ -15,6 +18,7 @@ import { useAdjustPoints } from '../card-hooks'
  * НАЧИСЛИТЬ ИЛИ СПИСАТЬ — ПЕРЕКЛЮЧАТЕЛЕМ, А НЕ МИНУСОМ В ПОЛЕ. Минус в сумме легко
  * не заметить, а выбранное «Списать» — нет. Сумма в батах, на сервер уходит
  * в сатангах (железное правило 4). Причина обязательна: она в истории действий.
+ * Частые причины — одним нажатием, у начисления и списания свои.
  *
  * ОДИН КЛЮЧ ПОВТОРА НА ОДНО НАМЕРЕНИЕ, как у подарка: связь оборвалась, нажали
  * ещё раз — уйдёт тот же ключ, и баланс не поправится дважды. После успеха —
@@ -28,6 +32,17 @@ const newKey = (): string =>
 
 type Direction = 'EARN' | 'SPEND'
 
+/** Не короче 8 знаков на обоих языках: прежний сервер короче не принимал. */
+const REASONS: Readonly<Record<Direction, readonly TranslationKey[]>> = {
+  EARN: [
+    'pointsForm.reason.gift',
+    'pointsForm.reason.missed',
+    'pointsForm.reason.receipt',
+    'pointsForm.reason.sorry',
+  ],
+  SPEND: ['pointsForm.reason.receipt', 'pointsForm.reason.extra', 'pointsForm.reason.refund'],
+}
+
 export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement {
   const t = useT()
   const adjust = useAdjustPoints(guestId)
@@ -37,15 +52,44 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
   const [key, setKey] = useState(newKey)
+  /** Нажали «Отправить» — теперь пустые поля подсвечены. */
+  const [tried, setTried] = useState(false)
 
   const minor = bahtToMinor(amount)
   const amountOk = minor !== null && minor <= POINTS_ADJUST_MAX
-  const ready = amountOk && reason.trim().length >= 8
+  const reasonOk = reason.trim().length >= POINTS_REASON_MIN
+  const amountError =
+    amount.trim() === ''
+      ? tried
+        ? t('pointsForm.amountMissing')
+        : null
+      : amountOk
+        ? null
+        : t('pointsForm.amountInvalid')
+  const reasonError = tried && !reasonOk ? t('pointsForm.reasonMissing') : null
+
+  const turn = (next: Direction): void => {
+    // Подсказка прежнего направления новому не подходит; своё слово остаётся.
+    const isPreset = (side: Direction): boolean =>
+      REASONS[side].some((option) => t(option) === reason)
+
+    if (isPreset(direction) && !isPreset(next)) {
+      setReason('')
+    }
+
+    setDirection(next)
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready || minor === null || adjust.isPending) {
+    if (adjust.isPending) {
+      return
+    }
+
+    if (minor === null || !amountOk || !reasonOk) {
+      setTried(true)
+      focusField(amountOk ? 'points-form-reason' : 'points-form-amount')
       return
     }
 
@@ -82,6 +126,7 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
           type="button"
           onClick={() => {
             adjust.reset()
+            setTried(false)
             setOpen(true)
           }}
         >
@@ -109,7 +154,9 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
               type="button"
               aria-pressed={direction === option}
               onClick={() => {
-                setDirection(option)
+                if (option !== direction) {
+                  turn(option)
+                }
               }}
             >
               {t(option === 'EARN' ? 'pointsForm.earn' : 'pointsForm.spend')}
@@ -128,15 +175,14 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          aria-invalid={amount.trim() !== '' && !amountOk}
+          aria-invalid={amountError !== null}
+          aria-describedby={amountError === null ? undefined : 'points-form-amount-error'}
           value={amount}
           onChange={(event) => {
             setAmount(event.target.value)
           }}
         />
-        {amount.trim() !== '' && !amountOk ? (
-          <span className="field__hint field__hint--error">{t('pointsForm.amountInvalid')}</span>
-        ) : null}
+        <FieldError id="points-form-amount-error" text={amountError} />
       </div>
 
       <div className="field">
@@ -149,15 +195,36 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
           type="text"
           maxLength={300}
           autoComplete="off"
-          aria-describedby="points-form-reason-hint"
+          aria-invalid={reasonError !== null}
+          aria-describedby={
+            reasonError === null ? 'points-form-reason-hint' : 'points-form-reason-error'
+          }
           value={reason}
           onChange={(event) => {
             setReason(event.target.value)
           }}
         />
-        <span className="field__hint" id="points-form-reason-hint">
-          {t('pointsForm.reasonHint')}
-        </span>
+        {reasonError === null ? (
+          <span className="field__hint" id="points-form-reason-hint">
+            {t('pointsForm.reasonHint')}
+          </span>
+        ) : (
+          <FieldError id="points-form-reason-error" text={reasonError} />
+        )}
+        <div className="gift__presets">
+          {REASONS[direction].map((option) => (
+            <button
+              key={option}
+              className="chip chip--neutral gift__preset"
+              type="button"
+              onClick={() => {
+                setReason(t(option))
+              }}
+            >
+              {t(option)}
+            </button>
+          ))}
+        </div>
       </div>
 
       {adjust.isError ? (
@@ -176,11 +243,7 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
         >
           {t('pointsForm.cancel')}
         </button>
-        <button
-          className="button button--primary"
-          type="submit"
-          disabled={!ready || adjust.isPending}
-        >
+        <button className="button button--primary" type="submit" disabled={adjust.isPending}>
           {adjust.isPending
             ? t('common.saving')
             : t(direction === 'SPEND' ? 'pointsForm.submitSpend' : 'pointsForm.submitEarn')}

@@ -7,6 +7,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
+import { resetEnvCache } from '../../src/common/config/env'
 import { signAccessToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 
@@ -147,18 +148,28 @@ describe('Интеграция с кассой: флаг для менеджер
   const summary = (token: string) =>
     request(server()).get('/v1/admin/integration/summary').set('Authorization', `Bearer ${token}`)
 
-  it('МЕНЕДЖЕР ВИДИТ, ЧТО КАССА ПОДКЛЮЧЕНА, — И НИЧЕГО БОЛЬШЕ', async () => {
+  it('МЕНЕДЖЕР ВИДИТ, ЧТО КАССА ПОДКЛЮЧЕНА И ГАСИТ ЛИ ОНА ПОДАРКИ, — И НИЧЕГО БОЛЬШЕ', async () => {
     const response = await summary(managerToken)
 
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ connected: true })
+    expect(response.body).toEqual({ connected: true, redeemsGifts: false })
+
+    process.env['POS_TILL_REDEEMS_CODES'] = '1'
+    resetEnvCache()
+
+    try {
+      expect((await summary(managerToken)).body).toEqual({ connected: true, redeemsGifts: true })
+    } finally {
+      delete process.env['POS_TILL_REDEEMS_CODES']
+      resetEnvCache()
+    }
   })
 
   it('ЗАВЕДЕНИЕ БЕЗ КАССЫ — false, СОСЕДСКАЯ СВЯЗКА НЕ ПРОСВЕЧИВАЕТ', async () => {
     const response = await summary(emptyOwnerToken)
 
     expect(response.status).toBe(200)
-    expect(response.body).toEqual({ connected: false })
+    expect(response.body).toEqual({ connected: false, redeemsGifts: false })
   })
 
   it('КАССИРУ ФЛАГ НЕ НУЖЕН', async () => {

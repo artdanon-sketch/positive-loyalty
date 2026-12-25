@@ -3,6 +3,8 @@ import type { FormEvent, ReactElement } from 'react'
 
 import { saveTextFile } from '../../../shared/download'
 import { fill } from '../../../shared/format/fill'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useLocale, useT } from '../../../shared/i18n'
 import type { GuestFilters } from '../filters'
 import { useExportGuests } from '../hooks'
@@ -27,14 +29,22 @@ export function GuestExport({
 
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const [tried, setTried] = useState(false)
   const [saved, setSaved] = useState<number | null>(null)
 
-  const ready = reason.trim().length >= 8
+  const reasonOk = reason.trim().length >= 8
+  const reasonError = tried && !reasonOk ? t('guests.export.reasonMissing') : null
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready || exportGuests.isPending) {
+    if (exportGuests.isPending) {
+      return
+    }
+
+    if (!reasonOk) {
+      setTried(true)
+      focusField('guest-export-reason')
       return
     }
 
@@ -69,6 +79,7 @@ export function GuestExport({
           type="button"
           onClick={() => {
             exportGuests.reset()
+            setTried(false)
             setSaved(null)
             setOpen(true)
           }}
@@ -100,15 +111,22 @@ export function GuestExport({
           type="text"
           maxLength={300}
           autoComplete="off"
-          aria-describedby="guest-export-reason-hint"
+          aria-invalid={reasonError !== null}
+          aria-describedby={
+            reasonError === null ? 'guest-export-reason-hint' : 'guest-export-reason-error'
+          }
           value={reason}
           onChange={(event) => {
             setReason(event.target.value)
           }}
         />
-        <span className="field__hint" id="guest-export-reason-hint">
-          {t('guests.export.reasonHint')}
-        </span>
+        {reasonError === null ? (
+          <span className="field__hint" id="guest-export-reason-hint">
+            {t('guests.export.reasonHint')}
+          </span>
+        ) : (
+          <FieldError id="guest-export-reason-error" text={reasonError} />
+        )}
       </div>
 
       {exportGuests.isError ? (
@@ -127,11 +145,7 @@ export function GuestExport({
         >
           {t('guests.export.cancel')}
         </button>
-        <button
-          className="button button--primary"
-          type="submit"
-          disabled={!ready || exportGuests.isPending}
-        >
+        <button className="button button--primary" type="submit" disabled={exportGuests.isPending}>
           {exportGuests.isPending ? t('guests.export.running') : t('guests.export.submit')}
         </button>
       </div>

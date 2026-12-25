@@ -22,8 +22,13 @@ describe('Баллы вручную: контракт', () => {
     expect(AdjustPointsInput.safeParse({ amount: -10_000_001, reason }).success).toBe(false)
   })
 
+  it('КОРОТКАЯ, НО ПОНЯТНАЯ ПРИЧИНА ПРОХОДИТ: «подарок» — 7 знаков (владелец, 25.12.2026)', () => {
+    expect(AdjustPointsInput.safeParse({ amount: 10_000, reason: 'подарок' }).success).toBe(true)
+    expect(AdjustPointsInput.safeParse({ amount: -10_000, reason: 'чек' }).success).toBe(true)
+  })
+
   it('БЕЗ ПРИЧИНЫ НЕ ПРОХОДИТ: ЧЕРЕЗ МЕСЯЦ СТРОКУ В ЖУРНАЛЕ НЕЧЕМ БУДЕТ ОБЪЯСНИТЬ', () => {
-    expect(AdjustPointsInput.safeParse({ amount: 5_000, reason: 'надо' }).success).toBe(false)
+    expect(AdjustPointsInput.safeParse({ amount: 5_000, reason: ' да ' }).success).toBe(false)
     expect(AdjustPointsInput.safeParse({ amount: 5_000 }).success).toBe(false)
     expect(
       AdjustPointsInput.safeParse({

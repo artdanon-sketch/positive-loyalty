@@ -7,7 +7,7 @@ import { useAuth } from '../auth/auth-context'
 /** Ключ экрана интеграции. «Подключить кассу» сбрасывает его — и флаг ниже вместе с ним. */
 export const INTEGRATION_KEY = ['admin', 'integration'] as const
 
-/** Подключена ли касса POSitive. docs/02, раздел 5.16. */
+/** Подключена ли касса POSitive и гасит ли она подарки сама. docs/02, раздел 5.16. */
 export function useIntegrationSummary(): UseQueryResult<IntegrationSummary, Error> {
   const { authFetch } = useAuth()
 

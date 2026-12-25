@@ -14,7 +14,7 @@ import type { OfferDraft } from '../draft'
  * словами, однажды разошлось бы с тем, что гость увидит в кошельке.
  *
  * Кошелёк меняет «покажите на кассе» на «администратору», если касса — POSitive
- * (круг 2, Б1), — превью делает то же тем же `voucherSteps`.
+ * и подарки сама не гасит (круг 2, Б1), — превью делает то же тем же `voucherSteps`.
  *
  * Награда и лимиты считаются отдельно от расписания: превью обновляется, даже
  * пока владелец дописывает окно времени.
@@ -25,9 +25,9 @@ export function GuestPreview({ draft }: { draft: OfferDraft }): ReactElement {
   const reward = draftReward(draft)
   const limits = draftLimits(draft)
   const title = draft.title.trim()
-  const posLinked = useIntegrationSummary().data?.connected === true
+  const pos = useIntegrationSummary().data
   // Только у кода: кэшбэк касса начисляет сама, показывать нечего.
-  const viaManager = draft.type === 'PROMO_ON_CHECK' && posLinked
+  const viaManager = draft.type === 'PROMO_ON_CHECK' && pos?.connected === true && !pos.redeemsGifts
 
   const steps =
     typeof reward === 'string' || typeof limits === 'string'

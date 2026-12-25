@@ -6,6 +6,8 @@ import type { ReferralRewardMode } from '@positive/contracts'
 import { bahtToMinor } from '../../../shared/format/baht-input'
 import { fill } from '../../../shared/format/fill'
 import { formatBaht, formatDate, formatSignedBaht } from '../../../shared/format/format'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import { useReferralCash, useReferralPayout, useSetReferralMode } from '../card-hooks'
 
@@ -38,6 +40,7 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
   const [amount, setAmount] = useState('')
   const [comment, setComment] = useState('')
   const [key, setKey] = useState(newKey)
+  const [tried, setTried] = useState(false)
 
   if (cash.isPending) {
     return (
@@ -71,12 +74,23 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
   const data = cash.data
   const minor = bahtToMinor(amount)
   const amountOk = minor !== null && minor <= Math.min(REFERRAL_PAYOUT_MAX, data.toPay)
-  const ready = amountOk && comment.trim().length > 0
+  const commentOk = comment.trim().length > 0
+  const amountError =
+    (tried || amount.trim() !== '') && !amountOk
+      ? fill(t('referralCash.amountInvalid'), { toPay: formatBaht(data.toPay) })
+      : null
+  const commentError = tried && !commentOk ? t('referralCash.commentMissing') : null
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready || minor === null || payout.isPending) {
+    if (payout.isPending) {
+      return
+    }
+
+    if (minor === null || !amountOk || !commentOk) {
+      setTried(true)
+      focusField(amountOk ? 'referral-cash-comment' : 'referral-cash-amount')
       return
     }
 
@@ -160,6 +174,7 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
           type="button"
           onClick={() => {
             payout.reset()
+            setTried(false)
             setAmount(String(data.toPay / 100))
             setOpen(true)
           }}
@@ -180,17 +195,14 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              aria-invalid={amount.trim() !== '' && !amountOk}
+              aria-invalid={amountError !== null}
+              aria-describedby={amountError === null ? undefined : 'referral-cash-amount-error'}
               value={amount}
               onChange={(event) => {
                 setAmount(event.target.value)
               }}
             />
-            {amount.trim() !== '' && !amountOk ? (
-              <span className="field__hint field__hint--error">
-                {fill(t('referralCash.amountInvalid'), { toPay: formatBaht(data.toPay) })}
-              </span>
-            ) : null}
+            <FieldError id="referral-cash-amount-error" text={amountError} />
           </div>
           <div className="field">
             <label className="field__label" htmlFor="referral-cash-comment">
@@ -203,11 +215,14 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
               maxLength={200}
               autoComplete="off"
               placeholder={t('referralCash.commentPlaceholder')}
+              aria-invalid={commentError !== null}
+              aria-describedby={commentError === null ? undefined : 'referral-cash-comment-error'}
               value={comment}
               onChange={(event) => {
                 setComment(event.target.value)
               }}
             />
+            <FieldError id="referral-cash-comment-error" text={commentError} />
           </div>
           {payout.isError ? (
             <p className="state__hint state__hint--error" role="alert">
@@ -224,11 +239,7 @@ export function GuestReferralCash({ guestId }: { guestId: string }): ReactElemen
             >
               {t('pointsForm.cancel')}
             </button>
-            <button
-              className="button button--primary"
-              type="submit"
-              disabled={!ready || payout.isPending}
-            >
+            <button className="button button--primary" type="submit" disabled={payout.isPending}>
               {payout.isPending ? t('common.saving') : t('referralCash.paySubmit')}
             </button>
           </div>

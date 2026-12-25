@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { GUEST_NOTE_MAX } from '@positive/contracts'
 
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import { useSaveNote } from '../card-hooks'
 
@@ -30,7 +31,12 @@ export function GuestNoteForm({
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (tooLong || save.isPending) {
+    if (save.isPending) {
+      return
+    }
+
+    if (tooLong) {
+      focusField('guest-note-text')
       return
     }
 
@@ -92,7 +98,7 @@ export function GuestNoteForm({
           className={tooLong ? 'field__hint field__hint--error' : 'field__hint'}
           id="guest-note-hint"
         >
-          {t('noteForm.hint')} {text.length}/{GUEST_NOTE_MAX}
+          {t(tooLong ? 'noteForm.tooLong' : 'noteForm.hint')} {text.length}/{GUEST_NOTE_MAX}
         </span>
       </div>
 
@@ -112,11 +118,7 @@ export function GuestNoteForm({
         >
           {t('noteForm.cancel')}
         </button>
-        <button
-          className="button button--primary"
-          type="submit"
-          disabled={tooLong || save.isPending}
-        >
+        <button className="button button--primary" type="submit" disabled={save.isPending}>
           {save.isPending ? t('common.saving') : t('noteForm.save')}
         </button>
       </div>

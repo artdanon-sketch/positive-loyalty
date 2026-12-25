@@ -1,6 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { IdempotencyKeyHeader, IssueGiftInput, IssueGiftResult } from './gift.js'
+import { giftValueOf, IdempotencyKeyHeader, IssueGiftInput, IssueGiftResult } from './gift.js'
+
+describe('Что даёт подарок, названный словами', () => {
+  it.each([
+    ['Скидка 10%', 10],
+    ['10% off', 10],
+    ['скидка 15 %', 15],
+    ['-20%', 20],
+    ['Discount 5%', 5],
+  ])('«%s» — ПРОЦЕНТ ОТ ЧЕКА, А НЕ БЛЮДО ДАРОМ', (title, percent) => {
+    expect(giftValueOf(title)).toEqual({ kind: 'PERCENT_OFF', percent, maxDiscount: null })
+  })
+
+  it.each(['Десерт', 'Десерт со скидкой 50%', 'Скидка 0%', 'Скидка 150%', 'Скидка', '10'])(
+    '«%s» — как написано, решают у стойки',
+    (title) => {
+      expect(giftValueOf(title)).toEqual({ kind: 'FREE_ITEM', itemName: title })
+    },
+  )
+})
 
 describe('Подарок гостю: запрос', () => {
   it('десерт за долгое ожидание — срок по умолчанию две недели', () => {

@@ -8,6 +8,12 @@ import { z } from 'zod'
 /** Потолок ручной правки: 100 000 ฿ одним движением — опечатка, а не щедрость. */
 export const POINTS_ADJUST_MAX = 10_000_000
 
+/**
+ * Причина правки баллов. Три знака, а не восемь: «подарок»
+ * (7 знаков) — нормальная причина, а форма на нём молча не отправлялась (25.12.2026).
+ */
+export const POINTS_REASON_MIN = 3
+
 /** Заметка — это «аллергия на арахис, любит столик у окна», а не досье. */
 export const GUEST_NOTE_MAX = 1000
 
@@ -25,7 +31,7 @@ export const AdjustPointsInput = z
       .min(-POINTS_ADJUST_MAX)
       .max(POINTS_ADJUST_MAX)
       .refine((value) => value !== 0, 'Правка на ноль ничего не меняет'),
-    reason: z.string().trim().min(8).max(300),
+    reason: z.string().trim().min(POINTS_REASON_MIN).max(300),
   })
   .strict()
 
