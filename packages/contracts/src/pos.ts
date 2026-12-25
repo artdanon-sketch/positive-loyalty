@@ -421,8 +421,8 @@ export type PosRefundResult = z.infer<typeof PosRefundResult>
 export const PosInvite = z
   .object({
     /**
-     * Код источника и готовая ссылка для QR. null — у заведения нет ни одного
-     * включённого источника, и показывать нечего.
+     * Код источника и готовая ссылка для QR. Источник — личный: «Касса · Анна».
+     * null — владелец его выключил, и показывать нечего.
      */
     code: z.string().nullable(),
     url: z.string().nullable(),

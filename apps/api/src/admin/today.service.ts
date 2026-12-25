@@ -100,7 +100,7 @@ export class TodayService {
             status: { in: ['LIVE', 'SCHEDULED'] },
           },
         }),
-        tx.acquisitionChannel.count({ where: { tenantId, isActive: true } }),
+        tx.acquisitionChannel.count({ where: { tenantId, staffId: null, isActive: true } }),
       ])
 
       const row = rows[0]

@@ -13,6 +13,7 @@ import { hashPin } from '../auth/pin'
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+import { renameStaffChannel } from '../core/staff-channel'
 
 /**
  * Команда заведения: добавить сотрудника, сменить PIN, отключить, поменять роль.
@@ -228,6 +229,8 @@ export class StaffService {
         },
         select: STAFF_SELECT,
       })
+
+      await renameStaffChannel(tx, tenantId, updated)
 
       // Отключение отзывает сессии. Смена роли — нет: middleware берёт роль
       // из базы на каждом запросе, и повышение кассира до менеджера действует

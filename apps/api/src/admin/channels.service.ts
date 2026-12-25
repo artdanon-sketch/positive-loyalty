@@ -25,6 +25,9 @@ import type { Prisma } from '../generated/prisma/client'
  *
  * НАЗВАНИЕ УНИКАЛЬНО БЕЗ УЧЁТА РЕГИСТРА, как у тегов: «Instagram» и «instagram»
  * в отчёте неотличимы.
+ *
+ * ИСТОЧНИКИ СОТРУДНИКОВ («Касса · Анна») стоят в том же списке: владелец выключает их,
+ * как любые другие. Название такого источника следует за именем человека (core/staff-channel.ts).
  */
 
 export const CHANNEL_SELECT = { id: true, name: true, code: true, isActive: true } as const
@@ -54,7 +57,11 @@ export class ChannelsService {
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) {
       try {
         return await this.prisma.forTenant(tenantId, async (tx) => {
-          if ((await tx.acquisitionChannel.count({ where: { tenantId } })) >= CHANNELS_MAX) {
+          // Источники сотрудников заводятся сами и место владельца не занимают.
+          if (
+            (await tx.acquisitionChannel.count({ where: { tenantId, staffId: null } })) >=
+            CHANNELS_MAX
+          ) {
             throw new BadRequestException({
               error: {
                 code: 'TOO_MANY_CHANNELS',

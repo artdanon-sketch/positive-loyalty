@@ -321,28 +321,112 @@ afterAll(async () => {
 })
 
 describe('Касса: пригласить гостя', () => {
-  it('QR ВЕДЁТ В ПЕРВЫЙ ВКЛЮЧЁННЫЙ ИСТОЧНИК, И КАССИР ВИДИТ, КУДА ЗАПИШЕТСЯ ГОСТЬ', async () => {
-    const response = await get('/v1/pos/invite', anna.token).expect(200)
+  const invite = async (token: string): Promise<PosInvite> =>
+    (await get('/v1/pos/invite', token).expect(200)).body as PosInvite
 
-    // Выключенная листовка старше, но гостя в неё не записать.
-    expect(response.body as PosInvite).toEqual({
-      code: 'STAND234',
-      source: 'Табличка на стойке',
-      url: `${GUEST_URL}/?venue=${ours.tenantId}&src=STAND234`,
-    })
+  const EMPTY: PosInvite = { code: null, url: null, source: null }
+
+  it('У КАЖДОГО СВОЙ ИСТОЧНИК, А НЕ «ТАБЛИЧКА НА СТОЙКЕ»', async () => {
+    const byAnna = await invite(anna.token)
+    const byBoris = await invite(boris.token)
+
+    expect(byAnna.source).toBe('Касса · Анна')
+    expect(byAnna.url).toBe(`${GUEST_URL}/?venue=${ours.tenantId}&src=${byAnna.code ?? ''}`)
+    expect(byBoris.source).toBe('Касса · Борис')
+    expect(new Set([byAnna.code, byBoris.code, 'STAND234']).size).toBe(3)
+
+    // Табличка работает как прежде.
+    const table = await prisma.acquisitionChannel.findFirstOrThrow({ where: { code: 'STAND234' } })
+    expect(table).toMatchObject({ isActive: true, name: 'Табличка на стойке', staffId: null })
   })
 
-  it('У СОСЕДА СВОЙ QR — НАШ ИСТОЧНИК ЕМУ НЕ ДОСТАЁТСЯ', async () => {
-    const response = await get('/v1/pos/invite', vera.token).expect(200)
+  it('У СОСЕДА СВОЙ QR, А ЧУЖОЙ СОТРУДНИК В ТОКЕНЕ ИСТОЧНИКА НЕ ПОЛУЧАЕТ', async () => {
+    const byVera = await invite(vera.token)
+    expect(byVera.source).toBe('Касса · Вера')
+    expect(byVera.url).toContain(`venue=${neighbour.tenantId}&`)
 
-    expect(response.body as PosInvite).toEqual({
-      code: 'NEXTD234',
-      source: 'Соседская табличка',
-      url: `${GUEST_URL}/?venue=${neighbour.tenantId}&src=NEXTD234`,
-    })
+    const alien = signAccessToken(
+      { tenantId: neighbour.tenantId, actorId: anna.id, role: 'CASHIER' },
+      SECRET,
+    )
+    await get('/v1/pos/invite', alien)
+    expect(
+      await prisma.acquisitionChannel.count({
+        where: { tenantId: neighbour.tenantId, staffId: anna.id },
+      }),
+    ).toBe(0)
   })
 
-  it('ИСТОЧНИКОВ НЕТ ВОВСЕ — ПЕРВЫЙ QR САМ ЗАВОДИТ «СТОЙКУ КАССЫ», ОДНУ НА ДВЕ КАССЫ', async () => {
+  it('ДВЕ КАССЫ РАЗОМ, НОВОЕ ИМЯ, НОВАЯ РОЛЬ — ИСТОЧНИК ОДИН И ТОТ ЖЕ', async () => {
+    const tenantId = await createTenant(prisma)
+    const person = await cashier(tenantId, 'Нок')
+    const owner = signAccessToken({ tenantId, actorId: null, role: 'OWNER' }, SECRET)
+
+    const together = await Promise.all([1, 2, 3, 4].map(async () => invite(person.token)))
+    const first = together[0]
+    expect(together).toEqual([first, first, first, first])
+
+    // Переименовали в «Команде» — отчёт знает новое имя сразу, не дожидаясь открытия вкладки.
+    await request(server())
+      .patch(`/v1/admin/staff/${person.id}`)
+      .set('Authorization', `Bearer ${owner}`)
+      .send({ displayName: 'Нок Ч.' })
+      .expect(200)
+    const where = { tenantId, staffId: person.id }
+    expect((await prisma.acquisitionChannel.findFirstOrThrow({ where })).name).toBe(
+      'Касса · Нок Ч.',
+    )
+
+    // Поправили только регистр — своё же название не тёзка, номера нет.
+    await request(server())
+      .patch(`/v1/admin/staff/${person.id}`)
+      .set('Authorization', `Bearer ${owner}`)
+      .send({ displayName: 'НОК ч.' })
+      .expect(200)
+    expect((await prisma.acquisitionChannel.findFirstOrThrow({ where })).name).toBe(
+      'Касса · НОК ч.',
+    )
+
+    // Имя сменилось в обход «Команды» (его присылает касса) — догоняет при открытии.
+    await prisma.staff.update({
+      where: { id: person.id },
+      data: { displayName: 'Дан', role: 'OWNER' },
+    })
+    const asOwner = signAccessToken({ tenantId, actorId: person.id, role: 'OWNER' }, SECRET)
+    expect(await invite(asOwner)).toEqual({ ...first, source: 'Приложение · Дан' })
+    expect(await prisma.acquisitionChannel.count({ where: { tenantId } })).toBe(1)
+  })
+
+  it('ТЁЗКИ РАЗЛИЧИМЫ И НАЗВАНИЯМИ НЕ МЕНЯЮТСЯ', async () => {
+    const tenantId = await createTenant(prisma)
+    const people = [await cashier(tenantId, 'Мали'), await cashier(tenantId, 'Мали')]
+
+    const names = (await Promise.all(people.map(async ({ token }) => invite(token)))).map(
+      ({ source }) => source,
+    )
+    expect([...names].sort()).toEqual(['Касса · Мали', 'Касса · Мали 2'])
+
+    for (const [index, { token }] of people.entries()) {
+      expect((await invite(token)).source).toBe(names[index])
+    }
+  })
+
+  it('ВЛАДЕЛЕЦ ВЫКЛЮЧИЛ ИСТОЧНИК СОТРУДНИКА — QR НЕТ ТОЛЬКО У НЕГО, НОВЫЙ НЕ ЗАВОДИТСЯ', async () => {
+    const tenantId = await createTenant(prisma)
+    const off = await cashier(tenantId, 'Пим')
+    const other = await cashier(tenantId, 'Том')
+    await invite(off.token)
+    await prisma.acquisitionChannel.updateMany({
+      where: { tenantId, staffId: off.id },
+      data: { isActive: false },
+    })
+
+    expect(await invite(off.token)).toEqual(EMPTY)
+    expect(await prisma.acquisitionChannel.count({ where: { tenantId } })).toBe(1)
+    expect((await invite(other.token)).source).toBe('Касса · Том')
+  })
+
+  it('СЕССИЯ БЕЗ СОТРУДНИКА — «СТОЙКА КАССЫ», ОДНА НА ДВЕ КАССЫ', async () => {
     // У только что подключённого заведения: как у UDS, QR есть с первого дня.
     const tenantId = await createTenant(prisma)
     const token = signAccessToken({ tenantId, actorId: null, role: 'CASHIER' }, SECRET)
@@ -352,30 +436,28 @@ describe('Касса: пригласить гостя', () => {
       get('/v1/pos/invite', token).expect(200),
       get('/v1/pos/invite', token).expect(200),
     ])
-    const invite = first.body as PosInvite
+    const desk = first.body as PosInvite
 
-    expect(invite.source).toBe('Стойка кассы')
-    expect(invite.code).toMatch(/^[A-Z0-9]{8}$/)
-    expect(invite.url).toBe(`${GUEST_URL}/?venue=${tenantId}&src=${invite.code ?? ''}`)
-    expect(second.body as PosInvite).toEqual(invite)
+    expect(desk.source).toBe('Стойка кассы')
+    expect(desk.code).toMatch(/^[A-Z0-9]{8}$/)
+    expect(desk.url).toBe(`${GUEST_URL}/?venue=${tenantId}&src=${desk.code ?? ''}`)
+    expect(second.body as PosInvite).toEqual(desk)
 
     const channels = await prisma.acquisitionChannel.count({ where: { tenantId } })
     expect(channels).toBe(1)
 
     // И дальше — тот же QR, а не новый на каждое открытие.
-    expect((await get('/v1/pos/invite', token).expect(200)).body as PosInvite).toEqual(invite)
+    expect((await get('/v1/pos/invite', token).expect(200)).body as PosInvite).toEqual(desk)
   })
 
   it('ВЛАДЕЛЕЦ ВЫКЛЮЧИЛ ВСЕ ИСТОЧНИКИ — ПОЛЯ ПУСТЫЕ, КАССА ЕГО РЕШЕНИЕ НЕ ОБХОДИТ', async () => {
     const tenantId = await createTenant(prisma)
-    const token = signAccessToken({ tenantId, actorId: null, role: 'CASHIER' }, SECRET)
+    const { token } = await cashier(tenantId, 'Нат')
     await prisma.acquisitionChannel.create({
       data: { tenantId, name: 'Старая листовка', code: 'OLDFLY23', isActive: false },
     })
 
-    const response = await get('/v1/pos/invite', token).expect(200)
-
-    expect(response.body as PosInvite).toEqual({ code: null, url: null, source: null })
+    expect(await invite(token)).toEqual(EMPTY)
     expect(await prisma.acquisitionChannel.count({ where: { tenantId } })).toBe(1)
   })
 

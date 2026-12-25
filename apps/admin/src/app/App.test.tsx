@@ -1573,6 +1573,28 @@ describe('Касса: вкладки кассира', () => {
     expect(screen.getByText(INVITE.source)).toBeInTheDocument()
   })
 
+  it('СМЕНЩИК НА ТОМ ЖЕ ПЛАНШЕТЕ ВИДИТ СВОЙ QR, А НЕ ПРЕДЫДУЩЕГО КАССИРА', async () => {
+    let who = { staffId: CASHIER_TOKENS.subject.staffId, source: 'Касса · Анна' }
+    await openTill(OPEN_CONFIG, {
+      '/v1/auth/staff/pin': () =>
+        json({
+          ...CASHIER_TOKENS,
+          subject: { ...CASHIER_TOKENS.subject, staffId: who.staffId },
+        }),
+      '/v1/pos/invite': () => json({ ...INVITE, source: who.source }),
+    })
+    fireEvent.click(await screen.findByRole('tab', { name: t('pos.tabs.invite') }))
+    expect(await screen.findByText('Касса · Анна')).toBeInTheDocument()
+
+    who = { staffId: '30303030-3030-4303-8303-303030303030', source: 'Касса · Борис' }
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('till.logout')) }))
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('tab', { name: t('pos.tabs.invite') }))
+
+    expect(await screen.findByText('Касса · Борис')).toBeInTheDocument()
+    expect(screen.queryByText('Касса · Анна')).not.toBeInTheDocument()
+  })
+
   it('«ПРИГЛАСИТЬ» БЕЗ ИСТОЧНИКОВ — ПОДСКАЗКА, А НЕ ПУСТОЙ QR', async () => {
     await openTill(OPEN_CONFIG, {
       '/v1/pos/invite': () => json({ code: null, url: null, source: null }),
