@@ -5,6 +5,7 @@ import { fill } from '../../../shared/format/fill'
 import { formatBaht } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
+import { VersionLine } from '../../../shared/update/version-line'
 import { usePosMe } from '../hooks'
 import { QueryFallback } from './query-fallback'
 
@@ -69,6 +70,7 @@ export function ProfileTab(): ReactElement {
           </div>
         </dl>
       )}
+      <VersionLine />
     </div>
   )
 }

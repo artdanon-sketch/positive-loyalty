@@ -76,7 +76,7 @@ export function FindStep({
   }
 
   return (
-    <div className="till-grid">
+    <div className="till-grid" data-quiet-update="">
       <div className="till-grid__side">
         <QrScanner
           key={scan}
