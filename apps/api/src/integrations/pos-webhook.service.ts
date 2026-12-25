@@ -6,6 +6,7 @@ import { verifyWebhookSignature } from './webhook-signature'
 import { LedgerService } from '../core/ledger.service'
 import { MEMBERSHIP_RULES_SELECT, MembershipRulesService } from '../core/membership-rules.service'
 import type { MembershipSnapshot, ReferralFacts } from '../core/membership-rules.service'
+import { spendPointsIntent } from '../core/points-intent'
 import { PrismaService } from '../core/prisma.service'
 import { PartnerService } from '../core/partner.service'
 import { ReferralSharesService } from '../core/referral-shares.service'
@@ -336,6 +337,11 @@ export class PosWebhookService {
       paidMoney: envelope.receipt.total,
     })
 
+    if (replay === null) {
+      const closedAt = new Date(envelope.receipt.closedAt)
+      await spendPointsIntent(this.prisma, tenantId, membership.guestId, closedAt)
+    }
+
     await this.rules.refreshTier(tenantId, membership.id, config)
     await this.rules.refreshInviterTier(tenantId, membership, config)
 
@@ -402,7 +408,7 @@ export class PosWebhookService {
   private async resolveMembership(
     envelope: PosWebhookEnvelope,
     tenantId: string,
-  ): Promise<(MembershipSnapshot & ReferralFacts) | null> {
+  ): Promise<(MembershipSnapshot & ReferralFacts & { readonly guestId: string }) | null> {
     const token = envelope.receipt.loyalty?.guestToken
 
     if (token === undefined) {
@@ -415,7 +421,7 @@ export class PosWebhookService {
     const membership = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.membership.findFirst({
         where: { tenantId, guestId: claims.guestId },
-        select: MEMBERSHIP_RULES_SELECT,
+        select: { ...MEMBERSHIP_RULES_SELECT, guestId: true },
       }),
     )
 

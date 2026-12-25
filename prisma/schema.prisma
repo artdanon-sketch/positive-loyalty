@@ -223,8 +223,11 @@ model Guest {
   mode         GuestMode @default(TOURIST) // вычисляемое по поведению
   modeLockedBy String? // 'auto' | 'manual'
   /// Что делать с баллами на кассе — выбирает сам гость в приложении, кассир не спрашивает
-  /// (владелец 25.12.2026). Один на все заведения, как и код карты. null — ещё не выбирал.
+  /// (владелец 25.12.2026). Один на все заведения, как и код карты. null — не выбирал.
+  /// Читать только через `activePointsIntent`: старый выбор ничего не значит.
   pointsIntent PointsIntent?
+  /// Когда выбрал: выбор действует час и до первого чека (владелец 26.12.2026).
+  pointsIntentAt DateTime?
   birthday     DateTime? // спрашиваем позже, не на входе
   createdAt    DateTime  @default(now())
   lastSeenAt   DateTime?

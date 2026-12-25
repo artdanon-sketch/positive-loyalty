@@ -512,7 +512,7 @@ describe('Гостевое приложение', () => {
     expect(screen.queryByText(t('friends.how'))).toBeNull()
   })
 
-  it('лист «код для кассы» крупно по нажатию на код карты: QR и шесть цифр; закрывается «Готово» и Escape', async () => {
+  it('лист «код для кассы» по кнопке: QR и шесть цифр; закрывается «Готово» и Escape', async () => {
     stubApi({
       '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),
     })
@@ -522,7 +522,6 @@ describe('Гостевое приложение', () => {
 
     // Подписанный токен не запрашивается: он запасной, на случай если цифры не пришли.
     const button = await findCard()
-    expect(await within(button).findByText('482 173')).toBeVisible()
     expect(fetchCalls().some(([input]) => pathOf(input).startsWith('/v1/guest/qr-token'))).toBe(
       false,
     )
@@ -1292,7 +1291,7 @@ describe('Страница заведения', () => {
   }
   const pageAt = `/v1/guest/venues/${KATA_ID}/page`
 
-  it('КОД ДЛЯ КАССЫ НА КАРТЕ БЕЗ НАЖАТИЯ; РЕЙТИНГ И СТАВКИ — С СЕРВЕРА', async () => {
+  it('НА ГЛАВНОЙ — КНОПКА, А НЕ ЖИВОЙ КОД (владелец 26.12.2026); РЕЙТИНГ И СТАВКИ — С СЕРВЕРА', async () => {
     stubApi({
       [pageAt]: () => json(PAGE),
       '/v1/guest/card-code': () => json({ code: '482173', expiresIn: 300 }),
@@ -1301,9 +1300,10 @@ describe('Страница заведения', () => {
     await signIn()
 
     const card = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    expect(await card.findByText('482 173')).toBeVisible()
-    expect(card.getByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(card.getByRole('button', { name: new RegExp(t('code.open')) })).toBeVisible()
+    // Прочти кассир код с главной — «Коплю / Трачу» гость не увидел бы.
+    expect(screen.queryByText('482 173')).toBeNull()
+    expect(screen.queryByRole('img', { name: t('card.qr.alt') })).toBeNull()
     expect(
       await screen.findByRole('link', { name: new RegExp(`Свой\\s*5% ${t('rates.back')}`) }),
     ).toHaveAttribute('href', '/status')
@@ -1348,11 +1348,11 @@ describe('Страница заведения', () => {
     render(<App />)
     await signIn()
 
-    const card = within(await screen.findByRole('region', { name: 'Kata Beach Kitchen' }))
-    expect(await card.findByText('482 173')).toBeVisible()
+    const sheet = await openCode()
+    expect(sheet.getByText('482 173')).toBeVisible()
     alive = false
-    expect(await card.findByText(t('card.qr.expired'), {}, { timeout: 3_000 })).toBeVisible()
-    expect(card.queryByText('482 173')).toBeNull()
+    expect(await sheet.findByText(t('card.qr.expired'), {}, { timeout: 3_000 })).toBeVisible()
+    expect(sheet.queryByText('482 173')).toBeNull()
   })
 
   it('ОТЗЫВОВ НЕТ — СТРОКИ РЕЙТИНГА НЕТ; СЕРВЕР СТАРШЕ ЭКРАНА — КОД И БАЛЛЫ НА МЕСТЕ', async () => {
@@ -1380,7 +1380,9 @@ describe('Страница заведения', () => {
     })
     render(<App />)
     await signIn()
-    expect(await screen.findByText('482 173')).toBeVisible()
+    expect((await openCode()).getByText('482 173')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: t('code.done') }))
+    await screen.findByText('Камала')
     // Запомнена вывеска, а не ставки гостя.
     expect(window.localStorage.getItem(`positive.guest.page.${KATA_ID}`)).toContain('"earnRate":0')
 
@@ -1392,7 +1394,7 @@ describe('Страница заведения', () => {
     const watch = new MutationObserver(() => seen.push(document.body.textContent))
     watch.observe(document.body, { childList: true, subtree: true, characterData: true })
     await signIn()
-    expect(await screen.findByText('915 206')).toBeVisible()
+    expect((await openCode()).getByText('915 206')).toBeVisible()
     watch.disconnect()
     expect(seen.some((text) => text.includes('482 173'))).toBe(false)
   })
@@ -3003,6 +3005,9 @@ describe('«Заказать» и «От соседей»', () => {
     render(<App />)
     await signIn()
     await findCard()
+    // На главной вопроса нет — только у кода (владелец 26.12.2026).
+    expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
+    await openCode()
 
     const save = await screen.findByRole('button', { name: t('choice.save') })
     const spend = screen.getByRole('button', { name: t('choice.spend') })
@@ -3013,8 +3018,19 @@ describe('«Заказать» и «От соседей»', () => {
     await waitFor(() => {
       expect(saved).toBe('SPEND')
     })
+    // Повторное нажатие тоже уходит: выбор действует час, и гость его продлевает.
+    saved = null
+    fireEvent.click(spend)
+    await waitFor(() => {
+      expect(saved).toBe('SPEND')
+    })
     expect(spend).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(t('choice.spendHint'))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(t('choice.spendHint')))).toBeInTheDocument()
+
+    // Касса могла прочесть код раньше ответа — подсказываем сказать словами.
+    expect(
+      await screen.findByText(new RegExp(t('choice.scanned').replace('?', '\\?'))),
+    ).toBeVisible()
 
     broken = true
     fireEvent.click(save)
@@ -3036,6 +3052,9 @@ describe('«Заказать» и «От соседей»', () => {
     render(<App />)
     await signIn()
     await findCard()
+    // На главной вопроса нет — только у кода (владелец 26.12.2026).
+    expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
+    await openCode()
 
     const save = await screen.findByRole('button', { name: t('choice.save') })
     const spend = screen.getByRole('button', { name: t('choice.spend') })
@@ -3070,7 +3089,7 @@ describe('«Заказать» и «От соседей»', () => {
     })
     render(<App />)
     await signIn()
-    await findCard()
+    await openCode()
 
     expect(await screen.findByText(t('choice.keepHint'))).toBeInTheDocument()
     expect(screen.queryByText(t('choice.saveHint'))).toBeNull()
@@ -3081,9 +3100,89 @@ describe('«Заказать» и «От соседей»', () => {
     stubApi({ '/v1/guest/wallet': () => json(WALLET_DETAIL) })
     render(<App />)
     await signIn()
-    await findCard()
+    await openCode()
 
     expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
+  })
+
+  const noQuestion = async (wallet: unknown, page?: unknown): Promise<void> => {
+    stubApi({
+      '/v1/guest/wallet': () => json(wallet),
+      ...(page === undefined ? {} : { [`/v1/guest/venues/${KATA_ID}/page`]: () => json(page) }),
+    })
+    render(<App />)
+    await signIn()
+    // QR есть всегда, вопрос — только когда есть из чего выбирать.
+    await openCode()
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
+    })
+  }
+
+  it('«КОПЛЮ / ТРАЧУ» НЕ СПРАШИВАЕМ: баллов ноль', async () => {
+    const [first, ...rest] = WALLET_DETAIL.memberships
+    await noQuestion({
+      ...WALLET_DETAIL,
+      memberships: [{ ...first, points: 0 }, ...rest],
+      pointsIntent: null,
+    })
+  })
+
+  it('«КОПЛЮ / ТРАЧУ» НЕ СПРАШИВАЕМ: заведений ещё нет', async () => {
+    await noQuestion({
+      ...WALLET_DETAIL,
+      totalPoints: 0,
+      memberships: [],
+      vouchers: [],
+      pointsIntent: null,
+    })
+  })
+
+  it('«КОПЛЮ / ТРАЧУ» НЕ СПРАШИВАЕМ: заведение баллы не принимает', async () => {
+    await noQuestion(
+      { ...WALLET_DETAIL, pointsIntent: null },
+      {
+        tenantId: KATA_ID,
+        vertical: 'RESTAURANT',
+        address: null,
+        brand: { color: null, logo: null, cover: null },
+        mode: 'CASHBACK',
+        earnRate: 5,
+        redeemRate: 0,
+        rating: null,
+        friendReward: 'POINTS',
+        welcome: null,
+        progress: null,
+        tiers: [],
+      },
+    )
+  })
+
+  it('ИЗ «КАК ПОТРАТИТЬ» — ТОТ ЖЕ ЛИСТ С ВЫБОРОМ, А ПОСЛЕ ЧЕКА СНОВА «КОПЛЮ»', async () => {
+    let intent: string | null = 'SPEND'
+    stubApi({ '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: intent }) })
+    render(<App />)
+    await signIn()
+    fireEvent.click(await screen.findByRole('link', { name: new RegExp(t('spend.how')) }))
+    expect(await screen.findByText(t('spend.choose'))).toBeVisible()
+
+    await openCode()
+    expect(await screen.findByRole('button', { name: t('choice.spend') })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    // Чек проведён: сервер выбор погасил, карта узнаёт при возврате на экран.
+    intent = null
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
+    fireEvent(window, new Event('visibilitychange'))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: t('choice.save') })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+    vi.mocked(Date.now).mockRestore()
   })
 
   it('СПЕЦПРЕДЛОЖЕНИЕ СОСЕДА — СВОЕЙ КАРТОЧКОЙ: отсчёт, код карты и «Вступить»', async () => {

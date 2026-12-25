@@ -1408,36 +1408,40 @@
   color: var(--price-ink);
 }
 
+/* «Коплю / Трачу» — на белой бумаге листа с кодом, в обеих темах одинаково. */
 .points-choice {
-  margin-top: 14px;
+  width: 100%;
+  margin-top: 6px;
 }
 
-/* «Коплю / Трачу»: выбранная — белая бумага, как код рядом; читается на любом цвете карты. */
+.points-choice__title {
+  font-size: 15px;
+  font-weight: 750;
+}
+
 .points-choice__row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--venue-veil);
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .points-choice__button {
-  min-height: 48px;
+  min-height: 52px;
   padding: 6px 10px;
-  border: 0;
-  border-radius: 12px;
+  border: 2px solid var(--qr-ink);
+  border-radius: 14px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 750;
   -webkit-tap-highlight-color: transparent;
 }
 
 .points-choice__button[aria-pressed='true'] {
-  background: var(--qr-paper);
-  color: var(--qr-ink);
+  background: var(--qr-ink);
+  color: var(--qr-paper);
 }
 
 .points-choice__button:focus-visible {
@@ -1445,52 +1449,32 @@
   outline-offset: 2px;
 }
 
+/* Место под две строки сразу: ответ не двигает код, который читает сканер. */
 .points-choice__hint {
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-/* Код для кассы: белая бумага в обеих темах, сканеру нужен контраст. */
-.card-code {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 2px;
-  min-height: 148px;
-  padding: 7px 7px 8px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--qr-paper);
-  color: var(--qr-ink);
-}
-
-.card-code .qr {
-  width: 100%;
-  padding: 0;
-}
-
-.card-code .qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.card-code__digits {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.card-code__wait {
+  min-height: 2.6em;
+  margin: 6px 0 0;
   font-size: 13px;
-  font-weight: 750;
+  line-height: 1.3;
 }
 
-.card-code .code-button__glyph {
-  width: 56px;
-  height: 56px;
+/* Невысокий телефон: код, цифры и выбор — без прокрутки. 176 px на 21 модуль сканеру с
+   запасом; запасной токен втрое плотнее — его не ужимаем. */
+@media (max-height: 720px) {
+  .sheet__panel {
+    gap: 4px;
+    padding-top: 10px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .sheet__qr--digits {
+    min-height: 192px;
+    margin: 2px 0 4px;
+  }
+
+  .sheet__qr--digits svg {
+    width: 176px;
+    height: 176px;
+  }
 }
 
 .rates {
@@ -2936,18 +2920,14 @@ a.savings {
 
 .pay__sides {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(112px, 33vw, 132px);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
-}
-
-.pay__left {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  container-type: inline-size;
+  align-items: center;
+  margin-bottom: 14px;
 }
 
 .pay__history {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3010,29 +2990,6 @@ a.savings {
   margin-top: 10px;
   color: var(--tx-2);
   font-size: 13.5px;
-}
-
-.home-sheet .card-code {
-  min-height: 140px;
-  border: 1px solid var(--line);
-}
-
-.home-sheet .card-code__digits {
-  font-family: inherit;
-  font-weight: 750;
-}
-
-.home-sheet .points-choice__row {
-  background: var(--soft);
-}
-
-.home-sheet .points-choice__button[aria-pressed='true'] {
-  background: var(--button);
-  color: var(--button-ink);
-}
-
-.home-sheet .points-choice__hint {
-  color: var(--tx-2);
 }
 
 .home-sheet .order-main,

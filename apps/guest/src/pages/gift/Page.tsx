@@ -95,7 +95,7 @@ function Gift({
         )}
       </section>
 
-      <CodeSheet />
+      <CodeSheet venueId={gift.tenantId} />
 
       {others.length === 0 ? null : (
         <section className="rewards" aria-labelledby="gift-others">

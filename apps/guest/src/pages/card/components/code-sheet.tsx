@@ -5,6 +5,7 @@ import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { useSheet } from '../../../shared/sheet/use-sheet'
 import { useBrightScreen } from '../../../shared/native/bright-screen'
 import { useCardCode, useQrToken } from '../hooks'
+import { PointsQuestion } from './points-choice'
 import { QrCode } from './qr-code'
 
 const CODE_SHEET = 'code'
@@ -13,8 +14,10 @@ const CODE_SHEET = 'code'
 const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.slice(3)}`
 
 /**
- * «Показать код на кассе» — кнопка нового гостя, у которого заведений ещё нет, и лист
- * снизу: крупный QR для сканера, а для кассы без сканера — шесть цифр.
+ * «Показать код на кассе» — кнопка и лист снизу: крупный QR для сканера, а для кассы без
+ * сканера — шесть цифр. Под ними — «Коплю / Трачу» (владелец 26.12.2026).
+ *
+ * НА ГЛАВНОЙ ТОЖЕ КНОПКА, А НЕ ЖИВОЙ QR: прочти кассир код с карты, вопроса гость не увидел бы.
  *
  * В QR — ШЕСТЬ ЦИФР КОДА КАРТЫ (16.12.2026, qr-code.tsx): они же под QR. Подписанный
  * токен запрашивается, только если цифры не пришли, — запасной QR.
@@ -25,7 +28,7 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * у кассы без сканера лишнее нажатие стоит дороже. Код по-прежнему живёт в памяти
  * API, гаснет после «Найти» на кассе и обновляется сам (CARD_CODE_REFRESH_MS).
  */
-export function CodeSheet(): ReactElement {
+export function CodeSheet({ venueId }: { venueId: string | null }): ReactElement {
   const t = useT()
   const { open, show, close, trigger } = useSheet(CODE_SHEET)
 
@@ -44,13 +47,19 @@ export function CodeSheet(): ReactElement {
           <span className="code-button__hint">{t('code.openHint')}</span>
         </span>
       </button>
-      {open ? <Sheet onClose={close} /> : null}
+      {open ? <Sheet venueId={venueId} onClose={close} /> : null}
     </>
   )
 }
 
 /** «Показать код на кассе» на карточке спецпредложения: тот же лист, своя кнопка. */
-export function OfferCodeButton({ name }: { name: string }): ReactElement {
+export function OfferCodeButton({
+  name,
+  venueId,
+}: {
+  name: string
+  venueId: string
+}): ReactElement {
   const t = useT()
   const { open, show, close, trigger } = useSheet(name)
 
@@ -65,56 +74,19 @@ export function OfferCodeButton({ name }: { name: string }): ReactElement {
       >
         {t('code.open')}
       </button>
-      {open ? <Sheet onClose={close} /> : null}
+      {open ? <Sheet venueId={venueId} onClose={close} /> : null}
     </>
   )
 }
 
-/**
- * Код прямо на карте (макет 3, владелец 16.12.2026): QR и шесть цифр видны сразу и
- * обновляются сами. Нажал — тот же лист во весь экран: крупно, белым, ярко.
- *
- * Код ещё не пришёл или не пришёл вовсе — на его месте та же кнопка словами: лист по ней
- * попробует запасной токен.
- */
-export function CodeOnCard(): ReactElement {
-  const t = useT()
-  const { open, show, close, trigger } = useSheet(CODE_SHEET)
-  const { data, expired } = useCardCode(true)
-  const code = expired ? undefined : data?.code
-
-  return (
-    <>
-      <button
-        ref={trigger}
-        className="card-code"
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={
-          code === undefined ? t('code.open') : `${t('code.open')}: ${formatCardCode(code)}`
-        }
-        onClick={show}
-      >
-        {code === undefined ? (
-          <>
-            <QrGlyph />
-            <span className="card-code__wait">{t(expired ? 'card.qr.expired' : 'code.open')}</span>
-          </>
-        ) : (
-          <>
-            <QrCode value={code} label={t('card.qr.alt')} size={120} />
-            <b className="card-code__digits" data-numeric="">
-              {formatCardCode(code)}
-            </b>
-          </>
-        )}
-      </button>
-      {open ? <Sheet onClose={close} /> : null}
-    </>
-  )
-}
-
-function Sheet({ onClose }: { onClose: () => void }): ReactElement {
+function Sheet({
+  venueId,
+  onClose,
+}: {
+  /** Чьи баллы гость копит или тратит; null — заведений ещё нет, спрашивать не о чем. */
+  venueId: string | null
+  onClose: () => void
+}): ReactElement {
   const t = useT()
   const code = useCardCode(true)
   // Токен — только запасной: цифры не пришли. Раньше он грузился с картой и
@@ -126,7 +98,7 @@ function Sheet({ onClose }: { onClose: () => void }): ReactElement {
 
   return (
     <BottomSheet title={t('code.title')} sub={t('code.sub')} onClose={onClose}>
-      <div className="sheet__qr">
+      <div className={code.data === undefined ? 'sheet__qr' : 'sheet__qr sheet__qr--digits'}>
         {/* В QR — шесть цифр (втрое меньше точек, см. qr-code.tsx). Цифры не пришли —
               запасной токен: плотнее, но касса его читает так же. */}
         {code.expired ? (
@@ -160,6 +132,8 @@ function Sheet({ onClose }: { onClose: () => void }): ReactElement {
           </p>
         </>
       )}
+
+      {venueId === null ? null : <PointsQuestion tenantId={venueId} />}
     </BottomSheet>
   )
 }

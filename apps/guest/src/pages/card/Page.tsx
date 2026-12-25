@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import type { PointsIntent, WalletMembership, WalletVoucher } from '@positive/contracts'
+import type { WalletMembership, WalletVoucher } from '@positive/contracts'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { ActiveOrder } from './components/active-order'
@@ -38,9 +38,8 @@ import { venueTone } from './venue-tone'
  * Главная — страница заведения. docs/02, раздел 2.1. Вид выбрал владелец 25.12.2026 из пяти
  * вариантов: «Витрина нравится, Вечерний зал нравится, Мозаика нравится».
  *
- * СВЕРХУ ВНИЗ: фото заведения с выбором поверх него, лист с баллами и КОДОМ ДЛЯ КАССЫ
- * сразу, «Меню и доставка», подарки за баллы, статус и друзья. Гость открывает её у
- * стойки: баланс и код — под пальцем, без единого нажатия.
+ * СВЕРХУ ВНИЗ: фото заведения с выбором поверх него, лист с баллами и кнопкой «Показать
+ * код на кассе», «Меню и доставка», подарки за баллы, статус и друзья.
  *
  * НИЖЕ ПЕРВОГО ЭКРАНА — рейтинг и адрес, лента «Начислили», день рождения,
  * отзыв, промо, «Новые заведения», «Сэкономили». Остальное — на своих экранах меню.
@@ -84,7 +83,7 @@ export function Page(): ReactElement {
               {selected === null ? (
                 <>
                   <EmptyVenueCard />
-                  <CodeSheet />
+                  <CodeSheet venueId={null} />
                 </>
               ) : (
                 // key — чтобы кнопка бота не переезжала к соседнему заведению.
@@ -93,7 +92,6 @@ export function Page(): ReactElement {
                   membership={selected}
                   only={memberships.length === 1}
                   sharedWith={otherSharedNames(memberships, selected.tenantId)}
-                  intent={wallet.data.pointsIntent}
                   vouchers={wallet.data.vouchers}
                 />
               )}
@@ -140,14 +138,12 @@ function SelectedVenue({
   membership,
   only,
   sharedWith,
-  intent,
   vouchers,
 }: {
   membership: WalletMembership
   /** Заведение у гостя одно: чипа с названием нет. */
   only: boolean
   sharedWith: string | null
-  intent: PointsIntent | null | undefined
   vouchers: readonly WalletVoucher[]
 }): ReactElement {
   const t = useT()
@@ -167,7 +163,6 @@ function SelectedVenue({
         terms={terms}
         titled={only && pictured}
         sharedWith={sharedWith}
-        intent={intent}
       />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />

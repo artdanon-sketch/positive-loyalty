@@ -129,6 +129,18 @@ describe('Профиль гостя', () => {
     await intent({ intent: 'SAVE', guestId: other.guestId }).expect(400)
     await request(server()).put('/v1/guest/me/points-intent').send({ intent: 'SAVE' }).expect(401)
 
+    // Прошёл час без чека — выбор погас и у гостя, и на кассе: сам собой никто не тратит.
+    await prisma.guest.update({
+      where: { id: mine.guestId },
+      data: { pointsIntentAt: new Date(Date.now() - 61 * 60_000) },
+    })
+    expect((await wallet('?intent=1'))['pointsIntent']).toBeNull()
+    expect(await till()).toBeNull()
+
+    // Выбран до появления времени — то же самое.
+    await prisma.guest.update({ where: { id: mine.guestId }, data: { pointsIntentAt: null } })
+    expect(await till()).toBeNull()
+
     const neighbour = await prisma.guest.findUniqueOrThrow({ where: { id: other.guestId } })
     expect(neighbour.pointsIntent).toBeNull()
   })
