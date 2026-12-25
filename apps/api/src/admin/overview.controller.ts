@@ -29,7 +29,7 @@ const parse = <T>(
   return parsed.data
 }
 
-/** Статистика открытого заведения. docs/02, раздел 5.1.3. */
+/** Статистика открытого заведения. docs/02, раздел 5.1.4. */
 @ApiTags('admin')
 @Controller('admin/overview')
 @Roles('MANAGER', 'OWNER')
@@ -47,7 +47,7 @@ export class OverviewController {
 }
 
 /**
- * Вся сеть владельца — только чтение. docs/02, разделы 5.1.3 и 5.2.10.
+ * Вся сеть владельца — только чтение. docs/02, разделы 5.1.4 и 5.2.6.
  */
 @ApiTags('admin')
 @Controller('admin/network')

@@ -43,7 +43,7 @@ interface Member {
 }
 
 /**
- * Гости всех заведений владельца: каждый один раз. docs/02, раздел 5.2.10.
+ * Гости всех заведений владельца: каждый один раз. docs/02, раздел 5.2.6.
  *
  * ТОЛЬКО ЧТЕНИЕ. Подарить, поправить баллы, написать — через обычный переход в
  * выбранное заведение (`/auth/staff/venues/switch`): у записи всегда один хозяин.
@@ -70,7 +70,13 @@ export class NetworkGuestsService {
         venue,
         rows: await this.prisma.forTenant(venue.tenantId, async (tx) =>
           tx.membership.findMany({
-            where: await this.audience.where(tx, venue.tenantId, { q: query.q }),
+            // Влитая карта — пустая оболочка того же человека, а не ещё один гость.
+            where: {
+              AND: [
+                await this.audience.where(tx, venue.tenantId, { q: query.q }),
+                { mergedIntoId: null },
+              ],
+            },
             select: { guestId: true, lastVisitAt: true },
           }),
         ),
@@ -142,7 +148,7 @@ export class NetworkGuestsService {
         this.prisma.forTenant(venue.tenantId, async (tx) => {
           const { tenantId } = venue
           const rows = await tx.membership.findMany({
-            where: { tenantId, guestId: { in: guestIds } },
+            where: { tenantId, guestId: { in: guestIds }, mergedIntoId: null },
             include: {
               guest: { select: { displayName: true, phoneE164: true } },
               tenant: { select: { pointsNetworkId: true } },

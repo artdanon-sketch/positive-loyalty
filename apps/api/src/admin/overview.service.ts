@@ -8,6 +8,7 @@ import {
   type NetworkVenue,
   type OwnerSession,
 } from '../core/owner-network'
+import { networkTotals } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
 import {
   firstDaysOf,
@@ -30,7 +31,7 @@ import {
 const EVENTS_LIMIT = 12
 
 /**
- * Первый экран владельца: одно заведение или вся его сеть. docs/02, раздел 5.1.3.
+ * Первый экран владельца: одно заведение или вся его сеть. docs/02, раздел 5.1.4.
  *
  * СЕТЬ ЧИТАЕТСЯ ПО ЗАВЕДЕНИЯМ. Список — из `owner_network_venues` на каждый запрос,
  * каждое заведение — своей транзакцией `forTenant`, складывает уже код. Запроса «по
@@ -53,7 +54,7 @@ export class OverviewService {
         period,
         totals,
         pointsHeld: await venuePointsHeld(tx, tenantId),
-        totalGuests: await tx.membership.count({ where: { tenantId } }),
+        totalGuests: await tx.membership.count({ where: { tenantId, mergedIntoId: null } }),
         days: daysOf(data.rows, days, data.firstDays),
         venues: [{ tenantId, brandName: data.brandName, totals }],
         events: await venueEvents(tx, data, EVENTS_LIMIT),
@@ -70,7 +71,7 @@ export class OverviewService {
         this.prisma.forTenant(venue.tenantId, async (tx) => {
           const activity = await venueActivity(tx, venue.tenantId, length)
           const members = await tx.membership.findMany({
-            where: { tenantId: venue.tenantId },
+            where: { tenantId: venue.tenantId, mergedIntoId: null },
             select: { guestId: true },
           })
           return {
@@ -102,8 +103,14 @@ export class OverviewService {
     return {
       period,
       totals: totalsOf(rows, periodStart(days, period), firstDays),
-      // Общие баллы — сумма участий обоих заведений: складывать участия и значит не удваивать.
-      pointsHeld: parts.reduce((sum, part) => sum + part.points, 0),
+      pointsHeld: await this.pointsHeld(
+        parts.map(({ activity, members, points }) => ({
+          tenantId: activity.tenantId,
+          networkId: activity.pointsNetworkId,
+          members,
+          points,
+        })),
+      ),
       totalGuests: new Set(parts.flatMap((part) => part.members)).size,
       days: daysOf(rows, days, firstDays),
       venues: parts.map(({ activity }) => ({
@@ -120,6 +127,39 @@ export class OverviewService {
         .sort(newestFirst)
         .slice(0, EVENTS_LIMIT),
     }
+  }
+
+  /**
+   * Общие баллы — весь баланс гостя, один раз на сеть баллов, а не сумма участий: в сети
+   * бывает заведение, которого владелец сейчас не видит, и без него участия уходят в минус.
+   */
+  private async pointsHeld(
+    parts: ReadonlyArray<{
+      readonly tenantId: string
+      readonly networkId: string | null
+      readonly members: readonly string[]
+      readonly points: number
+    }>,
+  ): Promise<number> {
+    const own = parts.filter((part) => part.networkId === null)
+    const shared = new Map<string, { tenantId: string; guestIds: Set<string> }>()
+    for (const { networkId, tenantId, members } of parts) {
+      if (networkId === null) continue
+      const known = shared.get(networkId) ?? { tenantId, guestIds: new Set<string>() }
+      members.forEach((guestId) => known.guestIds.add(guestId))
+      shared.set(networkId, known)
+    }
+
+    const totals = await Promise.all(
+      [...shared.values()].map(({ tenantId, guestIds }) =>
+        this.prisma.forTenant(tenantId, (tx) => networkTotals(tx, [...guestIds])),
+      ),
+    )
+
+    return [
+      ...own.map((part) => part.points),
+      ...totals.flatMap((map) => [...map.values()]),
+    ].reduce((sum, points) => sum + points, 0)
   }
 
   private async venuesOf(session: OwnerSession): Promise<NetworkVenue[]> {

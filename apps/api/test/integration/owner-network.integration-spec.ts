@@ -186,7 +186,7 @@ describe('Первый экран: сеть и одно заведение', () 
 
     const token = await signIn(kefir, sushi)
     const response = await get(token, '/admin/network/overview?period=today').expect(200)
-    const body = OverviewSchema.parse(response.body) as Overview
+    const body = OverviewSchema.parse(response.body)
 
     expect(body.totals).toMatchObject({
       guests: 2,
@@ -257,6 +257,75 @@ describe('Первый экран: сеть и одно заведение', () 
   })
 })
 
+describe('Слитые карты и записи задним числом', () => {
+  it('две карты одного человека — один гость на обзоре и в списке', async () => {
+    const main = await makeGuest('Анна')
+    const old = await makeGuest('Анна, вторая карта')
+    const mainKefir = await join(main, kefir)
+    await buy(mainKefir, kefir, 100_000, 5_000)
+    const shell = await join(old, kefir)
+    await buy(shell, kefir, 30_000, 1_500)
+    const moved = await join(old, sushi)
+    await buy(moved, sushi, 50_000, 2_500)
+    // Как card-merge.service.ts: участие переезжает или вливается, журнал остаётся прежним.
+    await prisma.membership.update({ where: { id: moved }, data: { guestId: main } })
+    await prisma.membership.update({ where: { id: shell }, data: { mergedIntoId: mainKefir } })
+
+    const token = await signIn(kefir, sushi)
+    const all = (await get(token, '/admin/network/overview').expect(200)).body as Overview
+    expect(all.totals).toMatchObject({ guests: 1, receipts: 3, purchases: 180_000 })
+    expect(all.totalGuests).toBe(1)
+    expect(new Set(all.events.map((event) => event.guestId))).toEqual(new Set([main]))
+    expect(new Set(all.events.map((event) => event.guestName))).toEqual(new Set(['Анна']))
+    const one = (await get(token, '/admin/overview').expect(200)).body as Overview
+    expect(one).toMatchObject({ totalGuests: 1, totals: { guests: 1, receipts: 2 } })
+
+    const list = (await get(token, '/admin/network/guests').expect(200)).body as NetworkGuestsList
+    expect(list.items.map((row) => row.guestId)).toEqual([main])
+    expect(list.venues.map((venue) => venue.guests)).toEqual([1, 1])
+    await get(token, `/admin/network/guests/${old}`).expect(404)
+  })
+
+  it('перенос старых баллов не вытесняет сегодняшний чек из ленты', async () => {
+    const anna = await join(await makeGuest('Анна'), kefir)
+    await buy(anna, kefir, 100_000, 5_000)
+    const guestId = (await prisma.membership.findUniqueOrThrow({ where: { id: anna } })).guestId
+    await prisma.ledgerEntry.createMany({
+      data: Array.from({ length: 14 }, (_, index) => ({
+        tenantId: kefir.tenantId,
+        guestId,
+        membershipId: anna,
+        type: 'ADJUST' as const,
+        amount: 0,
+        balanceAfter: 5_000,
+        currency: 'THB',
+        idempotencyKey: idempotencyKey('net-old'),
+        occurredAt: new Date(Date.now() - (20 + index) * 86_400_000),
+        ...POS_ORIGIN,
+      })),
+    })
+
+    const token = await signIn(kefir)
+    const { events } = (await get(token, '/admin/overview').expect(200)).body as Overview
+    expect(events.some((event) => event.kind === 'PURCHASE')).toBe(true)
+  })
+
+  it('соседа по общим баллам владелец не видит — баллы на руках всё равно верные', async () => {
+    await prisma.tenant.updateMany({
+      where: { id: { in: [kefir.tenantId, stranger.tenantId] } },
+      data: { pointsNetworkId: randomUUID() },
+    })
+    const anna = await makeGuest('Анна')
+    await buy(await join(anna, kefir), kefir, 100_000, 5_000)
+    await buy(await join(anna, stranger), stranger, 40_000, 2_000)
+    await buy(await join(await makeGuest('Олег'), sushi), sushi, 20_000, 1_000)
+
+    const token = await signIn(kefir, sushi)
+    const all = (await get(token, '/admin/network/overview').expect(200)).body as Overview
+    expect(all.pointsHeld).toBe(8_000)
+  })
+})
+
 describe('Гости сети', () => {
   it('один список, счётчики, фильтр, поиск; чужого заведения в фильтре нет', async () => {
     const anna = await makeGuest('Анна Сетевая')
@@ -302,7 +371,7 @@ describe('Гости сети', () => {
     const token = await signIn(kefir, sushi)
 
     const response = await get(token, `/admin/network/guests/${anna}?locale=ru`).expect(200)
-    const card = CardSchema.parse(response.body) as NetworkGuestCard
+    const card = CardSchema.parse(response.body)
     // Сумма — только чеки: заказ с сайта в неё не входит.
     expect(card).toMatchObject({ visitsTotal: 2, spentTotal: 150_000, averageCheck: 75_000 })
     expect(card.wallets).toHaveLength(2)
