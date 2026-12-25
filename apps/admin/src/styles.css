@@ -2029,6 +2029,12 @@ a.login__submit:not(.button--primary) {
   font-size: var(--fs-secondary-lg);
 }
 
+.gift__notice {
+  display: block;
+  margin-top: 4px;
+  color: var(--tx-2);
+}
+
 /* ── Заметка и теги в карточке гостя ────────────────────────────────────────── */
 
 .guest-note,

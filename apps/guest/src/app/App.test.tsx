@@ -1461,6 +1461,31 @@ describe('Ссылка источника', () => {
   })
 })
 
+describe('Сообщения о баллах и подарках', () => {
+  it('ГОСТЬ ВЫКЛЮЧАЕТ ИХ В ПРОФИЛЕ — ВЫБОР УХОДИТ НА СЕРВЕР И ВИДЕН СРАЗУ', async () => {
+    const sent: unknown[] = []
+    stubApi({
+      '/v1/guest/me/notices': (init) => {
+        if (init?.method === 'PUT') {
+          sent.push(JSON.parse(init.body as string))
+          return json({ points: false })
+        }
+        return json({ points: true })
+      },
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+    await goTab('nav.profile')
+
+    const section = within(await screen.findByRole('region', { name: t('pointsNotices.title') }))
+    fireEvent.click(section.getByRole('button', { name: t('pointsNotices.disable') }))
+
+    expect(await section.findByText(t('pointsNotices.off'))).toBeInTheDocument()
+    expect(sent).toEqual([{ points: false }])
+  })
+})
+
 describe('День рождения', () => {
   const WITHOUT_BIRTHDAY = { ...ME_RESPONSE, birthday: null }
 

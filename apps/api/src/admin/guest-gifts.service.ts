@@ -12,6 +12,7 @@ import { AuditService } from '../core/audit.service'
 import type { AuditActorType } from '../core/audit.service'
 import { OfferGrantService } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import { PointsNoticeService } from '../identity/points-notice.service'
 
 /**
  * Подарок гостю из карточки. docs/10, разделы 5.2 и 6.11 · docs/02, раздел 5.2.1.
@@ -76,6 +77,7 @@ export class GuestGiftsService {
     private readonly prisma: PrismaService,
     private readonly grants: OfferGrantService,
     private readonly audit: AuditService,
+    private readonly pointsNotices: PointsNoticeService,
   ) {}
 
   async issue(
@@ -191,6 +193,7 @@ export class GuestGiftsService {
       validityDays: target.validityDays,
       idempotencyKey: nonce,
       now,
+      tellGuest: true,
     })
 
     if (grant.replayed) {
@@ -236,6 +239,7 @@ export class GuestGiftsService {
       codeTail: grant.code.slice(-4),
       expiresAt: grant.expiresAt.toISOString(),
       replayed: false,
+      ...(await this.pointsNotices.forecastField(tenantId, guestId)),
     }
   }
 
@@ -244,7 +248,12 @@ export class GuestGiftsService {
     const row = await this.prisma.forTenant(tenantId, async (tx) =>
       tx.offerGrant.findFirst({
         where: { id: grantId, tenantId },
-        select: { code: true, expiresAt: true, offer: { select: { i18n: true } } },
+        select: {
+          code: true,
+          guestId: true,
+          expiresAt: true,
+          offer: { select: { i18n: true } },
+        },
       }),
     )
 
@@ -260,6 +269,7 @@ export class GuestGiftsService {
       codeTail: row.code.slice(-4),
       expiresAt: row.expiresAt.toISOString(),
       replayed: true,
+      ...(await this.pointsNotices.forecastField(tenantId, row.guestId)),
     }
   }
 }

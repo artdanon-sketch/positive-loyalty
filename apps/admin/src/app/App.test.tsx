@@ -3474,6 +3474,7 @@ describe('Гости: поиск и карточка', () => {
           amount: -15_000,
           balance: 15_175,
           replayed: false,
+          notice: 'NO_CHANNEL',
         }),
       [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
       '/v1/admin/guests': () => json(GUEST_ROWS),
@@ -3498,6 +3499,9 @@ describe('Гости: поиск и карточка', () => {
     await waitFor(() => {
       expect(within(card).queryByLabelText(t('pointsForm.amount'))).not.toBeInTheDocument()
     })
+
+    // Гостю некуда написать — владелец узнаёт сразу, а не от гостя.
+    expect(within(card).getByText(t('guestNotice.NO_CHANNEL'))).toBeInTheDocument()
 
     const call = fetchMock.mock.calls.find(([input]) =>
       requestOf(input as RequestInfo | URL).endsWith('/points'),

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { readSelectedVenue } from '../venue/selected-venue'
+
 import { captureInvite, clearInvite, inviteFromLink, readInvite } from './pending-invite'
 
 const VENUE = '33333333-3333-4333-8333-333333333333'
@@ -31,6 +33,23 @@ describe('Ссылка в заведение, открытая до входа',
     captureInvite()
     expect(readInvite()).toEqual({ kind: 'referral', tenantId: VENUE, code: '7KQ2MX4P' })
     expect(window.location.search).toBe('')
+  })
+
+  it('КНОПКА ПОД СООБЩЕНИЕМ О БАЛЛАХ ОТКРЫВАЕТ КАРТУ СВОЕГО ЗАВЕДЕНИЯ, А ПРИГЛАШЕНИЕ — НЕТ', () => {
+    window.history.replaceState(null, '', `/?venue=${VENUE}`)
+    captureInvite()
+    expect(readSelectedVenue()).toBe(VENUE)
+    expect(readInvite()).toBeNull()
+    expect(window.location.search).toBe('')
+
+    window.localStorage.clear()
+    window.history.replaceState(null, '', `/?venue=${VENUE}&ref=7KQ2MX4P`)
+    captureInvite()
+    expect(readSelectedVenue()).toBeNull()
+
+    window.history.replaceState(null, '', '/?venue=kata')
+    captureInvite()
+    expect(readSelectedVenue()).toBeNull()
   })
 
   it('битая ссылка не запоминается, но из адреса всё равно убирается', () => {

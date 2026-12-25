@@ -8,6 +8,7 @@ import { IdempotencyKeyReusedError } from './ledger.errors'
 import { LedgerService } from './ledger.service'
 import { PrismaService } from './prisma.service'
 import { membershipPoints, welcomeTakenInNetwork } from './points-network'
+import { VOID_GIFT_KEY_PREFIX } from './points-notice'
 import { ReferralCashService } from './referral-cash.service'
 import { REFERRAL_REWARD_KEY_PREFIX, referralRewardKey } from './referral-shares'
 import { checkRates, needsReferrals, resolveTier } from './tiers'
@@ -492,7 +493,7 @@ export class MembershipRulesService {
       await this.ledger.reverse(
         {
           entryId: gift.id,
-          idempotencyKey: `void-gift:${gift.id}`,
+          idempotencyKey: `${VOID_GIFT_KEY_PREFIX}${gift.id}`,
           reason: 'RECEIPT_VOIDED',
           source: 'SYSTEM',
           actorType: 'SYSTEM',

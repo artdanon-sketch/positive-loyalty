@@ -244,6 +244,14 @@ const sentId = (result: unknown): number | null => {
   return parsed.success ? parsed.data.message_id : null
 }
 
+export interface SendOptions {
+  /** Сообщение придёт без звука — ночью. */
+  readonly silent?: boolean
+}
+
+const quietly = ({ silent }: SendOptions): { disable_notification?: true } =>
+  silent === true ? { disable_notification: true } : {}
+
 export class TelegramApi {
   constructor(private readonly token: string) {}
 
@@ -354,8 +362,14 @@ export class TelegramApi {
    * Пишет гостю в чат. Ошибку не глушим: молчащий бот — это поломка входа.
    * Возвращает номер сообщения; null — Telegram принял, но номера не назвал.
    */
-  async sendMessage(chatId: string, text: string): Promise<number | null> {
-    return sentId(await this.call('sendMessage', { chat_id: chatId, text }, 10_000))
+  async sendMessage(
+    chatId: string,
+    text: string,
+    options: SendOptions = {},
+  ): Promise<number | null> {
+    return sentId(
+      await this.call('sendMessage', { chat_id: chatId, text, ...quietly(options) }, 10_000),
+    )
   }
 
   /** Вопрос с одной кнопкой, нажатие которой придёт обратно как callback_query. */
@@ -436,6 +450,7 @@ export class TelegramApi {
     chatId: string,
     text: string,
     button: { readonly text: string; readonly url: string },
+    options: SendOptions = {},
   ): Promise<number | null> {
     return sentId(
       await this.call(
@@ -446,6 +461,7 @@ export class TelegramApi {
           reply_markup: {
             inline_keyboard: [[{ text: button.text, web_app: { url: button.url } }]],
           },
+          ...quietly(options),
         },
         10_000,
       ),

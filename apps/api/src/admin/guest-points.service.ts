@@ -7,6 +7,7 @@ import { IdempotencyKeyReusedError, InsufficientBalanceError } from '../core/led
 import { LedgerService } from '../core/ledger.service'
 import { membershipPoints } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
+import { PointsNoticeService } from '../identity/points-notice.service'
 
 /**
  * Баллы вручную из карточки гостя. docs/02, раздел 5.2.3 · docs/11, У5.
@@ -28,6 +29,7 @@ export class GuestPointsService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    private readonly pointsNotices: PointsNoticeService,
   ) {}
 
   async adjust(
@@ -84,6 +86,7 @@ export class GuestPointsService {
           membershipPoints(tx, tenantId, result.entry.membershipId),
         ),
         replayed: result.replayed,
+        ...(await this.pointsNotices.forecastField(tenantId, guestId)),
       }
     } catch (error) {
       if (error instanceof InsufficientBalanceError) {

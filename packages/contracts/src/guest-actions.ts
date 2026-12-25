@@ -9,6 +9,13 @@ import { z } from 'zod'
 export const POINTS_ADJUST_MAX = 10_000_000
 
 /**
+ * Узнает ли гость о правке баллов или подарке: сообщение уйдёт; гость выключил сообщения о
+ * баллах; писать некуда (ни Telegram, ни приложения с уведомлениями). docs/02, раздел 5.6.15.
+ */
+export const GuestNoticeForecast = z.enum(['WILL_SEND', 'MUTED', 'NO_CHANNEL'])
+export type GuestNoticeForecast = z.infer<typeof GuestNoticeForecast>
+
+/**
  * Причина правки баллов. Три знака, а не восемь: «подарок»
  * (7 знаков) — нормальная причина, а форма на нём молча не отправлялась (25.12.2026).
  */
@@ -46,6 +53,8 @@ export const AdjustPointsResult = z
     balance: z.number().int(),
     /** Повтор с тем же ключом: это первая правка, второй не было. */
     replayed: z.boolean(),
+    /** Нет поля — узнать не удалось; сама правка прошла. */
+    notice: GuestNoticeForecast.optional(),
   })
   .strict()
 

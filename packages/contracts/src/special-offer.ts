@@ -35,7 +35,7 @@ interface LocalTime {
   readonly minutes: number
 }
 
-const localTime = (at: Date, timezone: string): LocalTime => {
+export const localTime = (at: Date, timezone: string): LocalTime => {
   const read = (zone: string): LocalTime => {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: zone,
@@ -61,7 +61,7 @@ const localTime = (at: Date, timezone: string): LocalTime => {
   }
 }
 
-const addDays = (day: string, days: number): string =>
+export const addDays = (day: string, days: number): string =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10)
 
 /** Сколько дней от `from` до `to`. */
@@ -193,7 +193,7 @@ export const specialBaht = (minor: number, lang: SpecialLang): string =>
   `฿${new Intl.NumberFormat(NUMBER[lang], { maximumFractionDigits: 2 }).format(minor / 100)}`
 
 /** «17 декабря», «17 December», «17 ธันวาคม». */
-const dateWords = (day: string, lang: SpecialLang): string =>
+export const dateWords = (day: string, lang: SpecialLang): string =>
   new Intl.DateTimeFormat(DATE[lang], { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(
     new Date(`${day}T00:00:00Z`),
   )

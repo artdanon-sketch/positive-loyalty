@@ -33,6 +33,7 @@ import {
   MembershipNotFoundError,
 } from './ledger.errors'
 import { planNetworkSplit, pointsOf, type NetworkMember } from './points-network'
+import { enqueuePointsNotice } from './points-notice'
 import { PrismaService } from './prisma.service'
 
 /**
@@ -1173,7 +1174,12 @@ export class LedgerService {
             return { row: existing, replayed: true }
           }
 
-          return { row: await params.write(tx), replayed: false }
+          const row = await params.write(tx)
+          // Сообщение гостю — в той же транзакции: операция без него или оно без операции
+          // невозможны, а повтор сюда не доходит. Отправляет фон.
+          await enqueuePointsNotice(tx, row)
+
+          return { row, replayed: false }
         },
       )
 

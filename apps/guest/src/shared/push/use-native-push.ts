@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { useErrorText } from '../errors/error-text'
 import { useSession } from '../session/session-context'
+import { openVenueFrom } from '../venue/selected-venue'
 
 import {
   bindNativeDevice,
@@ -116,6 +117,7 @@ export function useNativePushSession(): void {
     const stop = listen(plugin, 'pushNotificationActionPerformed', (data) => {
       const target = pushTarget(data)
       if (target !== null) {
+        openVenueFrom(new URL(target, window.location.origin).searchParams)
         void navigate(target)
       }
     })

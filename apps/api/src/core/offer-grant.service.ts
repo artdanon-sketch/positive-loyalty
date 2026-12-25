@@ -142,6 +142,8 @@ export interface IssueGrantInput {
   readonly startsAt?: Date
   /** Что написать гостю о коде — одной транзакцией с самим кодом. */
   readonly notices?: ReadonlyArray<{ readonly kind: OfferNoticeKind; readonly at: Date }>
+  /** Личное сообщение «вам подарок» — тоже одной транзакцией. docs/02, раздел 5.6.15. */
+  readonly tellGuest?: boolean
 }
 
 export type OfferNoticeKind = 'ISSUED' | 'REMINDER'
@@ -289,6 +291,19 @@ export class OfferGrantService {
               kind: notice.kind,
               nextAt: notice.at,
             })),
+          })
+        }
+
+        if (input.tellGuest === true) {
+          await tx.guestPointsNotice.createMany({
+            data: [
+              {
+                tenantId: input.tenantId,
+                guestId: input.guestId,
+                grantId: created.id,
+                nextAt: input.now,
+              },
+            ],
           })
         }
 

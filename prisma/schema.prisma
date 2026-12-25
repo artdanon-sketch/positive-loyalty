@@ -119,18 +119,18 @@ enum ActorType {
 /// Мерчант. Корень мультитенантности: всё тенантное ссылается сюда,
 /// RLS-политики в Задаче 3 будут сравнивать tenantId с app.tenant_id.
 model Tenant {
-  id         String       @id @default(uuid())
-  brandName  String
-  legalName  String?
-  vertical   Vertical
-  currency   String       @default("THB")
-  timezone   String       @default("Asia/Bangkok")
-  locale     String       @default("th")
-  status     TenantStatus @default(TRIAL)
-  plan       Plan         @default(FREE)
-  seasonMode Boolean      @default(false) // льготный тариф низкого сезона
-  settings   Json // ProgramConfig, docs/01 раздел 4.3
-  createdAt  DateTime     @default(now())
+  id              String       @id @default(uuid())
+  brandName       String
+  legalName       String?
+  vertical        Vertical
+  currency        String       @default("THB")
+  timezone        String       @default("Asia/Bangkok")
+  locale          String       @default("th")
+  status          TenantStatus @default(TRIAL)
+  plan            Plan         @default(FREE)
+  seasonMode      Boolean      @default(false) // льготный тариф низкого сезона
+  settings        Json // ProgramConfig, docs/01 раздел 4.3
+  createdAt       DateTime     @default(now())
   /// Сеть «единых баллов» (миграция 20261223200000_points_network). NULL — заведение отдельно.
   /// Пишут только функции points_network_enable / points_network_disable.
   pointsNetworkId String?
@@ -161,6 +161,7 @@ model Tenant {
   guestOrders            GuestOrder[]
   guestOrderNotices      GuestOrderNotice[]
   offerGrantNotices      OfferGrantNotice[]
+  guestPointsNotices     GuestPointsNotice[]
   posOwnerAccesses       PosOwnerAccess[]
   tillTablets            TillTablet[]
   posQueueItems          PosQueueItem[]
@@ -200,7 +201,7 @@ enum PointsIntent {
 /// Гость платформы. Один на всю сеть мерчантов: телефон — сквозной идентификатор,
 /// участие в конкретной программе описывает Membership.
 model Guest {
-  id           String    @id @default(uuid())
+  id            String        @id @default(uuid())
   /// Телефон. НЕОБЯЗАТЕЛЕН — и это осознанное отступление от docs/01, где он
   /// назван первичным идентификатором.
   ///
@@ -217,17 +218,20 @@ model Guest {
   /// Уникальность сохранена: в PostgreSQL уникальный индекс допускает сколько
   /// угодно NULL, поэтому «номер не указан» не конфликтует сам с собой,
   /// а два гостя с одним номером по-прежнему невозможны.
-  phoneE164    String?   @unique
-  displayName  String?
-  locale       String    @default("ru") // ru | en | th | zh
-  mode         GuestMode @default(TOURIST) // вычисляемое по поведению
-  modeLockedBy String? // 'auto' | 'manual'
+  phoneE164     String?       @unique
+  displayName   String?
+  locale        String        @default("ru") // ru | en | th | zh
+  mode          GuestMode     @default(TOURIST) // вычисляемое по поведению
+  modeLockedBy  String? // 'auto' | 'manual'
   /// Что делать с баллами на кассе — выбирает сам гость в приложении, кассир не спрашивает
   /// (владелец 25.12.2026). Один на все заведения, как и код карты. null — ещё не выбирал.
-  pointsIntent PointsIntent?
-  birthday     DateTime? // спрашиваем позже, не на входе
-  createdAt    DateTime  @default(now())
-  lastSeenAt   DateTime?
+  pointsIntent  PointsIntent?
+  /// Слать ли личные сообщения о баллах и подарках (docs/02, раздел 5.6.15). Гость выключает
+  /// их в «Профиле»; на новости заказа, рассылки и переписку не влияет.
+  pointsNotices Boolean       @default(true)
+  birthday      DateTime? // спрашиваем позже, не на входе
+  createdAt     DateTime      @default(now())
+  lastSeenAt    DateTime?
 
   memberships       Membership[]
   guestSessions     GuestSession[]
@@ -240,6 +244,7 @@ model Guest {
   orders            GuestOrder[]
   orderNotices      GuestOrderNotice[]
   offerGrantNotices OfferGrantNotice[]
+  pointsNoticeQueue GuestPointsNotice[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -467,10 +472,11 @@ model LedgerEntry {
   // Самоссылка «отмена → исходная операция».
   // Restrict с обеих сторон: SetNull по умолчанию означал бы UPDATE строки ledger,
   // а UPDATE на этой таблице запрещён триггером — FK просто перестал бы работать.
-  reversalOf LedgerEntry? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy LedgerEntry? @relation("LedgerReversal")
+  reversalOf LedgerEntry?       @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy LedgerEntry?       @relation("LedgerReversal")
   review     Review?
   reward     StaffReward?
+  notice     GuestPointsNotice?
 
   @@index([tenantId, createdAt])
   // Аналитика группирует по времени СОБЫТИЯ, а не записи: без этого индекса
@@ -1379,16 +1385,46 @@ model OfferGrant {
   /// nonce не показывают никому.
   nonce String @unique
 
-  offer   Offer              @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  guest   Guest              @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  notices OfferGrantNotice[]
+  offer        Offer              @relation(fields: [offerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest        Guest              @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notices      OfferGrantNotice[]
+  pointsNotice GuestPointsNotice?
 
   @@unique([tenantId, code])
   @@index([guestId, state])
   @@index([offerId, state])
   @@index([tenantId, state])
   @@index([expiresAt])
+}
+
+/// Очередь личных сообщений «у вас изменились баллы» и «вам подарок». docs/02, раздел 5.6.15.
+///
+/// Строка — на ОДНУ запись журнала или один подарок и рождается в той же транзакции: операция
+/// без сообщения или сообщение без операции невозможны, а повтор запроса второй строки не
+/// заводит. Несколько строк одного чека отправитель складывает в одно сообщение.
+model GuestPointsNotice {
+  id       String  @id @default(uuid())
+  tenantId String
+  guestId  String
+  /// Ровно одно из двух: запись журнала или подарок (проверяет CHECK в базе).
+  entryId  String? @unique
+  grantId  String? @unique
+
+  attempts  Int       @default(0)
+  /// Раньше этого момента не отправляем.
+  nextAt    DateTime
+  doneAt    DateTime?
+  /// SENT | STALE | MUTED | NO_CHANNEL | FAILED
+  outcome   String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entry  LedgerEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grant  OfferGrant?  @relation(fields: [grantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, guestId, createdAt])
 }
 
 /// Что написать гостю о спецпредложении: сразу после чека и в последний день.

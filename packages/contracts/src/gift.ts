@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { GuestNoticeForecast } from './guest-actions.js'
 import type { GiftValue } from './offer-rules.js'
 
 /**
@@ -86,6 +87,8 @@ export const IssueGiftResult = z
     expiresAt: z.iso.datetime(),
     /** Повтор с тем же ключом: подарок не новый, а тот же самый. */
     replayed: z.boolean(),
+    /** Нет поля — узнать не удалось; сам подарок выдан. */
+    notice: GuestNoticeForecast.optional(),
   })
   .strict()
 

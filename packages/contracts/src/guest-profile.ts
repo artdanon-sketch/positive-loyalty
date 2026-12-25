@@ -31,6 +31,13 @@ export const UpdateGuestProfileInput = z
 
 export type UpdateGuestProfileInput = z.infer<typeof UpdateGuestProfileInput>
 
+/**
+ * Личные сообщения о баллах и подарках: включены, пока гость их не выключит.
+ * И ответ `GET`, и запрос, и ответ `PUT /guest/me/notices`. docs/02, раздел 5.6.15.
+ */
+export const GuestNoticeSettings = z.object({ points: z.boolean() }).strict()
+export type GuestNoticeSettings = z.infer<typeof GuestNoticeSettings>
+
 /** Что гость хочет сделать с баллами на кассе: копить или тратить. docs/02, раздел 2.12.1. */
 export const PointsIntent = z.enum(['SAVE', 'SPEND'])
 export type PointsIntent = z.infer<typeof PointsIntent>

@@ -7,6 +7,7 @@ import {
 import { z } from 'zod'
 
 import { insideTelegram, telegramStartParam } from '../telegram/mini-app'
+import { openVenueFrom } from '../venue/selected-venue'
 
 /**
  * Ссылка в заведение, открытая до входа. docs/02, разделы 2.5 и 2.6 · docs/11, У6 и У7.
@@ -131,6 +132,9 @@ export const captureInvite = (
     rememberOnce(encodeTelegramStart(invite), invite)
   } else if (invite !== null) {
     remember(invite)
+  } else if (!params.has('ref') && !params.has('src') && !params.has('partner')) {
+    // Одно заведение без кода — кнопка под сообщением о баллах: открыть его карту.
+    openVenueFrom(params)
   }
 
   params.delete('venue')
