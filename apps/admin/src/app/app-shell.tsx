@@ -91,6 +91,7 @@ function SectionLink({
   const isOwner = useAuth().session?.subject.role === 'OWNER'
   const { pathname } = useLocation()
   const page = pagesFor(section, isOwner)[0]
+  const { messages } = useUnanswered()
 
   if (page === undefined) {
     return null
@@ -101,7 +102,8 @@ function SectionLink({
   return (
     <Link
       className={isOpen ? 'app-nav__link app-nav__link--active' : 'app-nav__link'}
-      to={page.to}
+      // Гость написал — «Общение» открывает сразу переписку: там его ждёт ответ.
+      to={section.key === 'reviews' && messages > 0 ? '/reviews?tab=messages' : page.to}
       aria-current={isOpen ? 'page' : undefined}
       onClick={onOpen}
     >

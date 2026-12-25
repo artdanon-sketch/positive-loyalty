@@ -9,7 +9,6 @@ import type {
   CreateGuestMessageInput,
   GuestMe,
   GuestMessageView,
-  GuestMessages,
   GuestCatalog,
   GuestHistory,
   GuestOrders,
@@ -51,7 +50,6 @@ import {
   createMessage,
   createReview,
   fetchMe,
-  fetchMessages,
   fetchGuestCatalog,
   fetchGuestPartner,
   fetchHistory,
@@ -80,6 +78,7 @@ import {
   saveProfile,
 } from './card-api'
 import type { HistoryFilter } from './card-api'
+import { DIALOGS_QUERY_KEY } from '../messages/hooks'
 import { isActiveOrder } from '../orders/order-status'
 import { rememberVenues } from './venue-tone'
 
@@ -92,7 +91,6 @@ export const CARD_CODE_QUERY_KEY = ['guest', 'card-code'] as const
 export const ME_QUERY_KEY = ['guest', 'me'] as const
 export const REVIEWS_QUERY_KEY = ['guest', 'reviews'] as const
 export const NEWS_QUERY_KEY = ['guest', 'news'] as const
-export const MESSAGES_QUERY_KEY = ['guest', 'messages'] as const
 export const HISTORY_QUERY_KEY = ['guest', 'history'] as const
 export const ORDERS_QUERY_KEY = ['guest', 'orders'] as const
 export const PROMO_QUERY_KEY = ['guest', 'promo'] as const
@@ -523,18 +521,7 @@ export function useCreateReview(): UseMutationResult<GuestReview, Error, CreateR
   })
 }
 
-/** Свои обращения с ответами заведений. */
-export function useGuestMessages(): UseQueryResult<GuestMessages, Error> {
-  const { authGet, session } = useSession()
-
-  return useQuery({
-    queryKey: MESSAGES_QUERY_KEY,
-    queryFn: () => fetchMessages(authGet),
-    enabled: session !== null,
-  })
-}
-
-/** Написать заведению. Список перечитывается: обращение должно появиться сразу. */
+/** Жалоба или предложение. Переписки перечитываются: обращение — сообщение в одной из них. */
 export function useCreateGuestMessage(): UseMutationResult<
   GuestMessageView,
   Error,
@@ -546,7 +533,7 @@ export function useCreateGuestMessage(): UseMutationResult<
   return useMutation({
     mutationFn: (input) => createMessage(authPost, input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: MESSAGES_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: DIALOGS_QUERY_KEY })
     },
   })
 }

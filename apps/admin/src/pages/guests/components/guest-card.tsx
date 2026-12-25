@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../../shared/auth/auth-context'
 import { useT } from '../../../shared/i18n'
@@ -109,6 +110,9 @@ export function GuestCard({
           <div className="profile__actions">
             {isOwner ? <GuestPointsForm guestId={guestId} /> : null}
             <GiftForm guestId={guestId} isMain={!isOwner} />
+            <Link className="button" to={`/reviews?tab=messages&dialog=${guestId}`}>
+              {t('dialogs.write')}
+            </Link>
             {isOwner ? <GuestTierForm guestId={guestId} current={card.data.tier} /> : null}
           </div>
 

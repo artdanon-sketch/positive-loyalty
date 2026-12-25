@@ -21,6 +21,7 @@ import {
 } from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
 import { releaseNativeDevice } from '../../shared/push/native-push'
+import { useUnreadMessages } from '../messages/hooks'
 import { useGiftsOnly, usePromoCodes } from '../promo-codes/hooks'
 import { SavingsCard } from './savings-card'
 import { LinkLogins } from './components/link-logins'
@@ -56,6 +57,7 @@ export function Page(): ReactElement {
   const promoCodesOff = usePromoCodes().data?.state === 'off'
   const hasOrders = useHasOrders()
   const activeOrders = useActiveOrders().length
+  const unread = useUnreadMessages()
   const build = installedBuild()
 
   return (
@@ -98,7 +100,7 @@ export function Page(): ReactElement {
           <MenuLink to="/promo-codes" icon="🏷" label={t('promoCodes.title')} />
         )}
         <MenuLink to="/scan?manual=1" icon="🎟" label={t('profile.promo')} />
-        <MenuLink to="/messages" icon="💬" label={t('profile.messages')} />
+        <MenuLink to="/messages" icon="💬" label={t('profile.messages')} count={unread} />
         {hasOrders ? (
           <MenuLink to="/orders" icon="🧾" label={t('profile.orders')} count={activeOrders} />
         ) : null}

@@ -172,6 +172,8 @@ model Tenant {
   news                   News[]
   newsViews              NewsView[]
   guestMessages          GuestMessage[]
+  guestDialogs           GuestDialog[]
+  guestDialogMessages    GuestDialogMessage[]
   broadcasts             Broadcast[]
   broadcastRecipients    BroadcastRecipient[]
   staffRewards           StaffReward[]
@@ -243,6 +245,8 @@ model Guest {
   reviews           Review[]
   newsViews         NewsView[]
   messages          GuestMessage[]
+  dialogs           GuestDialog[]
+  dialogMessages    GuestDialogMessage[]
   broadcasts        BroadcastRecipient[]
   automationHits    AutomationHit[]
   /// Карты, которые гость присоединил к своей (он — основная), и наоборот.
@@ -2296,8 +2300,77 @@ model GuestMessage {
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
+  /// То же обращение в переписке с гостем (docs/02, раздел 5.15.1).
+  dialogMessage GuestDialogMessage?
+
   @@index([tenantId, createdAt])
   @@index([guestId, createdAt])
+}
+
+/// Переписка заведения с одним гостем. docs/02, раздел 5.15.1.
+///
+/// ОДНА НА ПАРУ «ЗАВЕДЕНИЕ + ГОСТЬ»: у каждого заведения сети — своя, и сотрудник соседнего
+/// её не видит. Счётчики и `lastAuthor` лежат здесь, чтобы список и число непрочитанных
+/// не пересчитывали все сообщения.
+model GuestDialog {
+  id            String    @id @default(uuid())
+  tenantId      String
+  guestId       String
+  lastMessageAt DateTime
+  /// GUEST | TEAM. GUEST — ждёт ответа заведения.
+  lastAuthor    String
+  teamUnread    Int       @default(0)
+  guestUnread   Int       @default(0)
+  /// Гость остановил переписку: заведение писать не может, пока гость не напишет сам
+  /// или не включит её обратно. Проверяет сервер при отправке.
+  stoppedAt     DateTime?
+  createdAt     DateTime  @default(now())
+
+  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest    Guest                @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  messages GuestDialogMessage[]
+
+  @@unique([tenantId, guestId])
+  @@index([tenantId, lastMessageAt])
+  @@index([guestId, lastMessageAt])
+}
+
+/// Сообщение переписки. Не меняется и не удаляется: у команды и у гостя одна история.
+model GuestDialogMessage {
+  id                String   @id @default(uuid())
+  dialogId          String
+  tenantId          String
+  guestId           String
+  /// GUEST | TEAM
+  author            String
+  /// Кто из сотрудников написал. Видно команде, гостю — только имя заведения.
+  staffId           String?
+  text              String
+  /// Одно намерение — одно сообщение: ключ нажатия или номер обновления Telegram.
+  dedupeKey         String
+  /// Доставка сообщения заведения: PENDING | SENT | IN_APP | FAILED. null — писал гость.
+  delivery          String?
+  /// Куда дошло: TELEGRAM, PUSH.
+  channels          String[]
+  /// Почему не дошло: BOT_BLOCKED | ERROR.
+  failure           String?
+  /// Чей бот отправил (VENUE | SHARED) и номер сообщения у него: по ним ответ гостя
+  /// «на сообщение» попадает в нужную переписку.
+  telegramBot       String?
+  telegramMessageId Int?
+  /// Обращение из «Жалоб и предложений», которым это сообщение было.
+  guestMessageId    String?  @unique
+  createdAt         DateTime @default(now())
+
+  dialog       GuestDialog   @relation(fields: [dialogId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest        Guest         @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guestMessage GuestMessage? @relation(fields: [guestMessageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([dialogId, dedupeKey])
+  @@index([dialogId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([guestId, telegramMessageId])
 }
 
 /// Отметка «гость увидел новость». Одна на пару «новость + гость»: владелец смотрит,

@@ -5,7 +5,8 @@ import { getEnv } from '../common/config/env'
 import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 
-import { parseStart, type TelegramApi } from './telegram-api'
+import { DialogBotService } from './dialog-bot.service'
+import { parseStart, parseText, type TelegramApi, type TelegramUpdate } from './telegram-api'
 import { TelegramApiFactory } from './telegram-api.factory'
 import { VenueBotLinkService } from './venue-bot-link.service'
 
@@ -30,6 +31,8 @@ import { VenueBotLinkService } from './venue-bot-link.service'
 const WAIT_SECONDS = 25
 /** Как часто перечитываем список ботов. */
 const REFRESH_MS = 60_000
+/** Столько живёт код приглашения: на «Запустить» старше отвечать нечего. */
+const LINK_TTL_MS = 60 * 60 * 1000
 
 interface Runner {
   /** Владелец заменил бота — опрос старого надо бросить, хотя заведение то же. */
@@ -49,6 +52,7 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
     private readonly prisma: PrismaService,
     private readonly links: VenueBotLinkService,
     private readonly telegram: TelegramApiFactory,
+    private readonly dialogs: DialogBotService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -135,17 +139,17 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
   private async poll(tenantId: string, token: string, stop: AbortController): Promise<void> {
     const api = this.telegram.for(token)
 
-    // Накопленное за время простоя пропускаем: коды приглашений живут час,
-    // и отвечать на позавчерашние «Запустить» бессмысленно.
-    let offset: number | null = await this.freshOffset(api)
+    // Накопленное за время простоя НЕ пропускаем: среди него ответы гостей заведению,
+    // а простой — это каждая выкладка. Старые «Запустить» отсеивает `handle`.
+    let offset: number | null = null
 
     while (this.running && !stop.signal.aborted) {
       try {
-        const updates = await api.getUpdates(offset ?? 0, WAIT_SECONDS, stop.signal)
+        const updates = await api.getUpdates(offset, WAIT_SECONDS, stop.signal)
 
         for (const update of updates) {
           offset = update.update_id + 1
-          await this.handle(tenantId, api, parseStart(update))
+          await this.handle(tenantId, api, update)
         }
       } catch (error) {
         if (stop.signal.aborted) {
@@ -163,26 +167,17 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
-  /** Где начинать чтение: сразу после последнего накопленного сообщения. */
-  private async freshOffset(api: TelegramApi): Promise<number | null> {
-    try {
-      const last = await api.getUpdates(-1, 0)
-      const newest = last.at(-1)
-
-      return newest === undefined ? null : newest.update_id + 1
-    } catch {
-      // Telegram недоступен — начнём с начала очереди: лишний ответ «ссылка
-      // устарела» дешевле, чем несработавший опрос.
-      return null
+  /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
+  async handle(tenantId: string, api: TelegramApi, update: TelegramUpdate): Promise<void> {
+    const text = parseText(update)
+    if (text !== null) {
+      await this.dialogs.fromVenue(tenantId, api, text)
+      return
     }
-  }
 
-  private async handle(
-    tenantId: string,
-    api: TelegramApi,
-    start: ReturnType<typeof parseStart>,
-  ): Promise<void> {
-    if (start === null) {
+    const start = parseStart(update)
+    const sentAt = update.message?.date
+    if (start === null || (sentAt !== undefined && Date.now() - sentAt * 1_000 > LINK_TTL_MS)) {
       return
     }
 

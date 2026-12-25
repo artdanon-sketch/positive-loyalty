@@ -153,6 +153,9 @@ const stubApi = (
       if (path.startsWith('/v1/guest/news')) {
         return Promise.resolve(json({ items: [] }))
       }
+      if (path.startsWith('/v1/guest/dialogs')) {
+        return Promise.resolve(json({ items: [] }))
+      }
       if (path.startsWith('/v1/guest/messages')) {
         return Promise.resolve(json({ items: [] }))
       }
@@ -1784,7 +1787,107 @@ describe('Новости заведений', () => {
   })
 })
 
-describe('Написать заведению', () => {
+describe('Переписка с заведением', () => {
+  const MESSAGE = {
+    id: '5c5c5c5c-5c5c-45c5-85c5-5c5c5c5c5c01',
+    author: 'TEAM',
+    text: 'Вы забыли у нас зонт',
+    kind: null,
+    createdAt: '2026-12-25T09:40:00.000Z',
+  }
+  const THREAD = {
+    tenantId: KATA_ID,
+    venue: 'Kata Beach Kitchen',
+    stopped: false,
+    messages: [MESSAGE],
+    hasMore: false,
+  }
+  const ITEM = {
+    tenantId: KATA_ID,
+    venue: THREAD.venue,
+    lastText: MESSAGE.text,
+    lastAuthor: 'TEAM',
+    lastMessageAt: MESSAGE.createdAt,
+    unread: 1,
+  }
+  const PATH = `/v1/guest/dialogs/${KATA_ID}`
+  const api = (thread: object = THREAD) => ({
+    [`${PATH}/read`]: () => json({ ok: true }),
+    [`${PATH}/stop`]: () => json({ ok: true }),
+    [PATH]: () => json(thread),
+    '/v1/guest/dialogs': () => json({ items: [ITEM] }),
+  })
+  const posts = (tail: string): RequestInit[] =>
+    fetchCalls()
+      .filter(([input, init]) => pathOf(input).endsWith(tail) && init?.method === 'POST')
+      .map(([, init]) => init as RequestInit)
+  const bodyOf = (init: RequestInit | undefined): unknown => JSON.parse(init?.body as string)
+
+  const openDialog = async (): Promise<void> => {
+    await signIn()
+    await openFromProfile('profile.messages')
+    fireEvent.click(await screen.findByRole('link', { name: /Вы забыли у нас зонт/ }))
+    await screen.findByRole('heading', { name: THREAD.venue })
+  }
+
+  it('ГОСТЬ ВИДИТ СООБЩЕНИЕ, ОНО ПРОЧИТАНО; ОТВЕТ УХОДИТ С КЛЮЧОМ, ПОВТОР — С ТЕМ ЖЕ', async () => {
+    let attempts = 0
+    stubApi({
+      [`${PATH}/messages`]: () => {
+        attempts += 1
+        return attempts === 1
+          ? json({ error: { code: 'INTERNAL', message: 'сбой' } }, 500)
+          : json(THREAD)
+      },
+      ...api(),
+    })
+    render(<App />)
+    await openDialog()
+
+    expect(screen.getByText(MESSAGE.text)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(bodyOf(posts('/read')[0])).toEqual({ upTo: MESSAGE.id })
+    })
+
+    const field = screen.getByLabelText(t('dialogs.input'))
+    fireEvent.change(field, { target: { value: ' Спасибо ' } })
+    fireEvent.click(screen.getByRole('button', { name: t('message.send') }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: t('message.send') }))
+    await waitFor(() => {
+      expect(field).toHaveValue('')
+    })
+
+    const [first, second] = posts('/messages').map(bodyOf) as Array<{ text: string; key: string }>
+    expect(first?.text).toBe('Спасибо')
+    expect(second?.key).toBe(first?.key)
+  })
+
+  it('ОСТАНОВИТЬ МОЖНО В САМОЙ ПЕРЕПИСКЕ', async () => {
+    stubApi(api())
+    render(<App />)
+    await openDialog()
+
+    fireEvent.click(screen.getByRole('button', { name: t('dialogs.stop') }))
+    await waitFor(() => {
+      expect(posts('/stop').map(bodyOf)).toEqual([{ stopped: true }])
+    })
+  })
+
+  it('ОСТАНОВЛЕНА — СКАЗАНО, ЧТО ЭТО ЗНАЧИТ, И МОЖНО ВЕРНУТЬ', async () => {
+    stubApi(api({ ...THREAD, stopped: true }))
+    render(<App />)
+    await openDialog()
+
+    expect(screen.getByText(new RegExp(t('dialogs.stopped')))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: t('dialogs.resume') }))
+    await waitFor(() => {
+      expect(posts('/stop').map(bodyOf)).toEqual([{ stopped: false }])
+    })
+  })
+})
+
+describe('Жалоба или предложение', () => {
   const sent = {
     id: '5c5c5c5c-5c5c-45c5-85c5-5c5c5c5c5c01',
     tenantId: KATA_ID,
@@ -1796,10 +1899,25 @@ describe('Написать заведению', () => {
     createdAt: '2026-09-16T09:40:00.000Z',
   }
 
-  it('ЖАЛОБА УХОДИТ ЗАВЕДЕНИЮ, ВЫБРАННОМУ ГОСТЕМ', async () => {
+  it('УХОДИТ ЗАВЕДЕНИЮ, ВЫБРАННОМУ ГОСТЕМ, И ОТКРЫВАЕТ ПЕРЕПИСКУ С НИМ', async () => {
     stubApi({
-      '/v1/guest/messages': (init) =>
-        init?.method === 'POST' ? json(sent, 201) : json({ items: [] }),
+      '/v1/guest/messages': () => json(sent, 201),
+      [`/v1/guest/dialogs/${KATA_ID}`]: () =>
+        json({
+          tenantId: KATA_ID,
+          venue: sent.venue,
+          stopped: false,
+          hasMore: false,
+          messages: [
+            {
+              id: sent.id,
+              author: 'GUEST',
+              text: sent.text,
+              kind: 'COMPLAINT',
+              createdAt: sent.createdAt,
+            },
+          ],
+        }),
     })
     render(<App />)
 
@@ -1810,34 +1928,24 @@ describe('Написать заведению', () => {
     fireEvent.click(section.getByRole('button', { name: t('message.open') }))
 
     fireEvent.change(section.getByLabelText(t('message.venue')), { target: { value: KATA_ID } })
-    fireEvent.change(section.getByLabelText(t('message.text')), {
-      target: { value: 'Кондиционер не работает' },
-    })
+    fireEvent.change(section.getByLabelText(t('message.text')), { target: { value: sent.text } })
     fireEvent.click(section.getByRole('button', { name: t('message.send') }))
 
-    await waitFor(() => {
-      const post = fetchCalls().find(
-        ([input, init]) => pathOf(input).endsWith('/guest/messages') && init?.method === 'POST',
-      )
-      expect(post).toBeDefined()
-      expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({
-        tenantId: KATA_ID,
-        kind: 'COMPLAINT',
-        text: 'Кондиционер не работает',
-      })
+    expect(await screen.findByRole('heading', { name: sent.venue })).toBeInTheDocument()
+    const post = fetchCalls().find(
+      ([input, init]) => pathOf(input).endsWith('/guest/messages') && init?.method === 'POST',
+    )
+    expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({
+      tenantId: KATA_ID,
+      kind: 'COMPLAINT',
+      text: sent.text,
     })
   })
 
-  it('ТРИ БЕЗ ОТВЕТА — ГОСТЬ ВИДИТ, ПОЧЕМУ НЕ ОТПРАВИЛОСЬ; ОТВЕТ ЗАВЕДЕНИЯ ВИДЕН НА КАРТЕ', async () => {
+  it('ТРИ БЕЗ ОТВЕТА — ГОСТЬ ВИДИТ, ПОЧЕМУ НЕ ОТПРАВИЛОСЬ', async () => {
     stubApi({
-      '/v1/guest/messages': (init) =>
-        init?.method === 'POST'
-          ? json({ error: { code: 'MESSAGE_LIMIT_REACHED', message: 'Подождите' } }, 409)
-          : json({
-              items: [
-                { ...sent, reply: 'Починили, извините', repliedAt: '2026-09-16T10:20:00.000Z' },
-              ],
-            }),
+      '/v1/guest/messages': () =>
+        json({ error: { code: 'MESSAGE_LIMIT_REACHED', message: 'Подождите' } }, 409),
     })
     render(<App />)
 
@@ -1845,8 +1953,6 @@ describe('Написать заведению', () => {
     await openFromProfile('profile.messages')
 
     const section = within(await screen.findByRole('region', { name: t('message.title') }))
-    expect(await section.findByText('Починили, извините')).toBeInTheDocument()
-
     fireEvent.click(section.getByRole('button', { name: t('message.open') }))
     fireEvent.change(section.getByLabelText(t('message.text')), { target: { value: 'Ещё раз' } })
     fireEvent.click(section.getByRole('button', { name: t('message.send') }))

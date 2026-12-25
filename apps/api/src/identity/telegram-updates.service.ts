@@ -3,7 +3,8 @@ import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 
 import { getEnv } from '../common/config/env'
 
-import { parseLoginApproval, parseStart } from './telegram-api'
+import { DialogBotService } from './dialog-bot.service'
+import { parseLoginApproval, parseStart, parseText } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramLoginService } from './telegram-login.service'
@@ -49,6 +50,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
   constructor(
     private readonly bot: TelegramBotService,
     private readonly login: TelegramLoginService,
+    private readonly dialogs: DialogBotService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -124,6 +126,13 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
+    // Слова гостя заведению не стареют: накопленное за выкладку передаём целиком.
+    const words = parseText(update)
+    if (words !== null) {
+      await this.dialogs.fromShared(words)
+      return
+    }
+
     const start = parseStart(update)
 
     // Приглашение друга или табличка (`t.me/<бот>?start=<заведение>_ref_<код>`): в базе

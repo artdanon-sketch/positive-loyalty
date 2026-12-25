@@ -8,6 +8,7 @@ import './styles.css'
 import './styles/shell.css'
 import './styles/overview.css'
 import './styles/guests.css'
+import './styles/dialogs.css'
 
 import { App } from './app/App'
 import { adminInitialTheme } from './app/initial-theme'

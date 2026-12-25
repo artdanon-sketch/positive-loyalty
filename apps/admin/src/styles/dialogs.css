@@ -1,0 +1,195 @@
+/* ── Переписка с гостями (docs/03, раздел 8) ───────────────────────────────── */
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill, 99px);
+  background: var(--badge);
+  color: var(--badge-ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs__tab .count-badge {
+  margin-left: 6px;
+}
+
+.dialogs {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--sp-4);
+}
+
+.dialogs > .panel {
+  margin-bottom: 0;
+  /* Список и переписка — в высоту экрана: поле ответа видно без прокрутки страницы. */
+  max-height: calc(100dvh - 200px);
+  min-height: 420px;
+}
+
+.dialogs__list {
+  overflow-y: auto;
+}
+
+.dialogs__thread--empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.dialogs__back {
+  display: none;
+  align-self: flex-start;
+}
+
+.dialogs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.dialogs__messages {
+  flex: 1 1 auto;
+  min-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chat__meta .chip {
+  margin-left: 6px;
+}
+
+.chat__delivery {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--tx-3);
+}
+
+.chat__delivery--bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.dialogs__input {
+  min-height: 72px;
+  max-height: 200px;
+  resize: vertical;
+}
+
+.dialogs__send {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.dialogs__send .button {
+  flex: none;
+}
+
+.dialogs__refusal {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--r-sm-lg);
+  background: var(--surf-2);
+  color: var(--tx-2);
+}
+
+.dialog-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--sp-3);
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dialog-row:hover {
+  background: var(--tint);
+}
+
+.dialog-row--open {
+  background: var(--tint);
+}
+
+.dialog-row:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -2px;
+}
+
+.dialog-row__name {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-row__time,
+.dialog-row__stopped {
+  color: var(--tx-3);
+  font-size: 12px;
+}
+
+.dialog-row__text {
+  overflow: hidden;
+  color: var(--tx-2);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-row__kind {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.dialog-row .count-badge {
+  justify-self: end;
+}
+
+@media (max-width: 899.98px) {
+  .dialogs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dialogs > .panel {
+    max-height: none;
+    min-height: 0;
+    padding: var(--sp-4);
+  }
+
+  .dialogs--open .dialogs__list,
+  .dialogs__thread--empty {
+    display: none;
+  }
+
+  .dialogs__back {
+    display: inline-flex;
+  }
+
+  .dialogs__messages {
+    max-height: 52dvh;
+  }
+}
