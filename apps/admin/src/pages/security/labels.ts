@@ -39,6 +39,9 @@ const ACTIONS: Readonly<Record<string, TranslationKey>> = {
   GUEST_DIALOG_SENT: 'security.action.GUEST_DIALOG_SENT',
   BROADCAST_CREATED: 'security.action.BROADCAST_CREATED',
   AUTOMATION_CHANGED: 'security.action.AUTOMATION_CHANGED',
+  OWNER_APP_ALLOWED: 'security.action.OWNER_APP_ALLOWED',
+  OWNER_APP_REFUSED: 'security.action.OWNER_APP_REFUSED',
+  OWNER_APP_CONNECTED: 'security.action.OWNER_APP_CONNECTED',
 }
 
 export const actionLabel = (action: string, t: (key: TranslationKey) => string): string => {

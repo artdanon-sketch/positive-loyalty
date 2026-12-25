@@ -123,7 +123,7 @@ export function useGuestCard(guestId: string): UseQueryResult<AdminGuestCard, Er
     queryKey: ['admin', 'guest-card', guestId, locale],
     queryFn: () =>
       authFetch<AdminGuestCard>(
-        `/admin/guests/${encodeURIComponent(guestId)}?locale=${locale}&detail=1`,
+        `/admin/guests/${encodeURIComponent(guestId)}?locale=${locale}&detail=1&orders=1`,
       ),
   })
 }
@@ -157,6 +157,7 @@ export function useIssueGift(
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'guest-card', guestId] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'network-guest', guestId] })
     },
   })
 }

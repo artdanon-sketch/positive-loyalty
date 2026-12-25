@@ -1,9 +1,10 @@
-import type { AuthTokens } from '@positive/contracts'
+import type { AuthTokens, OwnerCodeRedeemed } from '@positive/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { ApiError, requestJson } from '../api/http'
 import { getApiUrl } from '../config/api-url'
+import { setNetworkView } from '../network/use-network'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue, AuthStatus, Session } from './auth-context'
 
@@ -41,15 +42,15 @@ const writeStoredRefresh = (token: string | null): void => {
 }
 
 /**
- * Открыть бэк-офис заново в заведении из `tokens`.
+ * Открыть бэк-офис заново в заведении из `tokens` — на экране `path`.
  *
  * Перезагрузка, а не подмена сессии на месте: в памяти лежат кэш запросов, открытые
  * формы и начатые мутации прежнего заведения, и каждую пришлось бы вычищать руками.
  * Возвращённое обещание не завершается намеренно — ждущий его код уже не нужен.
  */
-const reopenIn = (tokens: AuthTokens): Promise<never> => {
+const reopenIn = (tokens: AuthTokens, path = '/'): Promise<never> => {
   writeStoredRefresh(tokens.refreshToken)
-  window.location.replace('/')
+  window.location.replace(path)
   return new Promise<never>(() => undefined)
 }
 
@@ -267,15 +268,29 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   )
 
   const switchVenue = useCallback(
-    async (tenantId: string): Promise<void> => {
+    async (tenantId: string, path?: string): Promise<void> => {
       const tokens = await authFetch<AuthTokens>('/auth/staff/venues/switch', {
         method: 'POST',
         body: JSON.stringify({ tenantId }),
       })
-      await reopenIn(tokens)
+      // Выбрали заведение — его и показываем, а не снова всю сеть.
+      setNetworkView('one')
+      await reopenIn(tokens, path)
     },
     [authFetch],
   )
+
+  const redeemOwnerCode = useCallback(async (claimToken: string): Promise<boolean> => {
+    const { tokens } = await requestJson<OwnerCodeRedeemed>('/auth/owner-app/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ claimToken }),
+    })
+    if (tokens === null) {
+      return false
+    }
+    setNetworkView('all')
+    return reopenIn(tokens)
+  }, [])
 
   const logout = useCallback(() => {
     // Отзыв цепочки на сервере приедет вместе с эндпоинтом logout;
@@ -293,6 +308,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginByTicket,
       loginByPosLink,
       switchVenue,
+      redeemOwnerCode,
       logout,
       authFetch,
       authStream,
@@ -306,6 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       loginByTicket,
       loginByPosLink,
       switchVenue,
+      redeemOwnerCode,
       logout,
       session,
       status,

@@ -54,15 +54,18 @@ const newKey = (): string =>
 export function GiftForm({
   guestId,
   isMain,
+  startsOpen = false,
 }: {
   guestId: string
   /** Главная кнопка карточки: у менеджера это подарок, у владельца — баллы. */
   isMain: boolean
+  /** Пришли сюда именно дарить — форма сразу раскрыта. */
+  startsOpen?: boolean
 }): ReactElement {
   const t = useT()
   const gift = useIssueGift(guestId)
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startsOpen)
   const [title, setTitle] = useState('')
   const [certificateId, setCertificateId] = useState('')
   const [reason, setReason] = useState<GiftReason | null>(null)

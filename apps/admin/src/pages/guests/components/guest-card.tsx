@@ -1,19 +1,22 @@
 import { useEffect, useRef } from 'react'
 import type { ReactElement } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../../shared/auth/auth-context'
 import { useT } from '../../../shared/i18n'
 import { useGuestCard } from '../hooks'
+import { BackButton } from './back-button'
 import { GiftForm } from './gift-form'
 import { GuestFacts } from './guest-facts'
 import { GuestNoteForm } from './guest-note-form'
+import { GuestOrders } from './guest-orders'
 import { GuestPointsForm } from './guest-points-form'
 import { GuestReferralCash } from './guest-referral-cash'
 import { GuestSummary } from './guest-summary'
 import { GuestTagsForm } from './guest-tags-form'
 import { GuestTierForm } from './guest-tier-form'
 import { GuestTimeline } from './guest-timeline'
+import { QueryState } from './query-state'
 
 /**
  * Карточка гостя — справа от списка, а на телефоне отдельным экраном (вид «День +
@@ -39,6 +42,8 @@ export function GuestCard({
   const t = useT()
   const card = useGuestCard(guestId)
   const isOwner = useAuth().session?.subject.role === 'OWNER'
+  // Из карточки сети приходят с выбранным делом: «подарить» или «баллы».
+  const action = useSearchParams()[0].get('do')
   const backRef = useRef<HTMLButtonElement>(null)
   const onBackRef = useRef(onBack)
 
@@ -70,51 +75,20 @@ export function GuestCard({
       aria-labelledby={card.isSuccess ? 'guest-card-title' : undefined}
       aria-label={card.isSuccess ? undefined : t('guestCard.title')}
     >
-      {onBack === null ? null : (
-        <button ref={backRef} className="profile__back" type="button" onClick={onBack}>
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-          {t('guestCard.back')}
-        </button>
-      )}
+      {onBack === null ? null : <BackButton ref={backRef} onBack={onBack} />}
 
-      {card.isPending ? (
-        <div className="state" role="status">
-          <p className="state__title">{t('common.loading')}</p>
-        </div>
-      ) : card.isError ? (
-        <div className="state state--error" role="alert">
-          <p className="state__title">{t('common.error.title')}</p>
-          <p className="state__hint">{card.error.message}</p>
-          <button
-            className="button button--primary"
-            type="button"
-            onClick={() => {
-              void card.refetch()
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
+      {card.data === undefined ? (
+        <QueryState query={card} />
       ) : (
         <>
           <GuestSummary card={card.data} />
 
           {/* Раскрытая форма занимает всю строку под кнопками, остальные остаются на месте. */}
           <div className="profile__actions">
-            {isOwner ? <GuestPointsForm guestId={guestId} /> : null}
-            <GiftForm guestId={guestId} isMain={!isOwner} />
+            {isOwner ? (
+              <GuestPointsForm guestId={guestId} startsOpen={action === 'points'} />
+            ) : null}
+            <GiftForm guestId={guestId} isMain={!isOwner} startsOpen={action === 'gift'} />
             <Link className="button" to={`/reviews?tab=messages&dialog=${guestId}`}>
               {t('dialogs.write')}
             </Link>
@@ -125,6 +99,7 @@ export function GuestCard({
             <div className="profile__aside">
               <GuestNoteForm guestId={guestId} note={card.data.note} />
               <GuestTagsForm guestId={guestId} current={card.data.tags} />
+              <GuestOrders orders={card.data.orders ?? []} />
               <GuestFacts card={card.data} />
               {isOwner ? <GuestReferralCash guestId={guestId} /> : null}
             </div>

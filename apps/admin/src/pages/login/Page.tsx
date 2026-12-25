@@ -97,7 +97,8 @@ export function LoginPage(): ReactElement {
   }
 
   return (
-    <div className="login">
+    // data-quiet-update — см. shared/update/quiet.ts. Пока сессия восстанавливается, нельзя.
+    <div className="login" data-quiet-update={auth.status === 'restoring' ? undefined : ''}>
       <div className="login__theme">
         <ThemeToggle />
       </div>
@@ -134,6 +135,12 @@ export function LoginPage(): ReactElement {
 
         {mode === 'owner' ? (
           <>
+            {/* Пароль открывает одно заведение, POSik — сразу все: он и главный. */}
+            <Link className="button button--primary login__submit" to="/connect">
+              {t('login.posik')}
+            </Link>
+            <p className="login__hint">{t('login.posik.hint')}</p>
+            <p className="login__or">{t('login.orEmail')}</p>
             <div className="login__field">
               <label className="login__label" htmlFor="login-email">
                 {t('login.email')}
@@ -228,7 +235,13 @@ export function LoginPage(): ReactElement {
           </p>
         ) : null}
 
-        <button className="button button--primary login__submit" type="submit" disabled={pending}>
+        <button
+          className={
+            mode === 'owner' ? 'button login__submit' : 'button button--primary login__submit'
+          }
+          type="submit"
+          disabled={pending}
+        >
           {pending ? t('login.pending') : t('login.submit')}
         </button>
 

@@ -7,17 +7,22 @@ import { useUnanswered } from '../pages/reviews/use-unanswered'
 import { useAuth } from '../shared/auth/auth-context'
 import { isCashierApp } from '../shared/config/product'
 import { fill } from '../shared/format/fill'
+import { formatDate } from '../shared/format/format'
 import { useNarrow } from '../shared/hooks/use-narrow'
 import { useT } from '../shared/i18n'
 import type { TranslationKey } from '../shared/i18n'
+import { isNativeApp } from '../shared/config/platform'
+import { useNetwork, useNetworkAccess } from '../shared/network/use-network'
 import { readTabletKey } from '../shared/tablet/tablet-key'
 import { ThemeToggle } from '../shared/ui/theme-toggle'
+import { VersionLine } from '../shared/update/version-line'
 import { GlobalSearch } from './global-search'
 import { NavIcon } from './nav-icon'
 import { pagesFor, PHONE_SECTIONS, sectionOf, SECTIONS } from './sections'
 import type { Section } from './sections'
 import { VenueSwitcher } from './venue-switcher'
 import { useTheme } from './theme-context'
+import { useShowsAllHere } from './use-shows-all-here'
 
 /**
  * Каркас бэк-офиса: меню и область экрана. docs/03, раздел 1.
@@ -72,11 +77,26 @@ function OfficeShell(): ReactElement {
       )}
 
       <main className="app-main" id="main">
+        <OneVenueNote />
         <Outlet />
       </main>
 
       {isNarrow ? <PhoneNav /> : null}
     </div>
+  )
+}
+
+/** Смотрели всю сеть и открыли раздел, который у каждого заведения свой, — говорим, чей он. */
+function OneVenueNote(): ReactElement | null {
+  const t = useT()
+  const { showsAll } = useNetwork()
+  const isAllHere = useShowsAllHere()
+  const venue = usePosMe().data?.venue
+  // Подключают телефон ко всем заведениям сразу.
+  const isShared = useLocation().pathname === '/connect-app'
+
+  return !showsAll || isAllHere || isShared || venue === undefined ? null : (
+    <p className="one-venue">{fill(t('venues.oneHere'), { venue })}</p>
   )
 }
 
@@ -131,10 +151,11 @@ function UnansweredBadge(): ReactElement | null {
   )
 }
 
-function Account(): ReactElement {
+function Account({ onOpen }: { onOpen?: () => void }): ReactElement {
   const t = useT()
   const auth = useAuth()
   const subject = auth.session?.subject ?? null
+  const until = useNetworkAccess().data?.until ?? null
   const roleKey = subject === null ? undefined : ROLE_LABELS[subject.role]
 
   return (
@@ -143,8 +164,22 @@ function Account(): ReactElement {
         <p className="app-account__who">
           <b>{subject.displayName}</b>
           {roleKey === undefined ? null : <span>{t(roleKey)}</span>}
+          {until === null ? null : (
+            <span>{fill(t('venues.until'), { date: formatDate(until) })}</span>
+          )}
         </p>
       )}
+      {subject?.role === 'OWNER' ? (
+        <Link className="app-account__link" to="/how" onClick={onOpen}>
+          {t('how.title')}
+        </Link>
+      ) : null}
+      {until === null || isNativeApp() ? null : (
+        <Link className="app-account__link" to="/connect-app" onClick={onOpen}>
+          {t('connectApp.link')}
+        </Link>
+      )}
+      <VersionLine />
       <div className="app-account__actions">
         <ThemeToggle />
         <button className="app-account__out" type="button" onClick={auth.logout}>
@@ -211,7 +246,7 @@ function PhoneNav(): ReactElement {
                 <SectionLink key={section.key} section={section} onOpen={close} />
               ))}
             </nav>
-            <Account />
+            <Account onOpen={close} />
           </div>
         </>
       ) : null}

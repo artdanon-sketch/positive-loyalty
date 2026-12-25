@@ -29,7 +29,12 @@ export interface AuthContextValue {
   /** Первый вход из POSik в заведение: пропуск из отказа + почта и пароль — связка и сессия. */
   readonly loginByPosLink: (linkToken: string, email: string, password: string) => Promise<void>
   /** Перейти в другое своё заведение (владелец сети): страница перезагружается уже в нём. */
-  readonly switchVenue: (tenantId: string) => Promise<void>
+  readonly switchVenue: (tenantId: string, path?: string) => Promise<void>
+  /**
+   * Забрать вход, подтверждённый на странице из POSik. `false` — владелец ещё не ответил,
+   * спросить позже; подтвердил — страница открывается заново уже со всеми заведениями.
+   */
+  readonly redeemOwnerCode: (claimToken: string) => Promise<boolean>
   readonly logout: () => void
   /**
    * Запрос от имени сессии: подставляет токен, на 401 один раз обновляет

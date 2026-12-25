@@ -1,7 +1,10 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
+import { ConnectAppPage } from '../pages/connect-app/Page'
+import { ConnectPage } from '../pages/connect/Page'
 import { GuestsPage } from '../pages/guests/Page'
+import { HowPage } from '../pages/how/Page'
 import { LoginPage } from '../pages/login/Page'
 import { OfferNewPage } from '../pages/offer-new/Page'
 import { OfferSpecialPage } from '../pages/offer-special/Page'
@@ -83,6 +86,7 @@ export function AppRoutes(): ReactElement {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/from-pos" element={<PosSignInPage />} />
+      <Route path="/connect" element={<ConnectPage />} />
       <Route path="/tablet" element={<TabletPage />} />
       <Route
         element={
@@ -92,6 +96,8 @@ export function AppRoutes(): ReactElement {
         }
       >
         <Route index element={<RoleHome />} />
+        <Route path="how" element={<HowPage />} />
+        <Route path="connect-app" element={<ConnectAppPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="pos" element={<PosPage />} />
         <Route path="operations" element={<OperationsPage />} />

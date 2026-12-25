@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import type { DashboardDay } from '@positive/contracts'
+import type { OverviewDay } from '@positive/contracts'
 
 import { formatDay, tickClass, tickStep, weekday } from '../../../shared/format/day'
 import { useLocale, useT } from '../../../shared/i18n'
@@ -19,15 +19,13 @@ import { useLocale, useT } from '../../../shared/i18n'
  */
 export function DaysChart({
   days,
-  isPartial,
-  summary,
-  controls,
+  isPartial = false,
+  summary = null,
 }: {
-  days: readonly DashboardDay[]
-  isPartial: boolean
-  /** Итог периода и переключатель периода: график рисует, а выбирает экран. */
-  summary: ReactNode
-  controls: ReactNode
+  days: readonly OverviewDay[]
+  isPartial?: boolean | undefined
+  /** Сравнение с прошлым периодом — есть только у одного заведения. */
+  summary?: ReactNode
 }): ReactElement {
   const t = useT()
   const locale = useLocale()
@@ -45,7 +43,6 @@ export function DaysChart({
           {t('overview.days.title')}
         </h2>
         <div className="chart__side">
-          {controls}
           <button
             className="chart__toggle"
             type="button"

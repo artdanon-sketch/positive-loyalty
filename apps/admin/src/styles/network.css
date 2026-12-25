@@ -1,0 +1,498 @@
+/*
+ * Сеть заведений: выбор заведения, листы, гость во всех заведениях, подключение телефона,
+ * «Как это работает», строка версии. Макеты выбраны владельцем 26.12.2026.
+ */
+
+/* ── Лист ──────────────────────────────────────────────────────────────────── */
+
+.sheet__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border: 0;
+  background: var(--overlay);
+}
+
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100dvh - 60px);
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  background: var(--surf);
+  color: var(--tx);
+  animation: app-more-in 0.2s var(--ease);
+}
+
+.sheet:focus {
+  outline: none;
+}
+
+.sheet .page__subtitle {
+  margin: 0;
+}
+
+@media (min-width: 900px) {
+  .sheet {
+    inset: 50% auto auto 50%;
+    width: min(420px, calc(100vw - 48px));
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    animation: none;
+    transform: translate(-50%, -50%);
+  }
+
+  .sheet--anchored {
+    inset: 68px auto auto 14px;
+    width: 340px;
+    transform: none;
+  }
+
+  /* Меню под кнопкой не затемняет экран: он остаётся тем же, меняется заведение. */
+  .sheet__scrim:has(+ .sheet--anchored) {
+    background: none;
+  }
+}
+
+/* ── Выбор заведения ───────────────────────────────────────────────────────── */
+
+.venue--choice {
+  width: 100%;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.venue--choice:hover {
+  background: var(--side-hover);
+}
+
+.app-side .venue--choice {
+  padding-right: 32px;
+}
+
+.app-top .venue--choice {
+  width: auto;
+  max-width: 100%;
+  padding-right: 34px;
+}
+
+.venue--choice .venue__arrow {
+  top: calc(50% - 9px);
+}
+
+.venue__mark--soft {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.pick,
+.venue-rows,
+.wallets,
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pick__item:hover {
+  background: var(--hover);
+}
+
+.pick__item--on,
+.pick__item--on:hover {
+  background: var(--soft);
+}
+
+.pick__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pick__text b,
+.venue-rows__sum b {
+  font-weight: 650;
+}
+
+.pick__text span,
+.venue-rows__sum span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.pick__check {
+  flex: none;
+  fill: none;
+  stroke: var(--mint);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.one-venue {
+  margin: 0 0 14px;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+/* ── По заведениям ─────────────────────────────────────────────────────────── */
+
+.venue-rows li + li {
+  border-top: 1px solid var(--line);
+}
+
+.venue-rows__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.venue-rows__item:hover {
+  background: var(--hover);
+}
+
+.venue-rows__sum {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.chevron {
+  flex: none;
+  fill: none;
+  stroke: var(--tx-3);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.line-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  color: var(--mint);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.line-link + .line-link {
+  margin-top: -16px;
+}
+
+.line-link:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.line-link span {
+  flex: 1;
+}
+
+.setup-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+
+.setup-line p {
+  display: flex;
+  flex: 1 0 55%;
+  flex-direction: column;
+  margin: 0;
+}
+
+.setup-line b {
+  font-weight: 650;
+}
+
+.setup-line span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.held {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.held b {
+  color: var(--tx);
+  font-size: 17px;
+}
+
+/* ── Гость во всех заведениях ──────────────────────────────────────────────── */
+
+.profile .profile__numbers--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profile__numbers--three > :first-child dd {
+  color: inherit;
+  font-size: clamp(18px, 3.4cqi, 22px);
+  line-height: inherit;
+}
+
+.wallets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--tx-2);
+}
+
+.wallets b {
+  color: var(--mint);
+  font-size: 17px;
+}
+
+.history {
+  margin-top: 6px;
+}
+
+.history__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.history__item + .history__item {
+  border-top: 1px solid var(--line);
+}
+
+.history__item p {
+  margin: 0;
+}
+
+.history__what {
+  font-weight: 650;
+}
+
+.history__what .chip {
+  margin-left: 8px;
+}
+
+.history__where {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.history__items {
+  font-size: var(--fs-secondary-lg);
+}
+
+.history__item--off .history__what,
+.history__item--off .now__points {
+  color: var(--tx-2);
+  text-decoration: line-through;
+}
+
+.history__item--off .chip {
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* ── Как это работает ──────────────────────────────────────────────────────── */
+
+.bill,
+.roles {
+  margin: 0;
+}
+
+.bill {
+  padding: 6px 16px;
+  border-radius: 14px;
+  background: var(--tint);
+}
+
+.bill > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+.bill > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.bill dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bill .bill__in {
+  color: var(--good);
+}
+
+.bill .bill__out {
+  color: var(--bad);
+}
+
+.roles {
+  display: grid;
+  gap: 12px;
+}
+
+.roles dt {
+  font-weight: 650;
+}
+
+.roles dd {
+  margin: 1px 0 0;
+  color: var(--tx-2);
+}
+
+/* ── Подключить приложение ─────────────────────────────────────────────────── */
+
+.connect,
+.connect__form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.connect {
+  width: min(460px, 100%);
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 18px 28px;
+}
+
+.connect .profile__back {
+  align-self: flex-start;
+}
+
+.connect__code {
+  width: 100%;
+  min-height: 58px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.connect__big {
+  margin: 0;
+  font-size: clamp(38px, 12vw, 56px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.connect__ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+}
+
+.connect__ask .page__subtitle {
+  margin: 0;
+}
+
+.connect__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.login__or {
+  margin: 8px 0 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+  text-align: center;
+}
+
+/* ── Версия программы ──────────────────────────────────────────────────────── */
+
+.version {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.version p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: 14px;
+}
+
+.version span {
+  color: var(--tx-2);
+}
+
+.app-account__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--mint);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.app-account__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Новая сборка вот-вот откроется: экран закрыт, чтобы за эти секунды не начали чек. */
+.splash--over {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  color: var(--tx);
+}

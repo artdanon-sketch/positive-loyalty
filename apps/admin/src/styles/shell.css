@@ -142,8 +142,7 @@
   font-weight: 700;
 }
 
-.venue__name,
-.venue__select {
+.venue__name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -162,23 +161,6 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
   white-space: normal;
-}
-
-.venue__select {
-  min-height: 44px;
-  padding: 0 24px 0 0;
-  border: 0;
-  border-radius: var(--r-sm);
-  appearance: none;
-  background: none;
-  color: var(--tx);
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.venue__select option {
-  background: var(--surf);
-  color: var(--tx);
 }
 
 .venue__arrow {

@@ -2,25 +2,52 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type {
   AdminDashboard,
-  AdminLedgerList,
   AdminToday,
   DashboardPeriod,
+  Overview,
+  OverviewPeriod,
 } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
 
-export const TODAY_KEY = ['admin', 'today'] as const
-export const RECENT_KEY = ['admin', 'ledger', 'recent'] as const
+export const OVERVIEW_KEY = ['admin', 'overview'] as const
 
+export const OVERVIEW_PERIODS: readonly OverviewPeriod[] = ['today', '7d', '30d']
+
+/** Периоды остальных экранов: отчёты, отзывы, безопасность. */
 export const PERIODS: readonly DashboardPeriod[] = ['7d', '30d', '90d']
 
 /**
- * Сводка экрана «Обзор». `GET /v1/admin/dashboard` (docs/03, раздел 2).
+ * Первый экран одного заведения — `GET /v1/admin/overview` (docs/02, раздел 5.1.4).
  *
- * `keepPreviousData`: при переключении периода старые цифры остаются на месте,
- * пока едут новые. Иначе экран схлопывается в скелетоны на каждый клик, и
- * владелец теряет то, с чем сравнивал.
+ * Минуту перечитывается сам — вкладка с главной висит открытой весь день, — а при живом
+ * потоке начислений сразу (Page.tsx). `keepPreviousData`: при смене периода старые цифры
+ * стоят на месте, пока едут новые, и владелец не теряет то, с чем сравнивал.
  */
+export function useVenueOverview(period: OverviewPeriod): UseQueryResult<Overview, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: [...OVERVIEW_KEY, 'venue', period],
+    queryFn: () => authFetch<Overview>(`/admin/overview?period=${period}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 60_000,
+  })
+}
+
+/** Все заведения владельца вместе. Потока на сеть нет — перечитывается каждые полминуты. */
+export function useNetworkOverview(period: OverviewPeriod): UseQueryResult<Overview, Error> {
+  const { authFetch } = useAuth()
+
+  return useQuery({
+    queryKey: [...OVERVIEW_KEY, 'network', period],
+    queryFn: () => authFetch<Overview>(`/admin/network/overview?period=${period}`),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  })
+}
+
+/** Советы, часы и сравнение с прошлым периодом. `GET /v1/admin/dashboard` (docs/03, раздел 2). */
 export function useDashboard(period: DashboardPeriod): UseQueryResult<AdminDashboard, Error> {
   const { authFetch } = useAuth()
 
@@ -31,34 +58,13 @@ export function useDashboard(period: DashboardPeriod): UseQueryResult<AdminDashb
   })
 }
 
-/**
- * «Сегодня» — `GET /v1/admin/today` (docs/02, раздел 5.1.2). Обновляется раз в минуту:
- * вкладка с главной часто висит открытой весь день, и выручка в ней не должна
- * застыть на утренней.
- */
-export function useToday(): UseQueryResult<AdminToday, Error> {
+/** Что в настройке ещё не сделано — `GET /v1/admin/today` (docs/02, раздел 5.1.2). */
+export function useSetup(enabled: boolean): UseQueryResult<AdminToday, Error> {
   const { authFetch } = useAuth()
 
   return useQuery({
-    queryKey: TODAY_KEY,
+    queryKey: ['admin', 'today'],
     queryFn: () => authFetch<AdminToday>('/admin/today'),
-    refetchInterval: 60_000,
-  })
-}
-
-const RECENT_ROWS = 7
-
-/**
- * Верх журнала для «Прямо сейчас». Минуту перечитывается сам — на случай, если поток
- * начислений оборвался, — а при живом потоке сразу (Page.tsx).
- */
-export function useRecentLedger(): UseQueryResult<AdminLedgerList, Error> {
-  const { authFetch } = useAuth()
-
-  return useQuery({
-    queryKey: RECENT_KEY,
-    queryFn: () =>
-      authFetch<AdminLedgerList>(`/admin/ledger?limit=${String(RECENT_ROWS)}&offset=0&detail=1`),
-    refetchInterval: 60_000,
+    enabled,
   })
 }

@@ -44,11 +44,18 @@ const REASONS: Readonly<Record<Direction, readonly TranslationKey[]>> = {
   SPEND: ['pointsForm.reason.receipt', 'pointsForm.reason.extra', 'pointsForm.reason.refund'],
 }
 
-export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement {
+export function GuestPointsForm({
+  guestId,
+  startsOpen = false,
+}: {
+  guestId: string
+  /** Пришли сюда именно за баллами — форма сразу раскрыта. */
+  startsOpen?: boolean
+}): ReactElement {
   const t = useT()
   const adjust = useAdjustPoints(guestId)
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startsOpen)
   const [direction, setDirection] = useState<Direction>('EARN')
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')

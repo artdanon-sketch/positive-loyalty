@@ -22,3 +22,7 @@ export const KIND_LABELS: Readonly<Record<GuestHistoryKind, TranslationKey>> = {
   EXPIRE: 'ops.kind.EXPIRE',
   OTHER: 'ops.kind.OTHER',
 }
+
+/** Вид записи, которого эта сборка ещё не знает, — просто «Операция». */
+export const kindLabel = (kind: string): TranslationKey =>
+  (KIND_LABELS as Partial<Record<string, TranslationKey>>)[kind] ?? KIND_LABELS.OTHER

@@ -93,7 +93,7 @@ export function TabletLogin({
   const person = staff.find((item) => item.id === staffId) ?? null
 
   return (
-    <div className="tablet-login">
+    <div className="tablet-login" data-quiet-update="">
       <header className="tablet-login__head">
         <b>{venue}</b>
         <span>{label}</span>
