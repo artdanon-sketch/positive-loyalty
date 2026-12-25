@@ -1,56 +1,49 @@
 import type { PointsIntent } from '@positive/contracts'
+import { useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { useSavePointsIntent, useVenuePage, useWallet } from '../hooks'
+import { useSavePointsIntent } from '../hooks'
 
 const CHOICES = ['SAVE', 'SPEND'] as const
 
-/**
- * «Коплю / Трачу» под кодом для кассы. Владелец 26.12.2026: «этот вопрос должен появляться
- * только когда они показывают кюар для администратора» — на главной его нет.
- *
- * НЕ СПРАШИВАЕМ, ГДЕ ВЫБИРАТЬ НЕ ИЗ ЧЕГО: гость в заведении не состоит, баллов ноль (`points`
- * уже с общим счётом сети), заведение баллы не принимает, сервер старше карты.
- */
-export function PointsQuestion({ tenantId }: { tenantId: string }): ReactElement | null {
-  const wallet = useWallet().data
-  const { data: terms } = useVenuePage(tenantId)
-  const membership = wallet?.memberships.find((item) => item.tenantId === tenantId)
-
-  if (
-    wallet?.pointsIntent === undefined ||
-    membership === undefined ||
-    membership.points <= 0 ||
-    terms?.redeemRate === 0
-  ) {
-    return null
-  }
-
-  return (
-    <PointsChoice
-      intent={wallet.pointsIntent}
-      earns={terms?.mode !== 'DISCOUNT' && !membership.isControlGroup}
-    />
-  )
-}
+/** Ответ сервера застрял — код открываем и без него: у кассы ждать нечего, гость скажет словами. */
+const ANSWER_WAIT_MS = 3_000
 
 /**
- * НЕ ВЫБРАНО — ПОДСВЕЧЕНО «КОПЛЮ»: без просьбы гостя баллы никто не тратит, это и есть умолчание.
+ * Код закрыт — не подсвечено ничего: выбирает гость, а не мы за него. Код открыт, а выбора на
+ * сервере нет (чек уже прошёл, не сохранилось) — «Коплю»: без просьбы гостя баллы не тратят.
  * Списание проводит кассир: выбор сам баллов не двигает. Держится час и до первого чека —
  * решает сервер (`apps/api/src/core/points-intent.ts`).
  */
-function PointsChoice({
+export function PointsChoice({
   intent,
   earns,
+  open,
+  onSend,
+  onAnswer,
 }: {
   intent: PointsIntent | null
-  /** Нет — скидка вместо баллов или контрольная группа: «начислит баллы» было бы неправдой, а тратить можно. */
   earns: boolean
+  /** Код уже открыт. */
+  open: boolean
+  onSend: () => void
+  /** Выбор дошёл — или не дойдёт: код можно показывать. */
+  onAnswer: () => void
 }): ReactElement {
   const t = useT()
   const save = useSavePointsIntent()
-  const chosen = intent ?? 'SAVE'
+  const chosen = intent ?? (open ? 'SAVE' : null)
+  // Менял выбор при открытом коде: касса могла прочесть его раньше.
+  const [late, setLate] = useState(false)
+
+  const choose = (choice: PointsIntent): void => {
+    setLate(open)
+    onSend()
+    window.setTimeout(onAnswer, ANSWER_WAIT_MS)
+    // И на уже подсвеченное: выбор действует час, повторное нажатие его продлевает.
+    save.mutate(choice, { onSettled: onAnswer })
+  }
 
   return (
     <div className="points-choice">
@@ -65,8 +58,7 @@ function PointsChoice({
             type="button"
             aria-pressed={chosen === choice}
             onClick={() => {
-              // И на уже подсвеченное: выбор действует час, повторное нажатие его продлевает.
-              save.mutate(choice)
+              choose(choice)
             }}
           >
             {t(choice === 'SAVE' ? 'choice.save' : 'choice.spend')}
@@ -77,14 +69,15 @@ function PointsChoice({
         {t(
           save.isError
             ? 'choice.failed'
-            : chosen === 'SAVE'
-              ? earns
-                ? 'choice.saveHint'
-                : 'choice.keepHint'
-              : 'choice.spendHint',
+            : chosen === null
+              ? 'choice.opens'
+              : chosen === 'SPEND'
+                ? 'choice.spendHint'
+                : earns
+                  ? 'choice.saveHint'
+                  : 'choice.keepHint',
         )}
-        {/* Касса читает выбор вместе с кодом: передумал позже — узнает только от гостя. */}
-        {save.isSuccess ? ` ${t('choice.scanned')}` : null}
+        {save.isSuccess && late ? ` ${t('choice.scanned')}` : null}
       </p>
     </div>
   )

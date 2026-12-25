@@ -209,6 +209,14 @@ const openCode = async (): Promise<ReturnType<typeof within>> => {
   return sheet
 }
 
+/** Лист, где код ещё закрыт: ждём не QR, а вопрос. */
+const openQuestion = async (): Promise<ReturnType<typeof within>> => {
+  fireEvent.click(await findCard())
+  const sheet = within(await screen.findByRole('dialog', { name: t('code.title') }))
+  await sheet.findByText(t('choice.first'))
+  return sheet
+}
+
 /** Вкладка нижнего меню (с 16.12.2026 приложение — пять экранов, а не одна лента). */
 const goTab = async (label: TranslationKey): Promise<void> => {
   const nav = within(await screen.findByRole('navigation', { name: t('nav.title') }))
@@ -3007,17 +3015,23 @@ describe('«Заказать» и «От соседей»', () => {
     await findCard()
     // На главной вопроса нет — только у кода (владелец 26.12.2026).
     expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
-    await openCode()
+    await openQuestion()
 
     const save = await screen.findByRole('button', { name: t('choice.save') })
     const spend = screen.getByRole('button', { name: t('choice.spend') })
-    // Не выбирал — подсвечено умолчание.
-    expect(save).toHaveAttribute('aria-pressed', 'true')
+    // Не выбирал — код закрыт, и за гостя ничего не подсвечено.
+    expect(save).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('img', { name: t('card.qr.alt') })).toBeNull()
+    expect(screen.queryByLabelText(t('card.qr.code'))).toHaveAttribute('aria-hidden', 'true')
 
     fireEvent.click(spend)
     await waitFor(() => {
       expect(saved).toBe('SPEND')
     })
+    // Выбрал — код открылся, стрелка ушла; кассир его ещё не читал — подсказки об этом нет.
+    expect(await screen.findByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
+    expect(screen.queryByText(t('choice.first'))).toBeNull()
+    expect(screen.queryByText(new RegExp(t('choice.scanned').replace('?', '\\?')))).toBeNull()
     // Повторное нажатие тоже уходит: выбор действует час, и гость его продлевает.
     saved = null
     fireEvent.click(spend)
@@ -3054,7 +3068,7 @@ describe('«Заказать» и «От соседей»', () => {
     await findCard()
     // На главной вопроса нет — только у кода (владелец 26.12.2026).
     expect(screen.queryByRole('button', { name: t('choice.spend') })).toBeNull()
-    await openCode()
+    await openQuestion()
 
     const save = await screen.findByRole('button', { name: t('choice.save') })
     const spend = screen.getByRole('button', { name: t('choice.spend') })
@@ -3075,6 +3089,8 @@ describe('«Заказать» и «От соседей»', () => {
     fail[1]?.()
     expect(await screen.findByText(t('choice.failed'))).toBeInTheDocument()
     expect(save).toHaveAttribute('aria-pressed', 'true')
+    // Не сохранилось — код всё равно открыт: без него гостя на кассе не найдут.
+    expect(screen.getByRole('img', { name: t('card.qr.alt') })).toBeInTheDocument()
   })
 
   it('КОНТРОЛЬНАЯ ГРУППА: тратить можно, а начисления не обещаем', async () => {
@@ -3086,14 +3102,91 @@ describe('«Заказать» и «От соседей»', () => {
           memberships: [{ ...first, isControlGroup: true }, ...rest],
           pointsIntent: null,
         }),
+      '/v1/guest/me/points-intent': () => json({ intent: 'SAVE' }),
     })
     render(<App />)
     await signIn()
-    await openCode()
+    await openQuestion()
 
+    fireEvent.click(screen.getByRole('button', { name: t('choice.save') }))
     expect(await screen.findByText(t('choice.keepHint'))).toBeInTheDocument()
     expect(screen.queryByText(t('choice.saveHint'))).toBeNull()
     expect(screen.getByRole('button', { name: t('choice.spend') })).toBeInTheDocument()
+  })
+
+  const payment = (id: string, over: object = {}): object => ({
+    id: `${id.repeat(8)}-0000-4000-8000-000000000000`,
+    at: '2026-12-26T05:00:00.000Z',
+    tenantId: KATA_ID,
+    venue: 'Kata Beach Kitchen',
+    type: 'REDEEM',
+    kind: 'POINTS_PAYMENT',
+    note: null,
+    points: -12_000,
+    basisAmount: 54_000,
+    balanceAfter: 1_000,
+    ...over,
+  })
+
+  it('КАССА СПИСАЛА БАЛЛЫ — ГОСТЬ ВИДИТ СКИДКУ ОДИН РАЗ, А СТАРЫЕ ОПЛАТЫ И ПОДАРКИ — НЕТ', async () => {
+    let items = [payment('1')]
+    stubApi({
+      '/v1/guest/wallet': () => json({ ...WALLET_DETAIL, pointsIntent: 'SPEND' }),
+      '/v1/guest/history': () => json({ items, hasMore: false }),
+    })
+    render(<App />)
+    await signIn()
+    // Выбор этого визита в силе — код открыт сразу.
+    await openCode()
+    await waitFor(() => {
+      expect(window.localStorage.getItem('positive.guest.discountWatch')).toContain('11111111')
+    })
+    expect(screen.queryByRole('dialog', { name: t('discount.title') })).toBeNull()
+
+    const refocus = (): void => {
+      fireEvent(window, new Event('visibilitychange'))
+    }
+    // Подарок за баллы — не скидка с чека.
+    items = [payment('2', { kind: 'GIFT_FOR_POINTS' }), payment('1')]
+    refocus()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog', { name: t('discount.title') })).toBeNull()
+
+    items = [payment('3'), ...items]
+    refocus()
+    const moment = within(await screen.findByRole('dialog', { name: t('discount.title') }))
+    expect(moment.getByText(/−120\s฿/)).toBeInTheDocument()
+    expect(moment.getByText(/Kata Beach Kitchen · чек 540\s฿/)).toBeInTheDocument()
+    // Лист с кодом закрылся сам, фокус — на поздравлении.
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: t('code.title') })).toBeNull()
+    })
+    const done = moment.getByRole('button', { name: t('discount.done') })
+    await waitFor(() => {
+      expect(done).toHaveFocus()
+    })
+
+    fireEvent.click(done)
+    expect(screen.queryByRole('dialog', { name: t('discount.title') })).toBeNull()
+    // Следующий показ кода ту же скидку не повторяет.
+    await openCode()
+    await waitFor(() => {
+      expect(window.localStorage.getItem('positive.guest.discountWatch')).toContain('33333333')
+    })
+    expect(screen.queryByRole('dialog', { name: t('discount.title') })).toBeNull()
+  })
+
+  it('СКИДКА ДРУГОГО ГОСТЯ НА ЭТОМ ТЕЛЕФОНЕ — НЕ ПОЗДРАВЛЯЕМ', async () => {
+    window.localStorage.setItem(
+      'positive.guest.discountWatch',
+      JSON.stringify({ id: 'x', owner: 'другой', shownAt: Date.now(), seen: [] }),
+    )
+    stubApi({ '/v1/guest/history': () => json({ items: [payment('4')], hasMore: false }) })
+    render(<App />)
+    await signIn()
+    await findCard()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('dialog', { name: t('discount.title') })).toBeNull()
   })
 
   it('«Коплю / Трачу» нет, если сервер старше карты', async () => {

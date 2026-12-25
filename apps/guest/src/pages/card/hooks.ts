@@ -306,19 +306,22 @@ function storeFace(page: VenuePage): void {
  * баллы и код приходят отдельно. `face` — ответ или, пока его нет, запомненная вывеска.
  */
 export function useVenuePage(
-  tenantId: string,
+  tenantId: string | null,
 ): UseQueryResult<VenuePage, Error> & { readonly face: VenuePage | undefined } {
   const { authGet, session } = useSession()
-  const [stored] = useState(() => storedFace(tenantId))
+  const [stored] = useState(() => (tenantId === null ? undefined : storedFace(tenantId)))
 
   const page = useQuery({
     queryKey: [...PAGE_KEY, tenantId],
     queryFn: async () => {
+      if (tenantId === null) {
+        throw new Error('нет заведения')
+      }
       const fresh = await fetchVenuePage(authGet, tenantId)
       storeFace(fresh)
       return fresh
     },
-    enabled: session !== null,
+    enabled: session !== null && tenantId !== null,
     staleTime: 5 * 60_000,
   })
 

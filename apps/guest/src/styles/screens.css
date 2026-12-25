@@ -1457,6 +1457,80 @@
   line-height: 1.3;
 }
 
+/* Код закрыт, пока гость не выбрал. Размытие — сильнее точки QR: сканер его не читает. */
+.sheet__qr--covered {
+  position: relative;
+}
+
+.sheet__code,
+.sheet__digits {
+  transition:
+    filter 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.sheet__qr--covered .sheet__code {
+  filter: blur(14px);
+  opacity: 0.45;
+}
+
+.sheet__digits--covered {
+  filter: blur(12px);
+  opacity: 0.45;
+  user-select: none;
+}
+
+.code-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+}
+
+.code-cover__text {
+  max-width: 230px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--qr-paper);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--qr-ink) 16%, transparent);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.code-cover__arrow {
+  width: 60px;
+  height: 60px;
+  animation: code-arrow 0.9s ease-in-out infinite alternate;
+}
+
+.code-cover__arrow circle {
+  fill: var(--look-deep, var(--qr-ink));
+}
+
+.code-cover__arrow path {
+  fill: none;
+  stroke: var(--qr-paper);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes code-arrow {
+  from {
+    opacity: 0.35;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(8px);
+  }
+}
+
 /* Невысокий телефон: код, цифры и выбор — без прокрутки. 176 px на 21 модуль сканеру с
    запасом; запасной токен втрое плотнее — его не ужимаем. */
 @media (max-height: 720px) {
@@ -1471,7 +1545,7 @@
     margin: 2px 0 4px;
   }
 
-  .sheet__qr--digits svg {
+  .sheet__qr--digits .qr svg {
     width: 176px;
     height: 176px;
   }
@@ -3660,4 +3734,150 @@ a.savings {
 
 .composer__send:disabled {
   opacity: 0.55;
+}
+
+/* «Вы получили скидку» — над всем приложением, на белой карточке в обеих темах. */
+.discount {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 20px;
+  background: color-mix(in srgb, var(--qr-ink) 78%, transparent);
+  animation: discount-fade 0.25s ease-out;
+}
+
+.discount__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 360px;
+  padding: 30px 22px 22px;
+  border-radius: 28px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  text-align: center;
+  animation: discount-pop 0.5s var(--spring);
+}
+
+.discount__burst {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.discount__burst i {
+  position: absolute;
+  /* Отлетевшие — прозрачные, но лежат над кнопкой: без этого нажатие доставалось им. */
+  pointer-events: none;
+  z-index: 1;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  background: #17a673;
+  opacity: 0;
+  animation: discount-confetti 1.5s cubic-bezier(0.15, 0.7, 0.4, 1) var(--wait) both;
+}
+
+.discount__burst i:nth-child(3n) {
+  background: #ffb020;
+}
+
+.discount__burst i:nth-child(3n + 1) {
+  background: #ff5d73;
+}
+
+.discount__burst i:nth-child(4n) {
+  border-radius: 50%;
+  height: 9px;
+  background: #3b82f6;
+}
+
+.discount__check {
+  width: 96px;
+  height: 96px;
+  animation: discount-pop 0.55s var(--spring) 0.15s both;
+}
+
+.discount__check circle {
+  fill: #0f8a5f;
+}
+
+.discount__check path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: discount-draw 0.4s ease-out 0.5s both;
+}
+
+.discount__title {
+  margin-top: 16px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.discount__amount {
+  margin-top: 6px;
+  color: #0b7450;
+  font-size: 46px;
+  font-weight: 850;
+  line-height: 1.15;
+  animation: discount-pop 0.5s var(--spring) 0.65s both;
+}
+
+.discount__hint {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@keyframes discount-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes discount-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes discount-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes discount-confetti {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--turn));
+  }
 }
