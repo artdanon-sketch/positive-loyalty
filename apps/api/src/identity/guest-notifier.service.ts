@@ -6,7 +6,7 @@ import { NO_PUSH_DEVICE, PushService } from './push.service'
 import { TelegramBotService } from './telegram-bot.service'
 
 /** Отказы Telegram, которые повтор не исправит: гость закрыл боту дорогу. */
-const TELEGRAM_FOREVER = /blocked|chat not found|deactivated/i
+const TELEGRAM_FOREVER = /blocked|chat not found|deactivated|can't initiate/i
 
 /** SENT — дошло хоть куда-то, RETRY — стоит повторить, NO_CHANNEL — гостю некуда писать. */
 export type NotifyOutcome = 'SENT' | 'RETRY' | 'NO_CHANNEL'
@@ -24,6 +24,8 @@ export interface GuestNotice {
   readonly path: string
   /** Подпись кнопки под сообщением в Telegram. */
   readonly button: string
+  /** Ночь: в Telegram — без звука, на телефон не шлём (уведомление там всегда со звуком). */
+  readonly quiet?: boolean
 }
 
 /** Чем кончилась доставка по каждому каналу. */
@@ -86,23 +88,27 @@ export class GuestNotifierService {
 
     const text = notice.telegramText ?? notice.text
     const app = getEnv().guestAppUrl
+    const options = notice.quiet === true ? [{ silent: true }] : []
 
     try {
       const messageId =
         app === ''
-          ? await this.telegram.api.sendMessage(notice.chatId, text)
-          : await this.telegram.api.sendMessageWithCard(notice.chatId, text, {
-              text: notice.button,
-              url: new URL(notice.path, app).toString(),
-            })
+          ? await this.telegram.api.sendMessage(notice.chatId, text, ...options)
+          : await this.telegram.api.sendMessageWithCard(
+              notice.chatId,
+              text,
+              { text: notice.button, url: new URL(notice.path, app).toString() },
+              ...options,
+            )
       return { outcome: 'SENT', messageId, blocked: false }
     } catch (error) {
       return telegramRefusal(error)
     }
   }
 
-  private async viaPush({ guestId, title, text, path }: GuestNotice): Promise<NotifyOutcome> {
-    if (!this.push.available) {
+  private async viaPush(notice: GuestNotice): Promise<NotifyOutcome> {
+    const { guestId, title, text, path } = notice
+    if (!this.push.available || notice.quiet === true) {
       return 'NO_CHANNEL'
     }
 

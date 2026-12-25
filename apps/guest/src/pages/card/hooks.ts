@@ -79,6 +79,12 @@ import {
 } from './card-api'
 import type { HistoryFilter } from './card-api'
 import { DIALOGS_QUERY_KEY } from '../messages/hooks'
+import {
+  forgetSelectedVenue,
+  onVenueOpened,
+  readSelectedVenue,
+  rememberSelectedVenue,
+} from '../../shared/venue/selected-venue'
 import { isActiveOrder } from '../orders/order-status'
 import { rememberVenues } from './venue-tone'
 
@@ -770,33 +776,7 @@ export function useClaimPromo(): UseMutationResult<ClaimedPromoCertificate, Erro
   })
 }
 
-const VENUE_STORAGE_KEY = 'positive.guest.venue'
-
-/** «Выйти»: следующий гость на этом телефоне не должен открыть карту на чужом выборе. */
-export function forgetSelectedVenue(): void {
-  try {
-    window.localStorage.removeItem(VENUE_STORAGE_KEY)
-  } catch {
-    // Нечего забывать.
-  }
-}
-
-/** Запомнить выбор — карта откроется на нём, даже если выбран он на другом экране. */
-export function rememberSelectedVenue(tenantId: string): void {
-  try {
-    window.localStorage.setItem(VENUE_STORAGE_KEY, tenantId)
-  } catch {
-    // Не запомнили — откроется первое заведение, как раньше.
-  }
-}
-
-const readStoredVenue = (): string | null => {
-  try {
-    return window.localStorage.getItem(VENUE_STORAGE_KEY)
-  } catch {
-    return null
-  }
-}
+export { forgetSelectedVenue, rememberSelectedVenue }
 
 /**
  * Какое заведение на экране (вид A+C). Выбор переживает перезагрузку: гость,
@@ -806,7 +786,10 @@ const readStoredVenue = (): string | null => {
 export function useSelectedVenue(
   memberships: readonly WalletMembership[],
 ): readonly [WalletMembership | null, (tenantId: string) => void] {
-  const [chosen, setChosen] = useState<string | null>(readStoredVenue)
+  const [chosen, setChosen] = useState<string | null>(readSelectedVenue)
+
+  // Нажали на уведомление о баллах, а карта уже открыта — на другом заведении.
+  useEffect(() => onVenueOpened(setChosen), [])
 
   const select = useCallback((tenantId: string) => {
     setChosen(tenantId)

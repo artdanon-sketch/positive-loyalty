@@ -207,6 +207,8 @@ describe('Слияние двух карт одного человека', () =>
       },
     })
     const claim = await confirmed(telegramId, mine)
+    // Сообщения о баллах гость выключил на второй карте.
+    await owner.guest.update({ where: { id: theirs }, data: { pointsNotices: false } })
 
     // Сборка до 22.12 не спрашивает — прежний отказ.
     expect(codeOf(await link(mine, claim))).toBe('LOGIN_HAS_OWN_CARD')
@@ -240,6 +242,9 @@ describe('Слияние двух карт одного человека', () =>
 
     const login = await owner.guestIdentity.findFirstOrThrow({ where: { externalId: telegramId } })
     expect(login.guestId).toBe(mine)
+    // Отказ от сообщений склейка не отменяет.
+    const me = await owner.guest.findUniqueOrThrow({ where: { id: mine } })
+    expect(me.pointsNotices).toBe(false)
     expect(await owner.guestSession.count({ where: { guestId: theirs, revokedAt: null } })).toBe(0)
 
     const journal = await owner.guestCardMerge.findUniqueOrThrow({

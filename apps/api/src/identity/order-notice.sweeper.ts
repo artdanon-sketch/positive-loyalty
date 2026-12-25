@@ -4,9 +4,11 @@ import { getEnv } from '../common/config/env'
 
 import { OfferNoticeService } from './offer-notice.service'
 import { OrderNoticeService } from './order-notice.service'
+import { PointsNoticeService } from './points-notice.service'
 
 /**
- * Гоняет отправку личных сообщений гостям: новости о заказах и спецпредложения. Устроен как WebhookOutboxSweeper: живёт в API,
+ * Гоняет отправку личных сообщений гостям: новости о заказах, спецпредложения, баллы и
+ * подарки. Устроен как WebhookOutboxSweeper: живёт в API,
  * в тестах молчит, сам на себя не накладывается.
  */
 const SWEEP_INTERVAL_MS = 3_000
@@ -20,6 +22,7 @@ export class OrderNoticeSweeper implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly notices: OrderNoticeService,
     private readonly offers: OfferNoticeService,
+    private readonly points: PointsNoticeService,
   ) {}
 
   onModuleInit(): void {
@@ -42,8 +45,12 @@ export class OrderNoticeSweeper implements OnModuleInit, OnModuleDestroy {
     }
     this.running = true
     try {
-      // Очереди не зависят друг от друга: упавшая одна не должна остановить вторую.
-      for (const result of await Promise.allSettled([this.notices.tick(), this.offers.tick()])) {
+      // Очереди не зависят друг от друга: упавшая одна не должна остановить остальные.
+      for (const result of await Promise.allSettled([
+        this.notices.tick(),
+        this.offers.tick(),
+        this.points.tick(),
+      ])) {
         if (result.status === 'rejected') {
           this.logger.warn(`Проход сообщений гостям не удался: ${String(result.reason)}`)
         }

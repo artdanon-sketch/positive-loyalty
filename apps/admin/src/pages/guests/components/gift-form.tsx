@@ -11,6 +11,7 @@ import { useT } from '../../../shared/i18n'
 import { PosRedeemNotice } from '../../../shared/integration/pos-redeem-notice'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useIssueGift } from '../hooks'
+import { NoticeForecast } from './notice-forecast'
 
 /**
  * «Подарить» в карточке гостя. docs/10, раздел 5.2 · docs/11, У9.
@@ -126,6 +127,7 @@ export function GiftForm({
               code: gift.data.codeTail,
               date: formatDate(gift.data.expiresAt),
             })}
+            <NoticeForecast notice={gift.data.notice} />
           </p>
         ) : null}
         <button

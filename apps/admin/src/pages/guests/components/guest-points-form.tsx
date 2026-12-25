@@ -10,6 +10,7 @@ import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useAdjustPoints } from '../card-hooks'
+import { NoticeForecast } from './notice-forecast'
 
 /**
  * «Баллы вручную» в карточке гостя — только у владельца.
@@ -119,6 +120,7 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
               amount: formatSignedPoints(adjust.data.amount),
               balance: formatPoints(adjust.data.balance),
             })}
+            <NoticeForecast notice={adjust.data.notice} />
           </p>
         ) : null}
         <button

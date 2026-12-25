@@ -161,6 +161,7 @@ model Tenant {
   guestOrders            GuestOrder[]
   guestOrderNotices      GuestOrderNotice[]
   offerGrantNotices      OfferGrantNotice[]
+  guestPointsNotices     GuestPointsNotice[]
   posOwnerAccesses       PosOwnerAccess[]
   tillTablets            TillTablet[]
   posQueueItems          PosQueueItem[]
@@ -243,6 +244,7 @@ model Guest {
   orders            GuestOrder[]
   orderNotices      GuestOrderNotice[]
   offerGrantNotices OfferGrantNotice[]
+  pointsNoticeQueue GuestPointsNotice[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -255,6 +257,10 @@ model Guest {
   /// Карты, которые гость присоединил к своей (он — основная), и наоборот.
   cardMergesKept    GuestCardMerge[]     @relation("CardMergeSurvivor")
   cardMergedInto    GuestCardMerge?      @relation("CardMergeAbsorbed")
+
+  /// Слать ли личные сообщения о баллах и подарках (docs/02, раздел 5.6.15). Гость выключает
+  /// их в «Профиле»; на новости заказа, рассылки и переписку не влияет.
+  pointsNotices Boolean @default(true)
 }
 
 /// Две карты одного человека стали одной (владелец 22.12.2026). docs/02, раздел 1.3.3.
@@ -474,6 +480,8 @@ model LedgerEntry {
   reversedBy LedgerEntry? @relation("LedgerReversal")
   review     Review?
   reward     StaffReward?
+  /// Сообщение гостю об этой операции.
+  notice     GuestPointsNotice?
 
   @@index([tenantId, createdAt])
   // Аналитика группирует по времени СОБЫТИЯ, а не записи: без этого индекса
@@ -1387,11 +1395,42 @@ model OfferGrant {
   tenant  Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   notices OfferGrantNotice[]
 
+  pointsNotice GuestPointsNotice?
+
   @@unique([tenantId, code])
   @@index([guestId, state])
   @@index([offerId, state])
   @@index([tenantId, state])
   @@index([expiresAt])
+}
+
+/// Очередь личных сообщений «у вас изменились баллы» и «вам подарок». docs/02, раздел 5.6.15.
+///
+/// Строка — на ОДНУ запись журнала или один подарок и рождается в той же транзакции: операция
+/// без сообщения или сообщение без операции невозможны, а повтор запроса второй строки не
+/// заводит. Несколько строк одного чека отправитель складывает в одно сообщение.
+model GuestPointsNotice {
+  id       String  @id @default(uuid())
+  tenantId String
+  guestId  String
+  /// Ровно одно из двух: запись журнала или подарок (проверяет CHECK в базе).
+  entryId  String? @unique
+  grantId  String? @unique
+
+  attempts  Int       @default(0)
+  /// Раньше этого момента не отправляем.
+  nextAt    DateTime
+  doneAt    DateTime?
+  /// SENT | STALE | MUTED | NO_CHANNEL | FAILED
+  outcome   String?
+  createdAt DateTime  @default(now())
+
+  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entry  LedgerEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grant  OfferGrant?  @relation(fields: [grantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId, guestId, createdAt])
 }
 
 /// Что написать гостю о спецпредложении: сразу после чека и в последний день.

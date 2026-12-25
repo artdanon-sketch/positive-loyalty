@@ -207,6 +207,7 @@ export class BirthdayService {
         validityDays: reward.data.validityDays,
         idempotencyKey,
         now,
+        tellGuest: true,
       })
 
       return null
