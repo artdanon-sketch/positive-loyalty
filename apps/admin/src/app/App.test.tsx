@@ -3510,6 +3510,83 @@ describe('Гости: поиск и карточка', () => {
     expect(new Headers(init.headers).get('Idempotency-Key')).toMatch(/^[\w-]{8,}$/)
   })
 
+  it.each([
+    ['EARN', 10_000],
+    ['SPEND', -10_000],
+  ] as const)(
+    'БАЛЛЫ, %s: КНОПКА НЕ МОЛЧИТ, «подарок» — ХВАТАЕТ, ЧАСТАЯ ПРИЧИНА — КНОПКОЙ',
+    async (direction, sent) => {
+      // Владелец 25.12.2026: сумма «100», причина «подарок» (7 знаков) — кнопка молча серая.
+      const bodies: unknown[] = []
+      stubApi({
+        '/v1/auth/staff/pin': () => json(OWNER_TOKENS),
+        [`/v1/admin/guests/${GUEST_ID}/points`]: (init) => {
+          bodies.push(JSON.parse(init?.body as string))
+          return json({
+            entryId: '18181818-1818-4181-8181-181818181818',
+            amount: sent,
+            balance: 40_175,
+            replayed: false,
+          })
+        },
+        [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+        '/v1/admin/guests': () => json(GUEST_ROWS),
+      })
+      render(<App />)
+
+      await openGuests()
+      fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+      const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
+      const send = (): void => {
+        fireEvent.click(
+          within(card).getByRole('button', {
+            name: t(direction === 'SPEND' ? 'pointsForm.submitSpend' : 'pointsForm.submitEarn'),
+          }),
+        )
+      }
+
+      for (const reason of ['подарок', null]) {
+        fireEvent.click(await within(card).findByRole('button', { name: t('pointsForm.open') }))
+        fireEvent.click(
+          within(card).getByRole('button', {
+            name: t(direction === 'SPEND' ? 'pointsForm.spend' : 'pointsForm.earn'),
+          }),
+        )
+
+        send()
+        expect(within(card).getByText(t('pointsForm.amountMissing'))).toBeInTheDocument()
+        expect(within(card).getByLabelText(t('pointsForm.amount'))).toHaveFocus()
+
+        fireEvent.change(within(card).getByLabelText(t('pointsForm.amount')), {
+          target: { value: '100' },
+        })
+        send()
+        expect(within(card).getByText(t('pointsForm.reasonMissing'))).toBeInTheDocument()
+        expect(within(card).getByLabelText(t('pointsForm.reason'))).toHaveFocus()
+
+        if (reason === null) {
+          fireEvent.click(
+            within(card).getByRole('button', { name: t('pointsForm.reason.receipt') }),
+          )
+        } else {
+          fireEvent.change(within(card).getByLabelText(t('pointsForm.reason')), {
+            target: { value: reason },
+          })
+        }
+
+        send()
+        await waitFor(() => {
+          expect(within(card).queryByLabelText(t('pointsForm.amount'))).not.toBeInTheDocument()
+        })
+      }
+
+      expect(bodies).toEqual([
+        { amount: sent, reason: 'подарок' },
+        { amount: sent, reason: t('pointsForm.reason.receipt') },
+      ])
+    },
+  )
+
   it('НАГРАДА ЗА ДРУЗЕЙ: ВЛАДЕЛЕЦ ВЫБИРАЕТ ДЕНЬГИ И ОТМЕЧАЕТ ВЫПЛАТУ С КЛЮЧОМ ПОВТОРА', async () => {
     // Владелец 07.12.2026: «и так и так, в зависимости кому что я выберу».
     const cashCard = {
@@ -3967,8 +4044,11 @@ describe('Подарок из карточки гостя', () => {
     expect(new URLSearchParams(window.location.search).get('guest')).toBeNull()
   })
 
-  it('КАССА POSITIVE ПОДКЛЮЧЕНА — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
-    stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: true }) })
+  it('КАССА POSITIVE ПОДКЛЮЧЕНА, НО НЕ ГАСИТ — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
+    stubApi({
+      ...giftApi(),
+      '/v1/admin/integration/summary': () => json({ connected: true, redeemsGifts: false }),
+    })
     render(<App />)
 
     const card = await openCard()
@@ -3981,34 +4061,69 @@ describe('Подарок из карточки гостя', () => {
     )
   })
 
-  it('БЕЗ КАССЫ POSITIVE ПРЕДУПРЕЖДЕНИЯ НЕТ', async () => {
-    stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: false }) })
+  it.each([
+    ['БЕЗ КАССЫ POSITIVE', { connected: false, redeemsGifts: false }],
+    ['КАССА POSITIVE ГАСИТ САМА', { connected: true, redeemsGifts: true }],
+  ])('%s — ПРЕДУПРЕЖДЕНИЯ НЕТ', async (_name, summary) => {
+    const fetchMock = stubApi({
+      ...giftApi(),
+      '/v1/admin/integration/summary': () => json(summary),
+    })
     render(<App />)
 
     const card = await openCard()
     fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
 
     await within(card).findByLabelText(t('gift.what'))
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([input]) =>
+          requestOf(input as RequestInfo | URL).endsWith('/integration/summary'),
+        ),
+      ).toBe(true)
+    })
     expect(within(card).queryByRole('note')).not.toBeInTheDocument()
   })
 
-  it('«Другое» без комментария не отправить — причина подарка должна быть понятна', async () => {
-    stubApi(giftApi())
+  it('НЕЗАПОЛНЕННЫЙ ПОДАРОК НЕ УХОДИТ, НО И НЕ МОЛЧИТ: ЧТО, ЗА ЧТО, ПОЧЕМУ «ДРУГОЕ»', async () => {
+    const fetchMock = stubApi(giftApi())
     render(<App />)
 
     const card = await openCard()
 
-    fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
-    fireEvent.click(within(card).getByRole('button', { name: t('gift.preset.dessert') }))
-    fireEvent.click(within(card).getByRole('button', { name: t('gift.reason.OTHER') }))
+    const send = (): void => {
+      fireEvent.click(within(card).getByRole('button', { name: t('gift.submit') }))
+    }
 
-    expect(within(card).getByRole('button', { name: t('gift.submit') })).toBeDisabled()
+    fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
+    send()
+    expect(within(card).getByText(t('gift.whatMissing'))).toBeInTheDocument()
+    expect(within(card).getByText(t('gift.whyMissing'))).toBeInTheDocument()
+    expect(within(card).getByLabelText(t('gift.what'))).toHaveFocus()
+
+    fireEvent.click(within(card).getByRole('button', { name: t('gift.preset.dessert') }))
+    send()
+    expect(within(card).queryByText(t('gift.whatMissing'))).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: t('gift.reason.LONG_WAIT') })).toHaveFocus()
+
+    fireEvent.click(within(card).getByRole('button', { name: t('gift.reason.OTHER') }))
+    send()
+    expect(within(card).getByLabelText(t('gift.comment'))).toHaveFocus()
+
+    const gifts = (): number =>
+      fetchMock.mock.calls.filter(([input]) =>
+        requestOf(input as RequestInfo | URL).endsWith('/gifts'),
+      ).length
+    expect(gifts()).toBe(0)
 
     fireEvent.change(within(card).getByLabelText(t('gift.comment')), {
       target: { value: 'Сосед по столику пролил кофе' },
     })
+    send()
 
-    expect(within(card).getByRole('button', { name: t('gift.submit') })).toBeEnabled()
+    await waitFor(() => {
+      expect(gifts()).toBe(1)
+    })
   })
 })
 
@@ -5438,7 +5553,9 @@ describe('Статус в карточке гостя', () => {
     })
 
     const submit = within(dialog).getByRole('button', { name: t('tierForm.submit') })
-    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(within(dialog).getByText(t('tierForm.reasonMissing'))).toBeInTheDocument()
+    expect(within(dialog).getByLabelText(t('tierForm.reason'))).toHaveFocus()
 
     fireEvent.change(within(dialog).getByLabelText(t('tierForm.reason')), {
       target: { value: 'Друг владельца, ходит с открытия' },
@@ -5587,7 +5704,9 @@ describe('Гости: фильтры и выгрузка', () => {
     fireEvent.click(screen.getByRole('button', { name: t('guests.export.open') }))
 
     const submit = screen.getByRole('button', { name: t('guests.export.submit') })
-    expect(submit).toBeDisabled()
+    fireEvent.click(submit)
+    expect(screen.getByText(t('guests.export.reasonMissing'))).toBeInTheDocument()
+    expect(screen.getByLabelText(t('guests.export.reason'))).toHaveFocus()
 
     fireEvent.change(screen.getByLabelText(t('guests.export.reason')), {
       target: { value: 'Рассылка гостям со статусом' },

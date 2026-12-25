@@ -41,12 +41,12 @@ export class IntegrationService {
     private readonly audit: AuditService,
   ) {}
 
-  /** Один флаг без ключа и счётчиков: его читает и менеджер. */
+  /** Два флага без ключа и счётчиков: их читает и менеджер. */
   async summary(): Promise<IntegrationSummary> {
     const { tenantId } = TenantContext.getOrThrow()
     const connected = await this.prisma.forTenant(tenantId, async (tx) => isPosLinked(tx, tenantId))
 
-    return { connected }
+    return { connected, redeemsGifts: getEnv().posTillRedeemsCodes }
   }
 
   async status(): Promise<IntegrationStatus> {

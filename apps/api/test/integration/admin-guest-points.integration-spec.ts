@@ -144,7 +144,7 @@ describe('Баллы вручную', () => {
 
     expect((await adjust(fixture, manager, { amount: 5_000, reason })).status).toBe(403)
     expect((await adjust(fixture, owner, { amount: 5_000, reason }, null)).status).toBe(400)
-    expect((await adjust(fixture, owner, { amount: 5_000, reason: 'надо' })).status).toBe(400)
+    expect((await adjust(fixture, owner, { amount: 5_000, reason: 'да' })).status).toBe(400)
     expect((await adjust(fixture, owner, { amount: 0, reason })).status).toBe(400)
 
     const stranger = tokens(await createTenant(prisma)).owner

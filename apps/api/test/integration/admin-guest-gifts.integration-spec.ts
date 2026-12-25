@@ -7,7 +7,7 @@ import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
-import { signAccessToken } from '../../src/common/tenant/access-token'
+import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
 
 import { createMembershipFixture } from './ledger-test-context'
@@ -128,6 +128,71 @@ describe('Подарить гостю', () => {
       actorType: 'MANAGER',
       reason: 'Долго ждал',
     })
+  })
+
+  it('ВЕСЬ ПУТЬ: СКИДКА, ДЕСЕРТ И СЕРТИФИКАТ ВИДНЫ КАССЕ POSITIVE ТЕМ, ЧТО ОНИ ЕСТЬ, И ГАСЯТСЯ ОДИН РАЗ', async () => {
+    const link = signAccessToken(
+      { tenantId: own.tenantId, actorId: null, role: 'POS_LINK' },
+      SECRET,
+    )
+    const guest = await createMembershipFixture(prisma, { tenantId: own.tenantId })
+    const template = await request(server())
+      .post('/v1/admin/certificates')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({
+        title: 'Сертификат на 500 ฿',
+        value: { kind: 'FIXED_OFF', amount: 50_000 },
+        validityDays: 30,
+      })
+      .expect(201)
+
+    const certificateId = (template.body as { id: string }).id
+    // «Скидка 10%», записанная блюдом, на кассе POSitive отдала бы гостю целое блюдо даром.
+    const cases = [
+      {
+        input: { ...DESSERT, title: 'Скидка 10%' },
+        gift: { kind: 'PERCENT_OFF', percent: 10, maxDiscount: null, minCheck: 0 },
+      },
+      { input: DESSERT, gift: { kind: 'FREE_ITEM', itemName: 'Десерт', minCheck: 0 } },
+      {
+        input: { certificateId, reason: 'CELEBRATION' },
+        gift: { kind: 'FIXED_OFF', amount: 50_000, minCheck: 0 },
+      },
+    ]
+
+    for (const { input, gift } of cases) {
+      const given = (await give(guest.guestId, input, ownerToken).expect(201)).body as GiftBody
+      const list = await request(server())
+        .get('/v1/pos/grants')
+        .query({ membershipId: guest.membershipId })
+        .set('Authorization', `Bearer ${link}`)
+        .expect(200)
+      const { items } = list.body as {
+        items: Array<{ grantId: string; code: string; title: string; gift: unknown }>
+      }
+      const found = items.find((item) => item.grantId === given.grantId)
+
+      expect(found).toMatchObject({ title: given.title, gift, availableNow: true })
+      expect(found?.code.slice(-4)).toBe(given.codeTail)
+
+      // У гостя в приложении — тот же код целиком.
+      const wallet = await request(server())
+        .get('/v1/guest/wallet')
+        .set('Authorization', `Bearer ${signGuestToken({ guestId: guest.guestId }, SECRET)}`)
+        .expect(200)
+      expect((wallet.body as { vouchers: unknown[] }).vouchers).toContainEqual(
+        expect.objectContaining({ title: given.title, code: found?.code }),
+      )
+
+      const redeem = () =>
+        request(server())
+          .post('/v1/pos/grants/redeem')
+          .set('Authorization', `Bearer ${link}`)
+          .send({ code: found?.code, receiptId: `r-${randomUUID()}` })
+
+      expect((await redeem()).status).toBeLessThan(300)
+      expect((await redeem()).status).toBe(400)
+    }
   })
 
   it('ПОВТОР С ТЕМ ЖЕ КЛЮЧОМ — ТОТ ЖЕ ПОДАРОК, ВТОРОГО НЕТ', async () => {

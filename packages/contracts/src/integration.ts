@@ -45,10 +45,15 @@ export type IntegrationStatus = z.infer<typeof IntegrationStatus>
  *
  * Зачем отдельно от состояния: «Подарить» в карточке гостя открывает менеджер, а
  * состояние со счётчиками и хвостом ключа — только владельцу. Менеджеру нужно
- * знать одно: погасит ли кассир выданный код. Касса POSitive промокоды и подарки
- * лояльности пока не гасит — гасят в нашем бэк-офисе, «Касса → Погасить промокод».
+ * знать одно: погасит ли кассир выданный код.
+ *
+ * `redeemsGifts` — касса POSitive гасит подарки и промокоды лояльности сама
+ * (`POS_TILL_REDEEMS_CODES=1` на сервере, на боевой с 15.12.2026). false — гасят в нашем
+ * бэк-офисе, «Касса → Погасить промокод», и формы об этом предупреждают.
  */
-export const IntegrationSummary = z.object({ connected: z.boolean() }).strict()
+export const IntegrationSummary = z
+  .object({ connected: z.boolean(), redeemsGifts: z.boolean() })
+  .strict()
 export type IntegrationSummary = z.infer<typeof IntegrationSummary>
 
 /** Полный ключ — по отдельной просьбе владельца. */

@@ -3,6 +3,8 @@ import type { FormEvent, ReactElement } from 'react'
 import type { AdminGuestCard } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import { useTierSettings } from '../../settings/hooks'
 import { useSetGuestTier } from '../tier-hooks'
@@ -30,17 +32,25 @@ export function GuestTierForm({
   const [open, setOpen] = useState(false)
   const [tierId, setTierId] = useState(current !== null && current.manual ? current.id : '')
   const [reason, setReason] = useState('')
+  const [tried, setTried] = useState(false)
 
   if (!ladder.isSuccess || ladder.data.tiers.length === 0) {
     return null
   }
 
-  const ready = reason.trim().length >= 8
+  const reasonOk = reason.trim().length >= 8
+  const reasonError = tried && !reasonOk ? t('tierForm.reasonMissing') : null
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready || setTier.isPending) {
+    if (setTier.isPending) {
+      return
+    }
+
+    if (!reasonOk) {
+      setTried(true)
+      focusField('tier-form-reason')
       return
     }
 
@@ -70,6 +80,7 @@ export function GuestTierForm({
           type="button"
           onClick={() => {
             setTier.reset()
+            setTried(false)
             setOpen(true)
           }}
         >
@@ -117,15 +128,22 @@ export function GuestTierForm({
           type="text"
           maxLength={300}
           autoComplete="off"
-          aria-describedby="tier-form-reason-hint"
+          aria-invalid={reasonError !== null}
+          aria-describedby={
+            reasonError === null ? 'tier-form-reason-hint' : 'tier-form-reason-error'
+          }
           value={reason}
           onChange={(event) => {
             setReason(event.target.value)
           }}
         />
-        <span className="field__hint" id="tier-form-reason-hint">
-          {t('tierForm.reasonHint')}
-        </span>
+        {reasonError === null ? (
+          <span className="field__hint" id="tier-form-reason-hint">
+            {t('tierForm.reasonHint')}
+          </span>
+        ) : (
+          <FieldError id="tier-form-reason-error" text={reasonError} />
+        )}
       </div>
 
       {setTier.isError ? (
@@ -144,11 +162,7 @@ export function GuestTierForm({
         >
           {t('tierForm.cancel')}
         </button>
-        <button
-          className="button button--primary"
-          type="submit"
-          disabled={!ready || setTier.isPending}
-        >
+        <button className="button button--primary" type="submit" disabled={setTier.isPending}>
           {setTier.isPending ? t('common.saving') : t('tierForm.submit')}
         </button>
       </div>

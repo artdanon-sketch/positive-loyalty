@@ -5,6 +5,8 @@ import type { GiftReason } from '@positive/contracts'
 import { useCertificates } from '../../../shared/certificates/hooks'
 import { fill } from '../../../shared/format/fill'
 import { formatDate } from '../../../shared/format/format'
+import { FieldError } from '../../../shared/forms/field-error'
+import { focusField } from '../../../shared/forms/focus-field'
 import { useT } from '../../../shared/i18n'
 import { PosRedeemNotice } from '../../../shared/integration/pos-redeem-notice'
 import type { TranslationKey } from '../../../shared/i18n'
@@ -66,6 +68,8 @@ export function GiftForm({
   const [comment, setComment] = useState('')
   const [days, setDays] = useState<number>(14)
   const [key, setKey] = useState(newKey)
+  /** Нажали «Подарить» — теперь незаполненное подсвечено. */
+  const [tried, setTried] = useState(false)
 
   // Шаблоны нужны только в открытой форме: карточку гостя открывают чаще, чем дарят.
   const certificates = useCertificates(open)
@@ -73,12 +77,20 @@ export function GiftForm({
   const fromTemplate = certificateId !== ''
 
   const commentMissing = reason === 'OTHER' && comment.trim() === ''
-  const ready = (fromTemplate || title.trim().length >= 2) && reason !== null && !commentMissing
+  const titleMissing = !fromTemplate && title.trim().length < 2
+  const titleError = tried && titleMissing ? t('gift.whatMissing') : null
+  const reasonError = tried && reason === null ? t('gift.whyMissing') : null
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
 
-    if (!ready || reason === null || gift.isPending) {
+    if (gift.isPending) {
+      return
+    }
+
+    if (titleMissing || reason === null || commentMissing) {
+      setTried(true)
+      focusField(titleMissing ? 'gift-what' : reason === null ? 'gift-why' : 'gift-comment')
       return
     }
 
@@ -121,6 +133,7 @@ export function GiftForm({
           type="button"
           onClick={() => {
             gift.reset()
+            setTried(false)
             setOpen(true)
           }}
         >
@@ -178,11 +191,14 @@ export function GiftForm({
             type="text"
             maxLength={80}
             autoComplete="off"
+            aria-invalid={titleError !== null}
+            aria-describedby={titleError === null ? undefined : 'gift-what-error'}
             value={title}
             onChange={(event) => {
               setTitle(event.target.value)
             }}
           />
+          <FieldError id="gift-what-error" text={titleError} />
           <div className="gift__presets">
             {PRESETS.map((preset) => (
               <button
@@ -200,12 +216,16 @@ export function GiftForm({
         </div>
       )}
 
-      <fieldset className="term-form__group">
+      <fieldset
+        className="term-form__group"
+        aria-describedby={reasonError === null ? undefined : 'gift-why-error'}
+      >
         <legend className="field__label">{t('gift.why')}</legend>
         <div className="choice">
-          {REASONS.map((option) => (
+          {REASONS.map((option, index) => (
             <button
               key={option.value}
+              id={index === 0 ? 'gift-why' : undefined}
               className={
                 reason === option.value ? 'choice__option choice__option--on' : 'choice__option'
               }
@@ -219,6 +239,7 @@ export function GiftForm({
             </button>
           ))}
         </div>
+        <FieldError id="gift-why-error" text={reasonError} />
       </fieldset>
 
       <div className="field">
@@ -284,11 +305,7 @@ export function GiftForm({
         >
           {t('gift.cancel')}
         </button>
-        <button
-          className="button button--primary"
-          type="submit"
-          disabled={!ready || gift.isPending}
-        >
+        <button className="button button--primary" type="submit" disabled={gift.isPending}>
           {gift.isPending ? t('common.saving') : t('gift.submit')}
         </button>
       </div>
