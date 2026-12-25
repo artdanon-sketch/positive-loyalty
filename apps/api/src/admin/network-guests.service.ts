@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { offerTitle } from '@positive/contracts'
 import type {
+  GuestFavorite,
   NetworkGuestCard,
   NetworkGuestRow,
   NetworkGuestsList,
@@ -19,6 +20,7 @@ import {
 import { networkTotals } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
 import { GuestAudienceService } from './guest-audience.service'
+import { guestFood } from './guest-dishes'
 import { ledgerDetails } from './ledger-detail'
 import { newestFirst } from './overview-data'
 import { guestSiteOrders } from './site-orders'
@@ -139,6 +141,7 @@ export class NetworkGuestsService {
       venues: row.venues,
       timeline: lanes.flatMap((lane) => lane.items).sort(newestFirst),
       timelineTruncated: lanes.some((lane) => lane.truncated),
+      favorites: lanes.flatMap((lane) => lane.favorites).sort((a, b) => b.times - a.times),
     }
   }
 
@@ -247,12 +250,12 @@ const rowOf = (members: readonly Member[]): NetworkGuestRow[] => {
   ]
 }
 
-/** Лента гостя в одном заведении: журнал, выданные подарки, заказы с сайта. */
+/** Лента гостя в одном заведении: журнал с блюдами чеков, выданные подарки, заказы с сайта. */
 const timelineOf = async (
   tx: Prisma.TransactionClient,
   { venue: { tenantId }, guestId, membershipId }: Member,
   locale: string,
-): Promise<{ items: NetworkTimelineItem[]; truncated: boolean }> => {
+): Promise<{ items: NetworkTimelineItem[]; truncated: boolean; favorites: GuestFavorite[] }> => {
   const take = TIMELINE_LIMIT + 1
   const [entries, grants, orders] = await Promise.all([
     tx.ledgerEntry.findMany({
@@ -270,6 +273,7 @@ const timelineOf = async (
     guestSiteOrders(tx, tenantId, guestId, take),
   ])
   const details = await ledgerDetails(tx, tenantId, entries)
+  const food = await guestFood(tx, { tenantId, guestId, membershipId, orders, locale })
   const blank = { tenantId, points: 0, amount: null, title: null, reversed: false } as const
   const plain = { orderNumber: null, items: [] }
 
@@ -278,6 +282,8 @@ const timelineOf = async (
       ...entries.slice(0, TIMELINE_LIMIT).map((entry) => ({
         ...blank,
         ...plain,
+        // Блюда — у покупки, а не у оплаты баллами по тому же чеку.
+        ...(entry.type === 'EARN' ? food.receipts.get(entry.refId ?? '') : null),
         id: entry.id,
         at: (entry.occurredAt ?? entry.createdAt).toISOString(),
         kind: details.get(entry.id)?.kind ?? 'OTHER',
@@ -295,7 +301,7 @@ const timelineOf = async (
         title: offerTitle(grant.offer.i18n, locale),
         reversed: grant.state === 'VOID',
       })),
-      ...orders.slice(0, TIMELINE_LIMIT).map((order) => ({
+      ...food.openOrders.slice(0, TIMELINE_LIMIT).map((order) => ({
         ...blank,
         id: order.id,
         at: order.at,
@@ -306,5 +312,6 @@ const timelineOf = async (
       })),
     ],
     truncated: [entries, grants, orders].some((list) => list.length > TIMELINE_LIMIT),
+    favorites: food.favorites,
   }
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { GuestHistoryKind } from './guest-history.js'
+import { GuestDish, GuestFavorite } from './receipt-dishes.js'
 
 /**
  * Первый экран владельца и гости сети (26.12.2026). docs/02, раздел 5.1.4 и 5.2.6.
@@ -149,10 +150,12 @@ export const NetworkTimelineItem = z.object({
   title: z.string().nullable(),
   /** Операцию отменили. */
   reversed: z.boolean(),
-  /** Номер заказа с сайта. */
+  /** Номер заказа с сайта — у заказа и у чека, которым его пробили. */
   orderNumber: z.number().int().nullable(),
-  /** Состав — только у заказов с сайта: касса его не присылает. */
+  /** Состав заказа с сайта. У чека кассы он в `dishes`. */
   items: z.array(z.object({ name: z.string(), qty: z.number().int() })),
+  /** Блюда чека. Нет поля — касса состава не прислала: чек старше 26.12.2026 или другой кассы. */
+  dishes: z.array(GuestDish).optional(),
 })
 export type NetworkTimelineItem = z.infer<typeof NetworkTimelineItem>
 
@@ -179,5 +182,7 @@ export const NetworkGuestCard = z.object({
   timeline: z.array(NetworkTimelineItem),
   /** Показано не всё. */
   timelineTruncated: z.boolean(),
+  /** По заведениям, частые сверху; взятое однажды — ещё не любимое. */
+  favorites: z.array(GuestFavorite).optional(),
 })
 export type NetworkGuestCard = z.infer<typeof NetworkGuestCard>

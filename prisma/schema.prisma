@@ -159,6 +159,7 @@ model Tenant {
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
   guestOrders            GuestOrder[]
+  receiptDishes          ReceiptDishes[]
   guestOrderNotices      GuestOrderNotice[]
   offerGrantNotices      OfferGrantNotice[]
   guestPointsNotices     GuestPointsNotice[]
@@ -242,6 +243,7 @@ model Guest {
   venueBotLinks     VenueBotLink[]
   orderTickets      OrderTicket[]
   orders            GuestOrder[]
+  receiptDishes     ReceiptDishes[]
   orderNotices      GuestOrderNotice[]
   offerGrantNotices OfferGrantNotice[]
   pointsNoticeQueue GuestPointsNotice[]
@@ -2617,6 +2619,31 @@ model GuestOrder {
   @@unique([siteKeyId, number])
   @@index([guestId, placedAt])
   @@index([tenantId])
+}
+
+/// Что гость ел: состав чека, присланный кассой POSitive после проведения. docs/02, раздел 3.5б.
+/// Только показ: баллы и суммы живут в журнале.
+model ReceiptDishes {
+  id       String @id @default(uuid())
+  tenantId String
+  guestId  String
+
+  /// Чек кассы — `LedgerEntry.refId`.
+  receiptId   String
+  /// Заказ с сайта, по которому пробит чек: в ленте они — одна строка.
+  siteOrderNo Int?
+  /// Участие, на котором чек стоит в журнале: у склеенной карты оно остаётся прежним.
+  membershipId String
+  /// `ReceiptDish[]` из контрактов.
+  items       Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, receiptId])
+  @@index([guestId, createdAt])
 }
 
 /// Новость о заказе для гостя: заводится вместе со сменой статуса, шлёт разгребатель.

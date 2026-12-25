@@ -325,6 +325,27 @@
   font-size: var(--fs-secondary-lg);
 }
 
+.history__shared {
+  display: block;
+  color: var(--tx-2);
+}
+
+.favorites {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+/* Под фильтром заведений: иначе заголовок к нему прилипает. */
+.segments + .guest-favorites {
+  margin-top: 18px;
+}
+
+.favorites span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
 .history__item--off .history__what,
 .history__item--off .now__points {
   color: var(--tx-2);

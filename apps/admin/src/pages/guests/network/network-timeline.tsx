@@ -6,10 +6,11 @@ import { fill } from '../../../shared/format/fill'
 import { formatDateTime, formatMoney, formatSignedPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { kindLabel } from '../../operations/kind-labels'
+import { GuestFavorites } from '../components/guest-favorites'
 import { OrderItems } from '../components/order-items'
 import { VenueFilter } from './network-guests'
 
-/** История гостя по всем заведениям: что, где, когда. Состав — только у заказов с сайта. */
+/** История гостя по всем заведениям: что ел, где, когда — и что берёт чаще. */
 export function NetworkTimeline({ card }: { card: NetworkGuestCard }): ReactElement {
   const t = useT()
   const [venue, setVenue] = useState<string | null>(null)
@@ -33,6 +34,13 @@ export function NetworkTimeline({ card }: { card: NetworkGuestCard }): ReactElem
         />
       )}
 
+      <GuestFavorites
+        {...(venue === null && names.size > 1 ? { venues: names } : {})}
+        favorites={(card.favorites ?? []).filter(
+          (item) => venue === null || item.tenantId === venue,
+        )}
+      />
+
       {items.length === 0 ? (
         <p className="state__hint">{t('guestCard.timeline.empty')}</p>
       ) : (
@@ -52,7 +60,7 @@ export function NetworkTimeline({ card }: { card: NetworkGuestCard }): ReactElem
                 <p className="history__where">
                   {names.get(item.tenantId)}, {formatDateTime(item.at)}
                 </p>
-                <OrderItems items={item.items} />
+                <OrderItems items={item.dishes ?? item.items} />
               </div>
               {item.points === 0 ? null : (
                 <span className={item.points < 0 ? 'now__points now__points--out' : 'now__points'}>
@@ -78,7 +86,10 @@ function describe(item: NetworkTimelineItem, t: ReturnType<typeof useT>): string
   }
 
   if (item.kind === 'PURCHASE' && item.amount !== null) {
-    return fill(t('overview.feed.receipt'), { amount: formatMoney(item.amount) })
+    const amount = formatMoney(item.amount)
+    return item.orderNumber === null
+      ? fill(t('overview.feed.receipt'), { amount })
+      : fill(t('networkGuest.order'), { number: item.orderNumber, amount })
   }
 
   const label = item.kind === 'COUPON' ? t('guestCard.gift') : t(kindLabel(item.kind))

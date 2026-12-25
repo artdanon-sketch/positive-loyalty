@@ -9,6 +9,7 @@ import type {
   AdminLedgerQuery,
   AdminMembership,
   AdminTimelineItem,
+  AdminTimelineOperation,
   AdminGuestsQuery,
   GuestExportInput,
   GuestSort,
@@ -22,9 +23,11 @@ import { PrismaService } from '../core/prisma.service'
 import { REFERRAL_REWARD_KEY_PREFIX } from '../core/referral-shares'
 import { needsReferrals, resolveTier } from '../core/tiers'
 import { networkTotals, pointsOf } from '../core/points-network'
+import type { GuestFood } from './guest-dishes'
 import { guestsCsv } from './guest-export'
 import { GuestAudienceService } from './guest-audience.service'
 import { birthdayView } from './guest-birthdays.service'
+import { guestFood } from './guest-dishes'
 import { ledgerDetails } from './ledger-detail'
 import { guestSiteOrders } from './site-orders'
 
@@ -315,7 +318,7 @@ export class AdminService {
   async guestCard(
     guestId: string,
     locale: string,
-    { detail = false, orders = false } = {},
+    { detail = false, orders = false, dishes = false } = {},
   ): Promise<AdminGuestCard> {
     const { tenantId, role } = TenantContext.getOrThrow()
     const now = new Date()
@@ -470,9 +473,17 @@ export class AdminService {
         rewarded,
       }
 
-      const siteOrders = orders
-        ? await guestSiteOrders(tx, tenantId, guestId, TIMELINE_LIMIT)
-        : undefined
+      const siteOrders =
+        orders || dishes ? await guestSiteOrders(tx, tenantId, guestId, TIMELINE_LIMIT) : []
+      const food = dishes
+        ? await guestFood(tx, {
+            tenantId,
+            guestId,
+            membershipId: membership.id,
+            orders: siteOrders,
+            locale,
+          })
+        : null
 
       return {
         membership,
@@ -486,6 +497,7 @@ export class AdminService {
         tags,
         referral,
         siteOrders,
+        food,
       }
     })
 
@@ -512,6 +524,7 @@ export class AdminService {
       saleKind: entry.saleKind?.name ?? null,
       staffName: entry.actorId === null ? null : (staffNames.get(entry.actorId) ?? null),
       reversed: reversedIds.has(entry.id),
+      ...receiptFood(data.food, entry),
     }))
 
     const gifts: AdminTimelineItem[] = grants.slice(0, TIMELINE_LIMIT).map((grant) => ({
@@ -564,7 +577,8 @@ export class AdminService {
       timelineLimit: TIMELINE_LIMIT,
       timelineTruncated: entries.length > TIMELINE_LIMIT || grants.length > TIMELINE_LIMIT,
       ...(detail ? { birthday: birthdayView(membership.guest.birthday, role ?? '') } : {}),
-      ...(data.siteOrders === undefined ? {} : { orders: data.siteOrders }),
+      ...(orders ? { orders: data.food?.openOrders ?? data.siteOrders } : {}),
+      ...(data.food === null ? {} : { favorites: data.food.favorites }),
     }
   }
 
@@ -591,6 +605,14 @@ export class AdminService {
       lastVisitAt: row.lastVisitAt?.toISOString() ?? null,
     }
   }
+}
+
+/** Блюда стоят у покупки, а не у оплаты баллами рядом: чек один, и еда в нём одна. */
+const receiptFood = (
+  food: GuestFood | null,
+  entry: { readonly type: string; readonly refId: string | null },
+): Pick<AdminTimelineOperation, 'dishes' | 'orderNumber'> => {
+  return { ...(entry.type === 'EARN' ? food?.receipts.get(entry.refId ?? '') : null) }
 }
 
 interface LedgerRow {

@@ -5,6 +5,7 @@ import { fill } from '../../../shared/format/fill'
 import { formatDateTime, formatMoney, formatSignedPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
+import { OrderItems } from './order-items'
 
 /**
  * Операция в истории гостя: что, по какому чеку, на какую сумму, что продали
@@ -47,7 +48,12 @@ export function TimelineOperation({
   const sale = [
     item.basisAmount === null
       ? null
-      : fill(t('overview.feed.receipt'), { amount: formatMoney(item.basisAmount) }),
+      : item.orderNumber == null
+        ? fill(t('overview.feed.receipt'), { amount: formatMoney(item.basisAmount) })
+        : fill(t('networkGuest.order'), {
+            number: item.orderNumber,
+            amount: formatMoney(item.basisAmount),
+          }),
     item.saleKind,
   ].filter((part): part is string => part !== null)
   const origin = [
@@ -68,6 +74,7 @@ export function TimelineOperation({
           ) : null}
         </p>
         {sale.length > 0 ? <p className="timeline__sale">{sale.join(' · ')}</p> : null}
+        <OrderItems items={item.dishes ?? []} />
         {origin.length > 0 ? (
           <p className="timeline__origin">
             {origin.map((part) => (

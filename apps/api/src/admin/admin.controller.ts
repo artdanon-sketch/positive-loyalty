@@ -247,6 +247,7 @@ export class AdminController {
     return this.adminService.guestCard(guestId, parsed.data.locale, {
       detail: parsed.data.detail === '1',
       orders: parsed.data.orders === '1',
+      dishes: parsed.data.dishes === '1',
     })
   }
 
