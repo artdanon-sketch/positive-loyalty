@@ -32,6 +32,13 @@ function ThemeProvider({ children }: { children: ReactNode }): ReactElement {
   // в localStorage как решение человека.
   useEffect(() => {
     applyTheme(theme, false)
+    // Полоса состояния телефона — в тон листа. Значение берём из токена, а не литералом.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute(
+        'content',
+        getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+      )
   }, [theme])
 
   const setTheme = useCallback((next: Theme) => {

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 
-import { useTheme } from '../../app/theme-context'
 import { ApiError } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
 import { isCashierApp } from '../../shared/config/product'
@@ -33,7 +32,6 @@ export function LoginPage(): ReactElement {
   const auth = useAuth()
   const navigate = useNavigate()
 
-  const { theme } = useTheme()
   const [mode, setMode] = useState<Mode>(isCashierApp() ? 'staff' : 'owner')
   // На подключённом планшете — имена и PIN, пока человек сам не попросит другой вход.
   const [tabletKey, setTabletKey] = useState(readTabletKey)
@@ -52,7 +50,7 @@ export function LoginPage(): ReactElement {
 
   if (tabletKey !== null) {
     return (
-      <div className="login login--till" data-skin="till" data-theme={theme}>
+      <div className="login">
         <TabletLogin
           tabletKey={tabletKey}
           onOther={() => {
