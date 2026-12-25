@@ -190,7 +190,7 @@ export function SettingsPage(): ReactElement {
   }
 
   return (
-    <section className="page">
+    <section className={section === null ? 'page' : 'page page--form'}>
       <header className="page__head">
         <h1 className="page__title">{section === null ? t('settings.title') : t(NAME[section])}</h1>
         <p className="page__subtitle">

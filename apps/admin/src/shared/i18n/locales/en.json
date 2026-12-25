@@ -57,7 +57,7 @@
   "common.pager.prev": "Back",
   "common.pager.next": "Next",
   "common.pager.of": "of",
-  "ops.title": "Operations",
+  "ops.title": "Log",
   "ops.subtitle": "The points journal exactly as written — no edits",
   "ops.empty.title": "No operations yet",
   "ops.empty.hint": "The first one appears when a cashier rings up a program guest.",

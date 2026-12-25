@@ -57,7 +57,7 @@
   "common.pager.prev": "Назад",
   "common.pager.next": "Вперёд",
   "common.pager.of": "из",
-  "ops.title": "Операции",
+  "ops.title": "Журнал",
   "ops.subtitle": "Журнал начислений и списаний — как он записан, без правок",
   "ops.empty.title": "Операций пока нет",
   "ops.empty.hint": "Первая появится, когда кассир проведёт чек гостю программы.",

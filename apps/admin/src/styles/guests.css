@@ -141,7 +141,7 @@
   transform: rotate(225deg);
 }
 
-.guest-filters {
+.guests__list .guest-filters {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 12px;
@@ -150,17 +150,17 @@
   background: var(--tint);
 }
 
-.guest-filters .field,
-.guest-filters .field__input {
+.guests__list .guest-filters .field,
+.guests__list .guest-filters .field__input {
   min-width: 0;
   width: 100%;
 }
 
-.guest-filters__toggle {
+.guests__list .guest-filters__toggle {
   align-self: end;
 }
 
-.guest-filters > .button {
+.guests__list .guest-filters > .button {
   grid-column: 1 / -1;
 }
 

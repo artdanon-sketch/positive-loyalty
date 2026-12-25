@@ -112,10 +112,12 @@ export function DaysChart({
             >
               {isShort ? <b className="bars__total">{day.new + day.returning}</b> : null}
               <span className="bars__stack">
-                <span
-                  className="bars__seg bars__seg--new"
-                  style={{ height: `${(day.new / max) * 100}%` }}
-                />
+                {day.new === 0 ? null : (
+                  <span
+                    className="bars__seg bars__seg--new"
+                    style={{ height: `${(day.new / max) * 100}%` }}
+                  />
+                )}
                 <span
                   className="bars__seg bars__seg--returning"
                   style={{ height: `${(day.returning / max) * 100}%` }}

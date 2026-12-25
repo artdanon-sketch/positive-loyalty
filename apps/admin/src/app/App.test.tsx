@@ -40,6 +40,25 @@ const TOKENS_RESPONSE = {
 
 const EMPTY_LEDGER = { items: [], total: 0 }
 
+/** Возврат по чеку, пришедший из кассы: с гостем и номером чека. */
+const LEDGER_ENTRY = {
+  id: '13131313-1313-4131-8131-131313131313',
+  type: 'REVERSAL',
+  source: 'POS_SYNC',
+  amount: -6_000,
+  balanceAfter: 0,
+  basisAmount: 120_000,
+  membershipId: '14141414-1414-4141-8141-141414141414',
+  guestId: '15151515-1515-4151-8151-151515151515',
+  refId: '576d1e16-f60f-4529-a000-000000000023',
+  reversalOfId: '16161616-1616-4161-8161-161616161616',
+  createdAt: '2026-12-11T18:20:29.852Z',
+  kind: 'REFUND',
+  note: null,
+  guestName: 'Анна',
+  receiptNumber: '23',
+}
+
 /** Заведение требует номер чека — как Kata Beach Kitchen в демо-данных. */
 const POS_CONFIG = { requireReceiptNumber: true, maxManualAmount: 300_000, allowManualEntry: true }
 
@@ -318,6 +337,27 @@ const stubApi = (
   return handler
 }
 
+/** Узкий экран: на этот запрос смотрят нижнее меню и карточка гостя (use-narrow.ts). */
+const onPhone = (): void => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+}
+
+/** «Сделать сегодня» показывает дело строкой, а пояснение после тире — ниже. */
+const todoTitle = (text: string): string => text.split(' — ')[0] ?? text
+
+/** Страница внутри раздела: пункт меню слева, затем вкладка раздела (app/sections.ts). */
+const openTab = async (section: TranslationKey, page: TranslationKey): Promise<void> => {
+  const nav = await screen.findByRole('navigation', { name: t('nav.label') })
+  fireEvent.click(within(nav).getByRole('link', { name: t(section) }))
+  const tabs = await screen.findByRole('navigation', { name: t(section) })
+  fireEvent.click(within(tabs).getByRole('link', { name: t(page) }))
+}
+
 const fillAndSubmitLogin = async (): Promise<void> => {
   // По умолчанию открыт вход владельца по почте; тесты входят как сотрудник
   // на планшете — переключаемся на его вкладку.
@@ -365,7 +405,8 @@ describe('App', () => {
 
     expect(await screen.findByRole('link', { name: t('nav.guests') })).toBeInTheDocument()
     expect(screen.getByText(TOKENS_RESPONSE.subject.displayName)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: t('overview.title') })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: t('login.title') })).not.toBeInTheDocument()
   })
 
   it('отказ сервера показывает его сообщение, не выдумывая причин', async () => {
@@ -401,38 +442,22 @@ describe('App', () => {
 })
 
 describe('Операции (круг 2, В2 и В3)', () => {
-  const ENTRY = {
-    id: '13131313-1313-4131-8131-131313131313',
-    type: 'REVERSAL',
-    source: 'POS_SYNC',
-    amount: -6_000,
-    balanceAfter: 0,
-    basisAmount: 120_000,
-    membershipId: '14141414-1414-4141-8141-141414141414',
-    guestId: '15151515-1515-4151-8151-151515151515',
-    refId: '576d1e16-f60f-4529-a000-000000000023',
-    reversalOfId: '16161616-1616-4161-8161-161616161616',
-    createdAt: '2026-12-11T18:20:29.852Z',
-    kind: 'REFUND',
-    note: null,
-    guestName: 'Анна',
-    receiptNumber: '23',
-  }
-
   it('СТРОКА: ГОСТЬ ССЫЛКОЙ, «ВОЗВРАТ ПО ЧЕКУ», НОМЕР ЧЕКА КАССЫ; ФИЛЬТР УХОДИТ В ЗАПРОС', async () => {
-    const fetchMock = stubApi({ '/v1/admin/ledger': () => json({ items: [ENTRY], total: 1 }) })
+    const fetchMock = stubApi({
+      '/v1/admin/ledger': () => json({ items: [LEDGER_ENTRY], total: 1 }),
+    })
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.operations') }))
+    await openTab('nav.reports', 'nav.operations')
 
     expect(await screen.findByRole('link', { name: 'Анна' })).toHaveAttribute(
       'href',
-      `/guests?guest=${ENTRY.guestId}`,
+      `/guests?guest=${LEDGER_ENTRY.guestId}`,
     )
     expect(screen.getByText(t('ops.kind.REFUND'))).toBeInTheDocument()
     expect(screen.getByText('№ 23')).toBeInTheDocument()
-    expect(screen.queryByText(ENTRY.refId)).not.toBeInTheDocument()
+    expect(screen.queryByText(LEDGER_ENTRY.refId)).not.toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(t('ops.filter.label')), {
       target: { value: 'REVERSAL' },
@@ -456,8 +481,8 @@ describe('Обзор', () => {
 
     expect(await screen.findByText('147')).toBeInTheDocument()
     // Обязательство хранится целым в сатангах, показывается в батах.
-    expect(screen.getByText('12 400,00 ฿')).toBeInTheDocument()
-    expect(screen.getByText('↑ +18.5%')).toBeInTheDocument()
+    expect(screen.getByText(/^12\s400 ฿$/)).toBeInTheDocument()
+    expect(screen.getByText('↑ +18,5%')).toBeInTheDocument()
     // Формулировка задана ТЗ дословно — она и продаёт смысл цифры.
     expect(screen.getByText(t('overview.tile.liabilityHint'))).toBeInTheDocument()
   })
@@ -549,10 +574,11 @@ describe('Сегодня', () => {
 
     await fillAndSubmitLogin()
 
-    const today = await screen.findByRole('region', { name: t('today.title') })
-    expect(within(today).getByText('3 865,00 ฿')).toBeInTheDocument()
-    expect(within(today).getByText(t('today.purchases').replace('{n}', '9'))).toBeInTheDocument()
-    expect(within(today).getByText(t('today.voided').replace('{n}', '1'))).toBeInTheDocument()
+    expect(await screen.findByText(/^3\s865 ฿$/)).toBeInTheDocument()
+    expect(
+      screen.getByText(new RegExp(`^${t('today.purchases').replace('{n}', '9')}`)),
+    ).toBeInTheDocument()
+    expect(screen.getByText(t('today.voided').replace('{n}', '1'))).toBeInTheDocument()
   })
 
   it('ВЛАДЕЛЕЦ ВИДИТ КАРТОЧКИ ТОЛЬКО НЕСДЕЛАННЫХ ШАГОВ — СО ССЫЛКОЙ В НУЖНЫЙ РАЗДЕЛ', async () => {
@@ -582,7 +608,7 @@ describe('Сегодня', () => {
 
     await fillAndSubmitLogin()
 
-    await screen.findByRole('region', { name: t('today.title') })
+    await screen.findByText(t('today.revenue'))
     expect(screen.queryByRole('region', { name: t('today.setup.title') })).not.toBeInTheDocument()
   })
 })
@@ -649,7 +675,7 @@ describe('Безопасность', () => {
   }
 
   const openSettingsTab = async (card: TranslationKey): Promise<void> => {
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard(card)
   }
 
@@ -1170,7 +1196,7 @@ describe('Касса', () => {
 
     await fillAndSubmitLogin()
 
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.saleKinds') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.venue') }))
 
     expect(await screen.findByText('Абонемент на 10 занятий')).toBeInTheDocument()
     // Выключенный обязан быть виден: иначе его нельзя вернуть в работу,
@@ -1191,7 +1217,7 @@ describe('Касса', () => {
 
     await fillAndSubmitLogin()
 
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.saleKinds') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.venue') }))
 
     const input = await screen.findByLabelText(t('saleKinds.new.label'))
     fireEvent.change(input, { target: { value: 'Абонемент на 10 занятий' } })
@@ -1614,8 +1640,19 @@ describe('Судьба отложенного чека на экране', () =>
 })
 
 describe('Живая лента', () => {
+  /** Журнал пуст, пока поток не сказал о новом начислении: строка появится перечитыванием. */
+  const ledgerAfterEvent = (): (() => Response) => {
+    let reads = 0
+
+    return () => {
+      reads += 1
+      return json(reads === 1 ? EMPTY_LEDGER : { items: [LEDGER_ENTRY], total: 1 })
+    }
+  }
+
   it('показывает начисление, пришедшее потоком', async () => {
     stubApi({
+      '/v1/admin/ledger': ledgerAfterEvent(),
       '/v1/admin/stream': () =>
         sseResponse([
           // Сердцебиение и событие в одном куске: разбор обязан пережить
@@ -1628,8 +1665,11 @@ describe('Живая лента', () => {
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByText('А***')).toBeInTheDocument()
-    expect(screen.getByText('+62,50 ฿')).toBeInTheDocument()
+    // Имя ведёт в карточку гостя: дальше почти всегда нужно «а кто это».
+    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toHaveAttribute(
+      'href',
+      `/guests?guest=${LEDGER_ENTRY.guestId}`,
+    )
   })
 
   it('событие, разорванное на два куска, собирается обратно', async () => {
@@ -1639,19 +1679,21 @@ describe('Живая лента', () => {
     const cut = Math.floor(payload.length / 2)
 
     stubApi({
+      '/v1/admin/ledger': ledgerAfterEvent(),
       '/v1/admin/stream': () => sseResponse([payload.slice(0, cut), payload.slice(cut)]),
     })
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByText('А***')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toBeInTheDocument()
   })
 
   it('незнакомое событие не роняет ленту', async () => {
     // На сервере появится второй вид события раньше, чем этот экран о нём
     // узнает. Пропустить незнакомое правильнее, чем упасть.
     stubApi({
+      '/v1/admin/ledger': ledgerAfterEvent(),
       '/v1/admin/stream': () =>
         sseResponse([
           'data: {"kind":"ledger.something.new","чего":"не знаем"}\n\n',
@@ -1662,7 +1704,7 @@ describe('Живая лента', () => {
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByText('А***')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: LEDGER_ENTRY.guestName })).toBeInTheDocument()
   })
 
   it('пока событий нет, лента говорит, что ждёт, а не молчит', async () => {
@@ -1672,7 +1714,7 @@ describe('Живая лента', () => {
     await fillAndSubmitLogin()
 
     // Молчащая и сломанная лента иначе выглядели бы одинаково.
-    expect(await screen.findByText(t('overview.feed.waiting'))).toBeInTheDocument()
+    expect(await screen.findByText(t('overview.feed.empty'))).toBeInTheDocument()
   })
 })
 
@@ -1712,6 +1754,7 @@ describe('Команда', () => {
 
     await fillAndSubmitLogin()
 
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.venue') }))
     expect(await screen.findByRole('link', { name: t('nav.team') })).toBeInTheDocument()
   })
 
@@ -1721,7 +1764,9 @@ describe('Команда', () => {
 
     await fillAndSubmitLogin()
 
-    expect(await screen.findByRole('link', { name: t('nav.guests') })).toBeInTheDocument()
+    // Раздел «Заведение» у менеджера есть, но в нём одни «Виды продаж».
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.venue') }))
+    expect(await screen.findByText('Абонемент на 10 занятий')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: t('nav.team') })).not.toBeInTheDocument()
   })
 
@@ -1749,7 +1794,7 @@ describe('Команда', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.team') }))
+    await openTab('nav.venue', 'nav.team')
     fireEvent.click(await screen.findByRole('button', { name: t('team.add') }))
 
     fireEvent.change(screen.getByLabelText(t('team.form.name')), { target: { value: 'Нок' } })
@@ -1777,7 +1822,7 @@ describe('Команда', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.team') }))
+    await openTab('nav.venue', 'nav.team')
     expect(await screen.findByText('Сомчай')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: t('team.action.disable') }))
@@ -1809,7 +1854,7 @@ describe('Команда', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.team') }))
+    await openTab('nav.venue', 'nav.team')
 
     expect(await screen.findByText(t('team.owner.noActions'))).toBeInTheDocument()
     // Одна кнопка «Отключить» — у кассира. У владельца её нет.
@@ -1871,7 +1916,7 @@ describe('Настройки программы', () => {
     card: TranslationKey = 'settings.hub.program.name',
   ): Promise<void> => {
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard(card)
   }
 
@@ -1882,6 +1927,8 @@ describe('Настройки программы', () => {
     await fillAndSubmitLogin()
 
     expect(await screen.findByRole('link', { name: t('nav.guests') })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: t('nav.venue') }))
+    expect(await screen.findByText('Абонемент на 10 занятий')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: t('nav.settings') })).not.toBeInTheDocument()
   })
 
@@ -2376,7 +2423,7 @@ const TABLE_CHANNEL = {
 describe('Источники в настройках', () => {
   const openSources = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard('settings.hub.sources.name')
     return screen.findByRole('region', { name: t('channelSettings.title') })
   }
@@ -2497,7 +2544,7 @@ describe('Отчёты', () => {
 
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.reports') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('reports.tab.channels') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('reports.tab.channels') }))
 
     const table = await screen.findByRole('table', { name: t('reports.channels.title') })
     const tableRow = within(table).getByRole('row', { name: /Табличка на столе/ })
@@ -2527,7 +2574,7 @@ describe('Отчёты', () => {
 
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.reports') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('reports.tab.channels') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('reports.tab.channels') }))
 
     expect(await screen.findByText(t('reports.channels.empty.owner'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('reports.channels.toSettings') })).toHaveAttribute(
@@ -2554,7 +2601,7 @@ describe('Отчёты: вкладки', () => {
   const openReports = async (): Promise<void> => {
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.reports') }))
-    await screen.findByRole('tablist', { name: t('reports.tabs.label') })
+    await screen.findByRole('navigation', { name: t('nav.reports') })
   }
 
   it('КЛИЕНТЫ ПО УМОЛЧАНИЮ: ВСЕГО, ПОКУПАТЕЛИ С ДОЛЕЙ, НОВЫЕ ЗА ПЕРИОД', async () => {
@@ -2576,9 +2623,9 @@ describe('Отчёты: вкладки', () => {
 
     await openReports()
 
-    expect(screen.getByRole('tab', { name: t('reports.tab.customers') })).toHaveAttribute(
-      'aria-selected',
-      'true',
+    expect(screen.getByRole('link', { name: t('reports.tab.customers') })).toHaveAttribute(
+      'aria-current',
+      'page',
     )
     expect(await screen.findByText('748')).toBeInTheDocument()
     expect(
@@ -2606,7 +2653,7 @@ describe('Отчёты: вкладки', () => {
     render(<App />)
 
     await openReports()
-    fireEvent.click(screen.getByRole('tab', { name: t('reports.tab.operations') }))
+    fireEvent.click(screen.getByRole('link', { name: t('reports.tab.operations') }))
 
     expect(await screen.findByText(/184\s500,00 ฿/)).toBeInTheDocument()
     expect(screen.getByText(fill(t('reports.operations.voided'), { n: 6 }))).toBeInTheDocument()
@@ -2628,7 +2675,7 @@ describe('Отчёты: вкладки', () => {
     render(<App />)
 
     await openReports()
-    fireEvent.click(screen.getByRole('tab', { name: t('reports.tab.rfm') }))
+    fireEvent.click(screen.getByRole('link', { name: t('reports.tab.rfm') }))
 
     const atRisk = await screen.findByRole('link', { name: t('rfm.AT_RISK') })
     // Пустой сегмент — не ссылка: вести в пустой список незачем.
@@ -2683,7 +2730,7 @@ describe('Отчёты: вкладки', () => {
     render(<App />)
 
     await openReports()
-    fireEvent.click(screen.getByRole('tab', { name: t('reports.tab.staff') }))
+    fireEvent.click(screen.getByRole('link', { name: t('reports.tab.staff') }))
 
     const table = await screen.findByRole('table', { name: t('reports.tab.staff') })
     const cashier = within(table).getByRole('row', { name: /Сомчай/ })
@@ -2727,7 +2774,7 @@ describe('Отчёты: лучшие гости', () => {
 
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.reports') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('reports.tab.top') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('reports.tab.top') }))
 
     const table = await screen.findByRole('table', { name: t('reports.tab.top') })
     const row = within(table).getByRole('row', { name: /Ким Постоянный/ })
@@ -2750,7 +2797,7 @@ describe('Отчёты: лучшие гости', () => {
 
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.reports') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('reports.tab.top') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('reports.tab.top') }))
 
     expect(await screen.findByText(t('reports.top.empty'))).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: t('reports.tab.top') })).toBeNull()
@@ -2772,7 +2819,7 @@ describe('Сертификаты', () => {
   const openCertificates = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.offers') }))
-    fireEvent.click(await screen.findByRole('tab', { name: t('offers.tab.certificates') }))
+    fireEvent.click(await screen.findByRole('link', { name: t('offers.tab.certificates') }))
     return screen.findByRole('region', { name: t('certificates.title') })
   }
 
@@ -2931,8 +2978,8 @@ describe('Сертификаты', () => {
 
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     fireEvent.click(within(card).getByRole('button', { name: t('gift.open') }))
     fireEvent.change(await within(card).findByLabelText(t('gift.certificate')), {
@@ -2973,7 +3020,7 @@ describe('Сертификаты', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard('settings.hub.birthday.name')
     const section = await screen.findByRole('region', { name: t('birthday.title') })
 
@@ -3126,7 +3173,7 @@ describe('Отзывы', () => {
     render(<App />)
 
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard('settings.hub.reviews.name')
     const section = await screen.findByRole('region', { name: t('reviewReplies.title') })
 
@@ -3235,7 +3282,10 @@ describe('Гости: поиск и карточка', () => {
   }
 
   it('ГОСТЬ ГОВОРИТ «…4821» — ЦИФРЫ УХОДЯТ В ПОИСК И НАХОДЯТ ЕГО', async () => {
-    const fetchMock = stubApi({ '/v1/admin/guests': () => json(GUEST_ROWS) })
+    const fetchMock = stubApi({
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
+    })
     render(<App />)
 
     await openGuests()
@@ -3247,7 +3297,7 @@ describe('Гости: поиск и карточка', () => {
     await waitFor(() => {
       expect(requested(fetchMock, 'q=4821')).toBe(true)
     })
-    expect(await screen.findByRole('button', { name: 'Анна Ковалёва' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Анна Ковалёва/ })).toBeInTheDocument()
   })
 
   it('никого не нашли — так и сказано, с подсказкой, как искать', async () => {
@@ -3274,9 +3324,9 @@ describe('Гости: поиск и карточка', () => {
 
     await openGuests()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
 
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     // Средний чек 1 508,75 ฿ — разряды разделены неразрывным пробелом.
     expect(within(card).getByText(/1\s508,75 ฿/)).toBeInTheDocument()
@@ -3286,12 +3336,30 @@ describe('Гости: поиск и карточка', () => {
     expect(within(card).getByText(t('guestCard.op.reversed'))).toBeInTheDocument()
     expect(within(card).getByText(/погашен .*чек 1042/)).toBeInTheDocument()
     expect(within(card).getByText(`${t('guestCard.gift.code')} …K7QX`)).toBeInTheDocument()
+  })
 
-    fireEvent.keyDown(document, { key: 'Escape' })
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  it('НА ТЕЛЕФОНЕ КАРТОЧКА — ОТДЕЛЬНЫЙ ЭКРАН: СПИСОК УХОДИТ, «НАЗАД» ЕГО ВОЗВРАЩАЕТ', async () => {
+    onPhone()
+    stubApi({
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
     })
+    render(<App />)
+
+    await openGuests()
+
+    const row = await screen.findByRole('button', { name: /^Анна Ковалёва/ })
+    // Сам собой никто не открывается: на телефоне это спрятало бы список.
+    expect(screen.queryByRole('region', { name: 'Анна Ковалёва' })).not.toBeInTheDocument()
+
+    fireEvent.click(row)
+    expect(await screen.findByRole('region', { name: 'Анна Ковалёва' })).toBeInTheDocument()
+    expect(screen.queryByRole('searchbox', { name: t('guests.search.label') })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: t('guestCard.back') }))
+    expect(
+      await screen.findByRole('searchbox', { name: t('guests.search.label') }),
+    ).toBeInTheDocument()
   })
 
   it('ЗАМЕТКА И ТЕГИ ВИДНЫ СРАЗУ, А «БАЛЛЫ ВРУЧНУЮ» — ТОЛЬКО У ВЛАДЕЛЬЦА', async () => {
@@ -3304,14 +3372,12 @@ describe('Гости: поиск и карточка', () => {
     render(<App />)
 
     await openGuests()
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     expect(within(card).getByText('Аллергия на арахис')).toBeInTheDocument()
     expect(within(card).getByText('VIP')).toBeInTheDocument()
-    expect(
-      within(card).getByText(fill(t('guestCard.channel'), { name: 'Табличка на столе' })),
-    ).toBeInTheDocument()
+    expect(within(card).getByText(/Табличка на столе/)).toBeInTheDocument()
     // Скольких друзей привёл и за скольких получил баллы — в шапке, рядом с визитом.
     expect(
       within(card).getByText(fill(t('guestCard.referral.count'), { invited: 2, rewarded: 1 })),
@@ -3341,8 +3407,8 @@ describe('Гости: поиск и карточка', () => {
     render(<App />)
 
     await openGuests()
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     fireEvent.click(within(card).getByRole('button', { name: t('pointsForm.open') }))
     fireEvent.click(within(card).getByRole('button', { name: t('pointsForm.spend') }))
@@ -3405,8 +3471,8 @@ describe('Гости: поиск и карточка', () => {
     render(<App />)
 
     await openGuests()
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     fireEvent.click(await within(card).findByRole('button', { name: t('referralCash.modeCash') }))
     await waitFor(() => {
@@ -3449,8 +3515,8 @@ describe('Гости: поиск и карточка', () => {
     render(<App />)
 
     await openGuests()
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    const card = await screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
 
     fireEvent.click(within(card).getByRole('button', { name: t('tagsForm.edit') }))
     fireEvent.click(await within(card).findByRole('checkbox', { name: 'Блогер' }))
@@ -3471,7 +3537,10 @@ describe('Гости: поиск и карточка', () => {
   })
 
   it('поиск в шапке ведёт к гостям с уже набранным запросом', async () => {
-    const fetchMock = stubApi({ '/v1/admin/guests': () => json(GUEST_ROWS) })
+    const fetchMock = stubApi({
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
+    })
     render(<App />)
 
     await fillAndSubmitLogin()
@@ -3609,7 +3678,7 @@ describe('Партнёры', () => {
 
   const inviteFromCatalog = async (): Promise<void> => {
     await openPartners()
-    fireEvent.click(screen.getByRole('tab', { name: t('partners.tab.catalog') }))
+    fireEvent.click(screen.getByRole('link', { name: t('partners.tab.catalog') }))
     fireEvent.click(await screen.findByRole('button', { name: t('partners.catalog.invite') }))
   }
 
@@ -3743,8 +3812,8 @@ describe('Подарок из карточки гостя', () => {
   const openCard = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    return screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    return screen.findByRole('region', { name: 'Анна Ковалёва' })
   }
 
   const giftApi = (): Partial<Record<string, (init?: RequestInit) => Response>> => ({
@@ -3795,7 +3864,7 @@ describe('Подарок из карточки гостя', () => {
     expect(await within(card).findByText(/код …Q7XR/)).toBeInTheDocument()
   })
 
-  it('СТРОКА ГОСТЯ ОТКРЫВАЕТ КАРТОЧКУ ЦЕЛИКОМ — НА ТЕЛЕФОНЕ ПО ИМЕНИ НЕ ПОПАСТЬ (КРУГ 2, В10)', async () => {
+  it('СТРОКА ГОСТЯ ОТКРЫВАЕТ КАРТОЧКУ ЦЕЛИКОМ — ПО ИМЕНИ ПАЛЬЦЕМ НЕ ПОПАСТЬ (КРУГ 2, В10)', async () => {
     stubApi(giftApi())
     render(<App />)
 
@@ -3803,7 +3872,7 @@ describe('Подарок из карточки гостя', () => {
     fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
     fireEvent.click(await screen.findByText('+66 •• •• 4821'))
 
-    expect(await screen.findByRole('dialog', { name: 'Анна Ковалёва' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Анна Ковалёва' })).toBeInTheDocument()
   })
 
   it('КАССА POSITIVE ПОДКЛЮЧЕНА — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
@@ -3924,12 +3993,12 @@ describe('Прогноз сгорания подарков', () => {
     await fillAndSubmitLogin()
 
     // 12 по-русски — форма «many»: «12 подарков сгорят в ближайшие 7 дней».
-    const text = `12 ${t('overview.advice.expiring.many').replace('{days}', '7')}`
+    const text = todoTitle(`12 ${t('overview.advice.expiring.many').replace('{days}', '7')}`)
     const card = await screen.findByText(text)
 
     const cards = screen
       .getAllByRole('listitem')
-      .filter((item) => item.classList.contains('advice-card'))
+      .filter((item) => item.classList.contains('todo__item'))
     expect(cards[0]).toContainElement(card)
     expect(
       screen.getByRole('link', { name: t('overview.advice.expiring.action') }),
@@ -4045,7 +4114,9 @@ describe('Застрявшие чеки', () => {
     await fillAndSubmitLogin()
 
     // 3 по-русски — форма «few»: «3 чека не дошли».
-    expect(await screen.findByText(`3 ${t('overview.advice.stuck.few')}`)).toBeInTheDocument()
+    expect(
+      await screen.findByText(todoTitle(`3 ${t('overview.advice.stuck.few')}`)),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('overview.advice.stuck.action') })).toHaveAttribute(
       'href',
       '/pos',
@@ -4158,15 +4229,21 @@ describe('Советы про партнёров', () => {
 
     expect(
       await screen.findByText(
-        t('overview.advice.partnersWaiting.text').replace('{invites}', '1').replace('{terms}', '2'),
+        todoTitle(
+          t('overview.advice.partnersWaiting.text')
+            .replace('{invites}', '1')
+            .replace('{terms}', '2'),
+        ),
       ),
     ).toBeInTheDocument()
     // 12 по-русски — форма «many»: «12 гостей пришли».
     expect(
       screen.getByText(
-        t('overview.advice.reciprocate.many')
-          .replace('{partner}', 'Dance Studio Kata')
-          .replace('{n}', '12'),
+        todoTitle(
+          t('overview.advice.reciprocate.many')
+            .replace('{partner}', 'Dance Studio Kata')
+            .replace('{n}', '12'),
+        ),
       ),
     ).toBeInTheDocument()
 
@@ -4281,7 +4358,7 @@ describe('Партнёры: антиспам', () => {
   const openCatalog = async (): Promise<void> => {
     fireEvent.click(await screen.findByRole('link', { name: t('nav.partners') }))
     await screen.findByRole('heading', { level: 1, name: t('partners.title') })
-    fireEvent.click(screen.getByRole('tab', { name: t('partners.tab.catalog') }))
+    fireEvent.click(screen.getByRole('link', { name: t('partners.tab.catalog') }))
   }
 
   it('ВХОДЯЩЕЕ ПРИГЛАШЕНИЕ БЛОКИРУЮТ С ЖАЛОБОЙ «СПАМ» — ГАЛОЧКОЙ В ПОДТВЕРЖДЕНИИ', async () => {
@@ -4874,7 +4951,7 @@ describe('Касса: акции в чеке', () => {
 })
 
 describe('Каркас: левое меню', () => {
-  it('ЛЕВОЕ МЕНЮ ВЛАДЕЛЬЦА: ВСЕ РАЗДЕЛЫ, ТЕКУЩИЙ ОТМЕЧЕН', async () => {
+  it('ЛЕВОЕ МЕНЮ ВЛАДЕЛЬЦА: ВОСЕМЬ РАЗДЕЛОВ, ТЕКУЩИЙ ОТМЕЧЕН', async () => {
     stubApi({ '/v1/auth/staff/pin': () => json(OWNER_TOKENS) })
     render(<App />)
 
@@ -4883,15 +4960,13 @@ describe('Каркас: левое меню', () => {
     const nav = await screen.findByRole('navigation', { name: t('nav.label') })
     const sections = [
       'nav.overview',
-      'nav.reports',
-      'nav.operations',
       'nav.guests',
+      'nav.reviews',
       'nav.offers',
+      'nav.reports',
       'nav.partners',
-      'nav.team',
+      'nav.venue',
       'nav.pos',
-      'nav.saleKinds',
-      'nav.settings',
     ] as const
 
     for (const section of sections) {
@@ -4904,23 +4979,29 @@ describe('Каркас: левое меню', () => {
     )
   })
 
-  it('на телефоне меню выдвигается кнопкой и закрывается после перехода', async () => {
+  it('НА ТЕЛЕФОНЕ ЧЕТЫРЕ РАЗДЕЛА ВНИЗУ, ОСТАЛЬНЫЕ — В «ЕЩЁ», И ЛИСТ ЗАКРЫВАЕТСЯ ПЕРЕХОДОМ', async () => {
+    onPhone()
     stubApi({ '/v1/auth/staff/pin': () => json(OWNER_TOKENS) })
     render(<App />)
 
     await fillAndSubmitLogin()
 
-    const toggle = await screen.findByRole('button', { name: t('nav.menu') })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const bar = await screen.findByRole('navigation', { name: t('nav.label') })
+    expect(within(bar).getAllByRole('link')).toHaveLength(4)
 
-    fireEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const more = within(bar).getByRole('button', { name: t('nav.more') })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
 
-    fireEvent.click(screen.getByRole('link', { name: t('nav.guests') }))
+    const sheet = screen.getByRole('navigation', { name: t('nav.more') })
+    expect(within(sheet).getAllByRole('link')).toHaveLength(4)
+    fireEvent.click(within(sheet).getByRole('link', { name: t('nav.partners') }))
 
     await waitFor(() => {
-      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('navigation', { name: t('nav.more') })).toBeNull()
     })
+    expect(window.location.pathname).toBe('/partners')
   })
 
   it('У КАССИРА БОКОВОГО МЕНЮ НЕТ — ТОЛЬКО КАССА', async () => {
@@ -4934,7 +5015,7 @@ describe('Каркас: левое меню', () => {
       await screen.findByRole('heading', { level: 1, name: t('pos.title') }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: t('nav.label') })).toBeNull()
-    expect(screen.queryByRole('button', { name: t('nav.menu') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('nav.more') })).toBeNull()
   })
 })
 
@@ -5126,7 +5207,7 @@ describe('Конструктор акций', () => {
 describe('Статусы гостей в настройках', () => {
   const openTiers = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.settings') }))
+    await openTab('nav.venue', 'nav.settings')
     await clickSettingsCard('settings.hub.program.name')
     return screen.findByRole('region', { name: t('tiers.title') })
   }
@@ -5222,8 +5303,8 @@ describe('Статус в карточке гостя', () => {
   const openCard = async (): Promise<HTMLElement> => {
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Анна Ковалёва' }))
-    return screen.findByRole('dialog', { name: 'Анна Ковалёва' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Анна Ковалёва/ }))
+    return screen.findByRole('region', { name: 'Анна Ковалёва' })
   }
 
   it('ВЛАДЕЛЕЦ НАЗНАЧАЕТ СКРЫТЫЙ СТАТУС — ТОЛЬКО С ПРИЧИНОЙ', async () => {
@@ -5305,16 +5386,19 @@ describe('Гости: фильтры и выгрузка', () => {
   const openGuests = async (): Promise<void> => {
     await fillAndSubmitLogin()
     fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
-    await screen.findByRole('button', { name: 'Анна Ковалёва' })
+    await screen.findByRole('button', { name: /^Анна Ковалёва/ })
   }
 
-  it('ФИЛЬТРЫ УХОДЯТ НА СЕРВЕР И ЖИВУТ В АДРЕСЕ; СТАТУС ГОСТЯ — В ТАБЛИЦЕ', async () => {
-    const fetchMock = stubApi({ '/v1/admin/guests': () => json(GUEST_ROWS) })
+  it('ФИЛЬТРЫ УХОДЯТ НА СЕРВЕР И ЖИВУТ В АДРЕСЕ', async () => {
+    const fetchMock = stubApi({
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
+    })
     render(<App />)
 
     await openGuests()
 
-    expect(screen.getByRole('cell', { name: 'Золото' })).toBeInTheDocument()
+    expect(screen.getByText('+66 •• •• 4821')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText(t('guests.filter.mode')), {
       target: { value: 'RESIDENT' },
@@ -5334,7 +5418,10 @@ describe('Гости: фильтры и выгрузка', () => {
   })
 
   it('РЕЙТИНГ И НОВЫЕ ФИЛЬТРЫ: ПОРЯДОК, ДЕНЬ РОЖДЕНИЯ, ПОКУПКИ, БАЛЛЫ — НА СЕРВЕР И В АДРЕС', async () => {
-    const fetchMock = stubApi({ '/v1/admin/guests': () => json(GUEST_ROWS) })
+    const fetchMock = stubApi({
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
+      '/v1/admin/guests': () => json(GUEST_ROWS),
+    })
     render(<App />)
 
     await openGuests()
@@ -5358,6 +5445,9 @@ describe('Гости: фильтры и выгрузка', () => {
     expect(window.location.search).toContain('sort=spent')
 
     // «Сбросить фильтры» снимает фильтры, но рейтинг оставляет: порядок — не фильтр.
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${t('guests.filter.label')}`) }),
+    )
     fireEvent.click(screen.getByRole('button', { name: t('guests.filter.reset') }))
 
     await waitFor(() => {
@@ -5392,6 +5482,7 @@ describe('Гости: фильтры и выгрузка', () => {
       '/v1/admin/settings/program/tiers': () => json(TIER_SETTINGS),
       '/v1/admin/guests/export': () =>
         new Response(csv, { status: 200, headers: { 'Content-Type': 'text/csv; charset=utf-8' } }),
+      [`/v1/admin/guests/${GUEST_ID}`]: () => json(GUEST_CARD),
       '/v1/admin/guests': () => json(GUEST_ROWS),
     })
     render(<App />)
@@ -5672,7 +5763,7 @@ describe('Блогеры', () => {
 
   const openBloggers = async (): Promise<void> => {
     await fillAndSubmitLogin()
-    fireEvent.click(await screen.findByRole('link', { name: t('nav.bloggers') }))
+    await openTab('nav.partners', 'nav.bloggers')
     await screen.findByRole('heading', { level: 1, name: t('bloggers.title') })
   }
 

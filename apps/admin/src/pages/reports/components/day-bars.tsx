@@ -33,7 +33,7 @@ export function DayBars({
         </h2>
         <div className="chart__side">
           <button
-            className="button button--ghost"
+            className="chart__toggle"
             type="button"
             aria-pressed={asTable}
             onClick={() => {

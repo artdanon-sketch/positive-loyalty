@@ -70,6 +70,30 @@ body {
   color: var(--on-grad);
 }
 
+/* Ссылка в тексте и в таблице: свой цвет вместо синего из браузера. */
+a {
+  color: var(--mint);
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
 input,
 textarea {
   caret-color: var(--mint);
@@ -604,7 +628,7 @@ a.login__submit:not(.button--primary) {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 46%), 1fr));
   gap: var(--sp-4);
 }
 
@@ -994,6 +1018,14 @@ a.login__submit:not(.button--primary) {
   border-radius: var(--r-card);
 }
 
+/* Строка фильтров над списком. */
+.guest-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-3);
+}
+
 /* Поле ввода общего вида. Экран входа держит свои `.login__*` — они появились
    раньше и живут по своим правилам плотности; сводить их в один класс стоит
    отдельной правкой, а не мимоходом внутри задачи про кассу. */
@@ -1056,6 +1088,52 @@ a.login__submit:not(.button--primary) {
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surf);
+}
+
+.panel > .button {
+  align-self: flex-start;
+}
+
+.panel > .form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-4);
+}
+
+.panel > .form > .field {
+  width: 100%;
+  max-width: 640px;
+}
+
+/* Форма настроек — колонкой в ширину чтения, а не во весь монитор. */
+.page--form > * {
+  max-width: 860px;
+}
+
+.field--check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.field--check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--mint);
+}
+
+.field--check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* Строка ввода во всю ширину монитора читается хуже, чем в ширину текста. */
+.panel > .field {
+  max-width: 640px;
 }
 
 .panel__title {
@@ -1124,12 +1202,13 @@ a.login__submit:not(.button--primary) {
 
 .panel__actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
 .field__hint {
+  margin: 0;
   font-size: var(--fs-secondary);
   color: var(--tx-3);
 }
@@ -1154,6 +1233,11 @@ a.login__submit:not(.button--primary) {
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+/* Вариант с пояснением: в узкой колонке пояснение вытянулось бы в столбик. */
+.choice:has(.choice__text) {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
 }
 
 .choice legend {
@@ -1268,8 +1352,8 @@ a.login__submit:not(.button--primary) {
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  max-width: 760px;
+  gap: var(--sp-6);
+  max-width: 860px;
 }
 
 .settings__cap {
@@ -1292,6 +1376,12 @@ a.login__submit:not(.button--primary) {
   width: 18px;
   height: 18px;
   accent-color: var(--mint);
+}
+
+.toggle__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .toggle__hint {
@@ -1347,7 +1437,7 @@ a.login__submit:not(.button--primary) {
 
 .save-bar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   gap: var(--sp-4);
   flex-wrap: wrap;
@@ -2414,6 +2504,7 @@ a.login__submit:not(.button--primary) {
 
 .weekday {
   min-width: 44px;
+  min-height: 40px;
   justify-content: center;
   cursor: pointer;
 }
@@ -2539,10 +2630,15 @@ a.login__submit:not(.button--primary) {
 
 .form-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 20px;
+}
+
+/* Кнопка рядом с полем — вровень с полем, а не с его подписью. */
+.form-row > .button {
+  align-self: flex-end;
 }
 
 .form-row .field {
@@ -4217,7 +4313,7 @@ form[aria-labelledby='catalog-form'] {
   padding: 15px 16px;
   border-radius: 20px;
   background: linear-gradient(135deg, var(--amber), var(--coral));
-  color: var(--qr-ink);
+  color: var(--on-grad);
   font-size: 14px;
 }
 
