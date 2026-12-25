@@ -62,6 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   setNetworkView('all')
   window.localStorage.clear()
+  window.sessionStorage.clear()
   window.history.replaceState(null, '', '/')
 })
 
@@ -429,6 +430,35 @@ describe('Подключить приложение кодом из POSik', () =
     })
     fireEvent.click(screen.getByRole('button', { name: t('connect.submit') }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Код не подошёл')
+  })
+
+  it('ОДИН ТЕЛЕФОН: БРАУЗЕР ВЫГРУЗИЛ ВКЛАДКУ, ПОКА БЫЛИ В ПРИЛОЖЕНИИ, — ВОПРОС НА МЕСТЕ', async () => {
+    window.localStorage.setItem(REFRESH, 'старый')
+    window.history.replaceState(null, '', '/connect-app')
+    const id = '00000000-0000-4000-8000-0000000000e6'
+    let status = 'WAITING'
+    const api = stub({
+      ...networkRoutes,
+      '/auth/staff/owner-codes': () =>
+        json({ id, code: '48271093', expiresAt: '2099-01-01T00:00:00.000Z' }, 201),
+      [`/auth/staff/owner-codes/${id}`]: () => json({ status, device: 'Android, Pixel 8' }),
+      [`/auth/staff/owner-codes/${id}/decision`]: () => json({ status: 'DONE', device: null }),
+    })
+    const first = render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: t('connectApp.show') }))
+    expect(await screen.findByText('4827 1093')).toBeInTheDocument()
+
+    first.unmount()
+    status = 'ENTERED'
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: t('connectApp.allow') }))
+    expect(await screen.findByText(t('connectApp.done'))).toBeInTheDocument()
+    // Второй код не просили: он погасил бы уже введённый.
+    expect(callsTo(api, '/auth/staff/owner-codes')).toBe(1)
+    await waitFor(() => {
+      expect(window.sessionStorage.getItem('positive.owner-code')).toBeNull()
+    })
   })
 
   it('НА СТРАНИЦЕ ИЗ POSIK ВИДНО, КАКОЙ ТЕЛЕФОН ПРОСИТСЯ, И МОЖНО ОТКАЗАТЬ', async () => {

@@ -1,5 +1,6 @@
 import type { OwnerCodeCreated, OwnerCodeState } from '@positive/contracts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -10,6 +11,7 @@ import { useNetworkAccess } from '../../shared/network/use-network'
 import { spaced } from '../connect/spaced'
 import { BackButton } from '../guests/components/back-button'
 import { QueryState } from '../guests/components/query-state'
+import { forgetCode, readCode, rememberCode } from './shown-code'
 
 /**
  * «Подключить приложение» — `/connect-app` (26.12.2026). docs/02, раздел 1.4.5.
@@ -17,6 +19,9 @@ import { QueryState } from '../guests/components/query-state'
  * Открывается из бэк-офиса, в который вошли через POSik: восемь цифр на две минуты,
  * а когда их введут — вопрос, чей это телефон. Право даёт вход через POSik и проверяет
  * сервер; вошедшему паролем страница объясняет, откуда её открывать.
+ *
+ * ТЕЛЕФОН ЧАСТО ОДИН: код смотрят в браузере, уходят с ним в приложение и возвращаются
+ * подтвердить. За это время браузер мог выгрузить вкладку — код помнит `shown-code.ts`.
  */
 export function ConnectAppPage(): ReactElement {
   const t = useT()
@@ -51,17 +56,22 @@ function CodeDialog(): ReactElement {
   // Код просят кнопкой, а не открытием страницы: лишний действующий код не нужен.
   const create = useMutation({
     mutationFn: () => authFetch<OwnerCodeCreated>('/auth/staff/owner-codes', { method: 'POST' }),
-    onSuccess: () => {
+    onSuccess: (next) => {
+      rememberCode(next)
       decide.reset()
     },
   })
-  const id = create.data?.id
+  const [remembered] = useState(readCode)
+  const shown = create.data ?? remembered
+  const id = shown?.id
   const key = ['owner-code', id]
 
   const state = useQuery({
     queryKey: key,
     queryFn: () => authFetch<OwnerCodeState>(`/auth/staff/owner-codes/${id ?? ''}`),
     enabled: id !== undefined,
+    // Вернулись из приложения — вопрос «ваш ли телефон» нужен сразу.
+    refetchOnWindowFocus: 'always',
     refetchInterval: (query) =>
       query.state.data?.status === 'DONE' || query.state.data?.status === 'CLOSED' ? false : 2_000,
   })
@@ -79,15 +89,23 @@ function CodeDialog(): ReactElement {
 
   const status = id === undefined ? 'CLOSED' : (state.data?.status ?? 'WAITING')
   const problem = create.error ?? decide.error
+  const isOver = status === 'DONE' || status === 'CLOSED'
+
+  useEffect(() => {
+    if (isOver && id !== undefined) {
+      forgetCode()
+    }
+  }, [isOver, id])
 
   return (
     <>
       {id === undefined ? <p className="page__subtitle">{t('connectApp.hint')}</p> : null}
 
-      {status === 'WAITING' && create.data !== undefined ? (
+      {status === 'WAITING' && shown !== undefined ? (
         <>
           <p className="page__subtitle">{t('connectApp.enter')}</p>
-          <p className="connect__big">{spaced(create.data.code)}</p>
+          <p className="connect__big">{spaced(shown.code)}</p>
+          <p className="page__subtitle">{t('connectApp.comeBack')}</p>
           <p className="field__hint">{t('connect.hint')}</p>
         </>
       ) : null}
@@ -141,7 +159,7 @@ function CodeDialog(): ReactElement {
         </p>
       )}
 
-      {status === 'CLOSED' || status === 'DONE' ? (
+      {isOver ? (
         <button
           className={status === 'DONE' ? 'button' : 'button button--primary'}
           type="button"
