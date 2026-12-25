@@ -66,6 +66,20 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('страница промокодов', () => {
+  it('«ЗАКАЗАТЬ С КОДОМ» ведёт на сайт заведения с кодом; у прошедшего и без сайта кнопки нет', async () => {
+    const order = [{ venueId: 'v1', name: 'Kefir', url: 'https://kefir.asia/' }]
+    answer('ready', [
+      code({ order }),
+      code({ id: '33333333-3333-4333-8333-333333333333', code: 'NOSITE' }),
+      code({ id: '44444444-4444-4444-8444-444444444444', code: 'SOON', status: 'upcoming', order }),
+    ])
+    show(<Page />)
+
+    const link = await screen.findByRole('link', { name: /Kefir, SPRING20/ })
+    expect(link.getAttribute('href')).toBe('https://kefir.asia/?promo=SPRING20')
+    expect(screen.getAllByText(ru['promoCodes.order'])).toHaveLength(1)
+  })
+
   it('КОД, ВЫГОДА, ГДЕ, СРОК И ОСТАТОК БАЛАНСА', async () => {
     answer('ready', [
       code(),

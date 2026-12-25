@@ -1587,6 +1587,17 @@
   font-weight: 650;
 }
 
+.promo-code__order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.promo-code__order .order-small {
+  min-height: 44px;
+}
+
 .promo-code--past {
   border-color: var(--line);
 }

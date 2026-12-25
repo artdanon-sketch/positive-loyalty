@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { openExternal } from '../native/open-external'
-import { embedOrigin, frameRefused, ORDER_PATH, type OrderTarget } from './embed'
+import { embedOrigin, frameRefused, ORDER_PATH, withPromo, type OrderTarget } from './embed'
 import { useOrderTicket } from './use-order-ticket'
 
 /**
@@ -19,7 +19,7 @@ import { useOrderTicket } from './use-order-ticket'
  * `venueId: null` — гость не участник (список «Заведения»), билет не спрашиваем.
  * `orderNumber` — открыть сразу этот заказ («Мои заказы»).
  */
-export function useOrderSite({ url, name, venueId, orderNumber }: OrderTarget): {
+export function useOrderSite({ url, name, venueId, orderNumber, promo }: OrderTarget): {
   readonly open: () => void
   readonly pending: boolean
 } {
@@ -33,13 +33,15 @@ export function useOrderSite({ url, name, venueId, orderNumber }: OrderTarget): 
     }
     const origin = embedOrigin(url)
     if (origin !== null && !frameRefused(origin)) {
-      const target: OrderTarget = { url, name, venueId, orderNumber }
+      const target: OrderTarget = { url, name, venueId, orderNumber, promo }
       void navigate(ORDER_PATH, { state: target })
       return
     }
     setPending(true)
-    void openExternal(url, ticket).finally(() => setPending(false))
-  }, [name, navigate, orderNumber, pending, ticket, url, venueId])
+    const issue =
+      ticket === null ? null : async (): Promise<string> => withPromo(await ticket(), promo)
+    void openExternal(withPromo(url, promo), issue).finally(() => setPending(false))
+  }, [name, navigate, orderNumber, pending, promo, ticket, url, venueId])
 
   return { open, pending }
 }

@@ -7,6 +7,7 @@ import {
   forgetRefusal,
   readSiteMessage,
   rememberRefusal,
+  withPromo,
   type OrderTarget,
 } from '../../shared/order/embed'
 import { useOrderTicket } from '../../shared/order/use-order-ticket'
@@ -82,7 +83,7 @@ export function useOrderFrame(
         return
       }
       settled = true
-      setSrc(url)
+      setSrc(withPromo(url, target.promo))
       wait(LOST_MS, () => {
         setPhase('failed')
       })
@@ -107,7 +108,7 @@ export function useOrderFrame(
       settled = true
       window.clearTimeout(timer.current)
     }
-  }, [attempt, origin, target.url, wait])
+  }, [attempt, origin, target.promo, target.url, wait])
 
   const open = useCallback(({ url, kind }: Outside): void => {
     void openOutside(url).then((opened) => {

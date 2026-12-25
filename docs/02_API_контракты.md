@@ -1454,6 +1454,10 @@ POST /v1/guest/promo-codes            { "code": "SPRING20" }
 - Коды и телефон гостя уходят только заведениям, где он участник, и только его сети баллов
   (`core/promo-guest.ts`). Схемы ответа не строгие: список будет расти полями («зал / доставка»).
 
+- **«Заказать с кодом»:** `order: [{ venueId, name, url }]` — заведения гостя, чей сайт код принимает. POSitive
+  называет точки связками (`siteVenues`), адрес берём из «Заказать» заведения. Кнопка открывает меню внутри приложения
+  (5.6.11) с `?promo=<КОД>`; сайт применяет код, когда гость открывает корзину, и проверяет его сам.
+
 **Запрос к POSitive** — `POST {POSITIVE_API_URL}/public/loyalty/guest-promos/{list|claim}`,
 `x-positive-timestamp` и `x-positive-signature: sha256=HMAC(секрет связки, "guest-promos/<list|claim>:<ts>.<тело>")`,
 окно 300 секунд, ожидание 5 секунд. `POSITIVE_API_URL` не задан: на боевой — адрес API POSitive,

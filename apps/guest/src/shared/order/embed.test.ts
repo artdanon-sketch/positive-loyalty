@@ -7,6 +7,7 @@ import {
   orderTarget,
   readSiteMessage,
   rememberRefusal,
+  withPromo,
 } from './embed'
 
 const KEFIR = 'https://kefir.asia'
@@ -69,6 +70,8 @@ describe('сообщения сайта', () => {
 
 describe('что открыть', () => {
   it('в истории лежит чужое или ничего — экрана нет', () => {
+    expect(withPromo(`${KEFIR}/#lt=abc`, 'SPRING20')).toBe(`${KEFIR}/?promo=SPRING20#lt=abc`)
+    expect(withPromo(`${KEFIR}/#lt=abc`, undefined)).toBe(`${KEFIR}/#lt=abc`)
     const target = { url: `${KEFIR}/`, name: 'Kefir', venueId: null, orderNumber: null }
     expect(orderTarget(target)).toEqual(target)
     expect(orderTarget(null)).toBeNull()

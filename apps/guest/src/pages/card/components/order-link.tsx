@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n/i18n-context'
+import { withPromo } from '../../../shared/order/embed'
 import { useOrderSite } from '../../../shared/order/order-site'
 
 /**
@@ -22,6 +23,7 @@ export function OrderLink({
   small = false,
   label,
   about,
+  promo,
 }: {
   venueId: string | null
   url: string
@@ -34,9 +36,11 @@ export function OrderLink({
   label?: string
   /** Чей это заказ — читалке экрана, когда кнопок на странице много. */
   about?: string
+  /** Промокод гостя — сайт применит его в корзине. */
+  promo?: string
 }): ReactElement {
   const t = useT()
-  const { open, pending } = useOrderSite({ url, name, venueId, orderNumber: null })
+  const { open, pending } = useOrderSite({ url, name, venueId, orderNumber: null, promo })
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
     // Ctrl/Cmd/Shift-клик и средняя кнопка — как у любой ссылки: голый адрес.
@@ -50,7 +54,7 @@ export function OrderLink({
   return (
     <a
       className={main ? 'order-main' : small ? 'order-small' : 'venue-card__order'}
-      href={url}
+      href={withPromo(url, promo)}
       target="_blank"
       rel="noopener noreferrer"
       aria-busy={pending}

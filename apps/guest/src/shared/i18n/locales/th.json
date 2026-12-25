@@ -329,6 +329,7 @@
   "promoCodes.giftBelow": "ออเดอร์น้อยกว่านั้น: {gift}",
   "promoCodes.withDelivery": "สั่งผ่านเว็บไซต์ส่งฟรี",
   "promoCodes.firstOrder": "เฉพาะออเดอร์แรก",
+  "promoCodes.order": "สั่งด้วยโค้ดนี้",
   "promoCodes.withPoints": "ใช้ร่วมกับคะแนนได้",
   "promoCodes.noPoints": "หนึ่งออเดอร์ใช้โค้ดหรือคะแนนอย่างใดอย่างหนึ่ง",
   "promoCodes.place.both": "ที่แคชเชียร์และบนเว็บไซต์",

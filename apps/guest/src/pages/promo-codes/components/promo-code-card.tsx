@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { GuestPromoCode } from '@positive/contracts'
 
+import { OrderLink } from '../../card/components/order-link'
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { isLive } from '../hooks'
 import { promoBenefit, promoTerms, promoWhen } from '../promo-text'
@@ -10,6 +11,8 @@ export function PromoCodeCard({ item }: { item: GuestPromoCode }): ReactElement 
   const t = useT()
   const format = useFormat()
   const live = isLive(item)
+  // Ещё не начавшийся код сайт отклонит — кнопки у него нет.
+  const order = item.status === 'active' ? (item.order ?? []) : []
 
   return (
     <li className={`voucher promo-code${live ? '' : ' promo-code--past'}`}>
@@ -25,6 +28,24 @@ export function PromoCodeCard({ item }: { item: GuestPromoCode }): ReactElement 
             <li key={line}>{line}</li>
           ))}
         </ul>
+      ) : null}
+      {order.length > 0 ? (
+        <div className="promo-code__order">
+          {order.map((venue) => (
+            <OrderLink
+              key={venue.venueId}
+              small
+              about={`${venue.name}, ${item.code}`}
+              label={
+                order.length > 1 ? `${t('promoCodes.order')}: ${venue.name}` : t('promoCodes.order')
+              }
+              name={venue.name}
+              promo={item.code}
+              url={venue.url}
+              venueId={venue.venueId}
+            />
+          ))}
+        </div>
       ) : null}
     </li>
   )

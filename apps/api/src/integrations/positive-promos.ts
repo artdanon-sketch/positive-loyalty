@@ -32,11 +32,17 @@ export const signPromoRequest = (
     .update(`guest-promos/${action}:${String(timestamp)}.${body}`)
     .digest('hex')}`
 
+/** Код от POSitive: `siteVenues` — связки точек, чей сайт его принимает. Гостю не уходит. */
+const PositivePromo = GuestPromoCode.omit({ order: true }).extend({
+  siteVenues: z.array(z.string()).default([]),
+})
+export type PositivePromo = z.infer<typeof PositivePromo>
+
 /** Связки всех точек аккаунта: ответ уже про них, вторую точку не спрашиваем. */
 const Covers = z.array(z.string()).default([])
 const ListReply = z.object({ covers: Covers, items: z.array(z.unknown()) })
 const ClaimReply = z.discriminatedUnion('ok', [
-  z.object({ ok: z.literal(true), covers: Covers, already: z.boolean(), item: GuestPromoCode }),
+  z.object({ ok: z.literal(true), covers: Covers, already: z.boolean(), item: PositivePromo }),
   z.object({ ok: z.literal(false), covers: Covers, problem: PromoCodeProblem }),
 ])
 export type PromoClaimReply = z.infer<typeof ClaimReply>
@@ -73,14 +79,14 @@ const ask = async (
 export const listPositivePromos = async (
   link: PositiveLink,
   guest: PosPromoGuest,
-): Promise<{ covers: string[]; items: GuestPromoCode[] } | null> => {
+): Promise<{ covers: string[]; items: PositivePromo[] } | null> => {
   const reply = ListReply.safeParse(await ask('list', link, guest))
   if (!reply.success) return null
   return {
     covers: reply.data.covers,
     // Вид, которого мы ещё не знаем, не роняет остальные коды гостя.
     items: reply.data.items.flatMap((row) => {
-      const item = GuestPromoCode.safeParse(row)
+      const item = PositivePromo.safeParse(row)
       return item.success ? [item.data] : []
     }),
   }

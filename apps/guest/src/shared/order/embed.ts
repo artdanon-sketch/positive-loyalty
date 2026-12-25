@@ -23,6 +23,16 @@ export function embedOrigin(url: string): string | null {
   }
 }
 
+/** Адрес сайта с промокодом гостя (`?promo=`): билет из `#` остаётся на месте. */
+export function withPromo(url: string, promo: string | undefined): string {
+  if (promo === undefined) {
+    return url
+  }
+  const next = new URL(url)
+  next.searchParams.set('promo', promo)
+  return next.toString()
+}
+
 /** Экран с меню заведения. */
 export const ORDER_PATH = '/order'
 
@@ -116,6 +126,8 @@ const OrderTarget = z.object({
   name: z.string(),
   venueId: z.string().nullable(),
   orderNumber: z.number().int().nullable(),
+  /** Промокод гостя: сайт применит его, когда гость откроет корзину. */
+  promo: z.string().optional(),
 })
 export type OrderTarget = z.infer<typeof OrderTarget>
 

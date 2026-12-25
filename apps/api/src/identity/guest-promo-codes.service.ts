@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common'
+import { orderUrlFrom, ProgramConfig } from '@positive/contracts'
 import type { ClaimPromoCodeResult, GuestPromoCode, GuestPromoCodes } from '@positive/contracts'
 
 import { LIVE_POS_LINK } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
 import { promoGuestOf } from '../core/promo-guest'
 import { claimPositivePromo, listPositivePromos } from '../integrations/positive-promos'
-import type { PositiveLink } from '../integrations/positive-promos'
+import type { PositiveLink, PositivePromo } from '../integrations/positive-promos'
 
 import { currentGuestId } from './current-guest'
 
@@ -14,7 +15,22 @@ const VAGUE = new Set<string>(['unavailable', 'not_found', 'too_many'])
 
 interface LinkedVenue extends PositiveLink {
   tenantId: string
+  name: string
+  orderUrl: string | null
 }
+
+/** Код для гостя: вместо связок точек — его заведения, где заказать с этим кодом. */
+const forGuest = (
+  { siteVenues, ...item }: PositivePromo,
+  venues: LinkedVenue[],
+): GuestPromoCode => ({
+  ...item,
+  order: venues.flatMap(({ posMerchantId, tenantId, name, orderUrl }) =>
+    orderUrl !== null && siteVenues.includes(posMerchantId)
+      ? [{ venueId: tenantId, name, url: orderUrl }]
+      : [],
+  ),
+})
 
 /**
  * «Мои промокоды»: коды живут в POSitive, здесь — вопрос к ней от имени гостя. docs/02, раздел 2.19.
@@ -42,7 +58,7 @@ export class GuestPromoCodesService {
       if (reply === null) continue
       answered = true
       for (const merchant of reply.covers) covered.add(merchant)
-      for (const item of reply.items) items.set(item.id, item)
+      for (const item of reply.items) items.set(item.id, forGuest(item, venues))
     }
     return { state: answered ? 'ready' : 'down', items: [...items.values()] }
   }
@@ -52,12 +68,13 @@ export class GuestPromoCodesService {
     const covered = new Set<string>()
     let refusal: ClaimPromoCodeResult = { ok: false, problem: 'unavailable' }
 
-    for (const venue of await this.venues(guestId)) {
+    const venues = await this.venues(guestId)
+    for (const venue of venues) {
       if (covered.has(venue.posMerchantId)) continue
       const guest = await promoGuestOf(this.prisma, guestId, venue.tenantId)
       const reply = await claimPositivePromo(venue, guest, code)
       if (reply === null) continue
-      if (reply.ok) return { ok: true, already: reply.already, item: reply.item }
+      if (reply.ok) return { ok: true, already: reply.already, item: forGuest(reply.item, venues) }
       for (const merchant of reply.covers) covered.add(merchant)
       // «Истёк» одного аккаунта точнее, чем «нет такого» или «много попыток» другого.
       if (refusal.ok || VAGUE.has(refusal.problem)) {
@@ -73,18 +90,25 @@ export class GuestPromoCodesService {
       tx.membership.findMany({
         where: { guestId },
         orderBy: { createdAt: 'asc' },
-        select: { tenantId: true },
+        select: { tenantId: true, tenant: { select: { brandName: true, settings: true } } },
       }),
     )
     const linked: LinkedVenue[] = []
-    for (const { tenantId } of memberships) {
+    for (const { tenantId, tenant } of memberships) {
       const link = await this.prisma.forTenant(tenantId, async (tx) =>
         tx.posLink.findFirst({
           where: { tenantId, ...LIVE_POS_LINK },
           select: { posMerchantId: true, webhookSecret: true },
         }),
       )
-      if (link !== null) linked.push({ tenantId, ...link })
+      if (link === null) continue
+      const program = ProgramConfig.safeParse(tenant.settings)
+      linked.push({
+        tenantId,
+        name: tenant.brandName,
+        orderUrl: orderUrlFrom(program.success ? program.data.ordering : null),
+        ...link,
+      })
     }
     return linked
   }

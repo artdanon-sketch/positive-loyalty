@@ -329,6 +329,7 @@
   "promoCodes.giftBelow": "With smaller orders: {gift}",
   "promoCodes.withDelivery": "Free delivery from the website",
   "promoCodes.firstOrder": "First order only",
+  "promoCodes.order": "Order with this code",
   "promoCodes.withPoints": "Can be combined with points",
   "promoCodes.noPoints": "Promo code or points, not both in one order",
   "promoCodes.place.both": "At the till and on the website",

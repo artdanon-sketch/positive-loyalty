@@ -39,6 +39,8 @@ export const GuestPromoCode = z.object({
   firstOrderOnly: z.boolean(),
   /** Где код принимают: `till` — касса, `site` — сайт. Незнакомое место приложение не показывает. */
   channels: z.array(z.string()),
+  /** Где заказать с этим кодом через сайт: заведения гостя с адресом «Заказать». Нет поля — кнопки нет. */
+  order: z.array(z.object({ venueId: z.string(), name: z.string(), url: z.string() })).optional(),
 })
 export type GuestPromoCode = z.infer<typeof GuestPromoCode>
 

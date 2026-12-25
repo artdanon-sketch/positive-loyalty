@@ -329,6 +329,7 @@
   "promoCodes.giftBelow": "При меньшем заказе: {gift}",
   "promoCodes.withDelivery": "Доставка с сайта бесплатно",
   "promoCodes.firstOrder": "Только на первый заказ",
+  "promoCodes.order": "Заказать с кодом",
   "promoCodes.withPoints": "Можно вместе с баллами",
   "promoCodes.noPoints": "В одном заказе — промокод или баллы",
   "promoCodes.place.both": "На кассе и на сайте",

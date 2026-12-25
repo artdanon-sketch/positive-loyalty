@@ -189,6 +189,33 @@ describe('Список', () => {
     expect(asked[0]?.body.membershipIds).not.toContain(second.id)
   })
 
+  it('«Заказать с кодом» — только заведения гостя с сайтом, где код принимают; связки гостю не уходят', async () => {
+    const guest = await createMembershipFixture(owner)
+    const noSite = await createTenant(owner)
+    await owner.membership.create({ data: { guestId: guest.guestId, tenantId: noSite } })
+    const { brandName } = await owner.tenant.update({
+      where: { id: guest.tenantId },
+      data: { settings: { ordering: { mode: 'EXTERNAL_LINK', url: 'https://kefir.asia/' } } },
+    })
+    const both = [await link(guest.tenantId), await link(noSite)]
+    answer = () => ({
+      body: {
+        covers: both,
+        items: [
+          item('1', { siteVenues: [...both, 'pos-stranger'] }),
+          item('2', { siteVenues: [] }),
+        ],
+      },
+    })
+
+    const { items } = await list(guest.guestId)
+    expect(items[0]?.order).toEqual([
+      { venueId: guest.tenantId, name: brandName, url: 'https://kefir.asia/' },
+    ])
+    expect(items[1]?.order).toEqual([])
+    expect(items[0]).not.toHaveProperty('siteVenues')
+  })
+
   it('незнакомый вид кода не роняет остальные', async () => {
     const guest = await createMembershipFixture(owner)
     await link(guest.tenantId)
