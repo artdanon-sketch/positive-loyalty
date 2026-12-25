@@ -201,13 +201,13 @@ describe('Секрет и ссылка для QR', () => {
     const url = otpauthUrl({
       secret: RFC_SECRET,
       account: 'admin@positive.asia',
-      issuer: 'POSitive Loyalty',
+      issuer: 'BonusOK',
     })
 
     expect(url.startsWith('otpauth://totp/')).toBe(true)
     // Пробел кодируется как %20, а не как «+»: аутентификатор покажет плюсы буквально.
-    expect(url).toContain('otpauth://totp/POSitive%20Loyalty:admin%40positive.asia?')
-    expect(url).toContain('issuer=POSitive%20Loyalty')
+    expect(url).toContain('otpauth://totp/BonusOK:admin%40positive.asia?')
+    expect(url).toContain('issuer=BonusOK')
     expect(url).toContain(`secret=${RFC_SECRET}`)
     expect(url).toContain('algorithm=SHA1')
     expect(url).toContain('digits=6')
@@ -229,7 +229,7 @@ describe('Секрет и ссылка для QR', () => {
   })
 
   it('отказывается собирать ссылку без account или issuer', () => {
-    expect(() => otpauthUrl({ secret: RFC_SECRET, account: '', issuer: 'POSitive' })).toThrow()
+    expect(() => otpauthUrl({ secret: RFC_SECRET, account: '', issuer: 'BonusOK' })).toThrow()
     expect(() => otpauthUrl({ secret: RFC_SECRET, account: 'admin', issuer: '   ' })).toThrow()
   })
 })

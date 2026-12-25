@@ -482,7 +482,7 @@ const seed = async (): Promise<void> => {
   const memberships = buildMemberships(guests)
   const visits = buildVisits(memberships, guests)
 
-  out(heading(`POSitive Loyalty — наполнение демо-полигона (набор ${SEED_VERSION})`))
+  out(heading(`BonusOK — наполнение демо-полигона (набор ${SEED_VERSION})`))
   out('Данные синтетические: телефоны из свободного диапазона, имена придуманы.')
 
   await upsertTenants(TENANTS)

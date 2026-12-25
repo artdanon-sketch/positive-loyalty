@@ -1,5 +1,5 @@
 /**
- * @positive/ui — дизайн-система POSitive Loyalty.
+ * @positive/ui — дизайн-система BonusOK.
  *
  * Токены подключаются отдельным импортом, минуя сборку TypeScript:
  *

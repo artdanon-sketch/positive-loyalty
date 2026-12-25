@@ -85,7 +85,7 @@ self.addEventListener('fetch', (event) => {
  * показать вовсе — браузер накажет за «тихий» push отзывом разрешения.
  */
 self.addEventListener('push', (event) => {
-  let payload = { title: 'POSitive', body: 'Новое сообщение', url: '/' }
+  let payload = { title: 'BonusOK', body: 'Новое сообщение', url: '/' }
 
   try {
     const data = event.data?.json()

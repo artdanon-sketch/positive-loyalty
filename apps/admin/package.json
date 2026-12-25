@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "POSitive Loyalty — бэк-офис заведения (React 18 + Vite)",
+  "description": "BonusOK — бэк-офис заведения (React 18 + Vite)",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",

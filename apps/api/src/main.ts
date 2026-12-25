@@ -93,7 +93,7 @@ const bootstrap = async (): Promise<void> => {
 
   if (env.nodeEnv !== 'production') {
     const openApiConfig = new DocumentBuilder()
-      .setTitle('POSitive Loyalty API')
+      .setTitle('BonusOK API')
       .setDescription('Программа лояльности для малого бизнеса Пхукета')
       .setVersion(env.appVersion)
       .addBearerAuth()
