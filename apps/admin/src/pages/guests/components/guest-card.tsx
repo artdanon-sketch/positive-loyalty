@@ -29,9 +29,12 @@ import { GuestTimeline } from './guest-timeline'
 export function GuestCard({
   guestId,
   onBack,
+  onTouch,
 }: {
   guestId: string
   onBack: (() => void) | null
+  /** Карточки коснулись — мышью, пальцем или клавиатурой. */
+  onTouch?: () => void
 }): ReactElement {
   const t = useT()
   const card = useGuestCard(guestId)
@@ -62,6 +65,8 @@ export function GuestCard({
   return (
     <section
       className="profile"
+      onPointerDownCapture={onTouch}
+      onFocusCapture={onTouch}
       aria-labelledby={card.isSuccess ? 'guest-card-title' : undefined}
       aria-label={card.isSuccess ? undefined : t('guestCard.title')}
     >

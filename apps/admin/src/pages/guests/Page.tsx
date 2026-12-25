@@ -80,8 +80,11 @@ export function GuestsPage(): ReactElement {
     )
   }
 
+  // Новый поиск или срез — и открытая карточка уходит: иначе слева один найденный
+  // гость, а справа форма баллов прежнего.
   const setQuery = (value: string): void => {
     updateParams((next) => {
+      next.delete('guest')
       if (value === '') {
         next.delete('q')
       } else {
@@ -92,6 +95,7 @@ export function GuestsPage(): ReactElement {
 
   const setFilters = (value: GuestFilters): void => {
     updateParams((next) => {
+      next.delete('guest')
       writeFilters(next, value)
     })
   }
@@ -141,6 +145,17 @@ export function GuestsPage(): ReactElement {
   }
 
   const selectedId = isNarrow ? null : (openGuestId ?? query.data?.items[0]?.guestId ?? null)
+
+  // Первый гость открыт сам, но список обновляется и сортируется заново. Коснулись
+  // карточки — гость закрепляется в адресе, и форма баллов под рукой не сменит хозяина.
+  const pinCard = (): void => {
+    if (openGuestId === null && selectedId !== null) {
+      updateParams((next) => {
+        next.set('guest', selectedId)
+      })
+    }
+  }
+
   const exportBlock =
     isOwner && query.data !== undefined && query.data.items.length > 0 ? (
       <GuestExport filters={filters} search={search} />
@@ -268,7 +283,7 @@ export function GuestsPage(): ReactElement {
         </div>
 
         {selectedId === null ? null : (
-          <GuestCard key={selectedId} guestId={selectedId} onBack={null} />
+          <GuestCard key={selectedId} guestId={selectedId} onBack={null} onTouch={pinCard} />
         )}
       </div>
     </section>

@@ -154,7 +154,9 @@ export const unansweredTodo = (
           title: `${String(reviews)} ${tp('overview.todo.reviews', reviews)}`,
           hint: null,
           action: t('overview.todo.answer'),
-          to: '/reviews?answered=no',
+          // Срок тот же, за который посчитано (use-unanswered.ts): иначе отзыв старше
+          // месяца есть в числе, а список открывается пустым.
+          to: '/reviews?answered=no&period=90d',
         },
       ]),
 ]

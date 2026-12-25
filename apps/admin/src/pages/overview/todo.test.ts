@@ -28,6 +28,12 @@ describe('Сделать сегодня', () => {
     ])
   })
 
+  it('ОТЗЫВЫ ОТКРЫВАЮТСЯ ЗА ТОТ ЖЕ СРОК, ЗА КОТОРЫЙ ПОСЧИТАНЫ', () => {
+    expect(unansweredTodo({ reviews: 1, messages: 0 }, t, tPlural)[0]?.to).toBe(
+      '/reviews?answered=no&period=90d',
+    )
+  })
+
   it('ДНИ РОЖДЕНИЯ: ОДИН — СРАЗУ В КАРТОЧКУ, НЕСКОЛЬКО — В СПИСОК, ДАЛЬШЕ НЕДЕЛИ НЕ СЧИТАЕМ', () => {
     expect(birthdaysTodo(undefined, t, tPlural)).toEqual([])
     expect(birthdaysTodo({ items: [guest('a', 9)] } as never, t, tPlural)).toEqual([])

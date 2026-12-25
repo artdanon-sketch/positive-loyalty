@@ -3948,6 +3948,24 @@ describe('Подарок из карточки гостя', () => {
     expect(await screen.findByRole('region', { name: 'Анна Ковалёва' })).toBeInTheDocument()
   })
 
+  it('КОСНУЛИСЬ КАРТОЧКИ — ГОСТЬ ЗАКРЕПЛЁН, НОВЫЙ ПОИСК ЕГО ОТПУСКАЕТ', async () => {
+    stubApi(giftApi())
+    render(<App />)
+
+    await fillAndSubmitLogin()
+    fireEvent.click(await screen.findByRole('link', { name: t('nav.guests') }))
+    // Первый гость открыт сам: в адресе его ещё нет.
+    const card = await screen.findByRole('region', { name: 'Анна Ковалёва' })
+    expect(window.location.search).toBe('')
+
+    // Форму открыли — список может пересортироваться, но хозяин карточки уже не сменится.
+    fireEvent.pointerDown(within(card).getByRole('button', { name: t('gift.open') }))
+    expect(new URLSearchParams(window.location.search).get('guest')).toBe(GUEST_ID)
+
+    fireEvent.change(screen.getByLabelText(t('guests.search.label')), { target: { value: '99' } })
+    expect(new URLSearchParams(window.location.search).get('guest')).toBeNull()
+  })
+
   it('КАССА POSITIVE ПОДКЛЮЧЕНА — ФОРМА ГОВОРИТ, ГДЕ ГАСЯТ КОД (КРУГ 2, Б1)', async () => {
     stubApi({ ...giftApi(), '/v1/admin/integration/summary': () => json({ connected: true }) })
     render(<App />)
