@@ -110,6 +110,14 @@ describe('getSystemTheme', () => {
 })
 
 describe('getInitialTheme', () => {
+  it('вид приложения по умолчанию важнее системного, но не выбора человека', () => {
+    stubPrefersLight(false)
+    expect(getInitialTheme('light')).toBe('light')
+
+    localStorage.setItem(THEME_STORAGE_KEY, 'dark')
+    expect(getInitialTheme('light')).toBe('dark')
+  })
+
   it('дефолт берётся из prefers-color-scheme: light', () => {
     stubPrefersLight(true)
     expect(getInitialTheme()).toBe('light')

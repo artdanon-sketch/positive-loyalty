@@ -48,7 +48,14 @@ const newKey = (): string =>
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`
 
-export function GiftForm({ guestId }: { guestId: string }): ReactElement {
+export function GiftForm({
+  guestId,
+  isMain,
+}: {
+  guestId: string
+  /** Главная кнопка карточки: у менеджера это подарок, у владельца — баллы. */
+  isMain: boolean
+}): ReactElement {
   const t = useT()
   const gift = useIssueGift(guestId)
 
@@ -110,7 +117,7 @@ export function GiftForm({ guestId }: { guestId: string }): ReactElement {
           </p>
         ) : null}
         <button
-          className="button button--primary gift__open"
+          className={isMain ? 'button button--primary gift__open' : 'button gift__open'}
           type="button"
           onClick={() => {
             gift.reset()

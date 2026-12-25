@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import type { AdminPartner } from '@positive/contracts'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useAuth } from '../../shared/auth/auth-context'
 import { fill } from '../../shared/format/fill'
 import { formatBaht, formatPercent } from '../../shared/format/format'
@@ -35,6 +36,8 @@ export function BloggersPage(): ReactElement {
         <h1 className="page__title">{t('bloggers.title')}</h1>
         <p className="page__subtitle">{t('bloggers.subtitle')}</p>
       </header>
+
+      <SectionTabs section="partners" />
 
       {query.isPending ? (
         <div className="state" role="status">

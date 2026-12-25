@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { OfferListFilter } from '@positive/contracts'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
@@ -43,10 +44,6 @@ export function OffersPage(): ReactElement {
   const filter = toFilter(params.get('filter'))
   const offers = useOffers(filter)
 
-  const openTab = (next: OffersTab): void => {
-    setParams(next === 'offers' ? {} : { tab: 'certificates' }, { replace: true })
-  }
-
   return (
     <section className="page">
       <header className="page__head page__head--row">
@@ -66,22 +63,7 @@ export function OffersPage(): ReactElement {
         ) : null}
       </header>
 
-      <div className="tabs" role="tablist" aria-label={t('offers.tabs.label')}>
-        {(['offers', 'certificates'] as const).map((option) => (
-          <button
-            key={option}
-            className={option === tab ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
-            type="button"
-            role="tab"
-            aria-selected={option === tab}
-            onClick={() => {
-              openTab(option)
-            }}
-          >
-            {t(option === 'offers' ? 'offers.tab.offers' : 'offers.tab.certificates')}
-          </button>
-        ))}
-      </div>
+      <SectionTabs section="offers" />
 
       {tab === 'certificates' ? (
         <CertificatesView />

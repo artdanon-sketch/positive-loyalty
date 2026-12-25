@@ -1,0 +1,418 @@
+/*
+ * Каркас бэк-офиса, вид «День»: меню слева на компьютере, внизу — на телефоне.
+ * Макет выбран владельцем 25.12.2026.
+ */
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.app-shell--phone,
+/* У кассира меню нет: одна колонка, касса на всю ширину. */
+.app-shell--till {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell--till {
+  background: var(--bg);
+  color: var(--tx);
+}
+
+.app-shell__skip {
+  position: absolute;
+  top: -60px;
+  left: 12px;
+  z-index: 60;
+  padding: 10px var(--sp-4);
+  border-radius: var(--r-sm-lg);
+  background: var(--grad);
+  color: var(--on-grad);
+  text-decoration: none;
+}
+
+.app-shell__skip:focus-visible {
+  top: 12px;
+}
+
+.app-main {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: var(--admin-content-max);
+  padding: 34px 40px 56px;
+}
+
+/* Знак продукта на входе и на заставке. */
+.app-header__mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--grad);
+}
+
+/* Буква POSitive: пустой квадрат выглядел незагрузившейся картинкой. */
+.app-header__mark::before {
+  content: 'P';
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--on-grad);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* ── Меню слева ────────────────────────────────────────────────────────────── */
+
+.app-side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100dvh;
+  padding: 18px 14px;
+  overflow-y: auto;
+  background: var(--side);
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.app-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: none;
+  color: var(--side-ink);
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.16s var(--ease);
+}
+
+.app-nav__link:hover {
+  background: var(--side-hover);
+}
+
+.app-nav__link--active,
+.app-nav__link--active:hover {
+  background: var(--side-on);
+  color: var(--side-on-ink);
+}
+
+.app-nav__icon {
+  flex: none;
+}
+
+.app-nav__badge {
+  min-width: 20px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--badge);
+  color: var(--badge-ink);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-align: center;
+}
+
+/* ── Какое заведение открыто ───────────────────────────────────────────────── */
+
+.venue {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.venue__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--grad);
+  color: var(--on-grad);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.venue__name,
+.venue__select {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Имя не обрезается: «Kata Beach Kitc…» — не то заведение, что на вывеске. */
+.app-side .venue__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.venue__select {
+  min-height: 44px;
+  padding: 0 24px 0 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  appearance: none;
+  background: none;
+  color: var(--tx);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.venue__select option {
+  background: var(--surf);
+  color: var(--tx);
+}
+
+.venue__arrow {
+  position: absolute;
+  top: 13px;
+  right: 10px;
+  fill: none;
+  stroke: var(--tx-2);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  pointer-events: none;
+}
+
+.venue__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--bad);
+  font-size: var(--fs-secondary-lg);
+}
+
+/* ── Поиск гостя с любого экрана ───────────────────────────────────────────── */
+
+.global-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.global-search__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 58px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm-lg);
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-size: 14px;
+}
+
+.global-search__input::placeholder {
+  color: var(--tx-2);
+  opacity: 1;
+}
+
+.global-search__kbd {
+  position: absolute;
+  right: 10px;
+  color: var(--tx-3);
+  font-family: inherit;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* ── Кто вошёл ─────────────────────────────────────────────────────────────── */
+
+.app-account {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 12px 0;
+}
+
+.app-account__who {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.app-account__who span {
+  color: var(--tx-2);
+}
+
+.app-account__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-inline: -10px;
+}
+
+.app-account__out,
+.app-account .theme-toggle {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: none;
+  color: var(--tx-2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.app-account .theme-toggle__label {
+  display: inline;
+}
+
+.app-account__out:hover,
+.app-account .theme-toggle:hover {
+  background: var(--side-hover);
+  color: var(--tx);
+}
+
+/* ── Телефон ───────────────────────────────────────────────────────────────── */
+
+.app-top {
+  padding: max(10px, env(safe-area-inset-top)) 10px 0;
+}
+
+.app-shell--phone .app-main {
+  max-width: none;
+  padding: 14px 18px calc(66px + 28px + env(safe-area-inset-bottom));
+}
+
+.app-tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 35;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: var(--surf);
+}
+
+.app-tabbar .app-nav__link {
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 0 2px;
+  border-radius: 0;
+  background: none;
+  color: var(--tx-2);
+  font-size: 12px;
+}
+
+.app-tabbar .app-nav__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-tabbar .app-nav__link:focus-visible {
+  outline-offset: -3px;
+}
+
+.app-tabbar .app-nav__link--active {
+  color: var(--mint);
+}
+
+.app-tabbar .app-nav__badge {
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 5px);
+  margin: 0;
+  font-size: 11px;
+}
+
+.app-more__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  background: var(--overlay);
+}
+
+.app-more {
+  position: fixed;
+  inset: auto 0 calc(66px + env(safe-area-inset-bottom));
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100dvh - 120px);
+  padding: 12px 12px 16px;
+  overflow-y: auto;
+  border-radius: 18px 18px 0 0;
+  background: var(--surf);
+  animation: app-more-in 0.2s var(--ease);
+}
+
+.app-more .app-nav__link {
+  min-height: 50px;
+  font-size: 16px;
+}
+
+.app-more .app-account {
+  margin-top: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+@keyframes app-more-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+/* Клавиатура телефона открыта: меню поверх неё закрыло бы поле, в которое пишут. */
+@media (max-height: 460px) and (max-width: 899.98px) {
+  .app-tabbar {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1100px) {
+  .app-shell:not(.app-shell--till) {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+
+  .app-main {
+    padding-inline: 26px;
+  }
+}

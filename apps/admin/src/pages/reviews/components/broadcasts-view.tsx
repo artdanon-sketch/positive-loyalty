@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { AdminBroadcast, BroadcastGift } from '@positive/contracts'
 
 import { useCertificates } from '../../../shared/certificates/hooks'
 import { fill } from '../../../shared/format/fill'
-import { formatBaht, formatDate } from '../../../shared/format/format'
+import { formatDate, formatPoints } from '../../../shared/format/format'
 import { fromGiftDraft } from '../../../shared/gift/gift-draft'
 import { GiftPicker } from '../../../shared/gift/gift-picker'
 import { useT } from '../../../shared/i18n'
@@ -37,7 +38,9 @@ import { useBroadcastPreview, useBroadcasts, useCreateBroadcast } from '../broad
  */
 export function BroadcastsView(): ReactElement {
   const t = useT()
-  const [draft, setDraft] = useState<BroadcastDraft>(emptyDraft)
+  // Совет «36 гостей давно не были» приводит сюда с уже выбранной аудиторией.
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState<BroadcastDraft>(() => emptyDraft(params.get('segment')))
   const audience = audienceOfSegment(draft.segment)
   const preview = useBroadcastPreview(audience)
   const broadcasts = useBroadcasts()
@@ -51,7 +54,7 @@ export function BroadcastsView(): ReactElement {
   /** Подарок одной строкой — для архива. */
   const describeGift = (value: BroadcastGift): string =>
     value.kind === 'POINTS'
-      ? fill(t('campaignGift.describe.points'), { amount: formatBaht(value.amount) })
+      ? fill(t('campaignGift.describe.points'), { amount: formatPoints(value.amount) })
       : ((certificates.data ?? []).find((item) => item.id === value.certificateId)?.title ??
         t('campaignGift.kind.CERTIFICATE'))
 

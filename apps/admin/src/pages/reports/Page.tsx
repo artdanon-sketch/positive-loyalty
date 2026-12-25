@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { DashboardPeriod } from '@positive/contracts'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { PERIODS } from '../overview/hooks'
@@ -12,8 +13,7 @@ import { OperationsReportView } from './components/operations-report'
 import { RfmReportView } from './components/rfm-report'
 import { StaffReportView } from './components/staff-report'
 import { TopGuestsReportView } from './components/top-guests-report'
-import { DEFAULT_REPORT_TAB, REPORT_TABS, TAB_LABELS, tabFromParams } from './tabs'
-import type { ReportTab } from './tabs'
+import { tabFromParams } from './tabs'
 
 /**
  * Экран «Отчёты» — `/reports`. docs/11, раздел 2 · У7, У8.
@@ -37,26 +37,9 @@ const PERIOD_LABEL: Readonly<Record<DashboardPeriod, TranslationKey>> = {
 
 export function ReportsPage(): ReactElement {
   const t = useT()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const tab = tabFromParams(params)
   const [period, setPeriod] = useState<DashboardPeriod>('30d')
-
-  const open = (next: ReportTab): void => {
-    setParams(
-      (previous) => {
-        const updated = new URLSearchParams(previous)
-
-        if (next === DEFAULT_REPORT_TAB) {
-          updated.delete('tab')
-        } else {
-          updated.set('tab', next)
-        }
-
-        return updated
-      },
-      { replace: true },
-    )
-  }
 
   return (
     <section className="page">
@@ -85,22 +68,7 @@ export function ReportsPage(): ReactElement {
         )}
       </header>
 
-      <div className="tabs" role="tablist" aria-label={t('reports.tabs.label')}>
-        {REPORT_TABS.map((option) => (
-          <button
-            key={option}
-            className={option === tab ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
-            type="button"
-            role="tab"
-            aria-selected={option === tab}
-            onClick={() => {
-              open(option)
-            }}
-          >
-            {t(TAB_LABELS[option])}
-          </button>
-        ))}
-      </div>
+      <SectionTabs section="reports" />
 
       {tab === 'customers' ? (
         <CustomersReportView period={period} />

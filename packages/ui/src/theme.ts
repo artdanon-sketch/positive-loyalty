@@ -71,11 +71,15 @@ export function getSystemTheme(): Theme {
 }
 
 /**
- * Тема для первой отрисовки: выбор пользователя, иначе предпочтение системы.
- * Вызывать до монтирования приложения, чтобы не мигать чужой темой.
+ * Тема для первой отрисовки: выбор пользователя, иначе `fallback`, иначе
+ * предпочтение системы. Вызывать до монтирования приложения, чтобы не мигать
+ * чужой темой.
+ *
+ * `fallback` нужен приложению, у которого свой вид по умолчанию: бэк-офис
+ * светлый, пока человек сам не выбрал тёмный.
  */
-export function getInitialTheme(): Theme {
-  return readStoredTheme() ?? getSystemTheme()
+export function getInitialTheme(fallback?: Theme): Theme {
+  return readStoredTheme() ?? fallback ?? getSystemTheme()
 }
 
 /** Тема, которая сейчас применена к документу. */

@@ -15,11 +15,13 @@
       "default": "./dist/index.js"
     },
     "./tokens.css": "./src/tokens.css",
+    "./tokens-admin.css": "./src/tokens-admin.css",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "src/tokens.css"
+    "src/tokens.css",
+    "src/tokens-admin.css"
   ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

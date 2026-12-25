@@ -74,7 +74,9 @@ export function ReviewsPage(): ReactElement {
   const tab = tabFromParams(params.get('tab'), isOwner)
   const filters = filtersFromParams(params)
   const unread = useDialogsUnread()
-  const [period, setPeriod] = useState<DashboardPeriod>('30d')
+  const [period, setPeriod] = useState<DashboardPeriod>(
+    () => PERIODS.find((item) => item === params.get('period')) ?? '30d',
+  )
 
   // Страница сбрасывается, когда меняются период или фильтры: вторая страница
   // «двоек» не имеет отношения ко второй странице всех отзывов.

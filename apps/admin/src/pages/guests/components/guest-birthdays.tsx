@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 
 import { fill } from '../../../shared/format/fill'
 import { formatBirthday } from '../../../shared/format/format'
-import { useT } from '../../../shared/i18n'
+import { useT, useTPlural } from '../../../shared/i18n'
 import { useNearestBirthdays } from '../hooks'
 
 const FEW = 6
@@ -19,6 +19,7 @@ export function GuestBirthdays({
   onOpen: (guestId: string) => void
 }): ReactElement | null {
   const t = useT()
+  const tp = useTPlural()
   const [all, setAll] = useState(false)
   const { data } = useNearestBirthdays()
 
@@ -32,13 +33,20 @@ export function GuestBirthdays({
       ? t('birthdays.today')
       : inDays === 1
         ? t('birthdays.tomorrow')
-        : fill(t('birthdays.inDays'), { n: inDays })
+        : fill(tp('birthdays.in', inDays), { n: inDays })
+
+  const next = data.items[0]
 
   return (
-    <section className="panel" aria-labelledby="birthdays-title">
-      <h2 className="panel__title" id="birthdays-title">
+    <details className="birthdays-box">
+      <summary>
         {t('birthdays.title')}
-      </h2>
+        {next === undefined ? null : (
+          <span className="birthdays-box__next">
+            {next.displayName ?? t('guests.noName')}, {when(next.inDays)}
+          </span>
+        )}
+      </summary>
       {data.items.length === 0 ? (
         <p className="birthdays__note">{t('birthdays.none')}</p>
       ) : (
@@ -82,6 +90,6 @@ export function GuestBirthdays({
       <p className="birthdays__note">
         {fill(t('birthdays.without'), { n: data.withoutBirthday, total: data.guests })}
       </p>
-    </section>
+    </details>
   )
 }
