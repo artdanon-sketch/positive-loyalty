@@ -6,14 +6,17 @@ import { useGoBack } from './go-back'
 /**
  * Шапка вложенного экрана: «назад» и заголовок. «Назад» — шаг в истории, а не
  * переход на главную: системный жест Android и кнопка ведут туда же (go-back.ts).
- * Без `back` — шапка вкладки нижнего меню: возвращаться неоткуда.
+ * Без `back` — шапка вкладки нижнего меню: возвращаться неоткуда. `onBack` — у экрана свой
+ * способ уйти (меню заведения: в истории лежат и шаги сайта).
  */
 export function ScreenHead({
   title,
   back = false,
+  onBack,
 }: {
   title: string
   back?: boolean
+  onBack?: () => void
 }): ReactElement {
   const t = useT()
   const goBack = useGoBack()
@@ -25,7 +28,7 @@ export function ScreenHead({
           className="screen-head__back"
           type="button"
           aria-label={t('screen.back')}
-          onClick={goBack}
+          onClick={onBack ?? goBack}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path

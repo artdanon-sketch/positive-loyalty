@@ -1,14 +1,14 @@
 import type { MouseEvent, ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n/i18n-context'
-import { useOrderSite } from '../order-site'
+import { useOrderSite } from '../../../shared/order/order-site'
 
 /**
  * «Заказать» — сайт заведения (владелец 15.12.2026: заказ пока через сайт, родное меню
  * потом). Адрес задаёт заведение в бэк-офисе, сервер пропускает только https.
  *
- * Нажатие берёт у API одноразовый билет и открывает сайт с ним — сайт узнаёт гостя
- * (`order-site.ts`). Ссылка остаётся ссылкой: долгое нажатие и «открыть в новой
+ * Нажатие открывает меню сайта на экране приложения, сайт узнаёт гостя по одноразовому
+ * билету (`shared/order/order-site.ts`). Ссылка остаётся ссылкой: долгое нажатие и «открыть в новой
  * вкладке» ведут на голый адрес, без данных гостя.
  *
  * `venueId` — заведение, где гость участник; `null` — билета не будет (список
@@ -17,6 +17,7 @@ import { useOrderSite } from '../order-site'
 export function OrderLink({
   venueId,
   url,
+  name,
   main = false,
   small = false,
   label,
@@ -24,6 +25,8 @@ export function OrderLink({
 }: {
   venueId: string | null
   url: string
+  /** Название заведения — заголовок экрана с меню. */
+  name: string
   /** Главная: крупная тёмная кнопка под картой, а не вторая на плитке. */
   main?: boolean
   /** Карточка в «Заведениях»: небольшая обводкой. */
@@ -33,7 +36,7 @@ export function OrderLink({
   about?: string
 }): ReactElement {
   const t = useT()
-  const { open, pending } = useOrderSite(venueId, url)
+  const { open, pending } = useOrderSite({ url, name, venueId, orderNumber: null })
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
     // Ctrl/Cmd/Shift-клик и средняя кнопка — как у любой ссылки: голый адрес.

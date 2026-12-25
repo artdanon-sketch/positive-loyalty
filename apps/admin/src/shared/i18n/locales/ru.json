@@ -189,6 +189,7 @@
   "pos.profile.ratingValue": "{rating} из 5",
   "pos.profile.noRating": "оценок пока нет",
   "pos.scan.hint": "Наведите камеру на код с экрана гостя",
+  "pos.scan.starting": "Включаем камеру…",
   "pos.scan.denied": "Камера недоступна. Введите телефон гостя",
   "pos.scan.unsupported": "Этот браузер не умеет читать коды. Введите телефон гостя",
   "pos.phone.label": "6 цифр с карты или телефон",

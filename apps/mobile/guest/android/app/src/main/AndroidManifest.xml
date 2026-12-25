@@ -58,5 +58,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Геолокация — кнопке «Определить моё местоположение» в меню заведения (экран «Заказ»,
+         25.12.2026): сайт теперь внутри вебвью, а не в Chrome со своим разрешением. Android
+         спрашивает гостя по нажатию. В старом APK кнопка откажет, адрес вводят картой или
+         текстом, поэтому `positive.shell` не поднят. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

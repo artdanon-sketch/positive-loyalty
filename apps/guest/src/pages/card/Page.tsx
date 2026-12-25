@@ -177,6 +177,7 @@ function SelectedVenue({
         <OrderLink
           main
           label={t(page?.vertical === 'RESTAURANT' ? 'order.menu' : 'order.action')}
+          name={membership.brandName}
           url={orderUrl}
           venueId={tenantId}
         />

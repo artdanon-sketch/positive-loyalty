@@ -152,6 +152,20 @@ export function telegramOpenLink(url: string): boolean {
   }
 }
 
+/** Открыть ссылку `t.me/…` прямо в Telegram. `false` — не в Telegram или клиент старый. */
+export function telegramOpenChat(url: string): boolean {
+  const app = webApp()
+  if (typeof app?.openTelegramLink !== 'function') {
+    return false
+  }
+  try {
+    app.openTelegramLink(url)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /**
  * «Поделиться» внутри Telegram: выбор чата самим Telegram. Системного окна
  * (`navigator.share`) во вебвью Telegram на Android нет. `false` — не в Telegram.

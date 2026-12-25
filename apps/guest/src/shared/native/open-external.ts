@@ -1,5 +1,5 @@
 import { isNativeApp } from '../config/platform'
-import { insideTelegram, telegramOpenLink } from '../telegram/mini-app'
+import { insideTelegram, telegramOpenChat, telegramOpenLink } from '../telegram/mini-app'
 
 import { nativePlugin } from './capacitor-bridge'
 
@@ -18,6 +18,8 @@ import { nativePlugin } from './capacitor-bridge'
  * открытое после `await`, браузер считает всплывающим и блокирует. Вкладке сразу
  * обрываем связь со страницей (`opener = null`), как делал `noopener`. Отложенный
  * адрес не пришёл — открывается `fallbackUrl`.
+ *
+ * Ответ `false` — браузер не дал новую вкладку: вызывающий может предложить нажать ещё раз.
  */
 
 export type ExternalTarget = 'in-app' | 'telegram' | 'new-tab'
@@ -51,7 +53,7 @@ export async function openExternal(
   fallbackUrl: string,
   resolveUrl: (() => Promise<string>) | null = null,
   target: ExternalTarget = externalTarget(),
-): Promise<void> {
+): Promise<boolean> {
   const tab = target === 'new-tab' ? window.open('about:blank', '_blank') : null
   if (tab !== null) {
     tab.opener = null
@@ -60,19 +62,31 @@ export async function openExternal(
   const url = resolveUrl === null ? fallbackUrl : await resolveUrl().catch(() => fallbackUrl)
 
   if (target === 'in-app' && (await openInApp(url))) {
-    return
+    return true
   }
   if (target === 'telegram' && telegramOpenLink(url)) {
-    return
+    return true
   }
   if (tab !== null) {
     tab.location.replace(url)
-    return
+    return true
   }
   if (target === 'new-tab') {
     // Вкладку не дали (запрет всплывающих окон) — хоть так.
     window.open(url, '_blank', 'noopener,noreferrer')
-    return
+    return false
   }
   window.location.assign(url)
+  return true
+}
+
+/**
+ * Ссылка, которую попросил открыть сайт заведения из фрейма: чат Telegram внутри Telegram —
+ * его же средствами, остальное — как любой чужой сайт.
+ */
+export async function openOutside(url: string): Promise<boolean> {
+  if (new URL(url).hostname === 't.me' && telegramOpenChat(url)) {
+    return true
+  }
+  return openExternal(url)
 }

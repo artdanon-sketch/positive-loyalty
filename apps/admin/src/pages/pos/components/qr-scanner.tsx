@@ -20,10 +20,21 @@ import { getDetectorConstructor, isScannerSupported } from './scanner-support'
 /** Как часто заглядываем в кадр. 8 раз в секунду хватает и не греет планшет. */
 const SCAN_INTERVAL_MS = 125
 
+/**
+ * Прозрачная картинка вместо кадра. Без неё Android WebView, пока камера запускается, рисует
+ * на месте <video> свою серую «плей» — гость принимал её за просмотр ролика (25.12.2026).
+ */
+const NO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
 export function QrScanner({ onFound }: { onFound: (token: string) => void }): ReactElement {
   const t = useT()
   const videoRef = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState<string | null>(null)
+  // Пока кадра нет, видео не видно: вместо него тёмный фон и «Включаем камеру…».
+  const [live, setLive] = useState(false)
+  const show = (): void => {
+    setLive(true)
+  }
 
   // Колбэк в ref: попади он в зависимости эффекта, камера пересоздавалась бы
   // на каждый рендер родителя — а это чёрный кадр и потерянные секунды.
@@ -121,7 +132,22 @@ export function QrScanner({ onFound }: { onFound: (token: string) => void }): Re
     <div className="scanner">
       {error === null ? (
         <>
-          <video className="scanner__video" ref={videoRef} muted playsInline />
+          <div className="scanner__view">
+            <video
+              className={live ? 'scanner__video' : 'scanner__video scanner__video--waiting'}
+              ref={videoRef}
+              poster={NO_POSTER}
+              onLoadedData={show}
+              onPlaying={show}
+              muted
+              playsInline
+            />
+            {live ? null : (
+              <p className="scanner__starting" role="status">
+                {t('pos.scan.starting')}
+              </p>
+            )}
+          </div>
           <span className="scanner__frame" aria-hidden="true" />
           <p className="scanner__hint">{t('pos.scan.hint')}</p>
         </>

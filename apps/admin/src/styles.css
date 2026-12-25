@@ -3200,13 +3200,34 @@ a.login__submit:not(.button--primary) {
   gap: var(--sp-2);
 }
 
+/* Тёмный фон под кадром: пока камеры нет, здесь «Включаем камеру…». */
+.scanner__view {
+  position: relative;
+  overflow: hidden;
+  background: #14121c;
+  border-radius: var(--r-card-lg);
+}
+
+.scanner__video--waiting {
+  opacity: 0;
+}
+
+.scanner__starting {
+  position: absolute;
+  inset: 50% 16px auto;
+  margin: 0;
+  transform: translateY(-50%);
+  color: #ffffff;
+  text-align: center;
+}
+
 .scanner__video {
+  display: block;
   width: 100%;
   /* Квадрат: код на экране гостя квадратный, а высокий кадр только сбивает
      наводку и заставляет искать рамку. */
   aspect-ratio: 1;
   object-fit: cover;
-  background: var(--surf-3);
   border-radius: var(--r-card-lg);
 }
 

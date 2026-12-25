@@ -103,6 +103,7 @@ export function VenueRow({
           <OrderLink
             about={venue.brandName}
             label={t('venues.order')}
+            name={venue.brandName}
             small
             url={venue.orderUrl}
             venueId={venue.tenantId}
