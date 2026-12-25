@@ -3,6 +3,7 @@ import type { VenuePage, WalletMembership } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
+import { BrandGlyph } from '../../../shared/brand-glyph'
 import { toneStyle, venueTitleId } from '../venue-tone'
 import { useCardCode } from '../hooks'
 import { CodeSheet } from './code-sheet'
@@ -140,15 +141,13 @@ export function EmptyVenueCard(): ReactElement {
   return (
     <section className="venue-card" style={toneStyle(0)} aria-labelledby="venue-card-empty">
       <div className="venue-card__top">
-        <span className="venue-card__logo" aria-hidden="true">
-          P
-        </span>
+        <span className="venue-card__logo venue-card__logo--brand" aria-hidden="true" />
         <h2 className="venue-card__name" id="venue-card-empty">
           {t('hero.emptyTitle')}
         </h2>
       </div>
       <span className="venue-card__coin" aria-hidden="true">
-        P
+        <BrandGlyph />
       </span>
       <p className="venue-card__emptyTitle">{t('card.empty.title')}</p>
       <p className="venue-card__worth">{t('card.empty.text')}</p>

@@ -45,25 +45,12 @@
   padding: 34px 40px 56px;
 }
 
-/* Знак продукта на входе и на заставке. */
+/* Знак BonusOK на входе и на заставке (владелец 26.12.2026): b с бантом. */
 .app-header__mark {
   width: 34px;
   height: 34px;
   flex: none;
-  border-radius: 9px;
-  background: var(--grad);
-}
-
-/* Буква прежнего имени (POSitive): пустой квадрат выглядел незагрузившейся картинкой.
-   Знак для BonusOK владелец ещё не выбрал (25.12.2026). */
-.app-header__mark::before {
-  content: 'P';
-  display: grid;
-  place-items: center;
-  height: 100%;
-  color: var(--on-grad);
-  font-size: 17px;
-  font-weight: 700;
+  background: url('/bonusok.svg') center / contain no-repeat;
 }
 
 /* ── Меню слева ────────────────────────────────────────────────────────────── */

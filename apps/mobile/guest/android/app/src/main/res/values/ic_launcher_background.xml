@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0a0e14</color>
+    <color name="ic_launcher_background">#6200be</color>
     <!-- Заставка и подложка окна — светлые, как тема по умолчанию. -->
     <color name="launch_background">#fbf7f2</color>
 </resources>
