@@ -60,6 +60,8 @@ export interface CardMergeRequest {
  *   основная карта видит их через `merged_guest_ids`;
  * - заведение на обеих — остаток переносится парой ADJUST (`transferForMerge`), визиты и
  *   оборот складываются, пригласивший — тот, чьё приглашение раньше;
+ * - переписка с заведением и чат его бота — на основную: иначе ответ гостя ушёл бы в карту
+ *   без входов, которую никто не откроет;
  * - подарки и заказы второй карты, её входы и телефон — на основную; её сессии гаснут;
  * - строка `GuestCardMerge` и запись аудита в каждом заведении: было, стало, кто пригласил.
  *
@@ -246,6 +248,8 @@ export class CardMergeService {
         where: { tenantId: theirs.tenantId, guestId: absorbed.id },
         data: { guestId: survivor.id },
       })
+
+      await moveConversation(tx, theirs.tenantId, absorbed.id, survivor.id)
     }
 
     for (const tenantId of new Set((await ordersOf(tx, absorbed.id)).map((o) => o.tenantId))) {
@@ -423,6 +427,59 @@ const loadCard = async (tx: Tx, guestId: string): Promise<Card> => {
   })
 
   return { id: guestId, phoneE164: guest?.phoneE164 ?? null, memberships }
+}
+
+/** Переписка второй карты с заведением: переезжает целиком или вливается в уже начатую. */
+const moveConversation = async (
+  tx: Tx,
+  tenantId: string,
+  fromGuestId: string,
+  toGuestId: string,
+): Promise<void> => {
+  const chats = await tx.venueBotChat.findMany({
+    where: { tenantId, guestId: { in: [fromGuestId, toGuestId] } },
+    select: { id: true, guestId: true },
+  })
+  if (chats.length === 1 && chats[0]?.guestId === fromGuestId) {
+    await tx.venueBotChat.update({ where: { id: chats[0].id }, data: { guestId: toGuestId } })
+  }
+
+  const dialogs = await tx.guestDialog.findMany({
+    where: { tenantId, guestId: { in: [fromGuestId, toGuestId] } },
+  })
+  const from = dialogs.find((dialog) => dialog.guestId === fromGuestId)
+  const to = dialogs.find((dialog) => dialog.guestId === toGuestId)
+  if (from === undefined) {
+    return
+  }
+
+  await tx.guestDialogMessage.updateMany({
+    where: { tenantId, dialogId: from.id },
+    data: { guestId: toGuestId, ...(to === undefined ? {} : { dialogId: to.id }) },
+  })
+
+  if (to === undefined) {
+    await tx.guestDialog.update({ where: { id: from.id }, data: { guestId: toGuestId } })
+    return
+  }
+
+  const later = from.lastMessageAt > to.lastMessageAt ? from : to
+  await tx.guestDialog.update({
+    where: { id: to.id },
+    data: {
+      lastMessageAt: later.lastMessageAt,
+      lastAuthor: later.lastAuthor,
+      teamUnread: from.teamUnread + to.teamUnread,
+      guestUnread: from.guestUnread + to.guestUnread,
+      // Остановил хоть с одной карты — остановил.
+      stoppedAt: to.stoppedAt ?? from.stoppedAt,
+    },
+  })
+  // Пустая оболочка второй карты: строки переписки не удаляются, счётчики — в ноль.
+  await tx.guestDialog.update({
+    where: { id: from.id },
+    data: { teamUnread: 0, guestUnread: 0, lastAuthor: 'TEAM' },
+  })
 }
 
 const ordersOf = async (tx: Tx, guestId: string) => {

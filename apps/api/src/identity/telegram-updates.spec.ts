@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetEnvCache } from '../common/config/env'
 
+import type { DialogBotService } from './dialog-bot.service'
 import type { TelegramUpdate } from './telegram-api'
 import type { TelegramBotService } from './telegram-bot.service'
 import type { TelegramLoginService } from './telegram-login.service'
@@ -31,9 +32,11 @@ describe('Бот: ответ на вход', () => {
     editMessageText: vi.fn(() => Promise.resolve()),
   }
   const login = { confirm: vi.fn(), approve: vi.fn() }
+  const dialogs = { fromShared: vi.fn(() => Promise.resolve()) }
   const updates = new TelegramUpdatesService(
     { enabled: true, api } as unknown as TelegramBotService,
     login as unknown as TelegramLoginService,
+    dialogs as unknown as DialogBotService,
   )
 
   beforeEach(() => {
@@ -119,6 +122,7 @@ describe('Бот: запуск сервера', () => {
     const updates = new TelegramUpdatesService(
       { enabled: true, api } as unknown as TelegramBotService,
       {} as TelegramLoginService,
+      {} as DialogBotService,
     )
 
     updates.onApplicationBootstrap()

@@ -264,6 +264,61 @@ describe('Слияние двух карт одного человека', () =>
     expect(await balanceOf(myKefir)).toBe(150)
   })
 
+  it('ПЕРЕПИСКА ВТОРОЙ КАРТЫ — НА ОСНОВНОЙ: ВЛИЛАСЬ В НАЧАТУЮ ИЛИ ПЕРЕЕХАЛА ЦЕЛИКОМ', async () => {
+    const [kefir, thai] = await network(2)
+    const mine = await guest()
+    await member(mine, kefir!, 0)
+    const theirs = await guest()
+    await member(theirs, kefir!, 0)
+    await member(theirs, thai!, 0)
+    const telegramId = await withTelegram(theirs)
+
+    const dialog = async (tenantId: string, guestId: string, text: string, stopped = false) => {
+      const row = await owner.guestDialog.create({
+        data: {
+          tenantId,
+          guestId,
+          lastMessageAt: new Date(),
+          lastAuthor: 'GUEST',
+          teamUnread: 1,
+          stoppedAt: stopped ? new Date() : null,
+        },
+      })
+      await owner.guestDialogMessage.create({
+        data: { dialogId: row.id, tenantId, guestId, author: 'GUEST', text, dedupeKey: text },
+      })
+    }
+    await dialog(kefir!, mine, 'С моей')
+    await dialog(kefir!, theirs, 'Со второй', true)
+    await dialog(thai!, theirs, 'ThaiNuki')
+    await owner.venueBotChat.create({
+      data: { tenantId: thai!, guestId: theirs, chatId: freshTelegramId() },
+    })
+
+    const claim = await confirmed(telegramId, mine)
+    expect((await link(mine, { ...claim, merge: 'confirm' })).body).toEqual({ state: 'READY' })
+
+    const merged = await owner.guestDialog.findMany({
+      where: { guestId: mine },
+      select: {
+        tenantId: true,
+        teamUnread: true,
+        stoppedAt: true,
+        messages: { select: { text: true, guestId: true }, orderBy: { createdAt: 'asc' } },
+      },
+    })
+    const inKefir = merged.find((row) => row.tenantId === kefir)
+    // Остановил хоть с одной карты — остановил.
+    expect(inKefir).toMatchObject({ teamUnread: 2, stoppedAt: expect.any(Date) as unknown })
+    expect(inKefir?.messages).toEqual([
+      { text: 'С моей', guestId: mine },
+      { text: 'Со второй', guestId: mine },
+    ])
+    expect(merged.find((row) => row.tenantId === thai)?.messages).toHaveLength(1)
+    expect(await owner.venueBotChat.count({ where: { tenantId: thai!, guestId: mine } })).toBe(1)
+    expect(await owner.guestDialogMessage.count({ where: { guestId: theirs } })).toBe(0)
+  })
+
   it('ЧУЖАЯ СЕТЬ: КАРТЫ РАЗНЫХ ВЛАДЕЛЬЦЕВ НЕ СЛИВАЮТСЯ НИКОГДА', async () => {
     const [kefir] = await network(1)
     const [izba] = await network(1)

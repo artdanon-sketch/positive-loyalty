@@ -35,9 +35,13 @@ import { GuestPromoController } from './guest-promo.controller'
 import { GuestPromoService } from './guest-promo.service'
 import { GuestPromoCodesController } from './guest-promo-codes.controller'
 import { GuestPromoCodesService } from './guest-promo-codes.service'
+import { GuestDialogsController } from './guest-dialogs.controller'
+import { GuestDialogsService } from './guest-dialogs.service'
 import { GuestHistoryController } from './guest-history.controller'
 import { GuestHistoryService } from './guest-history.service'
 import { GuestNewsController } from './guest-news.controller'
+import { DialogBotService } from './dialog-bot.service'
+import { DialogService } from './dialog.service'
 import { FcmService } from './fcm.service'
 import { GuestOrderStore } from './guest-order.store'
 import { GuestOrdersController } from './guest-orders.controller'
@@ -84,6 +88,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestPushController,
     GuestOrdersController,
     GuestMessagesController,
+    GuestDialogsController,
   ],
   providers: [
     CardMergeService,
@@ -112,6 +117,9 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestOrdersService,
     GuestOrderStore,
     GuestNotifierService,
+    DialogService,
+    DialogBotService,
+    GuestDialogsService,
     OrderNoticeService,
     OfferNoticeService,
     OrderNoticeSweeper,
@@ -123,6 +131,6 @@ import { TelegramUpdatesService } from './telegram-updates.service'
   ],
   // Бот нужен рассылкам (AdminModule): канал доставки один и тот же, и заводить
   // второго клиента Telegram значило бы держать два разных представления о боте.
-  exports: [TelegramBotService, PushService, TelegramApiFactory, GuestOrderStore],
+  exports: [TelegramBotService, PushService, TelegramApiFactory, GuestOrderStore, DialogService],
 })
 export class IdentityModule {}
