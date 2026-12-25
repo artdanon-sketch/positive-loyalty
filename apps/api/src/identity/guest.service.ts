@@ -31,6 +31,7 @@ import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
 import { welcomeAwaiting } from '../core/welcome-offer'
+import { activePointsIntent } from '../core/points-intent'
 import { guestNetworkPoints } from '../core/points-network'
 import type { UpdateGuestProfileInput } from '@positive/contracts'
 
@@ -173,7 +174,10 @@ export class GuestService {
     const guestId = currentGuestId()
 
     await this.prisma.forGuest(guestId, async (tx) => {
-      await tx.guest.update({ where: { id: guestId }, data: { pointsIntent: intent } })
+      await tx.guest.update({
+        where: { id: guestId },
+        data: { pointsIntent: intent, pointsIntentAt: new Date() },
+      })
     })
 
     return { intent }
@@ -385,10 +389,13 @@ export class GuestService {
 
   private async pointsIntent(guestId: string): Promise<GuestPointsIntent['intent'] | null> {
     const guest = await this.prisma.forGuest(guestId, async (tx) =>
-      tx.guest.findFirst({ where: { id: guestId }, select: { pointsIntent: true } }),
+      tx.guest.findFirst({
+        where: { id: guestId },
+        select: { pointsIntent: true, pointsIntentAt: true },
+      }),
     )
 
-    return guest?.pointsIntent ?? null
+    return guest === null ? null : activePointsIntent(guest)
   }
 
   /**

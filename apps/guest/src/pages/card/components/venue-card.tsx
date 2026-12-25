@@ -1,25 +1,22 @@
 import type { CSSProperties, ReactElement } from 'react'
-import { type PointsIntent, type VenuePage, type WalletMembership } from '@positive/contracts'
+import type { VenuePage, WalletMembership } from '@positive/contracts'
 import { Link } from 'react-router-dom'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { toneStyle, venueTitleId } from '../venue-tone'
-import { CodeOnCard } from './code-sheet'
+import { useCardCode } from '../hooks'
+import { CodeSheet } from './code-sheet'
 import { ExpiryNote } from './expiry-note'
-import { PointsChoice } from './points-choice'
 
 /**
- * Баллы и код для кассы (вид «Витрина», владелец 25.12.2026): слева число и «Как потратить»,
- * справа код, под ними «Коплю / Трачу».
- *
- * КОД СРАЗУ НА КАРТЕ, без нажатия: гость открывает её у стойки ради него.
+ * Баллы и кнопка «Показать код на кассе» (вид «Витрина», владелец 25.12.2026). Сам код и
+ * «Коплю / Трачу» — на листе по кнопке (владелец 26.12.2026, `code-sheet.tsx`).
  */
 export function VenueCard({
   membership,
   terms,
   titled,
   sharedWith,
-  intent,
 }: {
   membership: WalletMembership
   /** Ставки гостя с сервера; undefined — ещё не пришли, обещать нечего. */
@@ -28,15 +25,14 @@ export function VenueCard({
   titled: boolean
   /** С кем ещё общие баллы («Thainuki»); null — баллы только этого заведения. */
   sharedWith: string | null
-  /** «Коплю / Трачу»: null — не выбирал, undefined — сервер старше карты, кнопок нет. */
-  intent: PointsIntent | null | undefined
 }): ReactElement {
   const t = useT()
   const format = useFormat()
   const { welcomePending } = membership
   const points = format.pointsNumber(membership.points)
-  // Заведение баллами не принимает — ни тратить, ни выбирать нечего.
-  const spends = terms?.redeemRate !== 0
+  // Код — заранее: лист открывается у стойки, и ждать его там некогда. Он же остаётся на экране
+  // «Нет связи» (`last-card.ts`).
+  useCardCode(true)
 
   return (
     <section className="pay" aria-labelledby={venueTitleId(membership.tenantId)}>
@@ -48,34 +44,27 @@ export function VenueCard({
       </h2>
 
       <div className="pay__sides">
-        <div className="pay__left">
-          <Link className="pay__history" to="/history" aria-label={t('card.openHistory')}>
-            <span className="pay__label">{t('card.points')}</span>
-            <b
-              className="pay__points"
-              style={{ '--len': points.length } as CSSProperties}
-              data-numeric=""
-              aria-live="polite"
-            >
-              {points}
-            </b>
-            <span className="pay__label">
-              {sharedWith === null
-                ? t('card.worth').replace('{amount}', format.bahtShort(membership.points))
-                : t('card.shared').replace('{venues}', sharedWith)}
-            </span>
-          </Link>
-          {spends ? <HowLink /> : null}
-        </div>
-        <CodeOnCard />
+        <Link className="pay__history" to="/history" aria-label={t('card.openHistory')}>
+          <span className="pay__label">{t('card.points')}</span>
+          <b
+            className="pay__points"
+            style={{ '--len': points.length } as CSSProperties}
+            data-numeric=""
+            aria-live="polite"
+          >
+            {points}
+          </b>
+          <span className="pay__label">
+            {sharedWith === null
+              ? t('card.worth').replace('{amount}', format.bahtShort(membership.points))
+              : t('card.shared').replace('{venues}', sharedWith)}
+          </span>
+        </Link>
+        {/* Заведение баллами не принимает — тратить нечего. */}
+        {terms?.redeemRate === 0 ? null : <HowLink />}
       </div>
 
-      {intent === undefined || !spends ? null : (
-        <PointsChoice
-          intent={intent}
-          earns={terms?.mode !== 'DISCOUNT' && !membership.isControlGroup}
-        />
-      )}
+      <CodeSheet venueId={membership.tenantId} />
 
       {/* Обещанные приветственные — пока их не начислили (владелец 15.12.2026). */}
       {welcomePending ? (

@@ -67,7 +67,7 @@ function Spend({
 }: {
   membership: WalletMembership
   venues: string
-  /** На главной есть «Коплю / Трачу»; сервер старше — баллы просят словами. */
+  /** Под кодом есть «Коплю / Трачу»; сервер старше — баллы просят словами. */
   choosing: boolean
 }): ReactElement {
   const t = useT()
@@ -130,7 +130,7 @@ function Spend({
         </Link>
       )}
 
-      <CodeSheet />
+      <CodeSheet venueId={tenantId} />
     </main>
   )
 }

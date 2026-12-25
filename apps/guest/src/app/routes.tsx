@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
+import { DiscountMoment } from '../pages/card/components/discount-moment'
 import { Page as CardPage } from '../pages/card/Page'
 import { Page as CardsPage } from '../pages/cards/Page'
 import { Page as DialogPage } from '../pages/dialog/Page'
@@ -120,6 +121,8 @@ export function AppRoutes(): ReactElement {
         {/* Неизвестный адрес возвращаем на карту: она — главный экран гостя. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {/* После экранов: его эффект — последний, и фокус остаётся на поздравлении. */}
+      <DiscountMoment />
     </>
   )
 }

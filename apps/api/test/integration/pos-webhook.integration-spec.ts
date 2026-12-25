@@ -269,6 +269,27 @@ describe('Приём вебхука', () => {
 })
 
 describe('Обработка события', () => {
+  it('ЧЕК ГАСИТ «ТРАЧУ», ВЫБРАННОЕ ДО НЕГО; ОПОЗДАВШИЙ ЧЕК НОВЫЙ ВЫБОР НЕ ТРОГАЕТ', async () => {
+    const choose = (at: number) =>
+      prisma.guest.update({
+        where: { id: guestId },
+        data: { pointsIntent: 'SPEND', pointsIntentAt: new Date(at) },
+      })
+    const close = async (): Promise<unknown> => {
+      const response = await send(envelope())
+      expect(await settle((response.body as { eventId: string }).eventId)).toBe('PROCESSED')
+      const guest = await prisma.guest.findUniqueOrThrow({ where: { id: guestId } })
+      return guest.pointsIntent
+    }
+
+    await choose(Date.now() - 60_000)
+    expect(await close()).toBeNull()
+
+    await choose(Date.now() + 60_000)
+    expect(await close()).toBe('SPEND')
+    await prisma.guest.update({ where: { id: guestId }, data: { pointsIntent: null } })
+  })
+
   it('чек с гостем начисляет баллы по ставке заведения', async () => {
     const receiptId = `pos_rcpt_${randomUUID().slice(0, 8)}`
     const response = await send(envelope({ receiptId, total: 120_000 }))

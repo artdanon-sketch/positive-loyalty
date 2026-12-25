@@ -1408,36 +1408,40 @@
   color: var(--price-ink);
 }
 
+/* «Коплю / Трачу» — на белой бумаге листа с кодом, в обеих темах одинаково. */
 .points-choice {
-  margin-top: 14px;
+  width: 100%;
+  margin-top: 6px;
 }
 
-/* «Коплю / Трачу»: выбранная — белая бумага, как код рядом; читается на любом цвете карты. */
+.points-choice__title {
+  font-size: 15px;
+  font-weight: 750;
+}
+
 .points-choice__row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--venue-veil);
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .points-choice__button {
-  min-height: 48px;
+  min-height: 52px;
   padding: 6px 10px;
-  border: 0;
-  border-radius: 12px;
+  border: 2px solid var(--qr-ink);
+  border-radius: 14px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 750;
   -webkit-tap-highlight-color: transparent;
 }
 
 .points-choice__button[aria-pressed='true'] {
-  background: var(--qr-paper);
-  color: var(--qr-ink);
+  background: var(--qr-ink);
+  color: var(--qr-paper);
 }
 
 .points-choice__button:focus-visible {
@@ -1445,52 +1449,106 @@
   outline-offset: 2px;
 }
 
+/* Место под две строки сразу: ответ не двигает код, который читает сканер. */
 .points-choice__hint {
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-/* Код для кассы: белая бумага в обеих темах, сканеру нужен контраст. */
-.card-code {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 2px;
-  min-height: 148px;
-  padding: 7px 7px 8px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--qr-paper);
-  color: var(--qr-ink);
-}
-
-.card-code .qr {
-  width: 100%;
-  padding: 0;
-}
-
-.card-code .qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.card-code__digits {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.card-code__wait {
+  min-height: 2.6em;
+  margin: 6px 0 0;
   font-size: 13px;
-  font-weight: 750;
+  line-height: 1.3;
 }
 
-.card-code .code-button__glyph {
-  width: 56px;
-  height: 56px;
+/* Код закрыт, пока гость не выбрал. Размытие — сильнее точки QR: сканер его не читает. */
+.sheet__qr--covered {
+  position: relative;
+}
+
+.sheet__code,
+.sheet__digits {
+  transition:
+    filter 0.35s ease,
+    opacity 0.35s ease;
+}
+
+.sheet__qr--covered .sheet__code {
+  filter: blur(14px);
+  opacity: 0.45;
+}
+
+.sheet__digits--covered {
+  filter: blur(12px);
+  opacity: 0.45;
+  user-select: none;
+}
+
+.code-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+}
+
+.code-cover__text {
+  max-width: 230px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--qr-paper);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--qr-ink) 16%, transparent);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.code-cover__arrow {
+  width: 60px;
+  height: 60px;
+  animation: code-arrow 0.9s ease-in-out infinite alternate;
+}
+
+.code-cover__arrow circle {
+  fill: var(--look-deep, var(--qr-ink));
+}
+
+.code-cover__arrow path {
+  fill: none;
+  stroke: var(--qr-paper);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes code-arrow {
+  from {
+    opacity: 0.35;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(8px);
+  }
+}
+
+/* Невысокий телефон: код, цифры и выбор — без прокрутки. 176 px на 21 модуль сканеру с
+   запасом; запасной токен втрое плотнее — его не ужимаем. */
+@media (max-height: 720px) {
+  .sheet__panel {
+    gap: 4px;
+    padding-top: 10px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .sheet__qr--digits {
+    min-height: 192px;
+    margin: 2px 0 4px;
+  }
+
+  .sheet__qr--digits .qr svg {
+    width: 176px;
+    height: 176px;
+  }
 }
 
 .rates {
@@ -2936,18 +2994,14 @@ a.savings {
 
 .pay__sides {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(112px, 33vw, 132px);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
-}
-
-.pay__left {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  container-type: inline-size;
+  align-items: center;
+  margin-bottom: 14px;
 }
 
 .pay__history {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3010,29 +3064,6 @@ a.savings {
   margin-top: 10px;
   color: var(--tx-2);
   font-size: 13.5px;
-}
-
-.home-sheet .card-code {
-  min-height: 140px;
-  border: 1px solid var(--line);
-}
-
-.home-sheet .card-code__digits {
-  font-family: inherit;
-  font-weight: 750;
-}
-
-.home-sheet .points-choice__row {
-  background: var(--soft);
-}
-
-.home-sheet .points-choice__button[aria-pressed='true'] {
-  background: var(--button);
-  color: var(--button-ink);
-}
-
-.home-sheet .points-choice__hint {
-  color: var(--tx-2);
 }
 
 .home-sheet .order-main,
@@ -3703,4 +3734,150 @@ a.savings {
 
 .composer__send:disabled {
   opacity: 0.55;
+}
+
+/* «Вы получили скидку» — над всем приложением, на белой карточке в обеих темах. */
+.discount {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 20px;
+  background: color-mix(in srgb, var(--qr-ink) 78%, transparent);
+  animation: discount-fade 0.25s ease-out;
+}
+
+.discount__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 360px;
+  padding: 30px 22px 22px;
+  border-radius: 28px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  text-align: center;
+  animation: discount-pop 0.5s var(--spring);
+}
+
+.discount__burst {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.discount__burst i {
+  position: absolute;
+  /* Отлетевшие — прозрачные, но лежат над кнопкой: без этого нажатие доставалось им. */
+  pointer-events: none;
+  z-index: 1;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  background: #17a673;
+  opacity: 0;
+  animation: discount-confetti 1.5s cubic-bezier(0.15, 0.7, 0.4, 1) var(--wait) both;
+}
+
+.discount__burst i:nth-child(3n) {
+  background: #ffb020;
+}
+
+.discount__burst i:nth-child(3n + 1) {
+  background: #ff5d73;
+}
+
+.discount__burst i:nth-child(4n) {
+  border-radius: 50%;
+  height: 9px;
+  background: #3b82f6;
+}
+
+.discount__check {
+  width: 96px;
+  height: 96px;
+  animation: discount-pop 0.55s var(--spring) 0.15s both;
+}
+
+.discount__check circle {
+  fill: #0f8a5f;
+}
+
+.discount__check path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: discount-draw 0.4s ease-out 0.5s both;
+}
+
+.discount__title {
+  margin-top: 16px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.discount__amount {
+  margin-top: 6px;
+  color: #0b7450;
+  font-size: 46px;
+  font-weight: 850;
+  line-height: 1.15;
+  animation: discount-pop 0.5s var(--spring) 0.65s both;
+}
+
+.discount__hint {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@keyframes discount-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes discount-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes discount-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes discount-confetti {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--turn));
+  }
 }

@@ -212,6 +212,48 @@ describe('Проведение чека', () => {
     expect(entries[0]?.refType).toBe('receipt')
   })
 
+  it('ЧЕК ПРОВЕДЁН — «ТРАЧУ» ПОГАСЛО; ПОВТОР ЧЕКА НОВЫЙ ВЫБОР НЕ ТРОГАЕТ', async () => {
+    const fixture = await createMembershipFixture(prisma, { tenantId })
+    const choose = () =>
+      prisma.guest.update({
+        where: { id: fixture.guestId },
+        data: { pointsIntent: 'SPEND', pointsIntentAt: new Date() },
+      })
+    const till = async (): Promise<unknown> => {
+      const found = await request(server())
+        .get(`/v1/pos/guest?phone=${encodeURIComponent(fixture.guestPhone)}`)
+        .set(...auth())
+        .expect(200)
+      return (found.body as { pointsIntent: unknown }).pointsIntent
+    }
+    await choose()
+    expect(await till()).toBe('SPEND')
+
+    const preview = await request(server())
+      .post('/v1/pos/transactions/preview')
+      .set(...auth())
+      .send({ membershipId: fixture.membershipId, amount: 200_000 })
+      .expect(200)
+    // Предрасчёт — ещё не чек: выбор на месте.
+    expect(await till()).toBe('SPEND')
+
+    const commit = () =>
+      request(server())
+        .post('/v1/pos/transactions/commit')
+        .set(...auth())
+        .send({
+          previewId: (preview.body as PreviewBody).previewId,
+          receiptId: `rcpt-intent-${fixture.membershipId}`,
+        })
+        .expect(200)
+    await commit()
+    expect(await till()).toBeNull()
+
+    await choose()
+    expect(((await commit()).body as CommitBody).replayed).toBe(true)
+    expect(await till()).toBe('SPEND')
+  })
+
   it('повтор того же чека не создаёт вторую операцию', async () => {
     const fixture = await createMembershipFixture(prisma, { tenantId })
     const receiptId = `rcpt-replay-${Date.now()}`

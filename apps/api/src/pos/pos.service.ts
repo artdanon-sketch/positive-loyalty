@@ -58,6 +58,7 @@ import {
 } from '../core/offer-grant.service'
 import type { GrantView } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
+import { activePointsIntent, spendPointsIntent } from '../core/points-intent'
 import { membershipPoints, pointsOf } from '../core/points-network'
 import { promoGuestOf } from '../core/promo-guest'
 import { PartnerService } from '../core/partner.service'
@@ -393,7 +394,7 @@ export class PosService {
         isControlGroup: membership.isControlGroup,
         tier: tierBadge(tier),
         tags,
-        pointsIntent: guest.pointsIntent,
+        pointsIntent: activePointsIntent(guest),
       }
     })
   }
@@ -549,7 +550,7 @@ export class PosService {
         isControlGroup: membership.isControlGroup,
         tier: tierBadge(tier),
         tags,
-        pointsIntent: guest.pointsIntent,
+        pointsIntent: activePointsIntent(guest),
       },
     }
   }
@@ -938,6 +939,11 @@ export class PosService {
     // Друг купил впервые — у пригласившего стало на одну рекомендацию больше.
     if (!preview.teamTest) {
       await this.rules.refreshInviterTier(tenantId, current, config)
+    }
+
+    // Не общий `replayed`: списание могло пройти в прошлую попытку, а чек завершён только сейчас.
+    if (!earnOutcome.replayed) {
+      await spendPointsIntent(this.prisma, tenantId, current.guestId)
     }
 
     const grantsIssued = await this.issueCheckGrants(tenantId, preview, input.receiptId)

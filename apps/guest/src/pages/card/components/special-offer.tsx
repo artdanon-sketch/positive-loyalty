@@ -68,7 +68,9 @@ export function SpecialOffer({
       <p className="offer__terms">{special.terms}</p>
       {waiting && member !== false ? null : (
         <div className="offer__actions">
-          {waiting ? null : <OfferCodeButton name={`offer-${voucher.grantId}`} />}
+          {waiting ? null : (
+            <OfferCodeButton name={`offer-${voucher.grantId}`} venueId={voucher.tenantId} />
+          )}
           {member === false ? <Join tenantId={voucher.tenantId} venue={voucher.venue} /> : null}
         </div>
       )}
