@@ -525,8 +525,8 @@
     order: 1;
   }
 
-  /* Одной колонкой: заметка и теги, история, а справка и награда — под ней. */
-  .profile__aside > :not(.guest-note, .guest-tags, .gift__form) {
+  /* Одной колонкой: заметка, теги и любимые блюда, история, а справка и награда — под ней. */
+  .profile__aside > :not(.guest-note, .guest-tags, .guest-favorites, .gift__form) {
     order: 2;
   }
 }

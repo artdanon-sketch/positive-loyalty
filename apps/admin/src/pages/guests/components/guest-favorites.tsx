@@ -18,7 +18,7 @@ export function GuestFavorites({
   const tp = useTPlural()
 
   return favorites.length === 0 ? null : (
-    <section aria-labelledby="guest-favorites-title">
+    <section className="guest-favorites" aria-labelledby="guest-favorites-title">
       <h3 className="guest-card__section" id="guest-favorites-title">
         {t('guestCard.favorites')}
       </h3>
