@@ -210,6 +210,7 @@ describe('Слияние двух карт одного человека', () =>
       data: [kefir!, thai!].map((tenantId) => ({
         tenantId,
         guestId: theirs,
+        membershipId: tenantId === kefir ? theirKefir : theirThai,
         receiptId: randomUUID(),
         items: [],
       })),

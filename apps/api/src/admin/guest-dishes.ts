@@ -68,21 +68,21 @@ export const guestFood = async (
     where: { tenantId, guestId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: RECEIPTS_LIMIT,
-    select: { receiptId: true, siteOrderNo: true, items: true },
+    select: { receiptId: true, membershipId: true, siteOrderNo: true, items: true },
   })
-  const earns = await tx.ledgerEntry.findMany({
+  // По участию, а не по одному номеру чека: на него в журнале индекса нет, и читался бы весь журнал.
+  const cancelledEarns = await tx.ledgerEntry.findMany({
     where: {
       tenantId,
+      membershipId: { in: [...new Set(rows.map((row) => row.membershipId))] },
       type: 'EARN',
       refType: { in: [...RECEIPT_REF_TYPES] },
       refId: { in: rows.map((row) => row.receiptId) },
+      reversedBy: { isNot: null },
     },
-    select: { refId: true, membershipId: true, reversedBy: { select: { id: true } } },
+    select: { refId: true },
   })
-  const cancelled = new Set(earns.flatMap((e) => (e.reversedBy === null ? [] : [e.refId])))
-  const onThisCard = new Set(
-    earns.flatMap((e) => (e.membershipId === membershipId ? [e.refId] : [])),
-  )
+  const cancelled = new Set(cancelledEarns.map((entry) => entry.refId))
 
   const receipts = new Map(
     rows.map((row) => [
@@ -90,10 +90,10 @@ export const guestFood = async (
       { dishes: dishesOf(row.items, locale), orderNumber: row.siteOrderNo },
     ]),
   )
-  const rung = (visible: (receiptId: string) => boolean): Set<number | null> =>
-    new Set(rows.flatMap((row) => (visible(row.receiptId) ? [row.siteOrderNo] : [])))
-  const rungHere = rung((receiptId) => onThisCard.has(receiptId))
-  const rungAnywhere = rung(() => true)
+  const rungHere = new Set(
+    rows.flatMap((row) => (row.membershipId === membershipId ? [row.siteOrderNo] : [])),
+  )
+  const rungAnywhere = new Set(rows.map((row) => row.siteOrderNo))
 
   return {
     receipts,

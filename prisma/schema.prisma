@@ -2632,6 +2632,8 @@ model ReceiptDishes {
   receiptId   String
   /// Заказ с сайта, по которому пробит чек: в ленте они — одна строка.
   siteOrderNo Int?
+  /// Участие, на котором чек стоит в журнале: у склеенной карты оно остаётся прежним.
+  membershipId String
   /// `ReceiptDish[]` из контрактов.
   items       Json
   createdAt   DateTime @default(now())

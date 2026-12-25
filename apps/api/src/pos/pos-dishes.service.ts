@@ -39,7 +39,8 @@ export class PosDishesService {
 
       const guestId = await this.guestOf(tx, tenantId, entry.membershipId)
       const receipt = { tenantId, receiptId: entry.refId }
-      const dishes = { guestId, siteOrderNo: input.siteOrderNo, items: input.items }
+      const { membershipId } = entry
+      const dishes = { guestId, membershipId, siteOrderNo: input.siteOrderNo, items: input.items }
       await tx.receiptDishes.upsert({
         where: { tenantId_receiptId: receipt },
         create: { ...receipt, ...dishes },

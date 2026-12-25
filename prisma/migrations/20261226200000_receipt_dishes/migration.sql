@@ -11,6 +11,7 @@ CREATE TABLE "ReceiptDishes" (
   "guestId"     TEXT NOT NULL REFERENCES "Guest"("id") ON DELETE RESTRICT ON UPDATE RESTRICT,
   "receiptId"   TEXT NOT NULL,
   "siteOrderNo" INTEGER,
+  "membershipId" TEXT NOT NULL,
   "items"       JSONB NOT NULL,
   "createdAt"   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt"   TIMESTAMP(3) NOT NULL
