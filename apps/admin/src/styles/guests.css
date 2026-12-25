@@ -1,0 +1,572 @@
+/* «Гости»: слева список, справа карточка; на телефоне — что-то одно. */
+
+.face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.face--lg {
+  width: 68px;
+  height: 68px;
+  font-size: 23px;
+}
+
+.face--1 {
+  background: var(--face-1);
+  color: var(--face-1-ink);
+}
+
+.face--2 {
+  background: var(--face-2);
+  color: var(--face-2-ink);
+}
+
+.face--3 {
+  background: var(--face-3);
+  color: var(--face-3-ink);
+}
+
+.face--4 {
+  background: var(--face-4);
+  color: var(--face-4-ink);
+}
+
+.guests__split {
+  display: grid;
+  grid-template-columns: 372px minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+}
+
+.guests__split--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.guests__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Список и карточка — в высоту экрана и крутятся отдельно: следующий гость под рукой. */
+@media (min-width: 900px) {
+  .guests__list,
+  .guests .profile {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  /* Обводке фокуса нужен запас: прокрутка обрезает всё, что шире колонки. */
+  .guests__list,
+  .guests .profile {
+    margin: -4px;
+    padding: 4px;
+  }
+}
+
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.segments__item,
+.guests__filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: var(--surf-2);
+  color: var(--tx);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segments__item:hover,
+.guests__filters:hover {
+  background: var(--soft);
+}
+
+.segments__item--on,
+.segments__item--on:hover {
+  background: var(--grad);
+  color: var(--on-grad);
+}
+
+.segments__total {
+  font-weight: 500;
+  opacity: 0.82;
+}
+
+.guests__filters {
+  align-self: flex-start;
+  background: none;
+  padding-left: 0;
+  color: var(--mint);
+}
+
+.guests__filters:hover {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.guests__filters::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.guests__filters[aria-expanded='true']::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.guest-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+}
+
+.guest-filters .field,
+.guest-filters .field__input {
+  min-width: 0;
+  width: 100%;
+}
+
+.guest-filters__toggle {
+  align-self: end;
+}
+
+.guest-filters > .button {
+  grid-column: 1 / -1;
+}
+
+.birthdays-box {
+  padding: 0 14px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+}
+
+.birthdays-box[open] {
+  padding-bottom: 14px;
+}
+
+.birthdays-box summary {
+  padding: 12px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.birthdays-box__next {
+  display: block;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+  font-weight: 400;
+}
+
+.birthdays-box .birthdays__item {
+  border: 0;
+  background: var(--bg);
+}
+
+.birthdays-box .birthdays__item:hover {
+  background: var(--soft);
+}
+
+.birthdays-box .birthdays__note,
+.birthdays-box .birthdays__more {
+  margin-top: 10px;
+}
+
+.guest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guest-list__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guest-list__row:hover {
+  background: var(--hover);
+}
+
+.guest-list__row--on,
+.guest-list__row--on:hover {
+  background: var(--soft);
+}
+
+.guest-list__row--on .face {
+  background: var(--bg);
+}
+
+.guest-list__who,
+.guest-list__sum {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.guest-list__who {
+  flex: 1;
+}
+
+.guest-list__who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guest-list__who b {
+  font-weight: 650;
+}
+
+.guest-list__who span,
+.guest-list__sum > span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary);
+}
+
+.guest-list__sum {
+  flex: none;
+  align-items: flex-end;
+}
+
+/* ── Карточка гостя ────────────────────────────────────────────────────────── */
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.profile__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px 0 0;
+  border: 0;
+  background: none;
+  color: var(--mint);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+
+.profile__id {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.profile__id p {
+  margin: 2px 0 0;
+  color: var(--tx-2);
+}
+
+.profile__name {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.profile__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.profile__chips .chip {
+  margin: 0;
+}
+
+.profile__hint {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--r-sm-lg);
+  background: var(--tint);
+  color: var(--tx-2);
+}
+
+.profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.profile__actions > form,
+.profile__actions > :has(.gift__done) {
+  flex: 1 0 100%;
+}
+
+.profile__actions .gift__form,
+.profile__aside .gift__form {
+  padding: 18px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--tint);
+}
+
+.profile__actions .gift__form .field,
+.profile__actions .gift__form fieldset {
+  max-width: 560px;
+}
+
+.profile .gift__form .field__input {
+  background: var(--bg);
+}
+
+.profile__numbers {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, 1fr);
+  gap: 16px 20px;
+  align-items: end;
+  margin: 0;
+  padding: 18px 0;
+  border-block: 1px solid var(--line);
+}
+
+.profile__numbers > div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+
+.profile__numbers dt {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.profile__numbers dd {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.profile__numbers > :first-child dd {
+  color: var(--mint);
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.profile__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 30px 44px;
+  align-items: start;
+}
+
+/* Заметка в разметке раньше истории (её нельзя пропустить на телефоне), а стоит справа. */
+.profile__aside {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.profile__columns > :not(.profile__aside) {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.profile .guest-card__section {
+  margin: 0 0 6px;
+  color: var(--tx);
+  font-size: var(--fs-section);
+  font-weight: var(--fw-section);
+  letter-spacing: var(--tr-section);
+}
+
+/* Пусто — подпись и действие одной строкой: два пустых блока не отодвигают историю. */
+.profile .guest-tags,
+.profile .guest-note {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 14px;
+}
+
+.profile .guest-tags > h3,
+.profile .guest-note > h3,
+.profile .guest-note__text,
+.profile .guest-tags__list {
+  flex: 1 0 100%;
+}
+
+.profile .guest-tags > .button,
+.profile .guest-note > .button {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  color: var(--mint);
+}
+
+.profile .guest-tags > .button:hover,
+.profile .guest-note > .button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.profile .field__hint,
+.guests .search__hint {
+  margin: 0;
+}
+
+.profile .guest-note__text {
+  align-self: stretch;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--tint);
+}
+
+.profile__facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.profile__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.profile__facts dt {
+  color: var(--tx-2);
+}
+
+.profile__facts dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.profile .timeline__item:first-child {
+  border-top: 0;
+}
+
+/* Карточка узкая и на ноутбуке: колонки складываются по её ширине, а не по экрану. */
+.guests .profile,
+.page > .profile {
+  container-type: inline-size;
+}
+
+@container (max-width: 700px) {
+  .profile__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile__columns > .profile__aside {
+    display: contents;
+  }
+
+  .profile__columns > :not(.profile__aside) {
+    grid-column: 1;
+    grid-row: auto;
+    order: 1;
+  }
+
+  /* Одной колонкой: заметка и теги, история, а справка и награда — под ней. */
+  .profile__aside > :not(.guest-note, .guest-tags, .gift__form) {
+    order: 2;
+  }
+}
+
+@container (max-width: 520px) {
+  .profile__numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .profile__actions .button {
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 1180px) and (min-width: 900px) {
+  .guests__split {
+    grid-template-columns: 310px minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .guest-list__row {
+    padding: 8px 4px;
+  }
+
+  .segments {
+    flex-wrap: nowrap;
+    margin: 0 -18px;
+    padding: 0 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .segments__item {
+    flex: none;
+    min-height: 44px;
+  }
+
+  .guests__filters {
+    min-height: 44px;
+  }
+}

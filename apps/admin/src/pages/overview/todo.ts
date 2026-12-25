@@ -176,7 +176,7 @@ export const birthdaysTodo = (
       ? t('birthdays.today')
       : nearest.inDays === 1
         ? t('birthdays.tomorrow')
-        : fill(t('birthdays.inDays'), { n: nearest.inDays })
+        : fill(tp('birthdays.in', nearest.inDays), { n: nearest.inDays })
 
   return [
     {

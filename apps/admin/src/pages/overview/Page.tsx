@@ -59,22 +59,27 @@ export function OverviewPage(): ReactElement {
         <TodayFacts today={today.data} liability={query.data?.pointsLiability.value} />
       )}
 
-      <SetupCards />
-
       {query.isPending ? (
         <LoadingState />
       ) : query.isError ? (
-        <ErrorState
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
+        <>
+          <ErrorState
+            onRetry={() => {
+              void query.refetch()
+            }}
+          />
+          <SetupCards />
+        </>
       ) : isEmpty ? (
-        <EmptyState />
+        <>
+          <SetupCards />
+          <EmptyState />
+        </>
       ) : (
         <div className="overview__columns">
           <div className="overview__main">
             <TodoList advice={query.data.advice} />
+            <SetupCards />
             <DaysChart
               days={query.data.series}
               isPartial={query.data.isPartialPeriod}

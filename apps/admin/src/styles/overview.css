@@ -224,7 +224,9 @@
 
 /* ── Графики ───────────────────────────────────────────────────────────────── */
 
-.chart {
+.overview .chart {
+  padding: 0;
+  border: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -382,7 +384,8 @@
   font-weight: 650;
 }
 
-.bars__stack {
+.overview .bars__stack {
+  background: none;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -492,7 +495,7 @@
   }
 
   .overview__columns > .overview__side,
-  .overview__main > :first-child:not(.chart) {
+  .overview__main > .overview__part {
     order: -1;
   }
 }

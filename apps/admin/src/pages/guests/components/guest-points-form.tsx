@@ -78,7 +78,7 @@ export function GuestPointsForm({ guestId }: { guestId: string }): ReactElement 
           </p>
         ) : null}
         <button
-          className="button gift__open"
+          className="button button--primary gift__open"
           type="button"
           onClick={() => {
             adjust.reset()

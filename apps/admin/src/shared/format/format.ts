@@ -18,11 +18,11 @@ export function formatBaht(minor: number): string {
   return `${bahtFormat.format(minor / 100)} ฿`
 }
 
-const wholeBahtFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+const wholeBahtFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 })
 
-/** 122000 → «1 220 ฿», 122050 → «1 220,5 ฿». Для сводок: хвост «,00» там только шумит. */
+/** 122000 → «1 220 ฿», 122050 → «1 220,50 ฿». Для сводок: хвост «,00» там только шумит. */
 export function formatMoney(minor: number): string {
-  return `${wholeBahtFormat.format(minor / 100)} ฿`
+  return minor % 100 === 0 ? `${wholeBahtFormat.format(minor / 100)} ฿` : formatBaht(minor)
 }
 
 const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
@@ -109,4 +109,11 @@ export function formatWhen(iso: string, now = new Date()): string {
   return date.toDateString() === now.toDateString()
     ? timeFormat.format(date)
     : dayMonthFormat.format(date)
+}
+
+/** «24.12» в этом году, «24.12.2025» в прошлом — для узких строк списка. */
+export function formatShortDate(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+
+  return date.getFullYear() === now.getFullYear() ? dayMonthFormat.format(date) : formatDate(iso)
 }

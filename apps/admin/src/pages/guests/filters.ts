@@ -64,7 +64,7 @@ const NUMBER_MIN: Readonly<Record<(typeof NUMBER_KEYS)[number], number>> = {
 const NUMBER_MAX = 2_147_483_647
 
 /** Что сужает список. Порядок — отдельно: он ничего не отсеивает. */
-const FILTER_KEYS = [
+export const FILTER_KEYS = [
   'mode',
   'tier',
   'source',

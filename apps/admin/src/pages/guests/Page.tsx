@@ -1,21 +1,23 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../shared/auth/auth-context'
-import { formatBaht, formatBirthday, formatDate, formatDateTime } from '../../shared/format/format'
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value'
+import { useNarrow } from '../../shared/hooks/use-narrow'
 import { useT } from '../../shared/i18n'
 import { useTags } from '../../shared/tags/hooks'
 import { GuestBirthdays } from './components/guest-birthdays'
 import { GuestCard } from './components/guest-card'
 import { GuestExport } from './components/guest-export'
 import { GuestFiltersBar } from './components/guest-filters'
+import { GuestList } from './components/guest-list'
+import { GuestSegments } from './components/guest-segments'
 import { SearchBox } from './components/search-box'
 import { filterParams, filtersFromParams, hasFilters, writeFilters } from './filters'
 import type { GuestFilters } from './filters'
 import { GUESTS_PAGE_SIZE, useGuestsPage, useTierOptions } from './hooks'
-import { SOURCE_LABELS } from './labels'
+import { countFilters } from './segments'
 
 /**
  * Экран «Гости»: кто участвует в программе, поиск, фильтры и карточка гостя.
@@ -29,6 +31,10 @@ import { SOURCE_LABELS } from './labels'
  * Телефон приходит с сервера уже в том виде, который положен роли:
  * менеджеру — маска, владельцу — целиком. Клиент его только показывает.
  *
+ * СЛЕВА СПИСОК, СПРАВА СРАЗУ ОТКРЫТАЯ КАРТОЧКА — первого гостя, пока не выбрали
+ * другого; в адрес он не пишется. На телефоне экран один: список или карточка,
+ * и системная кнопка «назад» возвращает к списку на то же место.
+ *
  * Фильтр по статусу и выгрузка — у владельца: лестница статусов в настройках
  * программы, а выгрузка базы — его право (docs/05).
  */
@@ -39,6 +45,10 @@ export function GuestsPage(): ReactElement {
   const t = useT()
   const isOwner = useAuth().session?.subject.role === 'OWNER'
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const isNarrow = useNarrow()
+  const listScroll = useRef(0)
   const q = params.get('q') ?? ''
   const openGuestId = params.get('guest')
   const filters = filtersFromParams(params)
@@ -87,207 +97,180 @@ export function GuestsPage(): ReactElement {
   }
 
   const openCard = (guestId: string): void => {
+    if (isNarrow) {
+      // Новая запись в истории: «назад» на телефоне закрывает карточку, а не раздел.
+      listScroll.current = window.scrollY
+      const next = new URLSearchParams(params)
+      next.set('guest', guestId)
+      setParams(next, { state: { fromList: true } })
+      return
+    }
+
     updateParams((next) => {
       next.set('guest', guestId)
     })
   }
 
   const closeCard = (): void => {
+    if ((location.state as { fromList?: boolean } | null)?.fromList === true) {
+      void navigate(-1)
+      return
+    }
+
+    // Пришли по ссылке прямо в карточку — «назад» увело бы из раздела.
     updateParams((next) => {
       next.delete('guest')
     })
   }
 
+  const showsCardOnly = isNarrow && openGuestId !== null
+
+  useLayoutEffect(() => {
+    if (isNarrow) {
+      window.scrollTo(0, showsCardOnly ? 0 : listScroll.current)
+    }
+  }, [isNarrow, showsCardOnly])
+
+  if (showsCardOnly) {
+    return (
+      <section className="page">
+        <h1 className="visually-hidden">{t('guests.title')}</h1>
+        <GuestCard key={openGuestId} guestId={openGuestId} onBack={closeCard} />
+      </section>
+    )
+  }
+
+  const selectedId = isNarrow ? null : (openGuestId ?? query.data?.items[0]?.guestId ?? null)
+  const exportBlock =
+    isOwner && query.data !== undefined && query.data.items.length > 0 ? (
+      <GuestExport filters={filters} search={search} />
+    ) : null
+  const filterCount = countFilters(filters)
+
   return (
-    <section className="page">
-      <header className="page__head">
-        <h1 className="page__title">{t('guests.title')}</h1>
-        <p className="page__subtitle">{t('guests.subtitle')}</p>
+    <section className="page guests">
+      <header className="page__head page__head--row">
+        <div>
+          <h1 className="page__title">{t('guests.title')}</h1>
+          <p className="page__subtitle">{t('guests.subtitle')}</p>
+        </div>
+        {isNarrow ? null : exportBlock}
       </header>
 
-      {/* Ищут конкретного гостя — праздники не мешают. */}
-      {narrowed ? null : <GuestBirthdays onOpen={openCard} />}
+      <div className={selectedId === null ? 'guests__split guests__split--one' : 'guests__split'}>
+        <div className="guests__list">
+          <SearchBox value={q} onChange={setQuery} />
 
-      <SearchBox value={q} onChange={setQuery} />
+          <GuestSegments filters={filters} onChange={setFilters} />
 
-      {/* На телефоне фильтры свёрнуты (круг 2, В10): десять полей стояли между
-          поиском и гостями. На широком экране кнопки нет и фильтры видны всегда. */}
-      <button
-        className="button guests-filters__toggle"
-        type="button"
-        aria-expanded={filtersOpen}
-        aria-controls="guests-filters"
-        onClick={() => {
-          setFiltersOpen((open) => !open)
-        }}
-      >
-        {t('guests.filter.label')}
-      </button>
-      <div
-        id="guests-filters"
-        className={filtersOpen ? 'guests-filters' : 'guests-filters guests-filters--closed'}
-      >
-        <GuestFiltersBar
-          filters={filters}
-          tiers={tierOptions.data?.tiers ?? null}
-          tags={tagOptions.data ?? null}
-          onChange={setFilters}
-        />
-      </div>
-
-      {query.isPending ? (
-        <div className="state" role="status">
-          <p className="state__title">{t('common.loading')}</p>
-        </div>
-      ) : query.isError ? (
-        <div className="state state--error" role="alert">
-          <p className="state__title">{t('common.error.title')}</p>
-          <p className="state__hint">{query.error.message}</p>
+          {/* Двенадцать полей — за кнопкой: частое уже в срезах, а список нужен сразу. */}
           <button
-            className="button button--primary"
+            className="guests__filters"
             type="button"
+            aria-expanded={filtersOpen}
+            aria-controls="guests-filters"
             onClick={() => {
-              void query.refetch()
+              setFiltersOpen((open) => !open)
             }}
           >
-            {t('common.retry')}
+            {t('guests.filter.label')}
+            {filterCount === 0 ? null : <span className="segments__total">{filterCount}</span>}
           </button>
-        </div>
-      ) : query.data.items.length === 0 ? (
-        narrowed ? (
-          <div className="state" role="status">
-            <p className="state__title">{t('guests.search.nothing')}</p>
-            <p className="state__hint">
-              {t(search === '' ? 'guests.filter.nothingHint' : 'guests.search.nothingHint')}
-            </p>
+          <div id="guests-filters" hidden={!filtersOpen}>
+            <GuestFiltersBar
+              filters={filters}
+              tiers={tierOptions.data?.tiers ?? null}
+              tags={tagOptions.data ?? null}
+              onChange={setFilters}
+            />
           </div>
-        ) : (
-          <div className="state">
-            <p className="state__title">{t('guests.empty.title')}</p>
-            <p className="state__hint">{t('guests.empty.hint')}</p>
-          </div>
-        )
-      ) : (
-        <>
-          {narrowed || isOwner ? (
-            <div className="guests-toolbar">
+
+          {/* Ищут конкретного гостя — праздники не мешают. */}
+          {narrowed ? null : <GuestBirthdays onOpen={openCard} />}
+
+          {query.isPending ? (
+            <div className="state" role="status">
+              <p className="state__title">{t('common.loading')}</p>
+            </div>
+          ) : query.isError ? (
+            <div className="state state--error" role="alert">
+              <p className="state__title">{t('common.error.title')}</p>
+              <p className="state__hint">{query.error.message}</p>
+              <button
+                className="button button--primary"
+                type="button"
+                onClick={() => {
+                  void query.refetch()
+                }}
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          ) : query.data.items.length === 0 ? (
+            narrowed ? (
+              <div className="state" role="status">
+                <p className="state__title">{t('guests.search.nothing')}</p>
+                <p className="state__hint">
+                  {t(search === '' ? 'guests.filter.nothingHint' : 'guests.search.nothingHint')}
+                </p>
+              </div>
+            ) : (
+              <div className="state">
+                <p className="state__title">{t('guests.empty.title')}</p>
+                <p className="state__hint">{t('guests.empty.hint')}</p>
+              </div>
+            )
+          ) : (
+            <>
               {narrowed ? (
                 <p className="search__found" role="status">
                   {t('guests.search.found')}: {query.data.total}
                 </p>
-              ) : (
-                <span />
-              )}
-              {isOwner ? <GuestExport filters={filters} search={search} /> : null}
-            </div>
-          ) : null}
+              ) : null}
 
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t('guests.col.guest')}</th>
-                  <th>{t('guests.col.phone')}</th>
-                  <th className="data-table__wide">{t('guests.col.birthday')}</th>
-                  <th className="data-table__wide">{t('guests.col.mode')}</th>
-                  <th className="data-table__wide">{t('guests.col.tier')}</th>
-                  <th className="data-table__num">{t('guests.col.points')}</th>
-                  <th className="data-table__num data-table__wide">{t('guests.col.visits')}</th>
-                  <th className="data-table__num data-table__wide">{t('guests.col.spent')}</th>
-                  <th className="data-table__wide">{t('guests.col.lastVisit')}</th>
-                  <th className="data-table__wide">{t('guests.col.since')}</th>
-                  <th className="data-table__wide">{t('guests.col.source')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {query.data.items.map((row) => (
-                  // Строка открывает карточку целиком: на телефоне по имени попасть
-                  // трудно, а телефон гостя и есть то, что ищут (круг 2, В10).
-                  // Кнопка с именем остаётся — для клавиатуры и экранного диктора.
-                  <tr
-                    key={row.membershipId}
-                    className="data-table__row--link"
-                    onClick={() => {
-                      openCard(row.guestId)
-                    }}
-                  >
-                    <td>
-                      {/* Без своего onClick: нажатие и Enter с клавиатуры всплывают до строки. */}
-                      <button className="link-button" type="button">
-                        {row.displayName ?? t('guests.noName')}
-                      </button>
-                    </td>
-                    <td className="data-table__mono">{row.phone}</td>
-                    <td className="data-table__wide">
-                      {row.birthday == null ? (
-                        <span className="data-table__blank">{t('guests.birthday.none')}</span>
-                      ) : (
-                        formatBirthday(row.birthday)
-                      )}
-                    </td>
-                    <td className="data-table__wide">
-                      <span
-                        className={`chip ${row.mode === 'TOURIST' ? 'chip--neutral' : 'chip--good'}`}
-                      >
-                        {t(row.mode === 'TOURIST' ? 'guests.mode.tourist' : 'guests.mode.resident')}
-                      </span>
-                      {row.isControlGroup ? (
-                        <span className="chip chip--muted">{t('guests.controlGroup')}</span>
-                      ) : null}
-                    </td>
-                    <td className="data-table__wide">
-                      {row.tier === null ? (
-                        '—'
-                      ) : (
-                        <span className="chip chip--good">{row.tier.name}</span>
-                      )}
-                    </td>
-                    <td className="data-table__num">{formatBaht(row.pointsBalance)}</td>
-                    <td className="data-table__num data-table__wide">{row.visitsTotal}</td>
-                    <td className="data-table__num data-table__wide">
-                      {formatBaht(row.spentTotal)}
-                    </td>
-                    <td className="data-table__wide">{formatDateTime(row.lastVisitAt)}</td>
-                    <td className="data-table__wide">{formatDate(row.firstVisitAt)}</td>
-                    <td className="data-table__wide">{t(SOURCE_LABELS[row.source])}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <GuestList
+                rows={query.data.items}
+                selectedId={selectedId}
+                filters={filters}
+                onOpen={openCard}
+              />
 
-          <nav className="pager" aria-label={t('common.pager.label')}>
-            <button
-              className="button"
-              type="button"
-              disabled={offset === 0}
-              onClick={() => {
-                setOffset(Math.max(0, offset - GUESTS_PAGE_SIZE))
-              }}
-            >
-              {t('common.pager.prev')}
-            </button>
-            <span className="pager__info">
-              {offset + 1}–{offset + query.data.items.length} {t('common.pager.of')}{' '}
-              {query.data.total}
-            </span>
-            <button
-              className="button"
-              type="button"
-              disabled={offset + query.data.items.length >= query.data.total}
-              onClick={() => {
-                setOffset(offset + GUESTS_PAGE_SIZE)
-              }}
-            >
-              {t('common.pager.next')}
-            </button>
-          </nav>
-        </>
-      )}
+              <nav className="pager" aria-label={t('common.pager.label')}>
+                <button
+                  className="button"
+                  type="button"
+                  disabled={offset === 0}
+                  onClick={() => {
+                    setOffset(Math.max(0, offset - GUESTS_PAGE_SIZE))
+                  }}
+                >
+                  {t('common.pager.prev')}
+                </button>
+                <span className="pager__info">
+                  {offset + 1}–{offset + query.data.items.length} {t('common.pager.of')}{' '}
+                  {query.data.total}
+                </span>
+                <button
+                  className="button"
+                  type="button"
+                  disabled={offset + query.data.items.length >= query.data.total}
+                  onClick={() => {
+                    setOffset(offset + GUESTS_PAGE_SIZE)
+                  }}
+                >
+                  {t('common.pager.next')}
+                </button>
+              </nav>
 
-      {openGuestId === null ? null : (
-        <GuestCard key={openGuestId} guestId={openGuestId} onClose={closeCard} />
-      )}
+              {isNarrow ? exportBlock : null}
+            </>
+          )}
+        </div>
+
+        {selectedId === null ? null : (
+          <GuestCard key={selectedId} guestId={selectedId} onBack={null} />
+        )}
+      </div>
     </section>
   )
 }

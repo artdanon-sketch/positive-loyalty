@@ -155,6 +155,16 @@
   white-space: nowrap;
 }
 
+/* Имя не обрезается: «Kata Beach Kitc…» — не то заведение, что на вывеске. */
+.app-side .venue__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .venue__select {
   min-height: 44px;
   padding: 0 24px 0 0;

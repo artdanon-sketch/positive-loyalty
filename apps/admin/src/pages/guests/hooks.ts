@@ -1,4 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
   AdminBirthdays,
@@ -14,6 +20,7 @@ import { useAuth } from '../../shared/auth/auth-context'
 import { useLocale } from '../../shared/i18n'
 import { filterParams } from './filters'
 import type { GuestFilters } from './filters'
+import { GUEST_SEGMENTS } from './segments'
 
 export const GUESTS_PAGE_SIZE = 20
 
@@ -45,6 +52,30 @@ export function useGuestsPage(
       return authFetch<AdminGuestsList>(`/admin/guests?${params.toString()}`)
     },
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Сколько гостей в каждом срезе. Берётся `total` списка на одну строку: отдельного
+ * адреса для счётчиков у сервера нет, и ради пяти чисел он не нужен.
+ */
+export function useSegmentTotals(): ReadonlyArray<number | undefined> {
+  const { authFetch } = useAuth()
+
+  return useQueries({
+    queries: GUEST_SEGMENTS.map((segment) => ({
+      queryKey: ['admin', 'guests', 'total', segment.id],
+      queryFn: () =>
+        authFetch<AdminGuestsList>(
+          `/admin/guests?${new URLSearchParams([
+            ['limit', '1'],
+            ['offset', '0'],
+            ...filterParams(segment.filters),
+          ]).toString()}`,
+        ),
+      staleTime: 60_000,
+    })),
+    combine: (results) => results.map((result) => result.data?.total),
   })
 }
 
