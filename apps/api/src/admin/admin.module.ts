@@ -56,6 +56,7 @@ import { TenantBrandService } from './tenant-brand.service'
 import { TenantProfileController } from './tenant-profile.controller'
 import { TenantProfileService } from './tenant-profile.service'
 import { GuestAudienceService } from './guest-audience.service'
+import { GuestBirthdaysService } from './guest-birthdays.service'
 import { MessagesController } from './messages.controller'
 import { MessagesService } from './messages.service'
 import { ReviewsController } from './reviews.controller'
@@ -146,6 +147,7 @@ import { StaffService } from './staff.service'
     TenantBrandService,
     TenantProfileService,
     GuestAudienceService,
+    GuestBirthdaysService,
     TodayService,
     SecurityService,
     NewsService,

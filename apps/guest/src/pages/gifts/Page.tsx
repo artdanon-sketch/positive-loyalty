@@ -6,6 +6,7 @@ import { ScreenHead } from '../../shared/navigation/screen-head'
 import { PromoList } from '../card/components/promo-list'
 import { VoucherList } from '../card/components/voucher-list'
 import { useWallet } from '../card/hooks'
+import { useGiftsOnly } from '../promo-codes/hooks'
 
 /**
  * «Мои подарки» — все промокоды гостя одним списком (у UDS — «Мои сертификаты»),
@@ -14,7 +15,7 @@ import { useWallet } from '../card/hooks'
 export function Page(): ReactElement {
   const t = useT()
   const wallet = useWallet()
-  const vouchers = wallet.data?.vouchers ?? []
+  const vouchers = useGiftsOnly(wallet.data?.vouchers ?? [])
 
   return (
     <main className="card screen">

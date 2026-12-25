@@ -3,10 +3,11 @@ import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../shared/auth/auth-context'
-import { formatBaht, formatDate, formatDateTime } from '../../shared/format/format'
+import { formatBaht, formatBirthday, formatDate, formatDateTime } from '../../shared/format/format'
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value'
 import { useT } from '../../shared/i18n'
 import { useTags } from '../../shared/tags/hooks'
+import { GuestBirthdays } from './components/guest-birthdays'
 import { GuestCard } from './components/guest-card'
 import { GuestExport } from './components/guest-export'
 import { GuestFiltersBar } from './components/guest-filters'
@@ -104,6 +105,9 @@ export function GuestsPage(): ReactElement {
         <p className="page__subtitle">{t('guests.subtitle')}</p>
       </header>
 
+      {/* Ищут конкретного гостя — праздники не мешают. */}
+      {narrowed ? null : <GuestBirthdays onOpen={openCard} />}
+
       <SearchBox value={q} onChange={setQuery} />
 
       {/* На телефоне фильтры свёрнуты (круг 2, В10): десять полей стояли между
@@ -184,6 +188,7 @@ export function GuestsPage(): ReactElement {
                 <tr>
                   <th>{t('guests.col.guest')}</th>
                   <th>{t('guests.col.phone')}</th>
+                  <th className="data-table__wide">{t('guests.col.birthday')}</th>
                   <th className="data-table__wide">{t('guests.col.mode')}</th>
                   <th className="data-table__wide">{t('guests.col.tier')}</th>
                   <th className="data-table__num">{t('guests.col.points')}</th>
@@ -213,6 +218,13 @@ export function GuestsPage(): ReactElement {
                       </button>
                     </td>
                     <td className="data-table__mono">{row.phone}</td>
+                    <td className="data-table__wide">
+                      {row.birthday == null ? (
+                        <span className="data-table__blank">{t('guests.birthday.none')}</span>
+                      ) : (
+                        formatBirthday(row.birthday)
+                      )}
+                    </td>
                     <td className="data-table__wide">
                       <span
                         className={`chip ${row.mode === 'TOURIST' ? 'chip--neutral' : 'chip--good'}`}

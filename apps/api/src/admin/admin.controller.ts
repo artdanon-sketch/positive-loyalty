@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger'
 import {
+  AdminBirthdaysQuery,
   AdminGuestCardQuery,
   AdminGuestsQuery,
   AdminLedgerQuery,
@@ -28,6 +29,7 @@ import {
   GuestExportInput,
 } from '@positive/contracts'
 import type {
+  AdminBirthdays,
   AdminDashboard,
   LiveFeedEvent,
   AdminGuestCard,
@@ -44,6 +46,7 @@ import { TenantContext } from '../common/tenant/tenant-context'
 
 import { AdminService } from './admin.service'
 import { DashboardService } from './dashboard.service'
+import { GuestBirthdaysService } from './guest-birthdays.service'
 
 /**
  * API бэк-офиса заведения.
@@ -67,6 +70,7 @@ export class AdminController {
     private readonly adminService: AdminService,
     private readonly dashboardService: DashboardService,
     private readonly ledgerEvents: LedgerEventsService,
+    private readonly birthdays: GuestBirthdaysService,
   ) {}
 
   /**
@@ -176,6 +180,23 @@ export class AdminController {
     return this.adminService.listGuests(parsed.data)
   }
 
+  /** Выше `guests/:guestId`: иначе «birthdays» разбирался бы как идентификатор гостя. */
+  @Get('guests/birthdays')
+  @ApiOperation({ summary: 'Ближайшие дни рождения и сколько гостей дату не указали' })
+  @ApiOkResponse({ description: 'Год рождения и полный телефон — только владельцу' })
+  @ApiBadRequestResponse({ description: 'days вне 1–90' })
+  async nearestBirthdays(@Query() query: Record<string, unknown>): Promise<AdminBirthdays> {
+    const parsed = AdminBirthdaysQuery.safeParse(query)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Некорректные параметры запроса' },
+      })
+    }
+
+    return this.birthdays.nearest(parsed.data.days)
+  }
+
   @Post('guests/export')
   @Roles('OWNER')
   @HttpCode(200)
@@ -223,7 +244,7 @@ export class AdminController {
       })
     }
 
-    return this.adminService.guestCard(guestId, parsed.data.locale)
+    return this.adminService.guestCard(guestId, parsed.data.locale, parsed.data.detail === '1')
   }
 
   @Get('ledger/:id')
