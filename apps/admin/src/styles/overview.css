@@ -422,6 +422,10 @@
   white-space: nowrap;
 }
 
+.bars:not(.bars--week) .bars__col:first-child .bars__tick {
+  align-self: flex-start;
+}
+
 .bars--week .bars__col:last-child .bars__tick {
   color: var(--tx);
   font-weight: 650;

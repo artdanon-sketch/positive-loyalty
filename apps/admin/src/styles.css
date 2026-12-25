@@ -539,7 +539,7 @@ textarea {
   font: inherit;
   color: var(--tx);
   background: var(--surf-2);
-  border: 1px solid var(--line-2, var(--line));
+  border: 1px solid transparent;
   border-radius: 12px;
   padding: 10px 12px;
   transition: border-color 0.3s var(--ease);
@@ -568,8 +568,7 @@ a.login__submit {
 
 /* Ссылка-кнопка «Подключить планшет»: без цвета браузер красил её синим. */
 a.login__submit:not(.button--primary) {
-  border: 1px solid var(--line-2);
-  color: var(--tx);
+  color: var(--mint);
 }
 
 /* ── Заставка восстановления сессии ────────────────────────────────────── */
@@ -2597,6 +2596,17 @@ a.login__submit:not(.button--primary) {
   flex-wrap: wrap;
 }
 
+/* Таблица на телефоне листается вбок — кнопки в строку, а не столбиком на пол-экрана. */
+@media (max-width: 899.98px) {
+  .data-table .row-actions {
+    flex-wrap: nowrap;
+  }
+
+  .data-table .row-actions .button {
+    white-space: nowrap;
+  }
+}
+
 .row-actions__warn {
   font-size: var(--fs-secondary);
   color: var(--bad);
@@ -3088,16 +3098,15 @@ a.login__submit:not(.button--primary) {
   display: flex;
   gap: 4px;
   padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  border-radius: 12px;
   background: var(--surf-2);
 }
 
 .login__tab {
   flex: 1;
-  min-height: 34px;
+  min-height: 40px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: 9px;
   background: none;
   color: var(--tx-2);
   font: inherit;
@@ -3793,6 +3802,7 @@ a.login__submit:not(.button--primary) {
 }
 
 .till-card .guest-tags {
+  flex-direction: row;
   margin-top: 10px;
 }
 

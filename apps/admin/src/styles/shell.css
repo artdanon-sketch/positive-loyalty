@@ -54,6 +54,17 @@
   background: var(--grad);
 }
 
+/* Буква POSitive: пустой квадрат выглядел незагрузившейся картинкой. */
+.app-header__mark::before {
+  content: 'P';
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--on-grad);
+  font-size: 17px;
+  font-weight: 700;
+}
+
 /* ── Меню слева ────────────────────────────────────────────────────────────── */
 
 .app-side {
