@@ -5,9 +5,11 @@ import { Link } from 'react-router-dom'
 
 import { fill } from '../../shared/format/fill'
 import { formatBaht, formatDateTime, formatSignedBaht } from '../../shared/format/format'
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { useLedgerPage, OPERATIONS_PAGE_SIZE } from './hooks'
+import { KIND_LABELS } from './kind-labels'
 
 /**
  * Экран «Операции»: журнал заведения как он есть.
@@ -26,26 +28,6 @@ const TYPE_LABELS: Readonly<Record<AdminLedgerEntry['type'], TranslationKey>> = 
   EXPIRE: 'ops.type.expire',
   ADJUST: 'ops.type.adjust',
   GRANT: 'ops.type.grant',
-}
-
-const KIND_LABELS: Readonly<Record<GuestHistoryKind, TranslationKey>> = {
-  PURCHASE: 'ops.kind.PURCHASE',
-  POINTS_PAYMENT: 'ops.kind.POINTS_PAYMENT',
-  REFUND: 'ops.kind.REFUND',
-  GIFT_FOR_POINTS: 'ops.kind.GIFT_FOR_POINTS',
-  GIFT_CANCELLED: 'ops.kind.GIFT_CANCELLED',
-  WELCOME: 'ops.kind.WELCOME',
-  REFERRAL_FRIEND: 'ops.kind.REFERRAL_FRIEND',
-  REFERRAL_SHARE: 'ops.kind.REFERRAL_SHARE',
-  REFERRAL_SHARE_VOID: 'ops.kind.REFERRAL_SHARE_VOID',
-  REFERRAL_FRIEND_VOID: 'ops.kind.REFERRAL_FRIEND_VOID',
-  POINTS_RETURNED: 'ops.kind.POINTS_RETURNED',
-  BIRTHDAY: 'ops.kind.BIRTHDAY',
-  BROADCAST_GIFT: 'ops.kind.BROADCAST_GIFT',
-  GIFT: 'ops.kind.GIFT',
-  MANUAL: 'ops.kind.MANUAL',
-  EXPIRE: 'ops.kind.EXPIRE',
-  OTHER: 'ops.kind.OTHER',
 }
 
 const FILTERS: ReadonlyArray<{ value: LedgerType; label: TranslationKey }> = [
@@ -100,6 +82,8 @@ export function OperationsPage(): ReactElement {
         <h1 className="page__title">{t('ops.title')}</h1>
         <p className="page__subtitle">{t('ops.subtitle')}</p>
       </header>
+
+      <SectionTabs section="reports" />
 
       <div className="field ops__filter">
         <label className="field__label" htmlFor="ops-type">

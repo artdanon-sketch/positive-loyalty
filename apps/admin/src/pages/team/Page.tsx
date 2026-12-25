@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import { AccessCard } from './components/access-card'
 import { AddStaffForm } from './components/add-staff-form'
@@ -50,6 +51,8 @@ export function TeamPage(): ReactElement {
           </button>
         )}
       </header>
+
+      <SectionTabs section="venue" />
 
       {access !== null ? (
         <AccessCard

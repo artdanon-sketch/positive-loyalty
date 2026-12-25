@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { BirthdaySettingsSection } from './components/birthday-settings'
@@ -196,6 +197,8 @@ export function SettingsPage(): ReactElement {
           {section === null ? t('settings.subtitle') : t(ABOUT[section])}
         </p>
       </header>
+
+      {section === null ? <SectionTabs section="venue" /> : null}
 
       {body()}
     </section>

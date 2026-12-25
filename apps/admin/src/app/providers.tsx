@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { applyTheme, getInitialTheme } from '@positive/ui'
+import { applyTheme } from '@positive/ui'
 import type { Theme } from '@positive/ui'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import { AuthProvider } from '../shared/auth/auth-provider'
 import { LanguageProvider } from '../shared/i18n'
+import { adminInitialTheme } from './initial-theme'
 import { ThemeContext } from './theme-context'
 import type { ThemeContextValue } from './theme-context'
 
@@ -24,11 +25,11 @@ function createQueryClient(): QueryClient {
 }
 
 function ThemeProvider({ children }: { children: ReactNode }): ReactElement {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme)
+  const [theme, setThemeState] = useState<Theme>(adminInitialTheme)
 
   // Синхронизация DOM с состоянием — без записи в хранилище. Запоминаем только
-  // осознанный выбор (setTheme/toggleTheme): иначе предпочтение системы осядет
-  // в localStorage и перестанет следовать за настройками устройства.
+  // осознанный выбор (setTheme/toggleTheme): иначе вид по умолчанию осядет
+  // в localStorage как решение человека.
   useEffect(() => {
     applyTheme(theme, false)
   }, [theme])

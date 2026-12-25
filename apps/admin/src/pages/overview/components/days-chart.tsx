@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { DashboardDay } from '@positive/contracts'
 
-import { formatDay, tickStep } from '../../../shared/format/day'
-import { useT } from '../../../shared/i18n'
+import { formatDay, tickStep, weekday } from '../../../shared/format/day'
+import { useLocale, useT } from '../../../shared/i18n'
 
 /**
  * График «Гости по дням»: столбцы с накоплением (docs/03, раздел 2).
@@ -20,15 +20,23 @@ import { useT } from '../../../shared/i18n'
 export function DaysChart({
   days,
   isPartial,
+  summary,
+  controls,
 }: {
   days: readonly DashboardDay[]
   isPartial: boolean
+  /** Итог периода и переключатель периода: график рисует, а выбирает экран. */
+  summary: ReactNode
+  controls: ReactNode
 }): ReactElement {
   const t = useT()
+  const locale = useLocale()
   const [asTable, setAsTable] = useState(false)
   const titleId = useId()
 
   const max = Math.max(1, ...days.map((day) => day.new + day.returning))
+  // Неделя: место есть и числу над столбцом, и дню недели под ним.
+  const isShort = days.length <= 10
 
   return (
     <section className="chart" aria-labelledby={titleId}>
@@ -37,9 +45,9 @@ export function DaysChart({
           {t('overview.days.title')}
         </h2>
         <div className="chart__side">
-          {isPartial ? <span className="chart__note">{t('overview.days.fewData')}</span> : null}
+          {controls}
           <button
-            className="button button--ghost"
+            className="chart__toggle"
             type="button"
             aria-pressed={asTable}
             onClick={() => {
@@ -51,15 +59,18 @@ export function DaysChart({
         </div>
       </header>
 
+      {summary}
+
       <p className="legend">
-        <span className="legend__item">
-          <span className="legend__swatch legend__swatch--new" aria-hidden="true" />
-          {t('overview.days.new')}
-        </span>
         <span className="legend__item">
           <span className="legend__swatch legend__swatch--returning" aria-hidden="true" />
           {t('overview.days.returning')}
         </span>
+        <span className="legend__item">
+          <span className="legend__swatch legend__swatch--new" aria-hidden="true" />
+          {t('overview.days.new')}
+        </span>
+        {isPartial ? <span className="chart__note">{t('overview.days.fewData')}</span> : null}
       </p>
 
       {asTable ? (
@@ -84,7 +95,11 @@ export function DaysChart({
           </table>
         </div>
       ) : (
-        <div className="bars" role="img" aria-label={t('overview.days.alt')}>
+        <div
+          className={isShort ? 'bars bars--week' : 'bars'}
+          role="img"
+          aria-label={t('overview.days.alt')}
+        >
           {days.map((day, index) => (
             <span
               className="bars__col"
@@ -95,14 +110,15 @@ export function DaysChart({
               // на оси им места нет, а знать их иногда нужно.
               title={`${formatDay(day.date)} · ${t('overview.days.new')} ${day.new} · ${t('overview.days.returning')} ${day.returning}`}
             >
+              {isShort ? <b className="bars__total">{day.new + day.returning}</b> : null}
               <span className="bars__stack">
-                <span
-                  className="bars__seg bars__seg--returning"
-                  style={{ height: `${(day.returning / max) * 100}%` }}
-                />
                 <span
                   className="bars__seg bars__seg--new"
                   style={{ height: `${(day.new / max) * 100}%` }}
+                />
+                <span
+                  className="bars__seg bars__seg--returning"
+                  style={{ height: `${(day.returning / max) * 100}%` }}
                 />
               </span>
               {/* Под столбцом ДАТА, а не сумма: график без оси абсцисс
@@ -110,7 +126,11 @@ export function DaysChart({
                   На длинных периодах подписи прореживаются, иначе они
                   сливаются в серую полосу. */}
               <span className="bars__tick">
-                {index % tickStep(days.length) === 0 ? formatDay(day.date) : ''}
+                {index % tickStep(days.length) === 0
+                  ? isShort
+                    ? weekday(day.date, locale)
+                    : formatDay(day.date)
+                  : ''}
               </span>
             </span>
           ))}

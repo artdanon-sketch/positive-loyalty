@@ -18,6 +18,13 @@ export function formatBaht(minor: number): string {
   return `${bahtFormat.format(minor / 100)} ฿`
 }
 
+const wholeBahtFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
+
+/** 122000 → «1 220 ฿», 122050 → «1 220,5 ฿». Для сводок: хвост «,00» там только шумит. */
+export function formatMoney(minor: number): string {
+  return `${wholeBahtFormat.format(minor / 100)} ฿`
+}
+
 const percentFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
 
 /** 12.5 → «12,5» — процент с одной десятой, той же локалью, что деньги. */
@@ -91,4 +98,15 @@ const timeFormat = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '
 /** Время на часах устройства: «21:40». */
 export function formatTime(at: number): string {
   return timeFormat.format(new Date(at))
+}
+
+const dayMonthFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' })
+
+/** Сегодняшнее — часами, прошлое — датой: «14:51», «24.12». */
+export function formatWhen(iso: string, now = new Date()): string {
+  const date = new Date(iso)
+
+  return date.toDateString() === now.toDateString()
+    ? timeFormat.format(date)
+    : dayMonthFormat.format(date)
 }

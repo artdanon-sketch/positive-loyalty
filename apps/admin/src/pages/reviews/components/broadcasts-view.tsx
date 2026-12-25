@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { AdminBroadcast, BroadcastGift } from '@positive/contracts'
 
 import { useCertificates } from '../../../shared/certificates/hooks'
@@ -37,7 +38,9 @@ import { useBroadcastPreview, useBroadcasts, useCreateBroadcast } from '../broad
  */
 export function BroadcastsView(): ReactElement {
   const t = useT()
-  const [draft, setDraft] = useState<BroadcastDraft>(emptyDraft)
+  // Совет «36 гостей давно не были» приводит сюда с уже выбранной аудиторией.
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState<BroadcastDraft>(() => emptyDraft(params.get('segment')))
   const audience = audienceOfSegment(draft.segment)
   const preview = useBroadcastPreview(audience)
   const broadcasts = useBroadcasts()

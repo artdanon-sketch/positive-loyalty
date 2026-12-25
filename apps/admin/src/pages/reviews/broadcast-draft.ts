@@ -44,10 +44,11 @@ export const AUDIENCE_SEGMENTS: ReadonlyArray<{
 export const audienceOfSegment = (segment: AudienceSegment): BroadcastAudience =>
   AUDIENCE_SEGMENTS.find((item) => item.id === segment)?.audience ?? {}
 
-export const emptyDraft = (): BroadcastDraft => ({
+/** `segment` — из адреса; незнакомый — «всем», как и без него. */
+export const emptyDraft = (segment: string | null = null): BroadcastDraft => ({
   title: '',
   text: '',
-  segment: 'all',
+  segment: AUDIENCE_SEGMENTS.find((item) => item.id === segment)?.id ?? 'all',
   gift: NO_GIFT,
 })
 

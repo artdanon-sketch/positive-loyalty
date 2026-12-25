@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactElement } from 'react'
 import type { SaleKind } from '@positive/contracts'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import { useCreateSaleKind, useSaleKinds, useUpdateSaleKind } from './hooks'
 
@@ -65,6 +66,8 @@ export function SaleKindsPage(): ReactElement {
         <h1 className="page__title">{t('saleKinds.title')}</h1>
         <p className="page__subtitle">{t('saleKinds.subtitle')}</p>
       </header>
+
+      <SectionTabs section="venue" />
 
       <form className="form-row" onSubmit={submit}>
         <label className="field">

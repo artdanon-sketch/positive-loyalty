@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+import { SectionTabs } from '../../app/section-tabs'
 import { useT } from '../../shared/i18n'
 import { PartnerCatalogView } from './components/partner-catalog'
 import { PartnershipList } from './components/partnership-list'
@@ -31,30 +32,7 @@ export function PartnersPage(): ReactElement {
         <p className="page__subtitle">{t('partners.subtitle')}</p>
       </header>
 
-      <div className="tabs" role="tablist" aria-label={t('partners.title')}>
-        <button
-          className={tab === 'mine' ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
-          type="button"
-          role="tab"
-          aria-selected={tab === 'mine'}
-          onClick={() => {
-            open('mine')
-          }}
-        >
-          {t('partners.tab.mine')}
-        </button>
-        <button
-          className={tab === 'catalog' ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
-          type="button"
-          role="tab"
-          aria-selected={tab === 'catalog'}
-          onClick={() => {
-            open('catalog')
-          }}
-        >
-          {t('partners.tab.catalog')}
-        </button>
-      </div>
+      <SectionTabs section="partners" />
 
       {tab === 'mine' ? (
         <PartnershipList

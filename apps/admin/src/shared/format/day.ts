@@ -16,3 +16,12 @@ export function formatDay(iso: string): string {
   const [, month, day] = iso.split('-')
   return `${day ?? ''}.${month ?? ''}`
 }
+
+/** `2026-12-25` → «Пт». Дата календарная, без пояса: полдень UTC не съедет на соседний день. */
+export function weekday(iso: string, locale: string): string {
+  const name = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
+    new Date(`${iso}T12:00:00Z`),
+  )
+
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}

@@ -1,0 +1,168 @@
+/**
+ * Бэк-офис: вид «День» (выбран владельцем 25.12.2026).
+ *
+ * Белый лист, один зелёный акцент, разделы отделяет линия, а не рамка с тенью.
+ * Имена токенов общие с tokens.css, меняются значения — поэтому новый вид получают
+ * сразу все экраны. Подключается только в apps/admin, ПОСЛЕ tokens.css: гость
+ * остаётся со своими скинами.
+ *
+ * Селекторы — `:root`, а не голый `[data-theme]`: программа кассира ставит
+ * data-theme и data-skin='till' на свой экран, и её палитру перебивать нельзя.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0f1613;
+  --surf: #131c18;
+  --surf-2: #1c2723;
+  --surf-3: #26342e;
+  --line: #26352f;
+  --line-2: #3b4e46;
+
+  --tx: #e9f2ed;
+  --tx-2: #a8bab1;
+  --tx-3: #93a69c;
+
+  --mint: #6fd3a6;
+  --cyan: #8ab8f5;
+  --amber: #f0b968;
+  --coral: #ff9b7d;
+  --violet: #bda9f7;
+  --grad: #6fd3a6;
+  --on-grad: #06231a;
+
+  --good: #6fd3a6;
+  --warn: #f0b968;
+  --bad: #ff9b7d;
+
+  --s1: #46b988;
+  --s2: #b5e4cc;
+  --s3: #f0b968;
+
+  --shadow-raised: 0 24px 60px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px #26352f;
+  --overlay: rgba(4, 9, 7, 0.66);
+  --track: #1c2723;
+  --tint: #1a2520;
+
+  /* боковое меню */
+  --side: #131c18;
+  --side-ink: #b9cac1;
+  --side-hover: #1c2723;
+  --side-on: #1d3b2f;
+  --side-on-ink: #a5ecc9;
+
+  /* мягкая кнопка и выбранная строка */
+  --soft: #1d3b2f;
+  --soft-ink: #a5ecc9;
+  --soft-hover: #25493b;
+  --hover: #17211d;
+  --grad-hover: #86dfb8;
+
+  --badge: #ff9b7d;
+  --badge-ink: #2b0d04;
+
+  /* кружки с инициалами: четыре спокойных тона */
+  --face-1: #1d3b2f;
+  --face-1-ink: #a5ecc9;
+  --face-2: #43301c;
+  --face-2-ink: #fbd3a4;
+  --face-3: #24324f;
+  --face-3-ink: #bcd2ff;
+  --face-4: #43283a;
+  --face-4-ink: #f8c3e0;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surf: #ffffff;
+  --surf-2: #f0f4f2;
+  --surf-3: #e2e9e5;
+  --line: #e2e9e5;
+  --line-2: #c6d2cb;
+
+  --tx: #10231c;
+  --tx-2: #56685f;
+  --tx-3: #5d7067;
+
+  --mint: #0a6e4e;
+  --cyan: #23448f;
+  --amber: #8a4b00;
+  --coral: #b4451f;
+  --violet: #5b3fb8;
+  --grad: #0a6e4e;
+  --on-grad: #ffffff;
+
+  --good: #0a6e4e;
+  --warn: #8a4b00;
+  --bad: #b4451f;
+
+  --s1: #0a6e4e;
+  --s2: #9bd7b5;
+  --s3: #c98500;
+
+  --shadow-raised: 0 24px 60px -16px rgba(16, 35, 28, 0.28), 0 0 0 1px #e2e9e5;
+  --overlay: rgba(16, 35, 28, 0.42);
+  --track: #f0f4f2;
+  --tint: #f3f7f5;
+
+  --side: #f3f7f5;
+  --side-ink: #33463d;
+  --side-hover: #e8efec;
+  --side-on: #d5ebdf;
+  --side-on-ink: #07452f;
+
+  --soft: #e3f3ea;
+  --soft-ink: #0a5a40;
+  --soft-hover: #d3ebdf;
+  --hover: #f7faf8;
+  --grad-hover: #0c8059;
+
+  --badge: #b4451f;
+  --badge-ink: #ffffff;
+
+  --face-1: #e3f3ea;
+  --face-1-ink: #0a5a40;
+  --face-2: #fde7d3;
+  --face-2-ink: #7a3b06;
+  --face-3: #dfe8fb;
+  --face-3-ink: #23448f;
+  --face-4: #f6dfea;
+  --face-4-ink: #7d2250;
+}
+
+/* ── Шрифт и форма ─────────────────────────────────────────────────────────
+   Onest — тот же, что в приложении гостя; тайский остаётся системным. */
+
+:root {
+  --font-sans: Onest, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --lh: 1.45;
+
+  --fs-screen-title: 34px;
+  --fs-screen-title-sm: 28px;
+  --fw-screen-title: 700;
+  --tr-screen-title: -0.025em;
+
+  /* заголовок части экрана */
+  --fs-section: 18px;
+  --fw-section: 680;
+  --tr-section: -0.015em;
+
+  --fs-body: 15px;
+  --fs-secondary: 13px;
+  --fs-secondary-lg: 14px;
+
+  /* подпись поля и столбца — обычными буквами, без разрядки */
+  --fs-label: 13.5px;
+  --fw-label: 550;
+  --tr-label: 0;
+
+  --r-sm: 9px;
+  --r-sm-lg: 11px;
+  --r-card: 14px;
+  --r-card-lg: 14px;
+  --r-block: 16px;
+}

@@ -1,0 +1,536 @@
+/*
+ * «Обзор», вид «День»: заголовок-ответ, строка чисел, дела и лента рядом.
+ * Блоки разделяют линии и воздух, а не карточки.
+ */
+
+.overview__headline {
+  max-width: 22ch;
+}
+
+.overview__title {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-section);
+  letter-spacing: var(--tr-section);
+}
+
+.overview__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.overview__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(270px, 1fr);
+  gap: 52px;
+  align-items: start;
+}
+
+.overview__main {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+}
+
+.overview__side {
+  min-width: 0;
+}
+
+.overview__more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mint);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* ── Числа дня ─────────────────────────────────────────────────────────────── */
+
+.facts {
+  display: flex;
+  margin: 0;
+  border-block: 1px solid var(--line);
+}
+
+.facts__item {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 16px 20px 16px 0;
+}
+
+.facts__item + .facts__item {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+
+/* Число сверху, подпись под ним; в разметке подпись первая — так её читает диктор. */
+.facts__item dt {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.facts__item dd {
+  display: contents;
+}
+
+.facts__item b {
+  order: 2;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.facts__item dt {
+  order: 1;
+}
+
+.facts__item span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary);
+}
+
+/* ── Сделать сегодня ───────────────────────────────────────────────────────── */
+
+.todo {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todo__item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.todo__icon {
+  flex: none;
+  color: var(--mint);
+}
+
+.todo__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.todo__text b {
+  font-weight: 650;
+}
+
+.todo__text p {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.todo__action {
+  flex: none;
+  min-height: 40px;
+  padding: 0 15px;
+  font-size: 14.5px;
+}
+
+/* ── Прямо сейчас ──────────────────────────────────────────────────────────── */
+
+.live {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary);
+}
+
+/* Состояние потока — точкой и словом, не одним цветом. */
+.live--on::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--good);
+  vertical-align: middle;
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.now__item {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: baseline;
+  padding: 10px 0;
+}
+
+.now__item time {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.now__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.now__text a {
+  color: var(--tx);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.now__text a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.now__text p {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.now__points {
+  color: var(--good);
+  font-weight: 650;
+}
+
+.now__points--out {
+  color: var(--bad);
+}
+
+.now__skeleton {
+  height: 40px;
+  margin: 8px 0;
+}
+
+.now__empty {
+  margin: 12px 0 0;
+  color: var(--tx-2);
+}
+
+/* ── Графики ───────────────────────────────────────────────────────────────── */
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--sp-4);
+}
+
+.chart__title {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-section);
+  letter-spacing: var(--tr-section);
+}
+
+.chart__side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chart__toggle {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
+  background: none;
+  color: var(--mint);
+  font: inherit;
+  font-size: var(--fs-secondary-lg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chart__toggle:hover {
+  background: var(--hover);
+}
+
+.chart__note,
+.chart__caption,
+.chart__empty {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.period-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  margin: 0;
+}
+
+.period-sum dt {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.period-sum dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+}
+
+.period-sum b {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.period-sum__hint {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary);
+}
+
+.delta {
+  font-size: var(--fs-secondary-lg);
+  font-weight: 650;
+}
+
+.delta--up {
+  color: var(--good);
+}
+
+.delta--down {
+  color: var(--bad);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend__swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.legend__swatch--new {
+  background: var(--s2);
+}
+
+.legend__swatch--returning {
+  background: var(--s1);
+}
+
+.bars,
+.hours {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 180px;
+  overflow-x: auto;
+}
+
+.hours {
+  height: 140px;
+}
+
+.bars--week {
+  gap: clamp(8px, 1.6vw, 22px);
+}
+
+.bars__col,
+.hours__col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 6px;
+  height: 100%;
+}
+
+.bars__total {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.bars__stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 54px;
+  min-height: 0;
+}
+
+.bars__seg {
+  flex: none;
+  width: 100%;
+}
+
+.bars__seg--new {
+  border-radius: 6px 6px 0 0;
+  background: var(--s2);
+}
+
+.bars__seg--returning {
+  border-top: 2px solid var(--bg);
+  border-radius: 0 0 3px 3px;
+  background: var(--s1);
+}
+
+.bars__tick,
+.hours__tick {
+  height: 18px;
+  overflow: visible;
+  color: var(--tx-2);
+  font-size: 13px;
+  /* Подпись шире столбца и не должна его растягивать: столбцы разной ширины врут. */
+  white-space: nowrap;
+}
+
+.bars--week .bars__col:last-child .bars__tick {
+  color: var(--tx);
+  font-weight: 650;
+}
+
+.hours__bar {
+  width: 100%;
+  max-width: 54px;
+  min-height: 2px;
+  margin-top: auto;
+  border-radius: 6px 6px 3px 3px;
+  background: var(--s1);
+}
+
+/* Тихие часы: цвет, пунктир и подпись под графиком — три носителя смысла. */
+.hours__col--quiet .hours__bar {
+  outline: 1px dashed var(--s3);
+  outline-offset: 2px;
+  background: var(--s3);
+}
+
+/* ── Настройте за 5 минут ──────────────────────────────────────────────────── */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 20px;
+  border-radius: var(--r-card);
+  background: var(--tint);
+}
+
+.setup__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 14px 16px;
+  border-radius: var(--r-sm-lg);
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+}
+
+.setup__card:hover {
+  background: var(--soft);
+}
+
+.setup__cardHint {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+@media (max-width: 1100px) {
+  .overview__columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  /* В одну колонку лента идёт сразу под делами: графики длинные. */
+  .overview__main {
+    display: contents;
+  }
+
+  .overview__columns > .overview__side,
+  .overview__main > :first-child:not(.chart) {
+    order: -1;
+  }
+}
+
+@media (max-width: 760px) {
+  .facts {
+    flex-wrap: wrap;
+  }
+
+  .facts__item {
+    flex: 0 0 50%;
+    padding: 13px 12px 13px 0;
+  }
+
+  .facts__item + .facts__item {
+    padding-left: 16px;
+  }
+
+  .facts__item:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .facts__item:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .todo__item {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+
+  .todo__text {
+    flex: 1 0 70%;
+  }
+
+  .todo__action {
+    min-height: 44px;
+    margin-left: 36px;
+  }
+}

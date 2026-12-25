@@ -10,9 +10,26 @@
  * значение под ближайший токен нельзя: это меняет вид экрана.
  */
 
+/* Onest: кириллица и латиница, вместе 50 КБ, лежат у нас. Пока не загрузился — системный. */
+@font-face {
+  font-family: Onest;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/onest-cyrillic-wght-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: Onest;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./assets/fonts/onest-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212;
+}
+
 :root {
-  --admin-header-height: 60px;
-  --admin-content-max: 1180px;
+  --admin-header-height: 0px;
+  --admin-content-max: 1240px;
   --admin-ease: var(--ease, cubic-bezier(0.22, 0.61, 0.36, 1));
   --admin-spring: var(--spring, cubic-bezier(0.34, 1.5, 0.64, 1));
 }
@@ -43,9 +60,23 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--mint);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+::selection {
+  background: var(--mint);
+  color: var(--on-grad);
+}
+
+input,
+textarea {
+  caret-color: var(--mint);
+}
+
+* {
+  scrollbar-color: var(--line-2) transparent;
 }
 
 .sr-only {
@@ -60,109 +91,12 @@ body {
   border: 0;
 }
 
-/* ── Каркас ────────────────────────────────────────────────────────────────── */
-
-.app-shell {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  min-height: 100dvh;
-}
-
-/* У кассира бокового меню нет: одна колонка, касса на всю ширину. */
-.app-shell--till {
-  display: flex;
-  flex-direction: column;
-}
-
-.app-shell__skip {
-  position: absolute;
-  left: 12px;
-  top: -60px;
-  z-index: 10;
-  padding: 10px var(--sp-4);
-  border-radius: var(--r-sm-lg);
-  background: var(--surf-2);
-  color: var(--tx);
-  text-decoration: none;
-  transition: top 0.2s var(--admin-ease);
-}
-
-.app-shell__skip:focus-visible {
-  top: 12px;
-}
-
-.app-topbar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  min-height: var(--admin-header-height);
-  padding: 0 var(--sp-5);
-  border-bottom: 1px solid var(--line);
-  background: var(--surf);
-}
-
-/* Поиск — справа, как и в любом кабинете: слева место для кнопки меню. */
-.app-body .app-topbar > :last-child {
-  margin-left: auto;
-}
-
-.app-header__brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.app-header__mark {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--grad);
-}
-
-.app-header__name {
-  font-size: var(--fs-card-title-lg);
-  font-weight: var(--fw-card-title);
-  letter-spacing: var(--tr-card-title);
-}
-
-.app-header__section {
-  color: var(--tx-2);
-  font-size: var(--fs-secondary-lg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-main {
-  flex: 1;
-  width: 100%;
-  max-width: var(--admin-content-max);
-  margin: 0 auto;
-  padding: 22px var(--sp-5) var(--sp-10);
-}
-
-@media (max-width: 640px) {
-  .app-header__section {
-    display: none;
-  }
-
-  .app-main {
-    padding: 18px 14px var(--sp-8);
-  }
-}
-
 /* ── Экран ─────────────────────────────────────────────────────────────────── */
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-6);
 }
 
 .page__head {
@@ -173,17 +107,25 @@ body {
 
 .page__title {
   margin: 0;
-  /* 27px — не --fs-screen-title (23px): заголовок экрана бэк-офиса крупнее
-     гостевого. Вес и трекинг общие. */
-  font-size: 27px;
+  font-size: var(--fs-screen-title);
   font-weight: var(--fw-screen-title);
   letter-spacing: var(--tr-screen-title);
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .page__subtitle {
   margin: 0;
+  max-width: 68ch;
   color: var(--tx-2);
-  font-size: var(--fs-secondary-lg);
+  font-size: var(--fs-body);
+}
+
+@media (max-width: 760px) {
+  .page__title {
+    font-size: var(--fs-screen-title-sm);
+  }
 }
 
 /* ── Состояния: загрузка · пусто · ошибка ──────────────────────────────────── */
@@ -194,13 +136,12 @@ body {
   align-items: flex-start;
   gap: var(--sp-3);
   padding: var(--pad-card-lg);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card-lg);
-  background: var(--surf);
+  border-radius: var(--r-card);
+  background: var(--tint);
 }
 
 .state--error {
-  border-color: color-mix(in oklab, var(--bad) 45%, var(--line));
+  background: color-mix(in srgb, var(--bad) 9%, var(--surf));
 }
 
 .state__title {
@@ -289,10 +230,6 @@ body {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-3);
-  padding: 14px var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surf-2);
 }
 
 .checklist__number {
@@ -303,8 +240,8 @@ body {
   height: 24px;
   flex: none;
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--mint) 22%, transparent);
-  color: var(--mint);
+  background: var(--soft);
+  color: var(--soft-ink);
   font-size: var(--fs-secondary);
   font-weight: 750;
 }
@@ -324,19 +261,32 @@ body {
   padding: 0 18px;
   border: 1px solid transparent;
   border-radius: var(--r-sm-lg);
+  background: var(--soft);
+  color: var(--soft-ink);
   font: inherit;
   font-weight: 650;
+  text-decoration: none;
   cursor: pointer;
-  transition: transform var(--dur-press) var(--admin-spring);
+  transition: background 0.16s var(--admin-ease);
 }
 
-.button:active {
-  transform: scale(0.97);
+.button:hover {
+  background: var(--soft-hover);
+}
+
+.button:disabled {
+  background: var(--surf-2);
+  color: var(--tx-3);
+  cursor: default;
 }
 
 .button--primary {
   background: var(--grad);
-  color: var(--bg);
+  color: var(--on-grad);
+}
+
+.button--primary:hover {
+  background: var(--grad-hover);
 }
 
 .theme-toggle {
@@ -346,8 +296,8 @@ body {
   min-height: var(--hit-target);
   padding: 0 14px;
   border: 1px solid var(--line-2, var(--line));
-  border-radius: var(--r-pill);
-  background: var(--surf-2);
+  border-radius: var(--r-sm-lg);
+  background: transparent;
   color: var(--tx-2);
   font: inherit;
   font-size: var(--fs-secondary-lg);
@@ -390,234 +340,41 @@ body {
   }
 }
 
-/* ── Навигация в шапке ─────────────────────────────────────────────────── */
-
-/* ── Левое меню ─────────────────────────────────────────────────────────── */
-
-.app-sidebar {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-5);
-  height: 100dvh;
-  padding: var(--sp-4) var(--sp-3);
-  border-right: 1px solid var(--line);
-  background: var(--surf);
-  overflow-y: auto;
-}
-
-.app-sidebar .app-header__brand {
-  padding: 6px 8px 0;
-}
-
-/* Переключатель заведения владельца сети — сразу под названием продукта */
-.venue-switcher {
-  padding: 0 8px;
-}
-
-.app-nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.app-nav--inline {
-  flex-direction: row;
-}
-
-.app-nav__group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.app-nav__group:empty {
-  display: none;
-}
-
-.app-nav__group + .app-nav__group {
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--line);
-}
-
-.app-nav__link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: var(--r-sm-lg);
-  color: var(--tx-2);
-  text-decoration: none;
-  font-size: 14px;
-  font-weight: 450;
-  transition:
-    color 0.3s var(--ease),
-    background 0.3s var(--ease);
-}
-
-.app-nav__link:hover {
-  color: var(--tx);
-  background: var(--tint);
-}
-
-.app-nav__link:focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: 2px;
-}
-
-.app-nav__link--active {
-  color: var(--tx);
-  background: var(--surf-2);
-  font-weight: 700;
-}
-
-.app-nav__icon {
-  flex: none;
-  color: var(--tx-3);
-}
-
-.app-nav__link:hover .app-nav__icon {
-  color: var(--tx-2);
-}
-
-.app-nav__link--active .app-nav__icon {
-  color: var(--mint);
-}
-
-.app-sidebar__foot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
-  margin-top: auto;
-  padding: var(--sp-3) 8px 0;
-  border-top: 1px solid var(--line);
-}
-
-.app-sidebar .app-user {
-  align-items: flex-start;
-}
-
-.app-sidebar__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.app-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.app-topbar__side {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.app-topbar__menu,
-.app-shell__scrim {
-  display: none;
-}
-
-/* Узкий экран: меню выдвигается поверх экрана и закрывается после перехода. */
-@media (max-width: 900px) {
-  .app-shell {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .app-sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 30;
-    width: min(280px, 86vw);
-    transform: translateX(-102%);
-    transition: transform var(--dur-sheet) var(--ease);
-  }
-
-  .app-shell--menu-open .app-sidebar {
-    transform: none;
-    box-shadow: var(--shadow-raised);
-  }
-
-  .app-topbar__menu {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-  }
-
-  .app-shell__scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    border: 0;
-    background: var(--overlay);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-sidebar {
-    transition: none;
-  }
-}
-
-.app-user {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.25;
-}
-
-.app-user__name {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-
-.app-user__role {
-  font-size: 11px;
-  color: var(--tx-3);
-}
-
 /* ── Таблицы данных ────────────────────────────────────────────────────── */
 
 /* Широкая таблица прокручивается внутри себя: страница вбок не едет. */
 .table-scroll {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surf);
 }
 
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-variant-numeric: tabular-nums;
 }
 
 .data-table th {
+  padding: 10px 16px 10px 0;
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
   text-align: left;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
-  padding: 12px 14px;
   white-space: nowrap;
 }
 
 .data-table td {
-  padding: 11px 14px;
+  height: 52px;
+  padding: 8px 16px 8px 0;
   border-top: 1px solid var(--line);
   white-space: nowrap;
 }
 
-.data-table__num {
+.data-table tbody tr:hover td {
+  background: var(--hover);
+}
+
+.data-table .data-table__num {
   text-align: right;
 }
 
@@ -639,10 +396,10 @@ body {
   display: inline-flex;
   align-items: center;
   padding: 3px 10px;
-  border-radius: var(--r-pill, 99px);
-  font-size: 12px;
-  font-weight: 700;
   border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .chip + .chip {
@@ -652,19 +409,16 @@ body {
 .chip--good {
   color: var(--good);
   background: color-mix(in srgb, var(--good) 12%, transparent);
-  border-color: color-mix(in srgb, var(--good) 26%, transparent);
 }
 
 .chip--bad {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) 12%, transparent);
-  border-color: color-mix(in srgb, var(--bad) 26%, transparent);
 }
 
 .chip--neutral {
   color: var(--tx-2);
   background: var(--surf-2);
-  border-color: var(--line);
 }
 
 .chip--muted {
@@ -752,11 +506,9 @@ body {
 }
 
 .login__label {
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
 }
 
 .login__input {
@@ -770,8 +522,8 @@ body {
 }
 
 .login__input:focus-visible {
-  outline: none;
-  border-color: var(--mint);
+  outline: 2px solid var(--mint);
+  outline-offset: 0;
 }
 
 .login__error {
@@ -821,30 +573,31 @@ a.login__submit:not(.button--primary) {
 
 .period {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  background: var(--surf-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
+  flex: none;
 }
 
 .period__option {
-  min-height: 34px;
+  min-height: 40px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--r-pill);
+  border-radius: var(--r-sm-lg);
   background: transparent;
   color: var(--tx-2);
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-secondary-lg);
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.period__option--on {
-  background: var(--surf);
-  color: var(--tx);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+.period__option:hover {
+  background: var(--hover);
+}
+
+.period__option--on,
+.period__option--on:hover {
+  background: var(--soft);
+  color: var(--soft-ink);
 }
 
 /* ── Плитки ─────────────────────────────────────────────────────────────── */
@@ -880,11 +633,6 @@ a.login__submit:not(.button--primary) {
   line-height: 1.1;
 }
 
-/* Обязательство — амбер по ТЗ (docs/03, раздел 2). */
-.tile--liability .tile__value {
-  color: var(--amber);
-}
-
 .tile__meta {
   margin: 0;
   display: flex;
@@ -898,182 +646,7 @@ a.login__submit:not(.button--primary) {
   font-size: 13px;
 }
 
-.delta {
-  font-size: 13px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Цвет здесь — вторая подсказка, а не единственная: рядом всегда стрелка
-   и знак числа (docs/04, раздел 2). */
-.delta--up {
-  color: var(--good);
-}
-
-.delta--down {
-  color: var(--bad);
-}
-
 /* ── Графики ────────────────────────────────────────────────────────────── */
-
-.chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-4);
-  padding: var(--sp-5);
-  background: var(--surf);
-  border: 1px solid var(--line);
-  border-radius: var(--r-block);
-}
-
-.chart__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-}
-
-.chart__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.chart__side {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-}
-
-.chart__note,
-.chart__caption,
-.chart__empty {
-  margin: 0;
-  color: var(--tx-3);
-  font-size: 13px;
-}
-
-.chart__caption {
-  color: var(--tx-2);
-}
-
-.legend {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-4);
-  color: var(--tx-2);
-  font-size: 13px;
-}
-
-.legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-}
-
-.legend__swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-}
-
-/* Палитра серий — только валидированные токены, никогда не цвет бренда. */
-.legend__swatch--new {
-  background: var(--s2);
-}
-
-.legend__swatch--returning {
-  background: var(--s1);
-}
-
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 180px;
-  overflow-x: auto;
-}
-
-.bars__col {
-  flex: 1 1 0;
-  min-width: 14px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.bars__stack {
-  flex: 1;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
-  background: var(--track);
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-}
-
-.bars__seg {
-  flex: none;
-  width: 100%;
-}
-
-.bars__seg--new {
-  background: var(--s2);
-}
-
-.bars__seg--returning {
-  background: var(--s1);
-}
-
-.bars__tick,
-.hours__tick {
-  color: var(--tx-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  /* Подпись оси шире столбца и не должна его растягивать: столбцы обязаны
-     остаться равной ширины, иначе график врёт про соотношение дней. */
-  white-space: nowrap;
-  overflow: visible;
-  height: 14px;
-}
-
-.hours {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 140px;
-  overflow-x: auto;
-}
-
-.hours__col {
-  flex: 1 1 0;
-  min-width: 16px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.hours__bar {
-  width: 100%;
-  min-height: 2px;
-  margin-top: auto;
-  background: var(--s1);
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-}
-
-/* Тихие часы: цвет, пунктир и подпись под графиком — три носителя смысла. */
-.hours__col--quiet .hours__bar {
-  background: var(--s3);
-  outline: 1px dashed var(--s3);
-  outline-offset: 2px;
-}
 
 /* ── Что стоит сделать сегодня ──────────────────────────────────────────── */
 
@@ -1083,45 +656,14 @@ a.login__submit:not(.button--primary) {
   gap: var(--sp-3);
 }
 
-.advice__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.advice__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: var(--sp-3);
-}
-
-.advice-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--sp-3);
-  padding: var(--sp-4);
-  background: var(--surf-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-}
-
-.advice-card__text {
-  margin: 0;
-  font-size: var(--fs-secondary-lg);
-}
-
 .button--ghost {
-  background: var(--surf);
+  background: transparent;
   border-color: var(--line-2);
   color: var(--tx);
-  font-size: 13px;
-  min-height: 36px;
-  padding: 0 14px;
-  text-decoration: none;
+}
+
+.button--ghost:hover {
+  background: var(--hover);
 }
 
 /* ── Касса ─────────────────────────────────────────────────────────────────
@@ -1253,8 +795,7 @@ a.login__submit:not(.button--primary) {
 .pos__notice {
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
-  background: var(--tint);
-  border-left: 3px solid var(--amber);
+  background: color-mix(in srgb, var(--amber) 11%, transparent);
   border-radius: var(--r-sm);
   color: var(--tx-2);
   font-size: var(--fs-secondary-lg);
@@ -1266,8 +807,7 @@ a.login__submit:not(.button--primary) {
 .pos-redeem-notice {
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
-  background: var(--tint);
-  border-left: 3px solid var(--amber);
+  background: color-mix(in srgb, var(--amber) 11%, transparent);
   border-radius: var(--r-sm);
   color: var(--tx);
   font-size: var(--fs-secondary-lg);
@@ -1454,16 +994,6 @@ a.login__submit:not(.button--primary) {
   border-radius: var(--r-card);
 }
 
-.guest-card__main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.guest-card__name {
-  font-size: 17px;
-}
-
 .guest-card__meta {
   color: var(--tx-2);
   font-size: 13px;
@@ -1480,18 +1010,16 @@ a.login__submit:not(.button--primary) {
 }
 
 .field__label {
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
 }
 
 .field__input {
   font: inherit;
   color: var(--tx);
   background: var(--surf-2);
-  border: 1px solid var(--line-2, var(--line));
+  border: 1px solid transparent;
   border-radius: var(--r-sm-lg);
   /* Выше обычного поля: планшет, палец, полутёмный зал. */
   min-height: 48px;
@@ -1499,9 +1027,18 @@ a.login__submit:not(.button--primary) {
   transition: border-color 0.3s var(--ease);
 }
 
+.field__input::placeholder {
+  color: var(--tx-3);
+  opacity: 1;
+}
+
 .field__input:focus-visible {
-  outline: none;
-  border-color: var(--mint);
+  outline: 2px solid var(--mint);
+  outline-offset: 0;
+}
+
+.field__input:disabled {
+  color: var(--tx-3);
 }
 
 /* ── Шапка страницы с действием справа ─────────────────────────────────────── */
@@ -1521,17 +1058,16 @@ a.login__submit:not(.button--primary) {
   flex-direction: column;
   gap: var(--sp-4);
   padding: 20px;
-  margin-bottom: 20px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
 }
 
 .panel__title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-section);
+  letter-spacing: var(--tr-section);
 }
 
 /* «Ближайшие дни рождения» на экране «Гости». */
@@ -1673,7 +1209,7 @@ a.login__submit:not(.button--primary) {
   padding: 20px;
   margin-bottom: 20px;
   border: 1px solid color-mix(in srgb, var(--mint) 45%, var(--line));
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
 }
 
@@ -1697,11 +1233,9 @@ a.login__submit:not(.button--primary) {
 }
 
 .access-card__grid dt {
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
 }
 
 /* Значения диктуют вслух или показывают экраном: крупно, моноширинно,
@@ -1724,9 +1258,8 @@ a.login__submit:not(.button--primary) {
 .access-card__warn {
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
-  border-left: 3px solid var(--amber);
   border-radius: var(--r-sm);
-  background: var(--tint);
+  background: color-mix(in srgb, var(--amber) 11%, transparent);
   color: var(--tx-2);
   font-size: var(--fs-secondary-lg);
 }
@@ -1776,11 +1309,9 @@ a.login__submit:not(.button--primary) {
 
 .example__title {
   margin: 0 0 8px;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
 }
 
 .example__grid {
@@ -1878,59 +1409,6 @@ a.login__submit:not(.button--primary) {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
   border-radius: 4px;
-}
-
-/* Поиск в шапке. На узком экране — на всю ширину рядом с кнопкой меню (круг 2, В10):
-   раньше он прятался, и с телефона до гостя было пять шагов. */
-.global-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 220px;
-}
-
-.global-search__input {
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 58px 6px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  background: var(--surf-2);
-  color: var(--tx);
-  font: inherit;
-  font-size: 13.5px;
-}
-
-.global-search__input:focus-visible {
-  outline: 2px solid var(--mint);
-  outline-offset: 1px;
-}
-
-.global-search__kbd {
-  position: absolute;
-  right: 12px;
-  font-family: inherit;
-  font-size: 11px;
-  color: var(--tx-3);
-  pointer-events: none;
-}
-
-@media (max-width: 900px) {
-  .global-search {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-
-  .global-search__input {
-    /* 16px: меньше — iPhone приближает страницу при фокусе. */
-    padding-right: 14px;
-    font-size: 16px;
-  }
-
-  .global-search__kbd {
-    display: none;
-  }
 }
 
 /* ── Выдвижная панель ───────────────────────────────────────────────────────── */
@@ -2062,11 +1540,9 @@ a.login__submit:not(.button--primary) {
 
 .guest-card__section {
   margin: var(--sp-2) 0;
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--tx-3);
+  color: var(--tx-2);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-label);
 }
 
 /* ── Лента истории ──────────────────────────────────────────────────────────── */
@@ -2156,25 +1632,33 @@ a.login__submit:not(.button--primary) {
 .tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: var(--sp-4);
   /* Линия под вкладками — внутренняя тень, а не рамка. С рамкой подчёркивание
      активной вкладки приходилось сдвигать на пиксель вниз, поверх неё, и этот
      пиксель в Windows рисовал рядом с вкладками лишнюю полосу прокрутки.
      Тень лежит под вкладками — подчёркивание закрывает её без сдвига. */
   box-shadow: inset 0 -1px 0 var(--line);
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .tabs__tab {
-  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit-target);
+  padding: 0 14px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
   color: var(--tx-2);
   font: inherit;
-  font-weight: 600;
+  font-weight: 550;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.tabs__tab:hover {
+  color: var(--tx);
 }
 
 .tabs__tab--on {
@@ -2209,7 +1693,7 @@ a.login__submit:not(.button--primary) {
   gap: 6px var(--sp-4);
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
   color: var(--tx);
   text-decoration: none;
@@ -2263,7 +1747,7 @@ a.login__submit:not(.button--primary) {
   gap: var(--sp-2);
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
 }
 
@@ -2547,9 +2031,10 @@ a.login__submit:not(.button--primary) {
 }
 
 .gift__preset {
+  min-height: 38px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -2808,10 +2293,27 @@ a.login__submit:not(.button--primary) {
 }
 
 .filter-chip {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-sm-lg);
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-secondary-lg);
+  font-weight: 550;
   cursor: pointer;
+}
+
+.filter-chip.chip--neutral {
+  background: transparent;
+}
+
+.filter-chip.chip--neutral:hover {
+  background: var(--hover);
+}
+
+.filter-chip.chip--good {
+  background: var(--grad);
+  color: var(--on-grad);
 }
 
 .filter-chip:focus-visible,
@@ -2832,7 +2334,7 @@ a.login__submit:not(.button--primary) {
   gap: var(--sp-2);
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
 }
 
@@ -3155,8 +2657,12 @@ a.login__submit:not(.button--primary) {
 }
 
 .button--danger {
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
   color: var(--bad);
-  border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+}
+
+.button--danger:hover {
+  background: color-mix(in srgb, var(--bad) 17%, transparent);
 }
 
 /* ── Строка формы: поле плюс кнопка в один ряд ─────────────────────────────── */
@@ -3266,7 +2772,6 @@ a.login__submit:not(.button--primary) {
   margin: 0;
   padding: var(--sp-3) var(--sp-4);
   background: var(--tint);
-  border-left: 3px solid var(--mint);
   border-radius: var(--r-sm);
   color: var(--tx-2);
   font-size: var(--fs-secondary-lg);
@@ -3276,7 +2781,7 @@ a.login__submit:not(.button--primary) {
    Красным здесь мы бы пугали кассира ровно тогда, когда он должен спокойно
    продолжать работать. */
 .pos__banner--offline {
-  border-left-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 13%, transparent);
   color: var(--tx);
 }
 
@@ -3295,79 +2800,8 @@ a.login__submit:not(.button--primary) {
   border-radius: var(--r-block);
 }
 
-.feed__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-}
-
-.feed__title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 650;
-}
-
-.feed__state {
-  color: var(--tx-3);
-  font-size: 12px;
-}
-
-/* Состояние потока — точкой и словом, не одним цветом: «в эфире» должно
-   читаться и на чёрно-белом экране, и дальтоником. */
-.feed__state--live::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--good);
-  vertical-align: middle;
-}
-
-.feed__empty {
-  margin: 0;
-  color: var(--tx-3);
-  font-size: var(--fs-secondary-lg);
-}
-
-.feed__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-}
-
-.feed__item {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  align-items: baseline;
-  gap: var(--sp-3);
-  padding-bottom: var(--sp-2);
-  border-bottom: 1px solid var(--line);
-}
-
-.feed__item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-.feed__who {
-  font-weight: 600;
-}
-
 .feed__amount {
   color: var(--mint);
-  font-variant-numeric: tabular-nums;
-}
-
-.feed__basis,
-.feed__at {
-  color: var(--tx-3);
-  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3617,7 +3051,7 @@ a.login__submit:not(.button--primary) {
   align-items: flex-start;
   gap: var(--sp-2);
   padding: var(--sp-3) var(--sp-4);
-  border-left: 3px solid var(--line);
+  border-radius: var(--r-sm-lg);
   background: var(--surf-2);
 }
 
@@ -3649,47 +3083,9 @@ a.login__submit:not(.button--primary) {
   gap: var(--sp-3);
 }
 
-.today__title {
-  margin: 0;
-  font-size: var(--fs-secondary-lg);
-  font-weight: 600;
-  color: var(--tx-2);
-}
-
-.setup__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--sp-3);
-}
-
-.setup__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-2);
-  height: 100%;
-  padding: var(--sp-4);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--surf-2);
-  color: inherit;
-  text-decoration: none;
-}
-
-.setup__card:hover {
-  border-color: var(--s1);
-}
-
 .setup__card:focus-visible {
   outline: 2px solid var(--s1);
   outline-offset: 2px;
-}
-
-.setup__cardHint {
-  color: var(--tx-2);
-  font-size: 13px;
 }
 
 /* Предпросмотр рассылки: четыре числа, и каждое объяснено подписью. */
@@ -3714,8 +3110,6 @@ a.login__submit:not(.button--primary) {
   color: var(--tx-3);
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
-  letter-spacing: var(--tr-label);
-  text-transform: uppercase;
 }
 
 .broadcast-stats__value {
@@ -4115,7 +3509,7 @@ a.login__submit:not(.button--primary) {
 .tablet-login__key {
   min-height: 60px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
   color: var(--tx);
   font: inherit;
@@ -4312,11 +3706,6 @@ a.login__submit:not(.button--primary) {
   color: var(--tx);
 }
 
-.app-shell--till {
-  background: var(--bg);
-  color: var(--tx);
-}
-
 .app-shell--till .app-main {
   width: 100%;
   max-width: 1160px;
@@ -4325,7 +3714,7 @@ a.login__submit:not(.button--primary) {
 }
 
 /* У владельца касса стоит внутри бэк-офиса: свой фон держит её отдельным листом. */
-.app-body .till {
+.app-shell:not(.app-shell--till) .till {
   padding: 16px;
   border-radius: 24px;
   background: var(--bg);
@@ -4450,8 +3839,9 @@ a.login__submit:not(.button--primary) {
 
 .till-card__points {
   margin: 6px 0 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--fs-section);
+  font-weight: var(--fw-section);
+  letter-spacing: var(--tr-section);
 }
 
 .till-card__points b {
@@ -4489,7 +3879,7 @@ a.login__submit:not(.button--primary) {
 .till-sum {
   width: 100%;
   border: 2px solid var(--mint);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
   color: var(--tx);
 }
@@ -4823,7 +4213,7 @@ a.login__submit:not(.button--primary) {
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--surf);
 }
 
@@ -4916,16 +4306,6 @@ a.login__submit:not(.button--primary) {
 /* «Изменить» прокручивает к форме — шапка страницы не должна закрыть её заголовок. */
 form[aria-labelledby='catalog-form'] {
   scroll-margin-top: 84px;
-}
-
-/* Ссылка-кнопка выглядит кнопкой, а не подчёркнутой ссылкой внутри кнопки. */
-a.button {
-  text-decoration: none;
-}
-
-a.button:not(.button--primary) {
-  background: var(--surf-3);
-  color: var(--tx);
 }
 
 /* ── Спецпредложение ──────────────────────────────────────────────────────── */
