@@ -377,6 +377,16 @@ describe('Касса: пригласить гостя', () => {
       'Касса · Нок Ч.',
     )
 
+    // Поправили только регистр — своё же название не тёзка, номера нет.
+    await request(server())
+      .patch(`/v1/admin/staff/${person.id}`)
+      .set('Authorization', `Bearer ${owner}`)
+      .send({ displayName: 'НОК ч.' })
+      .expect(200)
+    expect((await prisma.acquisitionChannel.findFirstOrThrow({ where })).name).toBe(
+      'Касса · НОК ч.',
+    )
+
     // Имя сменилось в обход «Команды» (его присылает касса) — догоняет при открытии.
     await prisma.staff.update({
       where: { id: person.id },

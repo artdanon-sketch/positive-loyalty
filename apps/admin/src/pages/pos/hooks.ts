@@ -111,14 +111,14 @@ export function usePosSaleKinds(): UseQueryResult<SaleKind[], Error> {
 /**
  * QR, по которому гость записывается у стойки. docs/02, раздел 3.9.
  *
- * Держится всю смену, как правила кассы: источник владелец заводит в бэк-офисе,
- * а не посреди очереди.
+ * У каждого сотрудника свой источник, поэтому в ключе — кто вошёл: на общем планшете
+ * сменщик не должен показывать QR предыдущего кассира.
  */
 export function usePosInvite(): UseQueryResult<PosInvite, Error> {
-  const { authFetch } = useAuth()
+  const { authFetch, session } = useAuth()
 
   return useQuery({
-    queryKey: ['pos', 'invite'],
+    queryKey: ['pos', 'invite', session?.subject.tenantId, session?.subject.staffId],
     queryFn: () => authFetch<PosInvite>('/pos/invite'),
     staleTime: 5 * 60 * 1000,
   })

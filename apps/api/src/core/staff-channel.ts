@@ -41,13 +41,19 @@ const baseName = ({ role, displayName }: ChannelStaff): string =>
 const isNameOf = (name: string, base: string): boolean =>
   name === base || (name.startsWith(`${base} `) && /^\d+$/.test(name.slice(base.length + 1)))
 
-/** Две Анны в отчёте неразличимы — вторая получает номер. */
-const freeName = async (tx: Tx, tenantId: string, base: string): Promise<string> => {
+/**
+ * Две Анны в отчёте неразличимы — вторая получает номер. Свой источник не в счёт: иначе
+ * «анна», исправленная на «Анна», стала бы «Анна 2».
+ */
+const freeName = async (tx: Tx, tenantId: string, staff: ChannelStaff): Promise<string> => {
+  const base = baseName(staff)
   const taken = await tx.acquisitionChannel.findMany({
     where: { tenantId, name: { startsWith: base, mode: 'insensitive' } },
-    select: { name: true },
+    select: { name: true, staffId: true },
   })
-  const names = new Set(taken.map(({ name }) => name.toLowerCase()))
+  const names = new Set(
+    taken.filter(({ staffId }) => staffId !== staff.id).map(({ name }) => name.toLowerCase()),
+  )
   let name = base
 
   for (let next = 2; names.has(name.toLowerCase()); next += 1) {
@@ -78,18 +84,17 @@ export const renameStaffChannel = async (
   tenantId: string,
   staff: ChannelStaff,
 ): Promise<void> => {
-  const base = baseName(staff)
   const where = { tenantId_staffId: { tenantId, staffId: staff.id } }
   const current = await tx.acquisitionChannel.findUnique({ where, select: { name: true } })
 
-  if (current === null || isNameOf(current.name, base)) {
+  if (current === null || isNameOf(current.name, baseName(staff))) {
     return
   }
 
   await lockChannels(tx, tenantId)
   await tx.acquisitionChannel.update({
     where,
-    data: { name: await freeName(tx, tenantId, base) },
+    data: { name: await freeName(tx, tenantId, staff) },
   })
 }
 
@@ -139,7 +144,7 @@ export const inviteChannel = async (
     data: {
       tenantId,
       staffId: staff?.id ?? null,
-      name: staff === null ? NO_STAFF_NAME : await freeName(tx, tenantId, baseName(staff)),
+      name: staff === null ? NO_STAFF_NAME : await freeName(tx, tenantId, staff),
       code: randomCode(HUMAN_CODE_LENGTH),
     },
     select: { code: true, name: true },
