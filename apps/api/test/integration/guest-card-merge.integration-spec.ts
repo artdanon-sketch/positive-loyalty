@@ -206,6 +206,14 @@ describe('Слияние двух карт одного человека', () =>
         expiresAt: new Date(Date.now() + DAY),
       },
     })
+    await owner.receiptDishes.createMany({
+      data: [kefir!, thai!].map((tenantId) => ({
+        tenantId,
+        guestId: theirs,
+        receiptId: randomUUID(),
+        items: [],
+      })),
+    })
     const claim = await confirmed(telegramId, mine)
     // Сообщения о баллах гость выключил на второй карте.
     await owner.guest.update({ where: { id: theirs }, data: { pointsNotices: false } })
@@ -242,6 +250,8 @@ describe('Слияние двух карт одного человека', () =>
 
     const login = await owner.guestIdentity.findFirstOrThrow({ where: { externalId: telegramId } })
     expect(login.guestId).toBe(mine)
+    // Что ел — тоже на основной карте.
+    expect(await owner.receiptDishes.count({ where: { guestId: mine } })).toBe(2)
     // Отказ от сообщений склейка не отменяет.
     const me = await owner.guest.findUniqueOrThrow({ where: { id: mine } })
     expect(me.pointsNotices).toBe(false)

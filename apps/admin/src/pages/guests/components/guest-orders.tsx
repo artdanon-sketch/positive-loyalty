@@ -8,7 +8,7 @@ import { OrderItems } from './order-items'
 
 const SHOWN = 5
 
-/** Заказы гостя с сайта — единственное место, где известно, что он брал. */
+/** Заказы гостя с сайта. Пробитые на кассе уже стоят чеком в истории. */
 export function GuestOrders({
   orders,
 }: {

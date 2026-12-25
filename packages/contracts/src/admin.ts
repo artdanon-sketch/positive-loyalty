@@ -6,6 +6,7 @@ import { Tag } from './tag.js'
 
 import { GuestHistoryKind } from './guest-history.js'
 import { LedgerSource, LedgerType } from './ledger.js'
+import { GuestDish, GuestFavorite } from './receipt-dishes.js'
 
 /**
  * Контракты бэк-офиса заведения.
@@ -270,6 +271,8 @@ export const AdminGuestCardQuery = z
     detail: z.literal('1').optional(),
     /** Вернуть и заказы с сайта. Старые сборки разбирают ответ строго и этого не просят. */
     orders: z.literal('1').optional(),
+    /** Вернуть и блюда чеков с любимыми. По той же причине — отдельной просьбой. */
+    dishes: z.literal('1').optional(),
   })
   .strict()
 
@@ -305,6 +308,10 @@ export const AdminTimelineOperation = z
     staffName: z.string().nullable(),
     /** Операцию отменили — рядом в истории стоит её компенсация. */
     reversed: z.boolean(),
+    /** Только при `dishes=1`: блюда чека, если касса их прислала. */
+    dishes: z.array(GuestDish).optional(),
+    /** Только при `dishes=1`: чек пробит по этому заказу с сайта; null — не по заказу. */
+    orderNumber: z.number().int().nullable().optional(),
   })
   .strict()
 
@@ -344,13 +351,13 @@ export const AdminTimelineItem = z.discriminatedUnion('kind', [
 
 export type AdminTimelineItem = z.infer<typeof AdminTimelineItem>
 
-/** Заказ с сайта в карточке гостя. Состав есть только здесь: касса его не присылает. */
+/** Заказ с сайта в карточке гостя. */
 export const AdminGuestOrder = z
   .object({
     id: z.string(),
     number: z.number().int(),
     at: z.iso.datetime(),
-    /** Сатанги. Чек по этому заказу может стоять рядом отдельной строкой. */
+    /** Сатанги. Без `dishes=1` чек по этому заказу может стоять рядом отдельной строкой. */
     total: z.number().int().nonnegative(),
     items: z.array(z.object({ name: z.string(), qty: z.number().int() }).strict()),
   })
@@ -405,6 +412,8 @@ export const AdminGuestCard = z
     birthday: AdminBirthday.nullable().optional(),
     /** Только при `orders=1`: заказы гостя с сайта заведения, новые сверху. */
     orders: z.array(AdminGuestOrder).optional(),
+    /** Только при `dishes=1`: что гость берёт чаще. */
+    favorites: z.array(GuestFavorite).optional(),
   })
   .strict()
 

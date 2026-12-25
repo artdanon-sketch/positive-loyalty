@@ -4,6 +4,7 @@ import { CoreModule } from '../core/core.module'
 import { IdentityModule } from '../identity/identity.module'
 
 import { PosAppService } from './pos-app.service'
+import { PosDishesService } from './pos-dishes.service'
 import { PosGrantsService } from './pos-grants.service'
 import { PosPartnersController } from './pos-partners.controller'
 import { PosPartnersService } from './pos-partners.service'
@@ -15,6 +16,13 @@ import { PosService } from './pos.service'
 @Module({
   imports: [CoreModule, IdentityModule],
   controllers: [PosController, PosQueueController, PosPartnersController],
-  providers: [PosService, PosQueueService, PosAppService, PosGrantsService, PosPartnersService],
+  providers: [
+    PosService,
+    PosQueueService,
+    PosAppService,
+    PosDishesService,
+    PosGrantsService,
+    PosPartnersService,
+  ],
 })
 export class PosModule {}

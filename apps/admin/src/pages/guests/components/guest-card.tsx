@@ -7,6 +7,7 @@ import { useT } from '../../../shared/i18n'
 import { useGuestCard } from '../hooks'
 import { BackButton } from './back-button'
 import { GiftForm } from './gift-form'
+import { GuestFavorites } from './guest-favorites'
 import { GuestFacts } from './guest-facts'
 import { GuestNoteForm } from './guest-note-form'
 import { GuestOrders } from './guest-orders'
@@ -99,6 +100,7 @@ export function GuestCard({
             <div className="profile__aside">
               <GuestNoteForm guestId={guestId} note={card.data.note} />
               <GuestTagsForm guestId={guestId} current={card.data.tags} />
+              <GuestFavorites favorites={card.data.favorites ?? []} />
               <GuestOrders orders={card.data.orders ?? []} />
               <GuestFacts card={card.data} />
               {isOwner ? <GuestReferralCash guestId={guestId} /> : null}

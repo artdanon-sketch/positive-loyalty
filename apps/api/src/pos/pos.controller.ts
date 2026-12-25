@@ -27,6 +27,7 @@ import {
   PosGrantCode,
   PosGuestGrantsQuery,
   PutPosGrantInput,
+  PutReceiptDishesInput,
   UnredeemGrantInput,
   PosGuestQuery,
   PosTagInput,
@@ -45,6 +46,7 @@ import {
 import type {
   CommitResult,
   PutPosGrantResult,
+  PutReceiptDishesResult,
   PosGuestGrants,
   UnredeemGrantResult,
   VoidPosGrantResult,
@@ -66,6 +68,7 @@ import { Roles } from '../common/tenant/roles.decorator'
 
 import { LOOKUP_INPUT_INVALID } from './guest-lookup-messages'
 import { PosAppService } from './pos-app.service'
+import { PosDishesService } from './pos-dishes.service'
 import { PosGrantsService } from './pos-grants.service'
 import { PosService } from './pos.service'
 
@@ -83,6 +86,7 @@ export class PosController {
   constructor(
     private readonly posService: PosService,
     private readonly posApp: PosAppService,
+    private readonly posDishes: PosDishesService,
     private readonly posGrants: PosGrantsService,
   ) {}
 
@@ -545,6 +549,39 @@ export class PosController {
     }
 
     return this.posService.refundTransaction(transactionId, parsed.data)
+  }
+
+  /** Только сервер кассы: состав — его данные, кассир с PIN их не присылает. */
+  @Put('transactions/:transactionId/dishes')
+  @Roles('POS_LINK')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Блюда проведённого чека',
+    description:
+      'Снимок состава целиком, только для показа владельцу: баллы и суммы не меняются. ' +
+      'Повтор заменяет прежний снимок; после частичного возврата касса присылает остаток.',
+  })
+  @ApiOkResponse({ description: 'Состав сохранён' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED, NOT_A_RECEIPT' })
+  @ApiForbiddenResponse({ description: 'Не связка кассы' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND — операции нет у этого заведения' })
+  async putDishes(
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @Body() body: unknown,
+  ): Promise<PutReceiptDishesResult> {
+    const parsed = PutReceiptDishesInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: {
+          code: 'VALIDATION_FAILED',
+          message: 'Некорректный запрос',
+          details: { fields: parsed.error.issues.map((issue) => issue.path.join('.')) },
+        },
+      })
+    }
+
+    return this.posDishes.put(transactionId, parsed.data)
   }
 
   @Get('invite')

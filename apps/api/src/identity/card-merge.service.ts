@@ -249,6 +249,11 @@ export class CardMergeService {
         data: { guestId: survivor.id },
       })
 
+      await tx.receiptDishes.updateMany({
+        where: { tenantId: theirs.tenantId, guestId: absorbed.id },
+        data: { guestId: survivor.id },
+      })
+
       await moveConversation(tx, theirs.tenantId, absorbed.id, survivor.id)
     }
 

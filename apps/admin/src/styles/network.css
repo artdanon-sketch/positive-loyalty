@@ -325,6 +325,23 @@
   font-size: var(--fs-secondary-lg);
 }
 
+.history__shared {
+  display: block;
+  color: var(--tx-2);
+}
+
+.favorites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-bottom: 14px;
+}
+
+.favorites span {
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
 .history__item--off .history__what,
 .history__item--off .now__points {
   color: var(--tx-2);
