@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Дизайн-система POSitive Loyalty: токены и переключение темы",
+  "description": "Дизайн-система BonusOK: токены и переключение темы",
   "sideEffects": [
     "*.css"
   ],

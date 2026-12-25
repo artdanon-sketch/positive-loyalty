@@ -359,7 +359,7 @@ export class PosController {
       'Снятый код возвращается в кошелёк, погашенный — нет.',
   })
   @ApiNotFoundResponse({ description: 'Гость с этим телефоном не участник заведения' })
-  @ApiConflictResponse({ description: 'Код занят подарком самого Loyalty или уже погашен' })
+  @ApiConflictResponse({ description: 'Код занят подарком самой BonusOK или уже погашен' })
   async putPosGrant(
     @Param('code') rawCode: string,
     @Body() body: unknown,

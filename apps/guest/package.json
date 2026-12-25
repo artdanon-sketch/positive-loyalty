@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Гостевое приложение POSitive Loyalty: карта живёт в браузере, без установки",
+  "description": "Гостевое приложение BonusOK: карта живёт в браузере, без установки",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

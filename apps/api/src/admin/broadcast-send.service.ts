@@ -26,7 +26,7 @@ import { BroadcastGiftService, parseGift } from './broadcast-gift.service'
  * рассылка, не ушедшая за сутки, останавливается, и владелец видит это в архиве.
  *
  * СВОЙ БОТ ЗАВЕДЕНИЯ — ПЕРВЫЙ ИЗ КАНАЛОВ. Сообщение от «Kata Beach Kitchen»
- * читают иначе, чем сообщение от «POSitive Loyalty»: от имени отправителя
+ * читают иначе, чем сообщение от «BonusOK»: от имени отправителя
  * зависит, откроют его или отпишутся. Если гость запустил бота кафе — пишем
  * туда, и только иначе через общего.
  *
@@ -372,7 +372,7 @@ export class BroadcastSendService {
         tx.tenant.findUnique({ where: { id: tenantId }, select: { brandName: true } }),
         tx.venueBot.findFirst({ where: { tenantId, isActive: true }, select: { token: true } }),
       ])
-      return { brandName: tenant?.brandName ?? 'POSitive', botToken: bot?.token ?? null }
+      return { brandName: tenant?.brandName ?? 'BonusOK', botToken: bot?.token ?? null }
     })
   }
 

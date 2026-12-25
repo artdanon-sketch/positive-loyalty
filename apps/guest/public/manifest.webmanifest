@@ -1,7 +1,7 @@
 {
-  "name": "POSitive — моя карта",
-  "short_name": "Моя карта",
-  "description": "Баллы и код для кассы: карта гостя POSitive Loyalty",
+  "name": "BonusOK",
+  "short_name": "BonusOK",
+  "description": "Баллы и код для кассы: карта гостя BonusOK",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "/",

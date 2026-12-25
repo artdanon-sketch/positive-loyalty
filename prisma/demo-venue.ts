@@ -512,7 +512,7 @@ const printShowcase = async (guests: readonly DemoGuest[]): Promise<void> => {
 }
 
 const run = async (): Promise<void> => {
-  out(heading(`POSitive Loyalty — демо-заведение «${DEMO_BRAND_NAME}»`))
+  out(heading(`BonusOK — демо-заведение «${DEMO_BRAND_NAME}»`))
   out('Данные выдуманы: телефоны из диапазона Ofcom для вымысла, имена придуманы.')
 
   const firstDay = await upsertTenant()

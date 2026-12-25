@@ -10,7 +10,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
  */
 const config: CapacitorConfig = {
   appId: 'app.positive.loyalty.owner',
-  appName: 'POSitive Владелец',
+  appName: 'BonusOK Владелец',
   webDir: 'www',
   android: {
     // Разрешаем http: сервер заведения на демо живёт в локальной сети

@@ -168,7 +168,7 @@ const demo = async (): Promise<void> => {
   const membership = await loadMembership()
   const scope = { tenantId: membership.tenantId }
 
-  out(heading('POSitive Loyalty — демонстрация продаж'))
+  out(heading('BonusOK — демонстрация продаж'))
   out(`Заведение:   ${membership.tenant.brandName}`)
   out(`Гость:       ${membership.guest.displayName ?? 'без имени'}`)
   out(`Телефон:     ${runtime.maskPhone(membership.guest.phoneE164) ?? 'не указан'}`)

@@ -4,7 +4,7 @@
   "private": true,
   "type": "commonjs",
   "license": "UNLICENSED",
-  "description": "POSitive Loyalty — HTTP API на NestJS",
+  "description": "BonusOK — HTTP API на NestJS",
   "main": "dist/main.js",
   "scripts": {
     "dev": "nest start --watch",

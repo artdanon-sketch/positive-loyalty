@@ -261,7 +261,7 @@ const main = async (): Promise<void> => {
       newValue: { режим: existing === null ? 'создание' : 'перевыпуск' },
     })
 
-    const url = otpauthUrl({ secret, account: email, issuer: 'POSitive Loyalty' })
+    const url = otpauthUrl({ secret, account: email, issuer: 'BonusOK' })
 
     process.stdout.write(
       [

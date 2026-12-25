@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
-  "description": "POSitive Loyalty — программа лояльности для малого бизнеса Пхукета",
+  "description": "BonusOK — программа лояльности для малого бизнеса Пхукета",
   "packageManager": "pnpm@11.23.0",
   "//build:api": "Скрипты из prisma/ (seed, demo:sales) меняют баллы только через LedgerService, а запускает их обычный node --experimental-strip-types: он не разбирает ни декораторы Nest, ни parameter properties. Поэтому сервис берётся из собранного apps/api/dist, и обе команды сначала собирают API. Подробности — в prisma/api-runtime.ts и prisma/README.md.",
   "engines": {

@@ -8,9 +8,9 @@
 
 | Приложение | Идентификатор | Исходник | Что показывает |
 |---|---|---|---|
-| POSitive Владелец | `app.positive.loyalty.owner` | `apps/admin` | Бэк-офис целиком: обзор, операции, гости, касса |
-| POSitive Касса | `app.positive.loyalty.cashier` | `apps/admin` | Только экран кассы |
-| POSitive Карта | `app.positive.loyalty.guest` | `apps/guest` | Карта гостя: баллы и код для кассы |
+| BonusOK Владелец | `app.positive.loyalty.owner` | `apps/admin` | Бэк-офис целиком: обзор, операции, гости, касса |
+| BonusOK Касса | `app.positive.loyalty.cashier` | `apps/admin` | Только экран кассы |
+| BonusOK | `app.positive.loyalty.guest` | `apps/guest` | Карта гостя: баллы и код для кассы |
 
 Владелец и кассир собираются **из одного исходника**. `docs/03`, раздел 10 прямо против третьего фронта: «бэк-офис адаптивный», кассир видит то же приложение с ролью `CASHIER`. Здесь ничего этому не противоречит — код общий, различается только упаковка.
 
