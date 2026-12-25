@@ -314,8 +314,7 @@ output {
 .card__mark {
   width: 28px;
   height: 28px;
-  border-radius: 9px;
-  background: var(--grad);
+  background: url('/bonusok.svg') center / contain no-repeat;
 }
 
 .card__brandName {
@@ -1257,6 +1256,11 @@ output {
   font-weight: 900;
 }
 
+/* Заведения ещё нет — на его месте знак BonusOK. */
+.venue-card__logo--brand {
+  background: url('/bonusok.svg') center / contain no-repeat;
+}
+
 .venue-card__name {
   display: -webkit-box;
   overflow: hidden;
@@ -1283,8 +1287,12 @@ output {
   background: var(--coin);
   box-shadow: var(--coin-shadow);
   color: var(--coin-ink);
-  font-size: 24px;
-  font-weight: 900;
+}
+
+.venue-card__coin svg {
+  width: 40px;
+  height: 40px;
+  fill: currentColor;
 }
 
 .venue-card__worth,

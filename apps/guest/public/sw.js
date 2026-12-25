@@ -104,8 +104,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: '/icons/card-192.png',
-      badge: '/icons/card-192.png',
+      icon: '/icons/bonusok-192.png',
+      badge: '/icons/bonusok-badge-96.png',
       data: { url: payload.url },
       // Одно уведомление от заведения вытесняет предыдущее: три одинаковых
       // напоминания в шторке раздражают сильнее, чем помогают.
