@@ -86,7 +86,12 @@ const isOutsideUrl = (value: string): boolean => {
 
 const SiteMessage = z.discriminatedUnion('type', [
   /** Встроенный вид включён. `store: false` — хранилище во фрейме закрыто, корзина не выживет. */
-  z.object({ type: z.literal('ready'), store: z.boolean() }),
+  z.object({
+    type: z.literal('ready'),
+    store: z.boolean(),
+    /** Сайт умеет закрывать свои слои по нашей просьбе (v9.632); старый поля не шлёт. */
+    back: z.boolean().catch(false),
+  }),
   /** Меню нарисовано. */
   z.object({ type: z.literal('shown') }),
   /** Заказ создан или открыт. */
@@ -100,8 +105,15 @@ const SiteMessage = z.discriminatedUnion('type', [
   /** Оплата, открытая отдельным окном, прошла. */
   z.object({ type: z.literal('paid') }),
   z.object({ type: z.literal('close') }),
+  /** Ответ на `askSiteBack`: `false` — закрывать было нечего. */
+  z.object({ type: z.literal('back'), handled: z.boolean() }),
 ])
 export type SiteMessage = z.infer<typeof SiteMessage>
+
+/** Попросить сайт закрыть верхний слой: блюдо, корзину, меню языка. */
+export function askSiteBack(frame: Window, origin: string): void {
+  frame.postMessage({ tnApp: 1, type: 'back' }, origin)
+}
 
 /** Сообщение сайта — только от его адреса И из нашего фрейма; остальное не читаем. */
 export function readSiteMessage(
