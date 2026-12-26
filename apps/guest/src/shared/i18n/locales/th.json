@@ -337,6 +337,8 @@
   "promoCodes.order": "สั่งด้วยโค้ดนี้",
   "promoCodes.withPoints": "ใช้ร่วมกับคะแนนได้",
   "promoCodes.noPoints": "หนึ่งออเดอร์ใช้โค้ดหรือคะแนนอย่างใดอย่างหนึ่ง",
+  "promoCodes.scope.hall": "เฉพาะทานที่ร้าน",
+  "promoCodes.scope.away": "เฉพาะจัดส่ง รับเอง และกลับบ้าน",
   "promoCodes.place.both": "ที่แคชเชียร์และบนเว็บไซต์",
   "promoCodes.place.till": "ที่แคชเชียร์",
   "promoCodes.place.site": "บนเว็บไซต์เท่านั้น",
