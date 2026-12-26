@@ -215,6 +215,35 @@ describe('Слияние двух карт одного человека', () =>
         items: [],
       })),
     })
+    // Карточка посещений: по отметке на каждой карте и готовый подарок на второй.
+    await owner.visitCard.create({ data: { tenantId: kefir!, needed: 9 } })
+    const visit = {
+      tenantId: kefir!,
+      serviceId: (
+        await owner.visitService.create({
+          data: { tenantId: kefir!, section: {}, name: {}, options: [] },
+        })
+      ).id,
+    }
+    const item = {
+      serviceId: visit.serviceId,
+      optionKey: '60',
+      name: { ru: '', en: 'Thai', th: '' },
+      minutes: 60,
+      label: null,
+      price: 100,
+    }
+    for (const [guestId, membershipId] of [
+      [mine, myKefir],
+      [theirs, theirKefir],
+    ] as const) {
+      await owner.visitMark.create({
+        data: { ...visit, guestId, membershipId, item, optionKey: '60', idempotencyKey: guestId },
+      })
+    }
+    await owner.visitGift.create({
+      data: { tenantId: kefir!, guestId: theirs, membershipId: theirKefir, item },
+    })
     const claim = await confirmed(telegramId, mine)
     // Сообщения о баллах гость выключил на второй карте.
     await owner.guest.update({ where: { id: theirs }, data: { pointsNotices: false } })
@@ -253,6 +282,9 @@ describe('Слияние двух карт одного человека', () =>
     expect(login.guestId).toBe(mine)
     // Что ел — тоже на основной карте.
     expect(await owner.receiptDishes.count({ where: { guestId: mine } })).toBe(2)
+    const moved = { where: { guestId: mine, membershipId: myKefir } }
+    expect(await owner.visitMark.count(moved)).toBe(2)
+    expect(await owner.visitGift.count(moved)).toBe(1)
     // Отказ от сообщений склейка не отменяет.
     const me = await owner.guest.findUniqueOrThrow({ where: { id: mine } })
     expect(me.pointsNotices).toBe(false)

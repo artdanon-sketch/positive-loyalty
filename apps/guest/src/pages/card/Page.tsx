@@ -29,11 +29,12 @@ import { useVenueLook } from '../../shared/venue/venue-look'
 import { SavingsCard } from '../profile/savings-card'
 import { PromoCodeTile } from '../promo-codes/components/promo-code-tile'
 import { useGiftsOnly } from '../promo-codes/hooks'
-import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
+import { useSelectedVenue, useVenuePage, useVisitCard, useWallet } from './hooks'
 import { otherSharedNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
 import { SurveyCard } from './survey/survey-card'
 import { venueTone } from './venue-tone'
+import { VisitCard } from './components/visit-card'
 
 /**
  * Главная — страница заведения. docs/02, раздел 2.1. Вид выбрал владелец 25.12.2026 из пяти
@@ -152,6 +153,8 @@ function SelectedVenue({
   // Вывеску помним с прошлого раза, ставки гостя — только с сервера.
   const { face: page, data: terms } = useVenuePage(tenantId)
   const special = venueSpecial(vouchers, tenantId)
+  const visits = useVisitCard(tenantId)
+  const withPoints = visits?.withPoints !== false
   // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
   const gifts = plainVouchers(useGiftsOnly(vouchers), special?.grantId)
   const own = gifts.filter((voucher) => voucher.tenantId === tenantId)
@@ -164,7 +167,9 @@ function SelectedVenue({
         terms={terms}
         titled={only && pictured}
         sharedWith={sharedWith}
+        withPoints={withPoints}
       />
+      {visits === null ? null : <VisitCard card={visits} />}
       <SurveyCard tenantId={tenantId} />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
@@ -183,7 +188,8 @@ function SelectedVenue({
       <NeighbourGifts tenantId={tenantId} vouchers={gifts} />
       {own.length > 0 ? <VoucherTile vouchers={own} /> : null}
       <RewardsList membership={membership} />
-      <VenuePerks membership={membership} terms={terms} />
+      {/* Статус и друзья — про баллы. */}
+      {withPoints ? <VenuePerks membership={membership} terms={terms} /> : null}
       {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
       <VenueAbout brandName={membership.brandName} page={page} />
       <VenueBotInviteButton tenantId={tenantId} available={membership.venueBot} />

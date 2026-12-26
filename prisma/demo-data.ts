@@ -970,3 +970,36 @@ export const AUTOMATIONS: readonly AutomationSeed[] = [
     text: 'Вы с нами, но ещё не заглядывали. Ждём вас.',
   },
 ]
+
+const visitOptions = (hour: number, long: number) => [
+  { key: '60', minutes: 60, label: null, price: hour },
+  { key: '90', minutes: 90, label: null, price: long },
+]
+
+/** Услуги спа для карточки посещений: два массажа считаются, скраб — нет. */
+export const VISIT_SERVICES = [
+  {
+    id: uuidFromIndex('c1000000', 1),
+    section: { ru: 'Массаж', en: 'Massage', th: 'นวด' },
+    name: { ru: 'Тайский массаж', en: 'Thai massage', th: 'นวดไทย' },
+    options: visitOptions(40_000, 60_000),
+    counts: true,
+    sortOrder: 0,
+  },
+  {
+    id: uuidFromIndex('c1000000', 2),
+    section: { ru: 'Массаж', en: 'Massage', th: 'นวด' },
+    name: { ru: 'Аромамассаж', en: 'Aroma oil massage', th: 'นวดน้ำมันอโรมา' },
+    options: visitOptions(60_000, 90_000),
+    counts: true,
+    sortOrder: 1,
+  },
+  {
+    id: uuidFromIndex('c1000000', 3),
+    section: { ru: 'Уход', en: 'Care', th: 'ดูแลผิว' },
+    name: { ru: 'Скраб для тела', en: 'Body scrub', th: 'สครับผิว' },
+    options: [{ key: '60', minutes: 60, label: null, price: 50_000 }],
+    counts: false,
+    sortOrder: 2,
+  },
+]

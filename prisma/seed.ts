@@ -60,6 +60,7 @@ import {
   buildMemberships,
   buildVisits,
   CATALOG_ITEMS,
+  VISIT_SERVICES,
   SALE_KINDS,
   SEED_VERSION,
   STAFF,
@@ -460,6 +461,23 @@ const upsertCatalog = async (items: readonly CatalogItemSeed[]): Promise<void> =
   }
 }
 
+/** Карточка посещений — у спа (docs/02, раздел 3.12). Баллы у него тоже есть. */
+const upsertVisitCards = async (): Promise<void> => {
+  const spa = TENANTS.find((tenant) => tenant.vertical === 'SPA')
+  if (spa === undefined) {
+    return
+  }
+  await prisma.visitCard.upsert({
+    where: { tenantId: spa.id },
+    create: { tenantId: spa.id, needed: 9, withPoints: true },
+    update: {},
+  })
+  for (const { id, ...service } of VISIT_SERVICES) {
+    const data = { ...service, tenantId: spa.id }
+    await prisma.visitService.upsert({ where: { id }, create: { id, ...data }, update: data })
+  }
+}
+
 /** Автосценарии рассылок: у каждого заведения свой набор. */
 const upsertAutomations = async (rules: readonly AutomationSeed[]): Promise<void> => {
   for (const rule of rules) {
@@ -498,6 +516,7 @@ const seed = async (): Promise<void> => {
   out(`Видов продаж записано: ${SALE_KINDS.length}`)
 
   await upsertCatalog(CATALOG_ITEMS)
+  await upsertVisitCards()
   out(`Позиций в витринах: ${CATALOG_ITEMS.length}`)
 
   await upsertAutomations(AUTOMATIONS)

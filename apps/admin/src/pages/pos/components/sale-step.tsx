@@ -1,6 +1,6 @@
 import type { CommitResult, PosGuest, PreviewResult } from '@positive/contracts'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import { ApiError } from '../../../shared/api/http'
 import { bahtToMinor } from '../../../shared/format/baht-input'
@@ -45,12 +45,15 @@ const STALE: ReadonlySet<string> = new Set(['BALANCE_CHANGED', 'PREVIEW_EXPIRED'
 export function SaleStep({
   guest,
   queue,
+  visits,
   onPoints,
   onDone,
   onQueued,
   onBack,
 }: {
   guest: PosGuest
+  /** Карточка посещений — где есть и чеки, и она. */
+  visits?: ReactNode
   queue: OfflineQueueState
   onPoints: (balance: number) => void
   onDone: (result: CommitResult) => void
@@ -435,6 +438,7 @@ export function SaleStep({
       {wide || posCounts ? null : (
         <GiftList membershipId={guest.membershipId} points={points} onSpent={onPoints} />
       )}
+      {visits}
     </div>
   )
 }

@@ -24,6 +24,7 @@ import {
   GuestReview,
   GuestReviews,
   GuestSavings,
+  GuestVisitCardResult,
   GuestVenueDirectory,
   GuestWallet,
   JoinVenueResult,
@@ -117,6 +118,11 @@ export function fetchInvitePreview(
 /** Вывеска, рейтинг, ставки гостя и лестница статусов (docs/02, раздел 2.16). */
 export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<VenuePage> {
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/page`, VenuePage)
+}
+
+/** Карточка посещений (docs/02, раздел 3.12). Сервер без неё отвечает 404. */
+export function fetchVisitCard(authGet: AuthGet, tenantId: string): Promise<GuestVisitCardResult> {
+  return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/visit-card`, GuestVisitCardResult)
 }
 
 /** Выгода от приглашения и сколько принёс каждый круг друзей. */

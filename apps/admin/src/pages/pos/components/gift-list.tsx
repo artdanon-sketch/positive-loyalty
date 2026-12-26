@@ -5,6 +5,7 @@ import type { ReactElement } from 'react'
 import { fill } from '../../../shared/format/fill'
 import { formatDate, formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { newKey } from '../../../shared/ids/new-key'
 import {
   generateReceiptId,
   usePosGrants,
@@ -28,20 +29,6 @@ import { Problem } from './problem'
  *
  * БЕЗ СВЯЗИ НЕ ВЫДАЁМ: кассир должен знать сейчас, отдавать или нет.
  */
-
-/** randomUUID есть не во всех WebView планшетов — запасной путь на getRandomValues. */
-const newRedemptionId = (): string => {
-  if (typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
-  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-}
 
 export function GiftList({
   membershipId,
@@ -92,7 +79,7 @@ export function GiftList({
 
   const giveReward = (itemId: string): void => {
     redeemReward.mutate(
-      { membershipId, itemId, redemptionId: keyFor(itemId, newRedemptionId) },
+      { membershipId, itemId, redemptionId: keyFor(itemId, newKey) },
       {
         onSuccess: (result) => {
           setDone(

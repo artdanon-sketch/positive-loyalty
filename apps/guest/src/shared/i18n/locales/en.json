@@ -658,5 +658,15 @@
   "spend.sampleAll": "A {total} bill can be paid with points in full.",
   "spend.no": "{venue} does not accept points yet.",
   "spend.gift": "Or take a gift",
-  "spend.giftText": "Choose a dish for points and show your code to the cashier."
+  "spend.giftText": "Choose a dish for points and show your code to the cashier.",
+  "code.openHintPlain": "QR or 6 digits for the staff",
+  "visits.rule": "Collect {needed} and the next one is a gift",
+  "visits.title": "Stamp card",
+  "visits.count": "{done} of {needed}",
+  "visits.left": "{left} to go until your gift",
+  "visits.leader": "Your gift so far: {name}",
+  "visits.gift": "A gift for you",
+  "visits.show": "Show your card to the staff. The gift never expires.",
+  "visits.mine": "What's on your card",
+  "visits.most": "The gift is the one you had most. If tied, the most recent."
 }

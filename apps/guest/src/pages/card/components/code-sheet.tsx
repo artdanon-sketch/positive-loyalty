@@ -36,7 +36,14 @@ const formatCardCode = (code: string): string => `${code.slice(0, 3)} ${code.sli
  * у кассы без сканера лишнее нажатие стоит дороже. Код по-прежнему живёт в памяти
  * API, гаснет после «Найти» на кассе и обновляется сам (CARD_CODE_REFRESH_MS).
  */
-export function CodeSheet({ venueId }: { venueId: string | null }): ReactElement {
+export function CodeSheet({
+  venueId,
+  withPoints = true,
+}: {
+  venueId: string | null
+  /** false — в заведении только карточка посещений: ни копить, ни тратить нечего. */
+  withPoints?: boolean
+}): ReactElement {
   const t = useT()
   const { open, show, close, trigger } = useSheet(CODE_SHEET)
 
@@ -52,10 +59,12 @@ export function CodeSheet({ venueId }: { venueId: string | null }): ReactElement
         <QrGlyph />
         <span className="code-button__text">
           <b className="code-button__title">{t('code.open')}</b>
-          <span className="code-button__hint">{t('code.openHint')}</span>
+          <span className="code-button__hint">
+            {t(withPoints ? 'code.openHint' : 'code.openHintPlain')}
+          </span>
         </span>
       </button>
-      {open ? <Sheet venueId={venueId} onClose={close} /> : null}
+      {open ? <Sheet venueId={withPoints ? venueId : null} onClose={close} /> : null}
     </>
   )
 }

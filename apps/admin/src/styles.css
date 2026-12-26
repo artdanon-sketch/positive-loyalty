@@ -4427,3 +4427,178 @@ form[aria-labelledby='catalog-form'] {
   align-items: center;
   gap: var(--sp-3);
 }
+
+/* ── Карточка посещений (docs/02, раздел 3.12) ─────────────────────────────── */
+
+.visit-who {
+  overflow: visible;
+}
+
+.visit-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.visit-title b {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.visit-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.visit-dots i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.visit-dots i[data-on] {
+  border-color: var(--till-card-ink);
+  background: var(--till-card-ink);
+  color: var(--till-card);
+}
+
+.visit-news:empty {
+  display: none;
+}
+
+.visit-gift {
+  border: 2px solid var(--till-earn);
+}
+
+.visit-gift b {
+  display: block;
+}
+
+.visit-gift__ask {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.visit-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.visit-sections button,
+.visit-services button {
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.visit-sections button[aria-pressed='true'] {
+  border-color: var(--mint);
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.visit-services {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visit-services li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surf);
+}
+
+.visit-services li > b {
+  flex: 1 1 170px;
+  overflow-wrap: anywhere;
+}
+
+.visit-services__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.visit-services__options button {
+  min-width: 104px;
+}
+
+.visit-services small {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.visit-services button[aria-pressed='true'] {
+  border-color: var(--till-dark);
+  background: var(--till-dark);
+  color: var(--till-dark-ink);
+}
+
+.visit-sections button:focus-visible,
+.visit-services button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 2px;
+}
+
+.visit-marks .recent__guest {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* Список услуг длиннее экрана — кнопка остаётся под рукой. */
+.visit-go {
+  position: sticky;
+  bottom: 8px;
+}
+
+/* На телефоне снизу уже вкладки кассы. */
+@media (max-width: 899px) {
+  .visit-go {
+    bottom: 72px;
+  }
+}
+
+/* ── Бэк-офис: карточка посещений ── */
+
+.visit-options {
+  display: grid;
+  gap: 8px;
+}
+
+.visit-options__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.visit-texts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}

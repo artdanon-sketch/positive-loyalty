@@ -4103,3 +4103,92 @@ a.savings {
   outline: 3px solid currentcolor;
   outline-offset: 2px;
 }
+
+/* ── Карточка посещений (docs/02, раздел 3.12) ── */
+
+.visits,
+.visits-gift,
+.visits-tally {
+  padding: 18px 16px;
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+}
+
+/* Цвет заведения, а где его нет — тот же, что у статуса. */
+.visits {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.visits__title,
+.visits-gift h2,
+.visits-tally h2 {
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.visits__dots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 46px));
+  justify-content: space-between;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.visits__dots i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 2px dashed currentcolor;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.visits__dots i[data-on] {
+  border-color: var(--button-ink);
+  border-style: solid;
+  background: var(--button-ink);
+  color: var(--button);
+  font-size: 20px;
+}
+
+.visits__dots i[data-gift] {
+  border-style: solid;
+  font-size: 20px;
+}
+
+.visits__left {
+  font-size: 20px;
+  font-weight: 750;
+}
+
+.visits-gift {
+  border: 2px solid var(--button);
+  background: var(--soft);
+}
+
+.visits-gift__name {
+  margin: 4px 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.visits-tally {
+  background: var(--soft);
+}
+
+.visits-tally ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visits-tally li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}

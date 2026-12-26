@@ -16,6 +16,7 @@ import { RedeemPanel } from './components/redeem-panel'
 import { SaleStep } from './components/sale-step'
 import { StuckQueue } from './components/stuck-queue'
 import { StuckReceipts } from './components/stuck-receipts'
+import { VisitPanel, VisitStep } from './components/visit-panel'
 import { usePosConfig } from './hooks'
 import { posTabs } from './pos-tabs'
 import type { PosTab } from './pos-tabs'
@@ -23,6 +24,7 @@ import { readRecent, withSale, withVoided, writeRecent } from './recent-sales'
 import type { RecentSale } from './recent-sales'
 import { useOfflineQueue } from './use-offline-queue'
 import type { OfflineQueueState } from './use-offline-queue'
+import { useVisitCard } from './visit-hooks'
 
 /**
  * Программа кассира. docs/03, раздел 10 — «самый ответственный» экран.
@@ -122,6 +124,8 @@ function SaleTab({
   queue: OfflineQueueState
 }): ReactElement {
   const staffId = useAuth().session?.subject.staffId ?? ''
+  // Просим заранее, пока ищут гостя: карточки нет или связи нет — чек идёт как обычно.
+  const visits = useVisitCard()
   const [own, setOwn] = useState(() => ({ staffId, items: readRecent(staffId) }))
   // Сменщик вошёл, не уходя с экрана: его список — его, чужие чеки ему не показываем.
   const recent = own.staffId === staffId ? own.items : readRecent(staffId)
@@ -139,10 +143,25 @@ function SaleTab({
 
   switch (stage.kind) {
     case 'SALE':
+      if (visits?.card?.withPoints === false) {
+        return (
+          <VisitStep
+            key={stage.guest.membershipId}
+            guest={stage.guest}
+            data={visits}
+            onBack={toFind}
+          />
+        )
+      }
       return (
         <SaleStep
           key={stage.guest.membershipId}
           guest={stage.guest}
+          visits={
+            visits === undefined || visits.card === null ? null : (
+              <VisitPanel membershipId={stage.guest.membershipId} data={visits} />
+            )
+          }
           queue={queue}
           onPoints={(points) => {
             setStage({ kind: 'SALE', guest: { ...stage.guest, points } })

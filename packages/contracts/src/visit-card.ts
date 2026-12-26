@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { specialLang } from './special-offer.js'
 import type { SpecialLang } from './special-offer.js'
+import { BrandColor } from './tenant-brand.js'
 
 /**
  * Карточка посещений: N услуг — следующая в подарок. docs/02, раздел 3.12.
@@ -270,3 +271,20 @@ export const VisitActivity = z
   .strict()
 
 export type VisitActivity = z.infer<typeof VisitActivity>
+
+/** Файл для `pnpm setup:visit-card`: правила и прайс нового заведения. */
+export const VisitPriceList = z
+  .object({
+    card: VisitCardSettings,
+    /** Паспорт заведения; уже заполненное не трогаем. */
+    profile: z
+      .object({ phone: z.string().max(32), hours: z.string().max(120) })
+      .partial()
+      .strict()
+      .default({}),
+    color: BrandColor.nullable().default(null),
+    services: z.array(VisitServiceInput.omit({ sortOrder: true })).min(1),
+  })
+  .strict()
+
+export type VisitPriceList = z.infer<typeof VisitPriceList>

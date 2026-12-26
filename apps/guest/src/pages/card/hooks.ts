@@ -30,6 +30,7 @@ import type {
   GuestReview,
   GuestReviews,
   GuestVenueDirectory,
+  GuestVisitCard,
   GuestWallet,
   JoinVenueResult,
   WalletMembership,
@@ -56,6 +57,7 @@ import {
   fetchOrders,
   fetchLogins,
   fetchSavings,
+  fetchVisitCard,
   fetchNews,
   fetchPromos,
   fetchCardCode,
@@ -332,6 +334,24 @@ export function useVenuePage(
   })
 
   return { ...page, face: page.data ?? stored }
+}
+
+/**
+ * Карточка посещений заведения; null — её здесь нет или сервер старше. Живая, пока есть:
+ * мастер ставит отметку, а гость смотрит в телефон.
+ */
+export function useVisitCard(tenantId: string): GuestVisitCard | null {
+  const { authGet, session } = useSession()
+
+  return (
+    useQuery({
+      queryKey: ['guest', 'visit-card', tenantId],
+      queryFn: () => fetchVisitCard(authGet, tenantId),
+      enabled: session !== null,
+      retry: false,
+      refetchInterval: (query) => (query.state.data?.card == null ? false : WALLET_REFRESH_MS),
+    }).data?.card ?? null
+  )
 }
 
 /** «Друзья» выбранного заведения. Код приглашения этот запрос не заводит. */
