@@ -535,6 +535,23 @@ describe('кому что видно', () => {
 })
 
 describe('бэк-офис', () => {
+  it('у гостей есть баллы — убрать их вместе с балансом нельзя', async () => {
+    const venue = await openVenue({ withPoints: true })
+    const put = () =>
+      http()
+        .put('/v1/admin/visit-card')
+        .set(...bearer(venue.owner))
+        .send({ isActive: true, needed: 9, countBy: 'OPTION', withPoints: false })
+    const balance = (pointsBalance: number) =>
+      owner.membership.updateMany({ where: { tenantId: venue.tenantId }, data: { pointsBalance } })
+
+    await balance(500)
+    const refused = await put()
+    expect([refused.status, codeOf(refused)]).toEqual([409, 'VISIT_CARD_HAS_POINTS'])
+    await balance(0)
+    expect((await put()).body).toMatchObject({ card: { withPoints: false } })
+  })
+
   it('услугу добавили и переименовали — прошлая отметка помнит прежнее имя', async () => {
     const venue = await openVenue()
     const input = {

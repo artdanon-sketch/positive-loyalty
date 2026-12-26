@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { VisitItem } from '@positive/contracts'
 import type {
   AdminVisitCard,
@@ -11,11 +16,29 @@ import type {
 import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
+import type { Prisma } from '../generated/prisma/client'
 import { canVoidMark, visitService, visitSettings } from '../core/visit-card.service'
 
 const MAX_SERVICES = 200
 const LIST = 100
 const MONTH_MS = 30 * 24 * 60 * 60 * 1000
+
+/** Баллы у гостей уже есть — «без баллов» спрятало бы их остаток и у гостя, и на кассе. */
+const assertNoPoints = async (tx: Prisma.TransactionClient, tenantId: string): Promise<void> => {
+  const { pointsNetworkId } = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { pointsNetworkId: true },
+  })
+  const holders = await tx.membership.count({ where: { tenantId, pointsBalance: { not: 0 } } })
+  if (pointsNetworkId !== null || holders > 0) {
+    throw new ConflictException({
+      error: {
+        code: 'VISIT_CARD_HAS_POINTS',
+        message: 'У гостей уже есть баллы. Оставьте отметку «В заведении есть и баллы»',
+      },
+    })
+  }
+}
 
 /** Карточка посещений глазами владельца. docs/02, раздел 3.12. Отметки — core/visit-card.service. */
 @Injectable()
@@ -46,6 +69,9 @@ export class AdminVisitCardService {
 
     await this.prisma.forTenant(tenantId, async (tx) => {
       const before = await tx.visitCard.findUnique({ where: { tenantId } })
+      if (!input.withPoints && before?.withPoints !== false) {
+        await assertNoPoints(tx, tenantId)
+      }
       await tx.visitCard.upsert({
         where: { tenantId },
         create: { tenantId, ...input },

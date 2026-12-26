@@ -2609,7 +2609,8 @@ Idempotency-Key: 5f0c1f7e-6a0e-4f0d-9d0b-3f1f8e0f6a11
 и второй отметки не ставит; тот же ключ с другой услугой — `409 IDEMPOTENCY_KEY_REUSED`.
 
 Отказы: `400 IDEMPOTENCY_KEY_REQUIRED`, `404 NOT_FOUND` (гость, услуга, отметка или подарок не
-этого заведения), `409 VISIT_CARD_OFF`, `409 VISIT_GIFT_ALREADY_GIVEN`, `409 VISIT_GIFT_VOID`,
+этого заведения), `409 VISIT_CARD_OFF`, `409 VISIT_CARD_HAS_POINTS` (`withPoints: false`, когда у
+гостей есть баллы или заведение в сети общих баллов), `409 VISIT_GIFT_ALREADY_GIVEN`, `409 VISIT_GIFT_VOID`,
 `403` — отмена чужой или старой отметки кассиром.
 
 **Сообщение гостю** — тем же путём, что о баллах (раздел 5.6.15): строка `GuestPointsNotice` с

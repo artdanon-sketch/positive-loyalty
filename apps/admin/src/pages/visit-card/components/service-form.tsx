@@ -14,12 +14,14 @@ const LANGS = ['en', 'ru', 'th'] as const
 interface OptionDraft {
   /** null — вариант ещё не сохранён, ключ дадим при записи. */
   readonly key: string | null
+  /** Минуты, с которыми вариант сохранён. */
+  readonly saved: string
   readonly minutes: string
   readonly label: VisitText
   readonly price: string
 }
 
-const NEW_OPTION: OptionDraft = { key: null, minutes: '', label: EMPTY, price: '' }
+const NEW_OPTION: OptionDraft = { key: null, saved: '', minutes: '', label: EMPTY, price: '' }
 
 /** Что ввёл владелец → услуга; null — чего-то не хватает. */
 const readDraft = (
@@ -29,7 +31,10 @@ const readDraft = (
   const taken = options.flatMap(({ key }) => (key === null ? [] : [key]))
   const read = options.map((option) => {
     const minutes = option.minutes.trim() === '' ? null : Number(option.minutes)
-    const key = option.key ?? optionKey(minutes, taken)
+    // Другая длительность — другой вариант: по ключу складываются отметки, и девять прежних
+    // по 90 минут подарили бы 120.
+    const kept = option.minutes.trim() === option.saved ? option.key : null
+    const key = kept ?? optionKey(minutes, taken)
     taken.push(key)
     return {
       key,
@@ -74,6 +79,7 @@ export function ServiceForm({
       ? [NEW_OPTION]
       : service.options.map((option) => ({
           key: option.key,
+          saved: option.minutes === null ? '' : String(option.minutes),
           minutes: option.minutes === null ? '' : String(option.minutes),
           label: option.label ?? EMPTY,
           price: String(option.price / 100),

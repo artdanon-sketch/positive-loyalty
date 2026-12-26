@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -67,6 +68,9 @@ export class VisitCardController {
   @ApiOperation({ summary: 'Включить или изменить карточку' })
   @ApiOkResponse({ description: 'Сохранённые настройки' })
   @ApiBadRequestResponse({ description: 'Порог вне 2–50 или неизвестный способ счёта' })
+  @ApiConflictResponse({
+    description: 'VISIT_CARD_HAS_POINTS — у гостей баллы, спрятать их нельзя',
+  })
   async save(@Body() body: unknown): Promise<AdminVisitCard> {
     return this.visits.save(parse(VisitCardSettings, body))
   }

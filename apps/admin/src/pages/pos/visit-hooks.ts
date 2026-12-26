@@ -13,18 +13,54 @@ import { isNetworkFailure } from './offline-queue'
 
 const guestKey = (membershipId: string) => ['pos', 'visit-card', 'guest', membershipId] as const
 
+const STORE = 'positive.pos.visit-card'
+
+interface Stored {
+  readonly tenantId: string
+  readonly data: PosVisitCard
+}
+
+const readStored = (tenantId: string): PosVisitCard | undefined => {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(STORE) ?? 'null') as Stored | null
+    return stored?.tenantId === tenantId ? stored.data : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const writeStored = (tenantId: string, data: PosVisitCard): void => {
+  try {
+    window.localStorage.setItem(STORE, JSON.stringify({ tenantId, data } satisfies Stored))
+  } catch {
+    // Хранилище закрыто — в следующий раз просто спросим сервер.
+  }
+}
+
 /**
- * Карточка посещений заведения. Ошибка — тоже ответ «карточки нет»: сервер постарше адреса не
- * знает, и касса с чеками работает как раньше.
+ * Карточка посещений заведения. Отказ сервера — тоже ответ «карточки нет»: сервер постарше
+ * адреса не знает, и касса с чеками работает как раньше.
+ *
+ * ОБРЫВ СВЯЗИ — НЕ «КАРТОЧКИ НЕТ». Иначе касса массажа, моргни Wi-Fi при открытии, спросила бы
+ * сумму чека. Поэтому последний ответ помним на планшете, а запрос повторяем.
  */
 export function useVisitCard(): PosVisitCard | undefined {
-  const { authFetch } = useAuth()
+  const { authFetch, session } = useAuth()
+  const tenantId = session?.subject.tenantId ?? ''
 
   return useQuery({
-    queryKey: ['pos', 'visit-card'],
-    queryFn: () => authFetch<PosVisitCard>('/pos/visit-card'),
+    queryKey: ['pos', 'visit-card', 'venue', tenantId],
+    queryFn: async () => {
+      const data = await authFetch<PosVisitCard>('/pos/visit-card')
+      writeStored(tenantId, data)
+      return data
+    },
+    initialData: () => readStored(tenantId),
+    // Запомненное показываем сразу, но сервер спрашиваем всё равно.
+    initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
-    retry: false,
+    networkMode: 'always',
+    retry: (count, error) => count < 3 && isNetworkFailure(error),
   }).data
 }
 
@@ -49,6 +85,8 @@ const useVisitAction = <Input, Result>(
   return useMutation({
     // Без связи — сразу отказ, а не вечное «отмечаем…»: мастер нажмёт ещё раз с тем же ключом.
     networkMode: 'always',
+    // Карточка, запрошенная ДО нажатия, придёт со старым счётом: мастер отметил бы второй раз.
+    onMutate: () => queryClient.cancelQueries({ queryKey: guestKey(membershipId) }),
     mutationFn: (input) => {
       const { path, key, body } = send(input)
       return authFetch<Result>(path, {
@@ -66,7 +104,8 @@ const useVisitAction = <Input, Result>(
         void queryClient.invalidateQueries({ queryKey: guestKey(membershipId) })
       }
     },
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
+      await queryClient.cancelQueries({ queryKey: guestKey(membershipId) })
       queryClient.setQueryData(guestKey(membershipId), guestOf(result))
       void queryClient.invalidateQueries({ queryKey: ['admin'] })
     },
