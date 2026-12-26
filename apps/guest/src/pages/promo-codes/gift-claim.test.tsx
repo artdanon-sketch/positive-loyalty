@@ -76,11 +76,11 @@ describe('Подарок по ссылке', () => {
 
   it('ДОБАВЛЕН САМ: «ОТ ДАНИЛА», КОД В СПИСКЕ, КЛЮЧ ЗАБЫТ', async () => {
     open(`?venue=${VENUE}&gift=${KEY}`)
-    api.post.mockResolvedValue({ ok: true, already: false, senderName: 'Данила', item: ITEM })
+    api.post.mockResolvedValue({ ok: true, already: false, senderName: 'Данил', item: ITEM })
     api.get.mockResolvedValue({ state: 'ready', items: [ITEM] })
     show()
 
-    expect(await screen.findByText('Подарок от Данила добавлен в вашу карту.')).toBeTruthy()
+    expect(await screen.findByText('Данил дарит вам промокод — он уже в вашей карте.')).toBeTruthy()
     expect(await screen.findByText('IRA20')).toBeTruthy()
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(api.post.mock.calls[0]?.slice(0, 2)).toEqual([

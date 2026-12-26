@@ -87,7 +87,7 @@ export const ClaimPromoInviteResult = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
     already: z.boolean(),
-    /** От кого подарок: «Подарок от Данила добавлен в вашу карту». */
+    /** От кого подарок: «Данил дарит вам промокод». */
     senderName: z.string().nullable(),
     item: GuestPromoCode,
   }),
