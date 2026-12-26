@@ -1,6 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { dateWords, localTime, offerTitle, specialLang, tillGiftOf } from '@positive/contracts'
-import type { GuestNoticeForecast, GuestNoticeSettings, SpecialLang } from '@positive/contracts'
+import {
+  dateWords,
+  localTime,
+  offerTitle,
+  specialLang,
+  tillGiftOf,
+  VisitItem,
+  visitItemWords,
+} from '@positive/contracts'
+import type {
+  GuestNoticeForecast,
+  GuestNoticeSettings,
+  SpecialLang,
+  VisitCardState,
+} from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { BIRTHDAY_KEY_PREFIX } from '../core/birthday.service'
@@ -8,11 +21,14 @@ import { membershipPoints } from '../core/points-network'
 import { isReferralShare } from '../core/points-notice'
 import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { PrismaService } from '../core/prisma.service'
+import { VisitCardService, visitSettings } from '../core/visit-card.service'
+
+import type { Prisma } from '../generated/prisma/client'
 
 import { GuestNotifierService } from './guest-notifier.service'
 import { composePoints, nightEnd } from './points-notice'
 import type { NoticeEntry, PointsMessage } from './points-notice'
-import { balanceLine, giftText, OPEN_CARD } from './points-notice.texts'
+import { balanceLine, giftText, OPEN_CARD, visitText } from './points-notice.texts'
 import { PushService } from './push.service'
 import { TelegramBotService } from './telegram-bot.service'
 
@@ -52,6 +68,61 @@ interface ClaimedNotice {
   createdAt: Date
 }
 
+type VisitFacts = {
+  readonly rows: ReadonlyArray<{
+    readonly id: string
+    readonly visitMark: {
+      readonly item: unknown
+      readonly voidedAt: Date | null
+      readonly gift: { readonly id: string; readonly state: string; readonly item: unknown } | null
+    } | null
+  }>
+  readonly state: VisitCardState
+} | null
+
+/**
+ * Отметки одного гостя — одним сообщением: счёт на карточке у них общий. Отменённая до
+ * отправки отметка — не новость.
+ */
+const visitMessages = (
+  visit: VisitFacts,
+  notices: ReadonlyMap<string, ClaimedNotice>,
+  lang: SpecialLang,
+  now: Date,
+): PointsMessage[] => {
+  const live = (visit?.rows ?? []).flatMap(({ id, visitMark }) => {
+    const born = notices.get(id)?.createdAt
+    const fresh = born !== undefined && now.getTime() - born.getTime() <= STALE_MS
+    return visitMark !== null && visitMark.voidedAt === null && fresh
+      ? [{ id, item: visitMark.item, gift: visitMark.gift }]
+      : []
+  })
+  if (visit === null || live.length === 0) {
+    return []
+  }
+  // Девятая отметка одной пачки могла закрыть карточку, а десятая — начать новую.
+  const gifts = new Map(
+    live.flatMap(({ gift }) => (gift?.state === 'ISSUED' ? [[gift.id, gift.item] as const] : [])),
+  )
+
+  return [
+    {
+      noticeIds: live.map(({ id }) => id),
+      // Гость только что вышел от мастера — как чек, и ночью со звуком.
+      awaited: true,
+      text: visitText(
+        {
+          marks: live.map(({ item }) => visitItemWords(VisitItem.parse(item), lang)),
+          gifts: [...gifts.values()].map((item) => visitItemWords(VisitItem.parse(item), lang)),
+          done: visit.state.done,
+          needed: visit.state.needed,
+        },
+        lang,
+      ),
+    },
+  ]
+}
+
 interface Venue {
   readonly brandName: string
   readonly timezone: string
@@ -66,6 +137,7 @@ export class PointsNoticeService {
     private readonly notifier: GuestNotifierService,
     private readonly telegram: TelegramBotService,
     private readonly push: PushService,
+    private readonly visits: VisitCardService,
   ) {}
 
   /** Один проход. Возвращает, сколько сообщений ушло. */
@@ -201,6 +273,7 @@ export class PointsNoticeService {
     const messages: PointsMessage[] = [
       ...composed.messages.map((message) => ({ ...message, text: `${message.text}\n${balance}` })),
       ...(await this.giftMessages(tenantId, facts, lang, now)),
+      ...visitMessages(facts.visit, notices, lang, now),
     ]
 
     // Всё, что в сообщения не вошло: устарело, отменено, подарок уже погашен.
@@ -300,6 +373,16 @@ export class PointsNoticeService {
           select: { id: true, guestId: true, mergedIntoId: true },
         })
       }
+      // Отметки в карточке посещений. Функция claim_points_notices о них не знает — строки
+      // без записи и без подарка дочитываем здесь.
+      const visitIds = claimed.flatMap((notice) =>
+        notice.entryId === null && notice.grantId === null ? [notice.id] : [],
+      )
+      const visit =
+        visitIds.length === 0 || member === null
+          ? null
+          : await this.readVisit(tx, tenantId, member.id, visitIds)
+
       const network = await tx.$queryRaw<Array<{ brandName: string }>>`
         SELECT "brandName" FROM points_network_venues()
       `
@@ -307,6 +390,7 @@ export class PointsNoticeService {
       return {
         guestId: member?.guestId ?? guestId,
         venue,
+        visit,
         balance: member === null ? 0 : await membershipPoints(tx, tenantId, member.id),
         network: network.map((row) => row.brandName),
         entries: rows.map(({ reversalOf, ...row }): NoticeEntry => ({
@@ -324,6 +408,33 @@ export class PointsNoticeService {
         grants: grants.map((grant) => ({ ...grant, noticeId: byGrant.get(grant.id) ?? '' })),
       }
     })
+  }
+
+  private async readVisit(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    membershipId: string,
+    noticeIds: readonly string[],
+  ) {
+    const rows = await tx.guestPointsNotice.findMany({
+      where: { id: { in: [...noticeIds] } },
+      select: {
+        id: true,
+        visitMark: {
+          select: {
+            item: true,
+            voidedAt: true,
+            gift: { select: { id: true, state: true, item: true } },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
+    const card = await tx.visitCard.findUnique({ where: { tenantId } })
+
+    return card === null
+      ? null
+      : { rows, state: await this.visits.state(tx, visitSettings(card), membershipId) }
   }
 
   private async giftMessages(

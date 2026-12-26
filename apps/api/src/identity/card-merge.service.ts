@@ -6,6 +6,7 @@ import type { CardMergeOffer, CardMergeRefusal, CardMergeVenue } from '@positive
 import { AuditService } from '../core/audit.service'
 import { isRetryableTransactionError, LedgerService } from '../core/ledger.service'
 import { PrismaService } from '../core/prisma.service'
+import { VisitCardService } from '../core/visit-card.service'
 import type { IdentityProvider, Prisma } from '../generated/prisma/client'
 import { mergeSurveys } from '../surveys/survey-merge'
 
@@ -63,6 +64,7 @@ export interface CardMergeRequest {
  *   оборот складываются, пригласивший — тот, чьё приглашение раньше;
  * - переписка с заведением и чат его бота — на основную: иначе ответ гостя ушёл бы в карту
  *   без входов, которую никто не откроет;
+ * - отметки и подарки карточки посещений — на основную; вместе их может хватить на подарок;
  * - ответы на опросы — на основную; ответили обе — подарок остаётся один (survey-merge.ts);
  * - подарки и заказы второй карты, её входы и телефон — на основную; её сессии гаснут;
  * - строка `GuestCardMerge` и запись аудита в каждом заведении: было, стало, кто пригласил.
@@ -80,6 +82,7 @@ export class CardMergeService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    private readonly visits: VisitCardService,
   ) {}
 
   /** Что получится — для экрана «฿X + ฿Y = ฿Z?». Ничего не меняет. */
@@ -259,6 +262,13 @@ export class CardMergeService {
         where: { tenantId: theirs.tenantId, guestId: absorbed.id },
         data: { guestId: survivor.id },
       })
+
+      await this.visits.moveForMerge(
+        tx,
+        theirs.tenantId,
+        { guestId: absorbed.id, membershipId: theirs.id },
+        { guestId: survivor.id, membershipId: mine?.id ?? theirs.id },
+      )
 
       await moveConversation(tx, theirs.tenantId, absorbed.id, survivor.id)
     }

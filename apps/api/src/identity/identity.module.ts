@@ -26,6 +26,7 @@ import { GuestVenueListController } from './guest-venue-list.controller'
 import { GuestVenueListService } from './guest-venue-list.service'
 import { GuestVenuePageController } from './guest-venue-page.controller'
 import { GuestVenuePageService } from './guest-venue-page.service'
+import { GuestVisitCardController } from './guest-visit-card.controller'
 import { VenueBrandController } from './venue-brand.controller'
 import { VenueBotLinkController } from './venue-bot-link.controller'
 import { VenueBotLinkService } from './venue-bot-link.service'
@@ -85,6 +86,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestVenuesController,
     VenueBrandController,
     GuestVenuePageController,
+    GuestVisitCardController,
     GuestVenueListController,
     GuestReviewsController,
     VenueBotLinkController,

@@ -83,6 +83,8 @@ import { OverviewService } from './overview.service'
 import { TodayController } from './today.controller'
 import { TodayService } from './today.service'
 import { StaffService } from './staff.service'
+import { VisitCardController } from './visit-card.controller'
+import { AdminVisitCardService } from './visit-card.service'
 
 /** API бэк-офиса заведения. Всё внутри закрыто глобальным TenantGuard. */
 @Module({
@@ -92,6 +94,7 @@ import { StaffService } from './staff.service'
     AdminController,
     ProgramSettingsController,
     SaleKindsController,
+    VisitCardController,
     StaffController,
     GuestGiftsController,
     GuestTierController,
@@ -128,6 +131,7 @@ import { StaffService } from './staff.service'
     DashboardService,
     ProgramSettingsService,
     SaleKindsService,
+    AdminVisitCardService,
     StaffService,
     GuestGiftsService,
     GuestTierService,

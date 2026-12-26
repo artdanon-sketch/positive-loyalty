@@ -157,6 +157,10 @@ export type AuditAction =
   | 'SITE_KEY_ISSUED'
   /** Ключ сайта отозван — `pnpm site:key --revoke`. */
   | 'SITE_KEY_REVOKED'
+  // Карточка посещений: настройки и услуги, отменённая отметка, выданный подарок. docs/02, 3.12.
+  | 'VISIT_CARD_CHANGED'
+  | 'VISIT_MARK_VOIDED'
+  | 'VISIT_GIFT_GIVEN'
 
 export interface AuditEntry {
   readonly action: AuditAction
