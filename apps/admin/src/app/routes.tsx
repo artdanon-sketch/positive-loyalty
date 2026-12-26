@@ -17,6 +17,7 @@ import { PosPage } from '../pages/pos/Page'
 import { PosSignInPage } from '../pages/pos-sign-in/Page'
 import { ReportsPage } from '../pages/reports/Page'
 import { ReviewsPage } from '../pages/reviews/Page'
+import { SurveyPage } from '../pages/surveys/Page'
 import { CatalogPage } from '../pages/catalog/Page'
 import { SaleKindsPage } from '../pages/sale-kinds/Page'
 import { BloggersPage } from '../pages/bloggers/Page'
@@ -103,6 +104,7 @@ export function AppRoutes(): ReactElement {
         <Route path="operations" element={<OperationsPage />} />
         <Route path="guests" element={<GuestsPage />} />
         <Route path="reviews" element={<ReviewsPage />} />
+        <Route path="reviews/surveys/:id" element={<SurveyPage />} />
         <Route path="offers" element={<OffersPage />} />
         <Route path="offers/new" element={<OfferNewPage />} />
         <Route path="offers/special" element={<OfferSpecialPage />} />

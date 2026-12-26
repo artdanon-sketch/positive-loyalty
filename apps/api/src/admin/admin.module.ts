@@ -60,6 +60,7 @@ import { DialogsService } from './dialogs.service'
 import { GuestAudienceService } from './guest-audience.service'
 import { GuestReachService } from './guest-reach.service'
 import { SurveysController } from './surveys.controller'
+import { SurveyResultsService } from './survey-results.service'
 import { SurveysService } from './surveys.service'
 import { GuestBirthdaysService } from './guest-birthdays.service'
 import { MessagesController } from './messages.controller'
@@ -161,6 +162,7 @@ import { StaffService } from './staff.service'
     TenantProfileService,
     GuestAudienceService,
     GuestReachService,
+    SurveyResultsService,
     SurveysService,
     GuestBirthdaysService,
     TodayService,

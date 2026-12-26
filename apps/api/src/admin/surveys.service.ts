@@ -818,7 +818,10 @@ const viewOf = (
     startsAt: row.startsAt?.toISOString() ?? null,
     endsAt: row.endsAt?.toISOString() ?? null,
     gift,
-    giftTitle: rewards[0] === undefined ? null : (offerTitle(rewards[0].i18n, 'ru') ?? null),
+    // У каждого заведения свой сертификат: разные названия — через запятую.
+    giftTitle:
+      [...new Set(rewards.map((reward) => offerTitle(reward.i18n, 'ru') ?? '—'))].join(', ') ||
+      null,
     maxCost: gift === null ? null : surveyMaxCost(gift.limit, costs),
     giftsOver: row.giftsOver,
     createdAt: row.createdAt.toISOString(),
@@ -829,6 +832,7 @@ const viewOf = (
       edit: whole && row.status === 'DRAFT',
       launch: whole && isOwner() && row.status === 'DRAFT',
       stop: whole && isOwner() && (row.status === 'SCHEDULED' || row.status === 'RUNNING'),
+      copy: whole,
     },
   }
 }

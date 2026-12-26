@@ -10,6 +10,7 @@ import './styles/overview.css'
 import './styles/guests.css'
 import './styles/dialogs.css'
 import './styles/network.css'
+import './styles/surveys.css'
 
 import { App } from './app/App'
 import { adminInitialTheme } from './app/initial-theme'

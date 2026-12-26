@@ -91,7 +91,7 @@ describe('Кто что может', () => {
 
     const created = await asManager('post', '', draft([tenantId]))
     expect(created.status).toBe(201)
-    expect(survey(created).can).toEqual({ edit: true, launch: false, stop: false })
+    expect(survey(created).can).toEqual({ edit: true, launch: false, stop: false, copy: true })
     const { id, version } = survey(created)
 
     expect((await asManager('post', `/${id}/launch`, { version })).status).toBe(403)
