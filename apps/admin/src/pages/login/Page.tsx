@@ -8,6 +8,7 @@ import { isCashierApp } from '../../shared/config/product'
 import { ServerSetting } from '../../shared/config/server-setting'
 import { useT } from '../../shared/i18n'
 import { readTabletKey, writeTabletKey } from '../../shared/tablet/tablet-key'
+import { LanguageSwitch } from '../../shared/ui/language-switch'
 import { ThemeToggle } from '../../shared/ui/theme-toggle'
 import { TabletLogin } from './components/tablet-login'
 
@@ -51,6 +52,9 @@ export function LoginPage(): ReactElement {
   if (tabletKey !== null) {
     return (
       <div className="login">
+        <div className="login__tools">
+          <LanguageSwitch />
+        </div>
         <TabletLogin
           tabletKey={tabletKey}
           onOther={() => {
@@ -97,7 +101,8 @@ export function LoginPage(): ReactElement {
   return (
     // data-quiet-update — см. shared/update/quiet.ts. Пока сессия восстанавливается, нельзя.
     <div className="login" data-quiet-update={auth.status === 'restoring' ? undefined : ''}>
-      <div className="login__theme">
+      <div className="login__tools">
+        <LanguageSwitch />
         <ThemeToggle />
       </div>
 

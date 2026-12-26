@@ -257,7 +257,7 @@ export const GuestExportInput = z
     reason: z.string().trim().min(8).max(300),
     filters: AdminGuestsQuery.omit({ limit: true, offset: true, detail: true }).default({}),
     /** Язык заголовков и подписей в файле. */
-    locale: z.enum(['ru', 'en']).default('ru'),
+    locale: z.enum(['ru', 'en', 'th']).default('ru'),
   })
   .strict()
 

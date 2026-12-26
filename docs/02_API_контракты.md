@@ -3024,6 +3024,8 @@ POST /v1/admin/guests/export
 { "reason": "Рассылка спящим резидентам к сезону", "filters": { "mode": "RESIDENT", "tier": "gold", "sleeping": 30 }, "locale": "ru" }
 ```
 
+`locale` — `ru`, `en` или `th`: язык заголовков и подписей в файле.
+
 ```text
 200 Content-Type: text/csv; charset=utf-8
 Имя,Телефон,Турист или резидент,Статус,Источник,"Баллы, ฿",Визиты,"Оборот, ฿",В программе с,Последний визит

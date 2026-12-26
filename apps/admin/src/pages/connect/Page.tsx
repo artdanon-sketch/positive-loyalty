@@ -8,6 +8,7 @@ import { ApiError, requestJson } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
 import { fill } from '../../shared/format/fill'
 import { useT } from '../../shared/i18n'
+import { LanguageSwitch } from '../../shared/ui/language-switch'
 import { BackButton } from '../guests/components/back-button'
 import { spaced } from './spaced'
 
@@ -88,6 +89,7 @@ export function ConnectPage(): ReactElement {
 
   return (
     <main className="connect">
+      {session === null ? <LanguageSwitch /> : null}
       <BackButton
         label={t(session === null ? 'connect.toLogin' : 'nav.overview')}
         onBack={() => {
