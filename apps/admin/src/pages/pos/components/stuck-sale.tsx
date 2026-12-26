@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 
 import { formatBaht, formatDateTime } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { storedReason } from '../../../shared/i18n/server-text'
 import type { QueuedSale } from '../offline-queue'
 
 /**
@@ -41,7 +42,9 @@ export function StuckSale({
         {formatDateTime(new Date(sale.queuedAt).toISOString())}
       </p>
 
-      {sale.lastError === undefined ? null : <p className="pos__error">{sale.lastError}</p>}
+      {sale.lastError === undefined ? null : (
+        <p className="pos__error">{storedReason(sale.lastError)}</p>
+      )}
 
       <div className="field">
         <label className="field__label" htmlFor={fieldId}>

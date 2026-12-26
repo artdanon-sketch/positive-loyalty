@@ -1645,7 +1645,7 @@ describe('Касса: вкладки кассира', () => {
     expect(await screen.findAllByText(ME.venue)).toHaveLength(2)
     expect(screen.getByText(formatBaht(ME.stats.shiftRevenue))).toBeInTheDocument()
     expect(
-      screen.getByText(fill(t('pos.profile.ratingValue'), { rating: '4.3' })),
+      screen.getByText(fill(t('pos.profile.ratingValue'), { rating: '4,3' })),
     ).toBeInTheDocument()
   })
 
@@ -2918,7 +2918,7 @@ describe('Отчёты: вкладки', () => {
     expect(within(cashier).getByText('212')).toBeInTheDocument()
     expect(within(cashier).getByText('31')).toBeInTheDocument()
 
-    expect(within(cashier).getByText('4.8 · 24')).toBeInTheDocument()
+    expect(within(cashier).getByText('4,8 · 24')).toBeInTheDocument()
     // Недозревшее — в скобках: эти деньги заведение ещё не должно.
     expect(within(cashier).getByText(/1 200.*400/)).toBeInTheDocument()
 

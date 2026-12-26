@@ -9,8 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common'
 import { ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger'
-import { ClaimPromoCodeInput } from '@positive/contracts'
-import type { ClaimPromoCodeResult, GuestPromoCodes } from '@positive/contracts'
+import { ClaimPromoCodeInput, ClaimPromoInviteInput } from '@positive/contracts'
+import type {
+  ClaimPromoCodeResult,
+  ClaimPromoInviteResult,
+  GuestPromoCodes,
+} from '@positive/contracts'
 
 import { Public } from '../common/tenant/public.decorator'
 
@@ -51,5 +55,25 @@ export class GuestPromoCodesController {
       })
     }
     return this.codes.claim(input.data.code)
+  }
+
+  @Post('invite')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Принять промокод по ссылке-приглашению',
+    description:
+      'Ключ одноразовый: первый вошедший получает код и становится гостем заведения. Повтор тем же ' +
+      'гостем — «уже ваш».',
+  })
+  @ApiOkResponse({ description: 'Код добавлен или причина отказа' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED' })
+  async invite(@Body() body: unknown): Promise<ClaimPromoInviteResult> {
+    const input = ClaimPromoInviteInput.safeParse(body)
+    if (!input.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Ссылка повреждена' },
+      })
+    }
+    return this.codes.claimInvite(input.data)
   }
 }

@@ -14,14 +14,14 @@ import './styles/surveys.css'
 
 import { App } from './app/App'
 import { adminInitialTheme } from './app/initial-theme'
-import { getInitialLocale } from './shared/i18n'
+import { applyLocale, getInitialLocale } from './shared/i18n'
 
 // Тема ставится до первого рендера: иначе первый кадр приезжает в чужой теме
 // и моргает. Второй аргумент `false` — не запоминать: иначе вид по умолчанию
 // запишется в localStorage как осознанный выбор человека.
 // Тот же приём для языка — чтобы `lang` был честным с самого начала.
 applyTheme(adminInitialTheme(), false)
-document.documentElement.setAttribute('lang', getInitialLocale())
+applyLocale(getInitialLocale())
 
 const container = document.getElementById('root')
 

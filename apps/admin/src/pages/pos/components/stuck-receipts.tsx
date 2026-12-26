@@ -5,6 +5,7 @@ import { isCashierApp } from '../../../shared/config/product'
 import { fill } from '../../../shared/format/fill'
 import { formatBaht, formatDateTime } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { storedReason } from '../../../shared/i18n/server-text'
 import { useStuckReceipts } from '../use-stuck-receipts'
 
 /**
@@ -59,7 +60,9 @@ export function StuckReceipts(): ReactElement | null {
                   </span>
                 </td>
                 <td className="stuck__why">
-                  {item.stuck ? (item.lastError ?? t('stuck.rejected')) : t('stuck.late')}
+                  {item.stuck
+                    ? storedReason(item.lastError ?? '') || t('stuck.rejected')
+                    : t('stuck.late')}
                   <span className="data-table__sub">
                     {fill(t('stuck.lastSeen'), { when: formatDateTime(item.reportedAt) })}
                   </span>

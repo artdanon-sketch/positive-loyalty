@@ -7,6 +7,7 @@ import type { PrismaService } from '../core/prisma.service'
 
 import type { GuestAuthService } from './guest-auth.service'
 import type { TelegramBotService } from './telegram-bot.service'
+import type { TelegramUsernameService } from './telegram-username.service'
 import { TelegramLoginService } from './telegram-login.service'
 import { inviteWelcome, NEW_GUEST_WELCOME } from './telegram-welcome'
 
@@ -29,6 +30,13 @@ describe('Приветствие по ссылке t.me/<бот>?start=…', () 
 
   it('ПАРАМЕТР ВЛЕЗАЕТ В ПРЕДЕЛ TELEGRAM ДЛЯ start (64 ЗНАКА)', () => {
     expect(`${VENUE}_ref_7KQ2MX4P`.length).toBeLessThanOrEqual(64)
+  })
+
+  it('ПОДАРОК ПО ССЫЛКЕ: КНОПКА НЕСЁТ ОДНОРАЗОВЫЙ КЛЮЧ В КАРТУ', () => {
+    const welcome = inviteWelcome(`${VENUE}_gift_AbCdEfGhIjKlMnOpQrStUv`, `${CARD}/`)
+
+    expect(welcome?.text).toContain('промокод')
+    expect(welcome?.url).toBe(`${CARD}/?venue=${VENUE}&gift=AbCdEfGhIjKlMnOpQrStUv`)
   })
 
   it('одноразовый код входа и пустой /start — не приглашение: их разбирает вход', () => {
@@ -72,6 +80,7 @@ describe('Новый гость открыл карту мимо чата (ст�
     {} as PrismaService,
     { enabled: true, api } as unknown as TelegramBotService,
     { loginWithTelegram } as unknown as GuestAuthService,
+    { remember: () => Promise.resolve() } as unknown as TelegramUsernameService,
   )
 
   beforeEach(() => {

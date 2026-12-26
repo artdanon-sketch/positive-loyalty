@@ -82,7 +82,7 @@ function Venues(): ReactElement {
 function Editor({ venues }: { venues: OfferVenues['items'] }): ReactElement {
   const t = useT()
   const navigate = useNavigate()
-  const lang = useLocale() === 'ru' ? 'ru' : 'en'
+  const lang = useLocale()
   const create = useCreateOffer()
   const like = (useLocation().state as { like?: AdminOfferCard } | null)?.like
   const [draft, setDraft] = useState<SpecialDraft>(() => {
@@ -118,7 +118,8 @@ function Editor({ venues }: { venues: OfferVenues['items'] }): ReactElement {
     const start = t(
       context.validIn === undefined ? 'special.summary.same' : 'special.summary.cross',
     )
-    const min = context.reward.use.minCheck == null ? '.' : t('special.summary.min')
+    const min =
+      context.reward.use.minCheck == null ? (lang === 'th' ? '' : '.') : t('special.summary.min')
 
     return renderSpecial(
       fill(start, { paid: specialBaht(offer.limits.minCheck ?? 0, lang) }) + min,

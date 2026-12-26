@@ -11,7 +11,7 @@ import type { SpecialLang, SpecialToken } from '@positive/contracts'
 
 import { bahtToMinor } from '../../../shared/format/baht-input'
 import { fill } from '../../../shared/format/fill'
-import { useT } from '../../../shared/i18n'
+import { useLocale, useT } from '../../../shared/i18n'
 import { isCross } from '../draft'
 import type { SpecialDraft } from '../draft'
 
@@ -36,7 +36,7 @@ export function MessageField({
   onChange: (next: SpecialDraft) => void
 }): ReactElement {
   const t = useT()
-  const [lang, setLang] = useState<SpecialLang>('ru')
+  const [lang, setLang] = useState<SpecialLang>(useLocale())
   const area = useRef<HTMLTextAreaElement | null>(null)
   const cross = isCross(draft)
 

@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import type { DashboardPeriod } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
+import { formatCalendarDay } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import { useSuspicious } from '../hooks'
-import { dayLabel, SIGNAL_LABELS } from '../labels'
+import { SIGNAL_LABELS } from '../labels'
 
 /**
  * Вкладка «Подозрительное». docs/03, раздел 9 · docs/05, раздел 6.1 · docs/11, У12.
@@ -70,7 +71,7 @@ export function SuspiciousView({ period }: { period: DashboardPeriod }): ReactEl
                   <tr key={`${row.staffId}-${row.signal}-${row.day}`}>
                     <td>{row.displayName}</td>
                     <td>{t(SIGNAL_LABELS[row.signal])}</td>
-                    <td>{dayLabel(row.day)}</td>
+                    <td>{formatCalendarDay(row.day)}</td>
                     <td className="data-table__num">{row.receipts}</td>
                     <td className="data-table__num">{row.usual ?? '—'}</td>
                   </tr>
@@ -110,7 +111,7 @@ export function SuspiciousView({ period }: { period: DashboardPeriod }): ReactEl
                       </Link>
                     </td>
                     <td className="data-table__mono">{row.phone ?? '—'}</td>
-                    <td>{dayLabel(row.day)}</td>
+                    <td>{formatCalendarDay(row.day)}</td>
                     <td className="data-table__num">{row.receipts}</td>
                   </tr>
                 ))}

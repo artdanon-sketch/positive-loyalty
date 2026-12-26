@@ -1,7 +1,7 @@
 import type { AdminSurvey, SurveyGiftWords } from '@positive/contracts'
 
 import { fill } from '../../shared/format/fill'
-import { formatPoints } from '../../shared/format/format'
+import { formatPoints, intlTag } from '../../shared/format/format'
 import type { Locale, TranslationKey } from '../../shared/i18n'
 
 /** Слова раздела «Опросы»: состояние, даты, подарок. */
@@ -11,7 +11,7 @@ type TP = (base: string, count: number) => string
 
 /** «2 января» — и час, если он важен: «28 декабря, 11:00». */
 export const surveyDay = (iso: string, locale: Locale, withTime = false): string =>
-  new Intl.DateTimeFormat(locale === 'ru' ? 'ru-RU' : 'en-GB', {
+  new Intl.DateTimeFormat(intlTag(locale), {
     day: 'numeric',
     month: 'long',
     ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),

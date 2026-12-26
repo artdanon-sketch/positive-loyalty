@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { engineOfferTexts } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatBaht, formatCalendarDay } from '../../../shared/format/format'
 import { useLocale, useT } from '../../../shared/i18n'
 import { draftOffer } from '../draft'
 import type { OfferDraft } from '../draft'
@@ -16,9 +16,6 @@ import { AUDIENCE_LABELS, PROBLEM_LABELS, TYPE_LABELS, WEEKDAYS } from '../label
  * ни каталога ещё нет, а переключатель, который ничего не делает, хуже
  * отсутствующего.
  */
-
-/** «2026-09-20» → «20.09.2026» без часовых поясов: дата уже по часам заведения. */
-const localDate = (value: string): string => value.split('-').reverse().join('.')
 
 export function OfferReview({ draft }: { draft: OfferDraft }): ReactElement {
   const t = useT()
@@ -50,10 +47,10 @@ export function OfferReview({ draft }: { draft: OfferDraft }): ReactElement {
       : `${schedule.timeWindow.from}–${schedule.timeWindow.to}`,
     draft.startsOn.trim() === ''
       ? null
-      : fill(t('offerNew.review.from'), { date: localDate(draft.startsOn.trim()) }),
+      : fill(t('offerNew.review.from'), { date: formatCalendarDay(draft.startsOn.trim()) }),
     draft.endsOn.trim() === ''
       ? null
-      : fill(t('offerNew.review.until'), { date: localDate(draft.endsOn.trim()) }),
+      : fill(t('offerNew.review.until'), { date: formatCalendarDay(draft.endsOn.trim()) }),
   ].filter((part): part is string => part !== null)
 
   const restrictions = [

@@ -3,7 +3,7 @@
  *
  * Библиотеку сознательно не тянем: словарь плоский, ключи по смыслу
  * (`overview.feed.empty`), тип ключей выводится из ru.json — забытый перевод
- * в en.json ловит компилятор, а не тестировщик.
+ * в en.json или th.json ловит компилятор, а не тестировщик.
  *
  * Плюрализация — на `Intl.PluralRules`, который есть в каждом браузере
  * (docs/04, раздел 7: «в русском три формы, в тайском одна»). Библиотеку ICU
@@ -16,33 +16,62 @@ import type { ReactElement, ReactNode } from 'react'
 
 import en from './locales/en.json'
 import ru from './locales/ru.json'
+import th from './locales/th.json'
 
-export const LOCALES = ['ru', 'en'] as const
+export const LOCALES = ['ru', 'en', 'th'] as const
 
 export type Locale = (typeof LOCALES)[number]
 
 /** Ключи выводятся из русского словаря: он — источник правды. */
 export type TranslationKey = keyof typeof ru
 
+/** Язык исходных текстов. Для людей, чей язык мы не знаем, — `FALLBACK_LOCALE`. */
 export const DEFAULT_LOCALE: Locale = 'ru'
+
+/** Ни выбора, ни знакомого языка устройства: английский прочтёт и таец, и приезжий. */
+const FALLBACK_LOCALE: Locale = 'en'
 
 export const LOCALE_STORAGE_KEY = 'positive.admin.locale'
 
-const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ru, en }
+const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ru, en, th }
 
-function isLocale(value: string | null): value is Locale {
-  return value !== null && (LOCALES as readonly string[]).includes(value)
+function isLocale(value: string | null | undefined): value is Locale {
+  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value)
 }
 
-/** Язык из localStorage; если там пусто или мусор — русский. */
-export function getInitialLocale(): Locale {
+function storedLocale(): Locale | null {
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY)
-    return isLocale(stored) ? stored : DEFAULT_LOCALE
+    return isLocale(stored) ? stored : null
   } catch {
     // Приватный режим Safari запрещает localStorage — это не повод падать.
-    return DEFAULT_LOCALE
+    return null
   }
+}
+
+/** Выбор на этом устройстве → первый знакомый язык устройства → английский. */
+export function getInitialLocale(): Locale {
+  const device = navigator.languages
+    .map((tag) => tag.toLowerCase().split('-')[0])
+    .find((base) => isLocale(base))
+
+  return storedLocale() ?? device ?? FALLBACK_LOCALE
+}
+
+/**
+ * Язык экрана для кода вне React: числа и даты (`shared/format`), тексты отказов сервера.
+ * Меняет его только `applyLocale`, поэтому с состоянием провайдера он не расходится.
+ */
+let active: Locale = DEFAULT_LOCALE
+
+export const activeLocale = (): Locale => active
+
+/** Язык — вне React: формат чисел, `lang` страницы и заголовок вкладки. */
+export function applyLocale(locale: Locale): Locale {
+  active = locale
+  document.documentElement.setAttribute('lang', locale)
+  document.title = dictionaries[locale]['app.title']
+  return locale
 }
 
 /** Перевод вне React-дерева: тесты, заголовки документа, ошибки в сервисах. */
@@ -106,11 +135,10 @@ export function useT(): (key: TranslationKey) => string {
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }): ReactElement {
-  const [locale, setLocaleState] = useState<Locale>(getInitialLocale)
+  const [locale, setLocaleState] = useState<Locale>(() => applyLocale(getInitialLocale()))
 
   const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next)
-    document.documentElement.setAttribute('lang', next)
+    setLocaleState(applyLocale(next))
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, next)
     } catch {

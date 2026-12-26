@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import { Trouble } from '../../shared/errors/trouble'
 import { useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
+import { GiftClaim } from './components/gift-claim'
 import { PromoCodeCard } from './components/promo-code-card'
 import { PromoCodeForm } from './components/promo-code-form'
 import { isLive, usePromoCodes } from './hooks'
@@ -24,6 +25,7 @@ export function Page(): ReactElement {
     <main className="card screen">
       <ScreenHead title={t('promoCodes.title')} back />
       <PromoCodeForm />
+      <GiftClaim />
 
       {codes.isError ? (
         <Trouble

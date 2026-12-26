@@ -10,6 +10,7 @@ const langOf = (locale: string): Lang =>
 
 interface Texts {
   readonly open: string
+  readonly openCard: string
   readonly hint: string
   readonly passed: (venue: string) => string
   readonly notPassed: string
@@ -25,6 +26,7 @@ interface Texts {
 const TEXTS: Readonly<Record<Lang, Texts>> = {
   ru: {
     open: 'Открыть переписку',
+    openCard: 'Открыть карту',
     hint: 'Ответить можно прямо здесь. Не хотите получать такие сообщения — отправьте /stop',
     passed: (venue) => `Передали: ${venue}. Ответ придёт сюда.`,
     notPassed: 'Не получилось передать сообщение. Отправьте его ещё раз чуть позже.',
@@ -41,6 +43,7 @@ const TEXTS: Readonly<Record<Lang, Texts>> = {
   },
   en: {
     open: 'Open the chat',
+    openCard: 'Open my card',
     hint: 'You can reply right here. To stop these messages, send /stop',
     passed: (venue) => `Passed on to ${venue}. The reply will come here.`,
     notPassed: 'We could not pass your message on. Please send it again a little later.',
@@ -57,6 +60,7 @@ const TEXTS: Readonly<Record<Lang, Texts>> = {
   },
   th: {
     open: 'เปิดแชท',
+    openCard: 'เปิดบัตรของฉัน',
     hint: 'ตอบกลับได้ที่นี่เลย หากไม่ต้องการรับข้อความแบบนี้ ส่ง /stop',
     passed: (venue) => `ส่งต่อให้ ${venue} แล้ว คำตอบจะมาที่นี่`,
     notPassed: 'ส่งต่อข้อความไม่สำเร็จ กรุณาส่งอีกครั้งในภายหลัง',

@@ -43,9 +43,12 @@ export const surveyTestCode = (
   }
 }
 
+/** Ссылки «<заведение>_<что>_<код>» (подарок, приглашение, табличка) бывают той же длины. */
+const VENUE_LINK = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}_/
+
 /** Похоже ли на код пробы: по длине, до проверки подписи. */
 export const looksLikeTestCode = (payload: string | null): payload is string =>
-  payload?.length === LENGTH
+  payload?.length === LENGTH && !VENUE_LINK.test(payload)
 
 /** null — подделан или устарел. */
 export const readTestCode = (

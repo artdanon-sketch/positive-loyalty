@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react'
 import type { ReviewsSummary } from '@positive/contracts'
 
-import { useLocale, useT } from '../../../shared/i18n'
+import { formatRating } from '../../../shared/format/format'
+import { useT } from '../../../shared/i18n'
 import { TAG_LABELS } from '../tag-labels'
 
 /**
@@ -16,7 +17,6 @@ const RATINGS = [5, 4, 3, 2, 1] as const
 
 export function ReviewSummaryView({ summary }: { summary: ReviewsSummary }): ReactElement {
   const t = useT()
-  const locale = useLocale()
   const busiest = Math.max(1, ...summary.distribution)
 
   return (
@@ -25,12 +25,7 @@ export function ReviewSummaryView({ summary }: { summary: ReviewsSummary }): Rea
         <article className="tile">
           <h2 className="tile__label">{t('reviews.average')}</h2>
           <b className="tile__value">
-            {summary.average === null
-              ? '—'
-              : summary.average.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US', {
-                  minimumFractionDigits: 1,
-                  maximumFractionDigits: 1,
-                })}
+            {summary.average === null ? '—' : formatRating(summary.average)}
           </b>
         </article>
         <article className="tile">

@@ -8,6 +8,7 @@ import { PosDishesService } from './pos-dishes.service'
 import { PosGrantsService } from './pos-grants.service'
 import { PosPartnersController } from './pos-partners.controller'
 import { PosPartnersService } from './pos-partners.service'
+import { PosPromoRecipientsController } from './pos-promo-recipients.controller'
 import { PosQueueController } from './pos-queue.controller'
 import { PosQueueService } from './pos-queue.service'
 import { PosController } from './pos.controller'
@@ -15,7 +16,12 @@ import { PosService } from './pos.service'
 
 @Module({
   imports: [CoreModule, IdentityModule],
-  controllers: [PosController, PosQueueController, PosPartnersController],
+  controllers: [
+    PosController,
+    PosQueueController,
+    PosPartnersController,
+    PosPromoRecipientsController,
+  ],
   providers: [
     PosService,
     PosQueueService,
