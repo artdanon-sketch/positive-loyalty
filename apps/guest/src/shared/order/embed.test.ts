@@ -50,7 +50,7 @@ describe('сообщения сайта', () => {
 
   it('верим только своему сайту из своего фрейма', () => {
     const ready = { tnSite: 1, type: 'ready', store: true }
-    expect(read(ready)).toEqual({ type: 'ready', store: true })
+    expect(read(ready)).toEqual({ type: 'ready', store: true, back: false })
     expect(read(ready, 'https://evil.example')).toBeNull()
     expect(read(ready, KEFIR, {} as Window)).toBeNull()
     expect(readSiteMessage({ data: ready, origin: KEFIR, source: null }, KEFIR, null)).toBeNull()

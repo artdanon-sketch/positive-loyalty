@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import { openOutside } from '../../shared/native/open-external'
 import {
+  askSiteBack,
   embedOrigin,
   forgetRefusal,
   readSiteMessage,
@@ -21,6 +22,8 @@ const LOST_MS = 25_000
 const TICKET_MS = 7_000
 /** Сайт отозвался, но «нарисовано» не прислал — дальше прячет уже наша заставка. */
 const DRAWN_MS = 10_000
+/** Сайт не ответил на «назад» за это время — уходим сами: стрелка не должна молчать. */
+const BACK_MS = 1_000
 
 export type FramePhase = 'loading' | 'shown' | 'failed'
 
@@ -35,6 +38,8 @@ interface OrderFrame {
   readonly phase: FramePhase
   readonly onLoad: () => void
   readonly retry: () => void
+  /** «Назад»: сайт закрывает слои по одному, закрывать нечего — уходим с экрана. */
+  readonly back: () => void
   /** Что открыто (или не открылось) отдельным окном: оплату показываем всегда. */
   readonly outside: Outside | null
   readonly openAgain: () => void
@@ -52,6 +57,8 @@ export function useOrderFrame(
   const queryClient = useQueryClient()
   const answered = useRef(false)
   const timer = useRef(0)
+  const closesLayers = useRef(false)
+  const backTimer = useRef(0)
   const [attempt, setAttempt] = useState(0)
   const [src, setSrc] = useState<string | null>(null)
   const [phase, setPhase] = useState<FramePhase>('loading')
@@ -116,6 +123,30 @@ export function useOrderFrame(
     })
   }, [])
 
+  useEffect(
+    () => () => {
+      window.clearTimeout(backTimer.current)
+    },
+    [],
+  )
+
+  const back = useCallback((): void => {
+    const site = frame.current?.contentWindow ?? null
+    if (phase !== 'shown' || site === null || !closesLayers.current) {
+      onClose()
+      return
+    }
+    // Ответа ещё ждём — второе нажатие ничего не добавит.
+    if (backTimer.current !== 0) {
+      return
+    }
+    backTimer.current = window.setTimeout(() => {
+      backTimer.current = 0
+      onClose()
+    }, BACK_MS)
+    askSiteBack(site, origin)
+  }, [frame, onClose, origin, phase])
+
   useEffect(() => {
     const onMessage = (event: MessageEvent): void => {
       const message = readSiteMessage(event, origin, frame.current?.contentWindow ?? null)
@@ -125,6 +156,7 @@ export function useOrderFrame(
       switch (message.type) {
         case 'ready':
           answered.current = true
+          closesLayers.current = message.back
           if (message.store) {
             forgetRefusal(origin)
             wait(DRAWN_MS, () => {
@@ -152,6 +184,16 @@ export function useOrderFrame(
         case 'close':
           onClose()
           break
+        case 'back':
+          // Ответ опоздал: по сроку уже ушли, второй раз не уходим.
+          if (backTimer.current !== 0) {
+            window.clearTimeout(backTimer.current)
+            backTimer.current = 0
+            if (!message.handled) {
+              onClose()
+            }
+          }
+          break
       }
     }
     window.addEventListener('message', onMessage)
@@ -174,6 +216,7 @@ export function useOrderFrame(
       setPhase('loading')
       setAttempt((was) => was + 1)
     },
+    back,
     outside,
     openAgain: () => {
       if (outside !== null) {
