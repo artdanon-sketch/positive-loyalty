@@ -65,8 +65,31 @@ beforeEach(() => {
   authPost.mockReset().mockResolvedValue({ url: `${KEFIR}/#lt=abc` })
 })
 
+/** Telegram с кнопкой «назад»; возвращает нажатие на неё. */
+const inTelegram = (app: Record<string, unknown> = {}) => {
+  const pressed = new Set<() => void>()
+  const button = {
+    show: vi.fn(),
+    hide: vi.fn(),
+    onClick: (fn: () => void) => pressed.add(fn),
+    offClick: (fn: () => void) => pressed.delete(fn),
+  }
+  vi.stubGlobal('Telegram', {
+    WebApp: { BackButton: button, isVersionAtLeast: () => true, ...app },
+  })
+  const press = (): void => {
+    act(() => {
+      pressed.forEach((fn) => {
+        fn()
+      })
+    })
+  }
+  return { button, pressed, press }
+}
+
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   window.localStorage.clear()
 })
@@ -172,6 +195,40 @@ describe('экран заказа', () => {
     say({ type: 'close' })
     await pass(10)
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('в Telegram своей полоски нет, стрелка Telegram уводит на карту', async () => {
+    const { button, pressed, press } = inTelegram()
+    const router = await show()
+
+    expect(screen.queryByRole('heading', { name: 'Kefir' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
+    expect(button.show).toHaveBeenCalledOnce()
+    expect(pressed.size).toBe(1)
+    press()
+    await pass(10)
+    expect(router.state.location.pathname).toBe('/')
+    expect(pressed.size).toBe(0)
+    expect(button.hide).toHaveBeenCalledOnce()
+  })
+
+  it('в Telegram сайт не открылся — полоска возвращается', async () => {
+    inTelegram()
+    await show()
+    say({ type: 'ready', store: false })
+    expect(screen.getByRole('heading', { name: 'Kefir' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy()
+  })
+
+  it.each([
+    ['старый клиент', { isVersionAtLeast: () => false }],
+    ['клиент без кнопки', { BackButton: undefined }],
+    ['во весь экран', { isFullscreen: true }],
+  ])('Telegram, %s — полоска остаётся', async (_, app) => {
+    const { pressed } = inTelegram(app)
+    await show()
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy()
+    expect(pressed.size).toBe(0)
   })
 
   it('открыли адрес без заведения — карта', async () => {

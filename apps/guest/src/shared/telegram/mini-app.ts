@@ -29,6 +29,7 @@ interface TelegramWebApp {
   openTelegramLink?: (url: string) => void
   isVersionAtLeast?: (version: string) => boolean
   readonly platform?: string
+  readonly isFullscreen?: boolean
   setHeaderColor?: (color: string) => void
   setBackgroundColor?: (color: string) => void
   disableVerticalSwipes?: () => void
@@ -206,6 +207,21 @@ export function telegramScan(hint: string, onText: (text: string) => void): void
   } catch {
     // Сканер уже открыт — второго не нужно.
   }
+}
+
+/**
+ * Над экраном есть шапка Telegram с рабочей кнопкой «назад» — своя полоска под ней лишняя.
+ * Версию спрашиваем, а не наличие объекта: скрипт создаёт `BackButton` всегда, а клиент старше
+ * 6.1 её не рисует. Во весь экран шапки нет, кнопки Telegram лежат поверх страницы.
+ */
+export function telegramHeadHasBack(): boolean {
+  const app = webApp()
+
+  return (
+    app?.BackButton !== undefined &&
+    app.isVersionAtLeast?.('6.1') === true &&
+    app.isFullscreen !== true
+  )
 }
 
 /**
