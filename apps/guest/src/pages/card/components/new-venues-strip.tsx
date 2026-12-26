@@ -38,11 +38,17 @@ export function NewVenuesStrip(): ReactElement | null {
               <VenueLogo tenantId={venue.tenantId} name={venue.brandName} size="lg" />
               <span className="new-venue__text">
                 <b className="new-venue__name">{venue.brandName}</b>
-                <span className="new-venue__offer">
-                  {venue.welcome === null
-                    ? venueRateText(venue, t, format.percent)
-                    : t('home.welcome').replace('{amount}', format.bahtShort(venue.welcome.amount))}
-                </span>
+                {/* Без баллов и скидки (только карточка посещений) «0%» не обещаем. */}
+                {venue.welcome === null && venue.earnRate === 0 ? null : (
+                  <span className="new-venue__offer">
+                    {venue.welcome === null
+                      ? venueRateText(venue, t, format.percent)
+                      : t('home.welcome').replace(
+                          '{amount}',
+                          format.bahtShort(venue.welcome.amount),
+                        )}
+                  </span>
+                )}
               </span>
             </Link>
           </li>
