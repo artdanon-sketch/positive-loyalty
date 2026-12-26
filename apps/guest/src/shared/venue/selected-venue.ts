@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { rememberLinkedSurvey } from '../survey/linked-survey'
+
 /** Какое заведение открыто на карте. Переживает перезагрузку. */
 const VENUE_STORAGE_KEY = 'positive.guest.venue'
 const VENUE_CHANGED = 'positive:venue'
@@ -39,6 +41,7 @@ export const openVenueFrom = (params: URLSearchParams): void => {
   if (venue.success) {
     rememberSelectedVenue(venue.data)
     window.dispatchEvent(new CustomEvent(VENUE_CHANGED, { detail: venue.data }))
+    rememberLinkedSurvey(params)
   }
 }
 

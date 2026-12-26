@@ -92,19 +92,78 @@ const SCALE: Readonly<Record<SurveyLocale, string>> = {
   th: '1 = แย่, 5 = ดีมาก',
 }
 
-/** Вопрос с номером и подсказкой, как отвечать. `position` — с нуля. */
+interface AskedQuestion {
+  readonly kind: 'SINGLE' | 'MULTI' | 'RATING'
+  /** С нуля. */
+  readonly position: number
+  readonly total: number
+}
+
+/** «Вопрос 2 из 3». */
+export const surveyNumberText = (
+  { position, total }: Pick<AskedQuestion, 'position' | 'total'>,
+  locale: SurveyLocale,
+): string => OF[locale](position + 1, total)
+
+/** Как отвечать; пусто — подсказка не нужна. */
+export const surveyHintText = (kind: AskedQuestion['kind'], locale: SurveyLocale): string =>
+  kind === 'MULTI' ? MANY[locale] : kind === 'RATING' ? SCALE[locale] : ''
+
+/** Вопрос с номером и подсказкой, как отвечать. */
 export const surveyQuestionText = (
-  question: {
-    readonly text: string
-    readonly kind: 'SINGLE' | 'MULTI' | 'RATING'
-    readonly position: number
-    readonly total: number
-  },
+  question: AskedQuestion & { readonly text: string },
   locale: SurveyLocale,
 ): string => {
-  const { text, kind, position, total } = question
-  const hint = kind === 'MULTI' ? ` ${MANY[locale]}` : kind === 'RATING' ? ` ${SCALE[locale]}` : ''
-  return `${OF[locale](position + 1, total)}\n${text}${hint}`
+  const hint = surveyHintText(question.kind, locale)
+  return `${surveyNumberText(question, locale)}\n${question.text}${hint === '' ? '' : ` ${hint}`}`
+}
+
+/** Карточка опроса на главной приложения: сколько это займёт и что гость получит. */
+export const surveyCardText = (
+  card: {
+    readonly position: number
+    readonly total: number
+    readonly gift: SurveyGiftWords | null
+  },
+  locale: SurveyLocale,
+): { readonly note: string; readonly action: string } => {
+  const { position, total, gift } = card
+  const points = gift?.kind === 'POINTS' ? surveyPoints(gift.amount, locale) : null
+  const words = {
+    ru: {
+      note: `${ru(total, 'вопрос', 'вопроса', 'вопросов')}, меньше минуты`,
+      points: `Ответить и получить ${points ?? ''}`,
+      gift: 'Ответить и получить подарок',
+      plain: 'Ответить',
+    },
+    en: {
+      note: `${String(total)} ${total === 1 ? 'question' : 'questions'}, less than a minute`,
+      points: `Answer and get ${points ?? ''}`,
+      gift: 'Answer and get a gift',
+      plain: 'Answer',
+    },
+    th: {
+      note: `${String(total)} คำถาม ใช้เวลาไม่ถึงนาที`,
+      points: `ตอบและรับ ${points ?? ''}`,
+      gift: 'ตอบและรับของขวัญ',
+      plain: 'ตอบ',
+    },
+  }[locale]
+
+  return {
+    note: position === 0 ? words.note : surveyNumberText({ position, total }, locale),
+    action: gift === null ? words.plain : points === null ? words.gift : words.points,
+  }
+}
+
+/** Сколько баллов стало после подарка. */
+export const surveyBalanceText = (amount: number, locale: SurveyLocale): string => {
+  const off = `฿${FORMATS[locale].format(amount / 100)}`
+  return {
+    ru: `Теперь у вас ${surveyPoints(amount, 'ru')}, это ${off} скидки.`,
+    en: `You now have ${surveyPoints(amount, 'en')}, that’s ${off} off.`,
+    th: `ตอนนี้คุณมี ${surveyPoints(amount, 'th')} ใช้เป็นส่วนลดได้ ${off}`,
+  }[locale]
 }
 
 /** После последнего ответа, когда подарок уже выдан (или его не было). */
@@ -201,6 +260,8 @@ export const SURVEY_BUTTONS: Readonly<
     {
       readonly own: string
       readonly done: string
+      readonly next: string
+      readonly close: string
       readonly card: string
       readonly decline: string
       readonly goOn: string
@@ -213,6 +274,8 @@ export const SURVEY_BUTTONS: Readonly<
   ru: {
     own: 'Свой ответ',
     done: 'Готово',
+    next: 'Дальше',
+    close: 'Закрыть, отвечу потом',
     card: 'Открыть карту',
     decline: 'Не хочу отвечать',
     goOn: 'Ответить',
@@ -223,6 +286,8 @@ export const SURVEY_BUTTONS: Readonly<
   en: {
     own: 'My own answer',
     done: 'Done',
+    next: 'Next',
+    close: 'Close, I’ll answer later',
     card: 'Open my card',
     decline: 'I don’t want to answer',
     goOn: 'Answer',
@@ -233,6 +298,8 @@ export const SURVEY_BUTTONS: Readonly<
   th: {
     own: 'คำตอบอื่น',
     done: 'เสร็จแล้ว',
+    next: 'ถัดไป',
+    close: 'ปิดก่อน ไว้ตอบทีหลัง',
     card: 'เปิดบัตรของฉัน',
     decline: 'ไม่ต้องการตอบ',
     goOn: 'ตอบ',

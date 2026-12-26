@@ -28,6 +28,7 @@ import { LinkLogins } from './components/link-logins'
 import { MenuLink } from './components/menu-link'
 import { OtherPhone } from './components/other-phone'
 import { PointsNotices } from './components/points-notices'
+import { SurveyNotices } from './components/survey-notices'
 
 /**
  * «Профиль» — всё о себе и всё, что нужно реже, чем раз в визит (у UDS — пятая вкладка).
@@ -130,6 +131,7 @@ export function Page(): ReactElement {
       <InstallCard />
       <NotifyCard />
       <PointsNotices />
+      <SurveyNotices />
 
       <details className="about">
         <summary className="about__title">{t('profile.about')}</summary>

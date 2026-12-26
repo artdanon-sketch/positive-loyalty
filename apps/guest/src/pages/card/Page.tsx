@@ -32,6 +32,7 @@ import { useGiftsOnly } from '../promo-codes/hooks'
 import { useSelectedVenue, useVenuePage, useWallet } from './hooks'
 import { otherSharedNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
+import { SurveyCard } from './survey/survey-card'
 import { venueTone } from './venue-tone'
 
 /**
@@ -164,6 +165,7 @@ function SelectedVenue({
         titled={only && pictured}
         sharedWith={sharedWith}
       />
+      <SurveyCard tenantId={tenantId} />
       {special === null ? null : (
         <SpecialOffer key={special.grantId} voucher={special} tenantId={tenantId} />
       )}
