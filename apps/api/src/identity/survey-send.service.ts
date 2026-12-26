@@ -7,7 +7,7 @@ import { tiredGuests } from '../core/guest-fatigue'
 import { PrismaService } from '../core/prisma.service'
 import type { SurveyDelivery } from '../generated/prisma/client'
 import { SurveyAnswersService } from '../surveys/survey-answers.service'
-import type { ChatBot } from '../surveys/survey-chats.service'
+import { SHARED_BOT } from '../surveys/survey-chats.service'
 import { asGuest, asTenant, type Tx } from '../surveys/survey-places'
 import { voiceOf, type SurveyVoice } from '../surveys/survey-voice'
 
@@ -44,7 +44,11 @@ const TELL_AFTER_MS = 2 * 60 * 1000
 const TELL_FOR_MS = 24 * 60 * 60 * 1000
 
 type Channel =
-  | { readonly kind: ChatBot; readonly api: TelegramApi; readonly chatId: string }
+  | {
+      readonly kind: 'VENUE_BOT' | 'TELEGRAM'
+      readonly api: TelegramApi
+      readonly chatId: string
+    }
   | { readonly kind: 'PUSH' }
 
 interface Venue {
@@ -196,7 +200,7 @@ export class SurveySendService {
             surveyId,
             tenantId,
             guestId: row.guestId,
-            bot: channel.kind,
+            bot: channel.kind === 'VENUE_BOT' ? tenantId : SHARED_BOT,
             messageId: sent.messageId,
             withoutGift,
           },

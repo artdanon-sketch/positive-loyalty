@@ -12,8 +12,8 @@ import { PrismaService } from '../core/prisma.service'
 import type { SurveyChat } from '../generated/prisma/client'
 import { SurveyAnswersService } from '../surveys/survey-answers.service'
 import {
+  SHARED_BOT,
   SurveyChatsService,
-  type ChatBot,
   type ChatKey,
   type ChatSlot,
 } from '../surveys/survey-chats.service'
@@ -56,7 +56,7 @@ import { TelegramBotService } from './telegram-bot.service'
 
 /** Через какого бота идёт разговор. */
 interface Line {
-  readonly bot: ChatBot
+  readonly bot: string
   readonly api: TelegramApi
   /** Бот заведения: гостя он знает ещё и по чату. */
   readonly tenantId: string | null
@@ -86,12 +86,23 @@ export class SurveyBotService {
       await this.startTest(start, start.payload, now)
       return true
     }
-    return this.take({ bot: 'TELEGRAM', api: this.bot.api, tenantId: null }, update)
+    return this.take({ bot: SHARED_BOT, api: this.bot.api, tenantId: null }, update)
   }
 
   /** Обновление бота заведения. */
   async fromVenue(tenantId: string, api: TelegramApi, update: TelegramUpdate): Promise<boolean> {
-    return this.take({ bot: 'VENUE_BOT', api, tenantId }, update)
+    const taken = await this.take({ bot: tenantId, api, tenantId }, update)
+    const chatId = (parseText(update) ?? parsePress(update))?.chatId
+    if (taken && chatId !== undefined) {
+      // Отвечает — значит, разблокировал: до переписки, которая это отмечает, ответ не дойдёт.
+      await this.prisma.forTenant(tenantId, (tx) =>
+        tx.venueBotChat.updateMany({
+          where: { tenantId, chatId, blockedAt: { not: null } },
+          data: { blockedAt: null },
+        }),
+      )
+    }
+    return taken
   }
 
   private async take(line: Line, update: TelegramUpdate): Promise<boolean> {
@@ -393,7 +404,7 @@ export class SurveyBotService {
       marks: chat !== null && chat.position === step.question?.position ? chat.marks : [],
       withoutGift: withoutGift && asksQuestion(step, true),
       // Внутри бота заведения карта гостя не узнает: вход держится на ключе общего бота.
-      card: line.bot === 'TELEGRAM' && app !== '' ? app : null,
+      card: line.bot === SHARED_BOT && app !== '' ? app : null,
     }
   }
 
@@ -464,7 +475,7 @@ export class SurveyBotService {
         await say({ text: words.testExpired })
         return
       }
-      const line: Line = { bot: 'TELEGRAM', api, tenantId: null }
+      const line: Line = { bot: SHARED_BOT, api, tenantId: null }
       const [guestId] = await this.people(line, start)
       if (guestId === undefined) {
         const app = getEnv().guestAppUrl
@@ -475,7 +486,7 @@ export class SurveyBotService {
         return
       }
 
-      const key: ChatKey = { ...test, guestId, slot: 'TEST', bot: 'TELEGRAM' }
+      const key: ChatKey = { ...test, guestId, slot: 'TEST', bot: SHARED_BOT }
       const step = await this.tests.begin(key)
       if (step.question === null) {
         await say({ text: words.testExpired })

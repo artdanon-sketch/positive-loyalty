@@ -2907,7 +2907,7 @@ model SurveyChat {
   guestId     String
   /// LIVE | TEST — как у SurveyResponse.
   slot        String   @default("LIVE")
-  /// VENUE_BOT | TELEGRAM: номера сообщений у каждого бота свои.
+  /// TELEGRAM — общий бот; у бота заведения — номер заведения. Номера сообщений у каждого свои.
   bot         String
   /// Сообщение, под которым сейчас кнопки.
   messageId   Int?

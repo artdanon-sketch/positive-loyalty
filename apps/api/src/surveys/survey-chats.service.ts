@@ -14,7 +14,8 @@ import { asGuest, asTenant, currentCard, type Tx } from './survey-places'
  */
 
 export type ChatSlot = 'LIVE' | 'TEST'
-export type ChatBot = 'VENUE_BOT' | 'TELEGRAM'
+/** Общий бот; свой бот заведения назван номером заведения: номера сообщений у каждого свои. */
+export const SHARED_BOT = 'TELEGRAM'
 
 /** Чей экран: гость, опрос и заведение, от имени которого он пришёл. */
 export interface ChatKey {
@@ -22,7 +23,7 @@ export interface ChatKey {
   readonly guestId: string
   readonly tenantId: string
   readonly slot: ChatSlot
-  readonly bot: ChatBot
+  readonly bot: string
 }
 
 const Prompts = z.record(z.string(), z.number().int())
@@ -50,7 +51,7 @@ export class SurveyChatsService {
    */
   async asked(
     guestIds: readonly string[],
-    bot: ChatBot,
+    bot: string,
     messageId: number,
   ): Promise<{ chat: SurveyChat; position: number; prompted: boolean } | null> {
     return this.prisma.$transaction(async (tx) => {

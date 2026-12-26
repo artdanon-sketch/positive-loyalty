@@ -343,6 +343,55 @@ describe('Опрос в Telegram: отправка', () => {
     expect(tg.last(own.chatId).text).toContain('Вопрос 2 из 2')
   })
 
+  it('У КАЖДОГО БОТА СВОИ НОМЕРА СООБЩЕНИЙ: СЛОВА ОДНОМУ НЕ СТАНОВЯТСЯ ОТВЕТОМ ДРУГОМУ', async () => {
+    const [kefir, nuki] = [await venue('Kefir'), await venue('ThaiNuki')]
+    const guest = await guestOf([kefir, nuki])
+    for (const tenantId of [kefir, nuki]) {
+      await owner.venueBot.create({
+        data: { tenantId, token: `1:${tenantId}`, username: `b${tenantId}` },
+      })
+      await owner.venueBotChat.create({ data: { tenantId, ...guest } })
+    }
+    const surveyId = await survey(kefir, [guest], { questions: [multi] })
+    await sender.tick(NOON)
+    const { id } = tg.last(guest.chatId)
+    const reply = (tenantId: string, text: string) =>
+      app
+        .get(VenueBotUpdatesService)
+        .handle(
+          tenantId,
+          app.get(TelegramApiFactory).for(`1:${tenantId}`),
+          tg.says(guest.chatId, text, id),
+        )
+
+    await owner.guestDialog.create({
+      data: {
+        tenantId: nuki,
+        guestId: guest.guestId,
+        lastMessageAt: new Date(),
+        lastAuthor: 'GUEST',
+      },
+    })
+    await reply(nuki, 'Буду в семь')
+    expect(await owner.surveyAnswer.count({ where: { surveyId } })).toBe(0)
+    expect(
+      await owner.guestDialogMessage.count({ where: { tenantId: nuki, text: 'Буду в семь' } }),
+    ).toBe(1)
+
+    // Отвечает — значит, бот снова не заблокирован.
+    await owner.venueBotChat.updateMany({
+      where: { tenantId: kefir },
+      data: { blockedAt: new Date() },
+    })
+    await reply(kefir, 'Вид на море')
+    expect(await owner.surveyAnswer.findFirstOrThrow({ where: { surveyId } })).toMatchObject({
+      text: 'Вид на море',
+    })
+    expect(
+      (await owner.venueBotChat.findFirstOrThrow({ where: { tenantId: kefir } })).blockedAt,
+    ).toBeNull()
+  })
+
   it('выключатель останавливает приглашения', async () => {
     const tenantId = await venue()
     const guest = await guestOf([tenantId])
