@@ -14,6 +14,7 @@ import type {
   SurveyPreview,
   SurveyPreviewInput,
   SurveyResults,
+  SurveyTestLink,
 } from '@positive/contracts'
 
 import { ApiError } from '../../shared/api/http'
@@ -157,6 +158,7 @@ export function useSaveSurvey(): UseMutationResult<
 export type SurveyAction =
   | { readonly kind: 'copy' | 'stop'; readonly id: string }
   | { readonly kind: 'launch'; readonly id: string; readonly version: number }
+  | { readonly kind: 'extend'; readonly id: string; readonly endsAt: string }
 
 export function useSurveyAction(): UseMutationResult<AdminSurvey, Error, SurveyAction> {
   const { authFetch } = useAuth()
@@ -173,5 +175,14 @@ export function useSurveyAction(): UseMutationResult<AdminSurvey, Error, SurveyA
       }
       void queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] })
     },
+  })
+}
+
+/** Ссылка на бота, который пришлёт опрос открывшему — «Отправить себе на пробу». */
+export function useSurveyTest(): UseMutationResult<SurveyTestLink, Error, string> {
+  const { authFetch } = useAuth()
+
+  return useMutation({
+    mutationFn: (id) => authFetch<SurveyTestLink>(`/admin/surveys/${id}/test`, send({})),
   })
 }

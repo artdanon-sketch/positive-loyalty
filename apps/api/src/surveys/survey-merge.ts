@@ -30,6 +30,16 @@ export const mergeSurveys = async (
     await mergeRecipients(tx, own.recipients.find(of), theirs.recipients.find(of), survivorId, now)
     await mergeResponses(tx, own.responses.filter(of), theirs.responses.filter(of), survivorId)
   }
+
+  // Экран опроса идёт за гостем, а если на основной карте открыт свой — остаётся её: нажатие
+  // в прежнем сообщении всё равно дойдёт, его узнают по аккаунту Telegram.
+  for (const chat of theirs.chats) {
+    const taken = own.chats.some((row) => row.surveyId === chat.surveyId && row.slot === chat.slot)
+    if (!taken) {
+      await asTenant(tx, chat.tenantId)
+      await tx.surveyChat.update({ where: { id: chat.id }, data: { guestId: survivorId } })
+    }
+  }
 }
 
 const rowsOf = async (tx: Tx, guestId: string) => {
@@ -37,6 +47,7 @@ const rowsOf = async (tx: Tx, guestId: string) => {
   return {
     recipients: await tx.surveyRecipient.findMany({ where: { guestId } }),
     responses: await tx.surveyResponse.findMany({ where: { guestId } }),
+    chats: await tx.surveyChat.findMany({ where: { guestId } }),
   }
 }
 

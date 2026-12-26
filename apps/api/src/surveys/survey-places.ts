@@ -20,6 +20,26 @@ export const asTenant = async (tx: Tx, tenantId: string): Promise<void> => {
   await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`
 }
 
+/** Больше стольких слияний подряд у одного гостя не бывает. */
+export const MERGE_HOPS = 5
+
+/** Карта, на которой гость сейчас: слитая ведёт на оставшуюся. Контур остаётся за гостем. */
+export const currentCard = async (tx: Tx, guestId: string): Promise<string> => {
+  let id = guestId
+  for (let hop = 0; hop < MERGE_HOPS; hop += 1) {
+    await asGuest(tx, id)
+    const merge = await tx.guestCardMerge.findFirst({
+      where: { absorbedGuestId: id },
+      select: { survivorGuestId: true },
+    })
+    if (merge === null) {
+      return id
+    }
+    id = merge.survivorGuestId
+  }
+  return id
+}
+
 /** Опрос меняется только под контуром ведущего заведения (`Survey.tenantId`). */
 interface LedSurvey {
   readonly id: string

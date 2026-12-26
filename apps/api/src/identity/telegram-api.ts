@@ -239,6 +239,67 @@ export const parseLoginApproval = (update: TelegramUpdate): TelegramLoginApprova
   }
 }
 
+/** Нажатие любой кнопки под сообщением бота в личном чате. */
+export interface TelegramPress {
+  readonly callbackId: string
+  readonly userId: string
+  readonly chatId: string
+  readonly messageId: number
+  readonly locale: string
+  readonly data: string
+}
+
+export const parsePress = (update: TelegramUpdate): TelegramPress | null => {
+  const query = update.callback_query
+  if (
+    query?.message === undefined ||
+    query.from.is_bot ||
+    query.message.chat.type !== 'private' ||
+    query.data === undefined
+  ) {
+    return null
+  }
+  return {
+    callbackId: query.id,
+    userId: String(query.from.id),
+    chatId: String(query.message.chat.id),
+    messageId: query.message.message_id,
+    locale: toLocale(query.from.language_code),
+    data: query.data,
+  }
+}
+
+/** Кнопка под сообщением: вернётся нажатием или откроет карту внутри Telegram. */
+export type BotButton =
+  { readonly text: string; readonly data: string } | { readonly text: string; readonly url: string }
+
+/** Сообщение с жирным и рядами кнопок. */
+export interface BotMessage {
+  readonly text: string
+  /** Жирные куски: место и длина — в знаках JS, Telegram считает так же (UTF-16). */
+  readonly bold?: ReadonlyArray<{ readonly offset: number; readonly length: number }>
+  readonly keyboard?: ReadonlyArray<readonly BotButton[]>
+}
+
+/** Без рядов кнопок поле не шлём вовсе: при правке это и значит «убрать кнопки». */
+const richBody = ({ text, bold = [], keyboard = [] }: BotMessage) => ({
+  text,
+  ...(bold.length === 0 ? {} : { entities: bold.map((part) => ({ type: 'bold', ...part })) }),
+  ...(keyboard.length === 0
+    ? {}
+    : {
+        reply_markup: {
+          inline_keyboard: keyboard.map((row) =>
+            row.map((button) =>
+              'data' in button
+                ? { text: button.text, callback_data: button.data }
+                : { text: button.text, web_app: { url: button.url } },
+            ),
+          ),
+        },
+      }),
+})
+
 const sentId = (result: unknown): number | null => {
   const parsed = Sent.safeParse(result)
   return parsed.success ? parsed.data.message_id : null
@@ -387,6 +448,50 @@ export class TelegramApi {
       },
       10_000,
     )
+  }
+
+  /** Сообщение с жирным и рядами кнопок. */
+  async sendRich(chatId: string, message: BotMessage): Promise<number | null> {
+    return sentId(await this.call('sendMessage', { chat_id: chatId, ...richBody(message) }, 10_000))
+  }
+
+  /** То же на месте прежнего. Второе нажатие ничего не меняет — это не ошибка. */
+  async editRich(chatId: string, messageId: number, message: BotMessage): Promise<void> {
+    await this.unlessSame(
+      this.call(
+        'editMessageText',
+        { chat_id: chatId, message_id: messageId, ...richBody(message) },
+        10_000,
+      ),
+    )
+  }
+
+  /** Убрать кнопки, оставив текст. */
+  async removeButtons(chatId: string, messageId: number): Promise<void> {
+    await this.unlessSame(
+      this.call('editMessageReplyMarkup', { chat_id: chatId, message_id: messageId }, 10_000),
+    )
+  }
+
+  /** Попросить ответ текстом: у гостя сразу открывается «Ответить» на это сообщение. */
+  async askReply(chatId: string, text: string): Promise<number | null> {
+    return sentId(
+      await this.call(
+        'sendMessage',
+        { chat_id: chatId, text, reply_markup: { force_reply: true } },
+        10_000,
+      ),
+    )
+  }
+
+  private async unlessSame(call: Promise<unknown>): Promise<void> {
+    try {
+      await call
+    } catch (error) {
+      if (!(error instanceof TelegramError && error.message.includes('not modified'))) {
+        throw error
+      }
+    }
   }
 
   /** Гасит «часики» на нажатой кнопке и, если нужно, показывает короткую подсказку. */

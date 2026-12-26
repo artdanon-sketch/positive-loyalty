@@ -82,7 +82,7 @@ const two = (value: number): string => String(value).padStart(2, '0')
 export const toLocalInput = (date: Date): string =>
   `${String(date.getFullYear())}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`
 
-const fromLocalInput = (value: string): string | null => {
+export const fromLocalInput = (value: string): string | null => {
   const date = new Date(value)
   return value === '' || Number.isNaN(date.getTime()) ? null : date.toISOString()
 }

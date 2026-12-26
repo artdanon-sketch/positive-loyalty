@@ -905,6 +905,10 @@ a.login__submit:not(.button--primary) {
   height: auto;
 }
 
+.survey-test__qr {
+  align-self: center;
+}
+
 /* Касса, «История»: строка — время, гость, сумма и начисление. */
 .pos-history {
   margin: 0;

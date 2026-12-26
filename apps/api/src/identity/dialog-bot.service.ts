@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common'
 import { getEnv } from '../common/config/env'
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
+import { SHARED_BOT, SurveyChatsService } from '../surveys/survey-chats.service'
 
 import { dialogTexts } from './dialog-texts'
 import { DialogService } from './dialog.service'
@@ -43,6 +44,7 @@ export class DialogBotService {
     private readonly prisma: PrismaService,
     private readonly dialogs: DialogService,
     private readonly bot: TelegramBotService,
+    private readonly surveys: SurveyChatsService,
   ) {}
 
   /** Сообщение общему боту. */
@@ -191,8 +193,12 @@ export class DialogBotService {
           select: { tenantId: true },
         }),
       )
+      // Под опросом, который слов не ждал, — тому, от чьего имени он пришёл.
+      const tenantId =
+        origin?.tenantId ??
+        (await this.surveys.asked([guestId], SHARED_BOT, replyTo))?.chat.tenantId
       // Ответил на рассылку или новость о заказе: чья она, мы не помним — не гадаем.
-      return dialogs.find((dialog) => dialog.tenantId === origin?.tenantId) ?? null
+      return dialogs.find((dialog) => dialog.tenantId === tenantId) ?? null
     }
 
     const recent = dialogs.filter((dialog) => dialog.recent)
