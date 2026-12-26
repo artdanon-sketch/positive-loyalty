@@ -18,6 +18,7 @@ export function VenueCard({
   terms,
   titled,
   sharedWith,
+  withPoints = true,
 }: {
   membership: WalletMembership
   /** Ставки гостя с сервера; undefined — ещё не пришли, обещать нечего. */
@@ -26,6 +27,8 @@ export function VenueCard({
   titled: boolean
   /** С кем ещё общие баллы («Thainuki»); null — баллы только этого заведения. */
   sharedWith: string | null
+  /** false — баллов в заведении нет, есть карточка посещений: баланса не показываем. */
+  withPoints?: boolean
 }): ReactElement {
   const t = useT()
   const format = useFormat()
@@ -44,28 +47,30 @@ export function VenueCard({
         {membership.brandName}
       </h2>
 
-      <div className="pay__sides">
-        <Link className="pay__history" to="/history" aria-label={t('card.openHistory')}>
-          <span className="pay__label">{t('card.points')}</span>
-          <b
-            className="pay__points"
-            style={{ '--len': points.length } as CSSProperties}
-            data-numeric=""
-            aria-live="polite"
-          >
-            {points}
-          </b>
-          <span className="pay__label">
-            {sharedWith === null
-              ? t('card.worth').replace('{amount}', format.bahtShort(membership.points))
-              : t('card.shared').replace('{venues}', sharedWith)}
-          </span>
-        </Link>
-        {/* Заведение баллами не принимает — тратить нечего. */}
-        {terms?.redeemRate === 0 ? null : <HowLink />}
-      </div>
+      {withPoints ? (
+        <div className="pay__sides">
+          <Link className="pay__history" to="/history" aria-label={t('card.openHistory')}>
+            <span className="pay__label">{t('card.points')}</span>
+            <b
+              className="pay__points"
+              style={{ '--len': points.length } as CSSProperties}
+              data-numeric=""
+              aria-live="polite"
+            >
+              {points}
+            </b>
+            <span className="pay__label">
+              {sharedWith === null
+                ? t('card.worth').replace('{amount}', format.bahtShort(membership.points))
+                : t('card.shared').replace('{venues}', sharedWith)}
+            </span>
+          </Link>
+          {/* Заведение баллами не принимает — тратить нечего. */}
+          {terms?.redeemRate === 0 ? null : <HowLink />}
+        </div>
+      ) : null}
 
-      <CodeSheet venueId={membership.tenantId} />
+      <CodeSheet venueId={membership.tenantId} withPoints={withPoints} />
 
       {/* Обещанные приветственные — пока их не начислили (владелец 15.12.2026). */}
       {welcomePending ? (

@@ -25,6 +25,7 @@ import { SecurityPage } from '../pages/security/Page'
 import { SettingsPage } from '../pages/settings/Page'
 import { TabletPage } from '../pages/tablet/Page'
 import { TeamPage } from '../pages/team/Page'
+import { VisitCardPage } from '../pages/visit-card/Page'
 import { isCashierApp } from '../shared/config/product'
 import { useAuth } from '../shared/auth/auth-context'
 import { useT } from '../shared/i18n'
@@ -113,6 +114,7 @@ export function AppRoutes(): ReactElement {
         <Route path="bloggers" element={<BloggersPage />} />
         <Route path="sale-kinds" element={<SaleKindsPage />} />
         <Route path="catalog" element={<CatalogPage />} />
+        <Route path="visit-card" element={<VisitCardPage />} />
         <Route path="team" element={<TeamPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/security" element={<SecurityPage />} />

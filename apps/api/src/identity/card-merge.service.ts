@@ -4,15 +4,25 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common'
 import type { CardMergeOffer, CardMergeRefusal, CardMergeVenue } from '@positive/contracts'
 
 import { AuditService } from '../core/audit.service'
-import { isRetryableTransactionError, LedgerService } from '../core/ledger.service'
+import { mergeBroadcasts } from '../core/broadcast-merge'
+import {
+  isRetryableTransactionError,
+  LedgerService,
+  pauseBeforeRetry,
+} from '../core/ledger.service'
 import { PrismaService } from '../core/prisma.service'
+import { VisitCardService } from '../core/visit-card.service'
 import type { IdentityProvider, Prisma } from '../generated/prisma/client'
 import { mergeSurveys } from '../surveys/survey-merge'
 
 type Tx = Prisma.TransactionClient
 
-/** Сколько раз повторить транзакцию после конфликта сериализации. */
-const ATTEMPTS = 3
+/**
+ * Попыток на конфликт сериализации. Последний ответ на опрос — четыре записи подряд (ответ,
+ * «выдаём», подарок, «выдано»), и каждая способна сбить свою попытку: трёх без паузы не хватало.
+ * Повторяется транзакция целиком, а снаружи неё у слияния действий нет.
+ */
+const ATTEMPTS = 6
 
 interface Card {
   readonly id: string
@@ -63,8 +73,12 @@ export interface CardMergeRequest {
  *   оборот складываются, пригласивший — тот, чьё приглашение раньше;
  * - переписка с заведением и чат его бота — на основную: иначе ответ гостя ушёл бы в карту
  *   без входов, которую никто не откроет;
+ * - отметки и подарки карточки посещений — на основную; вместе их может хватить на подарок;
  * - ответы на опросы — на основную; ответили обе — подарок остаётся один (survey-merge.ts);
+ * - строки рассылок — на основную; в списке обе — сообщение и подарок одни (broadcast-merge.ts);
  * - подарки и заказы второй карты, её входы и телефон — на основную; её сессии гаснут;
+ * - устройства с уведомлениями — на основную: иначе сообщение, которое ждало вторую карту,
+ *   не дошло бы никуда;
  * - строка `GuestCardMerge` и запись аудита в каждом заведении: было, стало, кто пригласил.
  *
  * ПОЧЕМУ ОТКАЗ, А НЕ «КАК-НИБУДЬ» (`CardMergeRefusal`): заведения разных владельцев не
@@ -80,6 +94,7 @@ export class CardMergeService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    private readonly visits: VisitCardService,
   ) {}
 
   /** Что получится — для экрана «฿X + ฿Y = ฿Z?». Ничего не меняет. */
@@ -156,6 +171,7 @@ export class CardMergeService {
         if (attempt >= ATTEMPTS || !isRetryableTransactionError(error)) {
           throw error
         }
+        await pauseBeforeRetry(attempt)
       }
     }
   }
@@ -235,14 +251,18 @@ export class CardMergeService {
   ): Promise<'MERGED'> {
     const venues: Array<CardMergeVenue & { referredById: string | null }> = []
     const mergeId = randomUUID()
+    const now = new Date()
 
     // Раньше промокодов: выдача подарка за опрос запирает строки в том же порядке.
-    await mergeSurveys(tx, survivor.id, absorbed.id, new Date())
+    await mergeSurveys(tx, survivor.id, absorbed.id, now)
     await asGuest(tx, absorbed.id)
 
     for (const theirs of absorbed.memberships) {
       await asTenant(tx, theirs.tenantId)
       const mine = survivor.memberships.find((own) => own.tenantId === theirs.tenantId)
+
+      // Раньше участия: подарок рассылки запирает строки в том же порядке.
+      await mergeBroadcasts(tx, theirs.tenantId, survivor.id, absorbed.id, now)
 
       venues.push(
         mine === undefined
@@ -260,6 +280,13 @@ export class CardMergeService {
         data: { guestId: survivor.id },
       })
 
+      await this.visits.moveForMerge(
+        tx,
+        theirs.tenantId,
+        { guestId: absorbed.id, membershipId: theirs.id },
+        { guestId: survivor.id, membershipId: mine?.id ?? theirs.id },
+      )
+
       await moveConversation(tx, theirs.tenantId, absorbed.id, survivor.id)
     }
 
@@ -275,6 +302,8 @@ export class CardMergeService {
       where: { guestId: absorbed.id },
       data: { guestId: survivor.id },
     })
+
+    await moveDevices(tx, absorbed.id, survivor.id)
 
     if (absorbed.phoneE164 !== null && survivor.phoneE164 === null) {
       // Номер уникален: сначала снять со второй карты, потом поставить на основную.
@@ -512,6 +541,40 @@ const moveConversation = async (
     where: { id: from.id },
     data: { teamUnread: 0, guestUnread: 0, lastAuthor: 'TEAM' },
   })
+}
+
+/**
+ * Живые устройства второй карты. База не даёт ни переписать `guestId` на чужой, ни удалить строку:
+ * подписка браузера гаснет, отдаёт адрес (он уникален) и заводится заново под основной картой,
+ * телефон привязывает та же функция, что при входе.
+ */
+const moveDevices = async (tx: Tx, fromGuestId: string, toGuestId: string): Promise<void> => {
+  await asGuest(tx, fromGuestId)
+  const live = { where: { guestId: fromGuestId, goneAt: null } }
+  const subscriptions = await tx.pushSubscription.findMany({
+    ...live,
+    select: { id: true, endpoint: true, p256dh: true, auth: true },
+  })
+  const devices = await tx.pushDevice.findMany({ ...live, select: { token: true } })
+  for (const { id } of subscriptions) {
+    await tx.pushSubscription.update({
+      where: { id },
+      data: { endpoint: `merged:${id}`, goneAt: new Date() },
+    })
+  }
+
+  await asGuest(tx, toGuestId)
+  await tx.pushSubscription.createMany({
+    data: subscriptions.map(({ endpoint, p256dh, auth }) => ({
+      guestId: toGuestId,
+      endpoint,
+      p256dh,
+      auth,
+    })),
+  })
+  for (const { token } of devices) {
+    await tx.$executeRaw`SELECT bind_push_device(${randomUUID()}::text, ${token}::text)`
+  }
 }
 
 const ordersOf = async (tx: Tx, guestId: string) => {

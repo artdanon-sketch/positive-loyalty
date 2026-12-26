@@ -144,6 +144,8 @@ export interface IssueGrantInput {
   readonly notices?: ReadonlyArray<{ readonly kind: OfferNoticeKind; readonly at: Date }>
   /** Личное сообщение «вам подарок» — тоже одной транзакцией. docs/02, раздел 5.6.15. */
   readonly tellGuest?: boolean
+  /** Проверка в той же транзакции, до выдачи и на повторе тоже. Бросила — кода не было. */
+  readonly before?: (tx: Prisma.TransactionClient) => Promise<void>
 }
 
 export type OfferNoticeKind = 'ISSUED' | 'REMINDER'
@@ -210,6 +212,8 @@ export class OfferGrantService {
    */
   async issue(input: IssueGrantInput): Promise<GrantView> {
     return this.prisma.forTenant(input.tenantId, async (tx) => {
+      await input.before?.(tx)
+
       const offer = await tx.offer.findFirst({
         where: { id: input.offerId, tenantId: input.tenantId },
         select: { id: true },

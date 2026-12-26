@@ -203,3 +203,43 @@ export const OPEN_CARD: Readonly<Record<SpecialLang, string>> = {
   en: 'Open my card',
   th: 'เปิดบัตร',
 }
+
+/** Отметка в карточке посещений: что отметили, сколько осталось, какой подарок пришёл. */
+export const visitText = (
+  visit: {
+    readonly marks: readonly string[]
+    readonly gifts: readonly string[]
+    readonly done: number
+    readonly needed: number
+  },
+  lang: SpecialLang,
+): string => {
+  const { marks, gifts, done, needed } = visit
+  const left = Math.max(0, needed - done)
+
+  return [
+    `${{ ru: 'Отметили на карточке', en: 'Added to your card', th: 'บันทึกลงบัตรแล้ว' }[lang]}: ${marks.join('; ')}.`,
+    ...gifts.map(
+      (gift) =>
+        `🎁 ${{ ru: 'Карточка заполнена! Вам подарок', en: 'Your card is full! Your gift', th: 'บัตรเต็มแล้ว! ของขวัญของคุณ' }[lang]}: ${gift}.`,
+    ),
+    ...(gifts.length > 0
+      ? [
+          {
+            ru: 'Покажите карту BonusOK в следующий раз. Срока у подарка нет.',
+            en: 'Show your BonusOK card on your next visit. The gift does not expire.',
+            th: 'แสดงบัตร BonusOK ในครั้งถัดไป ของขวัญไม่มีวันหมดอายุ',
+          }[lang],
+        ]
+      : []),
+    ...(gifts.length > 0 && done === 0
+      ? []
+      : [
+          {
+            ru: `На карточке ${done} из ${needed}, до подарка ещё ${left}.`,
+            en: `You have ${done} of ${needed}, ${left} to go until your gift.`,
+            th: `มีแล้ว ${done} จาก ${needed} อีก ${left} ครั้งรับของขวัญ`,
+          }[lang],
+        ]),
+  ].join('\n')
+}

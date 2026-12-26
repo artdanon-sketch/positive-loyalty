@@ -15,6 +15,9 @@ describe('Слова сервера', () => {
     expect(serverText('Нужен чек от 800 ฿ — сейчас 120.50 ฿', 'MIN_CHECK')).toBe(
       'Needs a receipt from 800 ฿, now 120.50 ฿',
     )
+    expect(serverText('Услуг не больше 200', 'TOO_MANY_SERVICES', 400)).toBe(
+      'No more than 200 services.',
+    )
     expect(serverText('Новая фраза про окно', 'VOID_WINDOW_EXPIRED', 409)).toBe(
       texts.VOID_WINDOW_EXPIRED.en,
     )

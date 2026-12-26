@@ -19,6 +19,7 @@ import { AuditService } from '../../src/core/audit.service'
 import { LedgerEventsService } from '../../src/core/ledger-events.service'
 import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
+import { VisitCardService } from '../../src/core/visit-card.service'
 import { CardMergeService } from '../../src/identity/card-merge.service'
 import { GuestAuthService } from '../../src/identity/guest-auth.service'
 
@@ -54,6 +55,7 @@ beforeAll(async () => {
         LedgerService,
         LedgerEventsService,
         AuditService,
+        VisitCardService,
       ],
     }).compile()
     await moduleRef.init()

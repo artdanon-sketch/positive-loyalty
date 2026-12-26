@@ -13,6 +13,7 @@ import { PosQueueController } from './pos-queue.controller'
 import { PosQueueService } from './pos-queue.service'
 import { PosController } from './pos.controller'
 import { PosService } from './pos.service'
+import { PosVisitCardController } from './pos-visit-card.controller'
 
 @Module({
   imports: [CoreModule, IdentityModule],
@@ -21,6 +22,7 @@ import { PosService } from './pos.service'
     PosQueueController,
     PosPartnersController,
     PosPromoRecipientsController,
+    PosVisitCardController,
   ],
   providers: [
     PosService,

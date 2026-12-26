@@ -16,6 +16,7 @@ import { PrismaService } from './prisma.service'
 import { ReferralCashService } from './referral-cash.service'
 import { ReferralEarningsService } from './referral-earnings.service'
 import { ReferralSharesService } from './referral-shares.service'
+import { VisitCardService } from './visit-card.service'
 
 /**
  * Ядро: доступ к базе и журнал баллов.
@@ -59,8 +60,10 @@ import { ReferralSharesService } from './referral-shares.service'
     BirthdayService,
     GuestCardCodeService,
     PartnerService,
+    VisitCardService,
   ],
   exports: [
+    VisitCardService,
     PartnerService,
     PrismaService,
     LedgerService,

@@ -10,6 +10,7 @@ import { AppModule } from '../../src/app.module'
 import { resetEnvCache } from '../../src/common/config/env'
 import { signAccessToken } from '../../src/common/tenant/access-token'
 import { PrismaService } from '../../src/core/prisma.service'
+import { TelegramBotService } from '../../src/identity/telegram-bot.service'
 
 import { createTenant } from './ledger-test-context'
 
@@ -29,7 +30,7 @@ export interface Stand {
   readonly close: () => Promise<void>
 }
 
-export const openStand = async (enabled = true): Promise<Stand> => {
+export const openStand = async (enabled = true, telegram?: object): Promise<Stand> => {
   const appRole = process.env['DATABASE_URL_TEST_APP_ROLE']
   if (appRole === undefined || appRole.trim() === '') {
     throw new Error('Не задан DATABASE_URL_TEST_APP_ROLE: без него RLS опросов не проверяется')
@@ -46,7 +47,11 @@ export const openStand = async (enabled = true): Promise<Stand> => {
   let nest: INestApplication
   let app: TestingModule
   try {
-    app = await Test.createTestingModule({ imports: [AppModule] }).compile()
+    const builder = Test.createTestingModule({ imports: [AppModule] })
+    if (telegram !== undefined) {
+      builder.overrideProvider(TelegramBotService).useValue(telegram)
+    }
+    app = await builder.compile()
     nest = app.createNestApplication()
     nest.setGlobalPrefix('v1', { exclude: ['health'] })
     await nest.init()

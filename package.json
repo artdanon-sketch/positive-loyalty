@@ -26,6 +26,7 @@
     "setup:supabase": "node ./prisma/scripts/setup-supabase.mjs",
     "push:keys": "node ./scripts/generate-vapid.mjs",
     "setup:business": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/provision.ts",
+    "setup:visit-card": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/visit-card-load.ts",
     "setup:deploy": "node ./scripts/deploy-env.mjs",
     "db:reset": "node --env-file-if-exists=.env ./prisma/scripts/guard-destructive.mjs db:reset && prisma migrate reset",
     "db:seed": "node --env-file-if-exists=.env ./prisma/scripts/guard-destructive.mjs db:seed && pnpm build:api && prisma db seed",

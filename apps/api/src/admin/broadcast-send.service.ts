@@ -3,11 +3,13 @@ import type { BroadcastGift } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
 import { forEachBackgroundTenant } from '../core/background-tenants'
+import { mergeBroadcasts } from '../core/broadcast-merge'
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 import { PushService } from '../identity/push.service'
 import { TelegramApiFactory } from '../identity/telegram-api.factory'
 import { TelegramBotService } from '../identity/telegram-bot.service'
+import { currentCard } from '../surveys/survey-places'
 import { BroadcastGiftService, parseGift } from './broadcast-gift.service'
 
 /**
@@ -178,6 +180,8 @@ export class BroadcastSendService {
       }),
     )
 
+    await this.settleMerged(tenantId, broadcastId, now)
+
     // Подарки — первыми: они не ждут Telegram, и упавшая доставка не должна
     // оставить гостя без обещанного.
     const giftsDone =
@@ -229,6 +233,31 @@ export class BroadcastSendService {
     }
 
     return { sent, failed }
+  }
+
+  /**
+   * Свести строки карт, влитых раньше, чем они попали в список: слияние прошло, пока рассылка
+   * создавалась, — или до того, как слияние научилось переносить рассылки (27.12.2026).
+   */
+  private async settleMerged(tenantId: string, broadcastId: string, now: Date): Promise<void> {
+    await this.prisma.forTenant(tenantId, async (tx) => {
+      const strays = await tx.$queryRaw<Array<{ guestId: string }>>`
+        SELECT r."guestId" FROM "BroadcastRecipient" r
+        WHERE r."tenantId" = ${tenantId} AND r."broadcastId" = ${broadcastId}
+          AND ((r."delivery" = 'PENDING' AND r."claimedAt" IS NULL) OR r."giftAt" IS NULL)
+          AND NOT EXISTS (
+            SELECT 1 FROM "Membership" m
+            WHERE m."tenantId" = r."tenantId" AND m."guestId" = r."guestId"
+              AND m."mergedIntoId" IS NULL
+          )
+      `
+      for (const { guestId } of strays) {
+        const card = await currentCard(tx, guestId)
+        if (card !== guestId) {
+          await mergeBroadcasts(tx, tenantId, card, guestId, now)
+        }
+      }
+    })
   }
 
   /** Взять получателя. false — его уже взял соседний процесс. */

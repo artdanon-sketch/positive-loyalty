@@ -12,6 +12,7 @@ describe('Разделы меню', () => {
       '/offers/new': 'offers',
       '/offers/special': 'offers',
       '/catalog': 'offers',
+      '/visit-card': 'offers',
       '/reports': 'reports',
       '/operations': 'reports',
       '/partners': 'partners',

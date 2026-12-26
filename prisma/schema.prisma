@@ -119,18 +119,18 @@ enum ActorType {
 /// Мерчант. Корень мультитенантности: всё тенантное ссылается сюда,
 /// RLS-политики в Задаче 3 будут сравнивать tenantId с app.tenant_id.
 model Tenant {
-  id         String       @id @default(uuid())
-  brandName  String
-  legalName  String?
-  vertical   Vertical
-  currency   String       @default("THB")
-  timezone   String       @default("Asia/Bangkok")
-  locale     String       @default("th")
-  status     TenantStatus @default(TRIAL)
-  plan       Plan         @default(FREE)
-  seasonMode Boolean      @default(false) // льготный тариф низкого сезона
-  settings   Json // ProgramConfig, docs/01 раздел 4.3
-  createdAt  DateTime     @default(now())
+  id              String       @id @default(uuid())
+  brandName       String
+  legalName       String?
+  vertical        Vertical
+  currency        String       @default("THB")
+  timezone        String       @default("Asia/Bangkok")
+  locale          String       @default("th")
+  status          TenantStatus @default(TRIAL)
+  plan            Plan         @default(FREE)
+  seasonMode      Boolean      @default(false) // льготный тариф низкого сезона
+  settings        Json // ProgramConfig, docs/01 раздел 4.3
+  createdAt       DateTime     @default(now())
   /// Сеть «единых баллов» (миграция 20261223200000_points_network). NULL — заведение отдельно.
   /// Пишут только функции points_network_enable / points_network_disable.
   pointsNetworkId String?
@@ -165,6 +165,10 @@ model Tenant {
   guestOrderNotices      GuestOrderNotice[]
   offerGrantNotices      OfferGrantNotice[]
   guestPointsNotices     GuestPointsNotice[]
+  visitCard              VisitCard?
+  visitServices          VisitService[]
+  visitMarks             VisitMark[]
+  visitGifts             VisitGift[]
   posOwnerAccesses       PosOwnerAccess[]
   tillTablets            TillTablet[]
   posQueueItems          PosQueueItem[]
@@ -204,7 +208,7 @@ enum PointsIntent {
 /// Гость платформы. Один на всю сеть мерчантов: телефон — сквозной идентификатор,
 /// участие в конкретной программе описывает Membership.
 model Guest {
-  id           String    @id @default(uuid())
+  id             String        @id @default(uuid())
   /// Телефон. НЕОБЯЗАТЕЛЕН — и это осознанное отступление от docs/01, где он
   /// назван первичным идентификатором.
   ///
@@ -221,20 +225,20 @@ model Guest {
   /// Уникальность сохранена: в PostgreSQL уникальный индекс допускает сколько
   /// угодно NULL, поэтому «номер не указан» не конфликтует сам с собой,
   /// а два гостя с одним номером по-прежнему невозможны.
-  phoneE164    String?   @unique
-  displayName  String?
-  locale       String    @default("ru") // ru | en | th | zh
-  mode         GuestMode @default(TOURIST) // вычисляемое по поведению
-  modeLockedBy String? // 'auto' | 'manual'
+  phoneE164      String?       @unique
+  displayName    String?
+  locale         String        @default("ru") // ru | en | th | zh
+  mode           GuestMode     @default(TOURIST) // вычисляемое по поведению
+  modeLockedBy   String? // 'auto' | 'manual'
   /// Что делать с баллами на кассе — выбирает сам гость в приложении, кассир не спрашивает
   /// (владелец 25.12.2026). Один на все заведения, как и код карты. null — не выбирал.
   /// Читать только через `activePointsIntent`: старый выбор ничего не значит.
-  pointsIntent PointsIntent?
+  pointsIntent   PointsIntent?
   /// Когда выбрал: выбор действует час и до первого чека (владелец 26.12.2026).
   pointsIntentAt DateTime?
-  birthday     DateTime? // спрашиваем позже, не на входе
-  createdAt    DateTime  @default(now())
-  lastSeenAt   DateTime?
+  birthday       DateTime? // спрашиваем позже, не на входе
+  createdAt      DateTime      @default(now())
+  lastSeenAt     DateTime?
 
   memberships       Membership[]
   guestSessions     GuestSession[]
@@ -249,6 +253,8 @@ model Guest {
   orderNotices      GuestOrderNotice[]
   offerGrantNotices OfferGrantNotice[]
   pointsNoticeQueue GuestPointsNotice[]
+  visitMarks        VisitMark[]
+  visitGifts        VisitGift[]
   ledgerEntries     LedgerEntry[]
   offerGrants       OfferGrant[]
   reviews           Review[]
@@ -352,6 +358,8 @@ model Membership {
   referralCash  ReferralCashEntry[]
   partner       Partner?
   partnerGuest  PartnerGuest?
+  visitMarks    VisitMark[]
+  visitGifts    VisitGift[]
 
   @@unique([guestId, tenantId])
   @@unique([tenantId, referralCode])
@@ -487,8 +495,8 @@ model LedgerEntry {
   // Самоссылка «отмена → исходная операция».
   // Restrict с обеих сторон: SetNull по умолчанию означал бы UPDATE строки ledger,
   // а UPDATE на этой таблице запрещён триггером — FK просто перестал бы работать.
-  reversalOf LedgerEntry? @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reversedBy LedgerEntry? @relation("LedgerReversal")
+  reversalOf LedgerEntry?       @relation("LedgerReversal", fields: [reversalOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy LedgerEntry?       @relation("LedgerReversal")
   review     Review?
   reward     StaffReward?
   /// Сообщение гостю об этой операции.
@@ -1430,12 +1438,14 @@ model OfferGrant {
 /// без сообщения или сообщение без операции невозможны, а повтор запроса второй строки не
 /// заводит. Несколько строк одного чека отправитель складывает в одно сообщение.
 model GuestPointsNotice {
-  id       String  @id @default(uuid())
-  tenantId String
-  guestId  String
-  /// Ровно одно из двух: запись журнала или подарок (проверяет CHECK в базе).
-  entryId  String? @unique
-  grantId  String? @unique
+  id          String  @id @default(uuid())
+  tenantId    String
+  guestId     String
+  /// Ровно одно из трёх: запись журнала, подарок или отметка в карточке посещений
+  /// (проверяет CHECK в базе).
+  entryId     String? @unique
+  grantId     String? @unique
+  visitMarkId String? @unique
 
   attempts  Int       @default(0)
   /// Раньше этого момента не отправляем.
@@ -1445,10 +1455,11 @@ model GuestPointsNotice {
   outcome   String?
   createdAt DateTime  @default(now())
 
-  tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  guest  Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entry  LedgerEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  grant  OfferGrant?  @relation(fields: [grantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest     Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  visitMark VisitMark?   @relation(fields: [visitMarkId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entry     LedgerEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grant     OfferGrant?  @relation(fields: [grantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([tenantId, guestId, createdAt])
 }
@@ -2652,15 +2663,15 @@ model ReceiptDishes {
   guestId  String
 
   /// Чек кассы — `LedgerEntry.refId`.
-  receiptId   String
+  receiptId    String
   /// Заказ с сайта, по которому пробит чек: в ленте они — одна строка.
-  siteOrderNo Int?
+  siteOrderNo  Int?
   /// Участие, на котором чек стоит в журнале: у склеенной карты оно остаётся прежним.
   membershipId String
   /// `ReceiptDish[]` из контрактов.
-  items       Json
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  items        Json
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   guest  Guest  @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -2956,4 +2967,110 @@ model SurveyAnswer {
 
   @@unique([responseId, questionId])
   @@index([surveyId, tenantId])
+}
+
+/// Карточка посещений: N услуг — следующая в подарок, и дарится та, которой было больше
+/// (владелец 27.12.2026). docs/02, раздел 3.13. Строки нет — заведение механикой не пользуется.
+///
+/// Отдельная таблица, а не ключ в `Tenant.settings`: схема настроек строгая, и откат API на
+/// прежнюю сборку оставил бы заведение без кассы (`TENANT_MISCONFIGURED`).
+model VisitCard {
+  tenantId   String   @id
+  isActive   Boolean  @default(true)
+  /// Сколько отметок до подарка.
+  needed     Int      @default(9)
+  /// OPTION — считается пара «вид + длительность», SERVICE — только вид.
+  countBy    String   @default("OPTION")
+  /// false — баллов здесь нет: касса не спрашивает сумму, гость не видит баланса.
+  withPoints Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+/// Услуга прейскуранта. Не удаляется: на неё ссылаются отметки, ненужное выключается.
+model VisitService {
+  id        String   @id @default(uuid())
+  tenantId  String
+  /// `VisitText` из контрактов: { ru, en, th }.
+  section   Json
+  name      Json
+  /// `VisitOption[]`: длительность или вид гостя, и цена.
+  options   Json
+  /// Идёт ли в карточку. Скраб без массажа в прейскуранте есть, а отметки не даёт.
+  counts    Boolean  @default(true)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  marks  VisitMark[]
+
+  @@index([tenantId, sortOrder])
+}
+
+/// Одна отметка мастера. Ошибочная не стирается, а отменяется — след остаётся.
+model VisitMark {
+  id             String  @id @default(uuid())
+  tenantId       String
+  guestId        String
+  membershipId   String
+  serviceId      String
+  optionKey      String
+  /// Снимок `VisitItem`: переименованная услуга не переписывает прошлое.
+  item           Json
+  /// Кто отметил.
+  staffId        String?
+  /// Повтор запроса с тем же ключом второй отметки не заводит.
+  idempotencyKey String
+  /// Прибавила ли отметка визит участнику: отмена снимает ровно то, что прибавили.
+  countedVisit   Boolean @default(false)
+  /// Подарок, в который отметка вошла. Пусто — копится.
+  giftId         String?
+
+  createdAt DateTime  @default(now())
+  voidedAt  DateTime?
+  voidedBy  String?
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest      Guest              @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership         @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  service    VisitService       @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  gift       VisitGift?         @relation(fields: [giftId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  notice     GuestPointsNotice?
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([membershipId, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([giftId])
+}
+
+/// Подарок за полную карточку. Не `OfferGrant`: у того обязателен срок и есть код, который
+/// называют у кассы, а этот бессрочен и возвращается в отметки, если одну из них отменили.
+model VisitGift {
+  id           String @id @default(uuid())
+  tenantId     String
+  guestId      String
+  membershipId String
+  /// Снимок `VisitItem` — что именно дарим.
+  item         Json
+  /// ISSUED → REDEEMED | VOID.
+  state        String @default("ISSUED")
+
+  createdAt  DateTime  @default(now())
+  redeemedAt DateTime?
+  redeemedBy String?
+  /// Ключ повтора выдачи.
+  redeemKey  String?
+  voidedAt   DateTime?
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest      Guest       @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership  @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  marks      VisitMark[]
+
+  @@index([membershipId, state])
+  @@index([tenantId, createdAt])
 }

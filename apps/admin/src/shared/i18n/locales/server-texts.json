@@ -802,5 +802,69 @@
   "LEDGER_WRITE_CONFLICT": {
     "en": "The guest's balance has changed. Calculate again.",
     "th": "คะแนนของลูกค้าเปลี่ยนไปแล้ว คำนวณใหม่อีกครั้ง"
+  },
+  "Карточка посещений выключена": {
+    "en": "The stamp card is off. New stamps cannot be added.",
+    "th": "บัตรสะสมครั้งปิดอยู่ บันทึกครั้งใหม่ไม่ได้"
+  },
+  "Карточки посещений здесь нет": {
+    "en": "This venue has no stamp card.",
+    "th": "ร้านนี้ไม่มีบัตรสะสมครั้ง"
+  },
+  "Такой услуги в карточке нет": {
+    "en": "This service is not on the stamp card. Refresh the page.",
+    "th": "บริการนี้ไม่อยู่ในบัตรสะสมครั้ง ลองรีเฟรชหน้า"
+  },
+  "Отметка не найдена": {
+    "en": "Stamp not found. Refresh the page.",
+    "th": "ไม่พบการบันทึกนี้ ลองรีเฟรชหน้า"
+  },
+  "Отменить эту отметку может менеджер": {
+    "en": "Only a manager can cancel this stamp.",
+    "th": "ต้องให้ผู้จัดการยกเลิกการบันทึกนี้"
+  },
+  "Подарок за эту отметку уже выдан — отменить нельзя": {
+    "en": "The gift for this stamp has already been given, so the stamp cannot be cancelled.",
+    "th": "มอบของขวัญจากการบันทึกนี้แล้ว จึงยกเลิกไม่ได้"
+  },
+  "Подарок не найден": {
+    "en": "Gift not found. Refresh the page.",
+    "th": "ไม่พบของขวัญ ลองรีเฟรชหน้า"
+  },
+  "Этот подарок уже выдан": {
+    "en": "This gift has already been given.",
+    "th": "มอบของขวัญนี้ไปแล้ว"
+  },
+  "Подарок отменён вместе с отметкой": {
+    "en": "The gift was cancelled with its stamp.",
+    "th": "ของขวัญถูกยกเลิกพร้อมกับการบันทึกแล้ว"
+  },
+  "Гость не участвует в программе заведения": {
+    "en": "This guest is not in your venue's program.",
+    "th": "ลูกค้าคนนี้ไม่ได้อยู่ในโปรแกรมของร้าน"
+  },
+  "Карта гостя меняется — повторите": {
+    "en": "The guest's card is being updated. Try again.",
+    "th": "บัตรลูกค้ากำลังอัปเดต ลองอีกครั้ง"
+  },
+  "Этот ключ уже использован для другой отметки": {
+    "en": "This was already sent for another stamp. Refresh the page and try again.",
+    "th": "รายการนี้ถูกส่งไปแล้วสำหรับการบันทึกอื่น รีเฟรชหน้าแล้วลองอีกครั้ง"
+  },
+  "У гостей уже есть баллы. Оставьте отметку «В заведении есть и баллы»": {
+    "en": "Guests already have points. Keep “This venue has points too” on.",
+    "th": "ลูกค้ามีคะแนนอยู่แล้ว ต้องเปิด “ร้านนี้มีคะแนนด้วย” ไว้"
+  },
+  "Услуг не больше {max}": {
+    "en": "No more than {max} services.",
+    "th": "เพิ่มบริการได้ไม่เกิน {max} รายการ"
+  },
+  "Услуга не найдена": {
+    "en": "Service not found. Refresh the page.",
+    "th": "ไม่พบบริการนี้ ลองรีเฟรชหน้า"
+  },
+  "Варианты услуги не должны повторяться": {
+    "en": "The options of a service must not repeat.",
+    "th": "ตัวเลือกของบริการต้องไม่ซ้ำกัน"
   }
 }
