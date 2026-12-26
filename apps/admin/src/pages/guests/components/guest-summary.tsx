@@ -12,7 +12,14 @@ import { useT } from '../../../shared/i18n'
  * Контрольная группа объясняется словами прямо здесь: иначе владелец увидит
  * у постоянного гостя ноль баллов и решит, что касса сломалась.
  */
-export function GuestSummary({ card }: { card: AdminGuestCard }): ReactElement {
+export function GuestSummary({
+  card,
+  points,
+}: {
+  card: AdminGuestCard
+  /** В заведении есть баллы. Нет — нет и чеков: из цифр остаются визиты. */
+  points: boolean
+}): ReactElement {
   const t = useT()
 
   return (
@@ -31,7 +38,7 @@ export function GuestSummary({ card }: { card: AdminGuestCard }): ReactElement {
           </p>
         </div>
         <div className="profile__chips">
-          {card.tier === null ? null : (
+          {card.tier === null || !points ? null : (
             <span className="chip chip--good">
               {card.tier.manual
                 ? fill(t('guestCard.tier.manual'), { name: card.tier.name })
@@ -41,33 +48,39 @@ export function GuestSummary({ card }: { card: AdminGuestCard }): ReactElement {
           <span className="chip chip--neutral">
             {t(card.mode === 'TOURIST' ? 'guests.mode.tourist' : 'guests.mode.resident')}
           </span>
-          {card.isControlGroup ? (
+          {card.isControlGroup && points ? (
             <span className="chip chip--muted">{t('guests.controlGroup')}</span>
           ) : null}
         </div>
       </header>
 
-      {card.isControlGroup ? (
+      {card.isControlGroup && points ? (
         <p className="profile__hint">{t('guestCard.controlGroupHint')}</p>
       ) : null}
 
       <dl className="profile__numbers">
-        <div>
-          <dt>{t('guestCard.tile.points')}</dt>
-          <dd>{formatPoints(card.pointsBalance)}</dd>
-        </div>
+        {points ? (
+          <div>
+            <dt>{t('guestCard.tile.points')}</dt>
+            <dd>{formatPoints(card.pointsBalance)}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>{t('guestCard.tile.visits')}</dt>
           <dd>{card.visitsTotal}</dd>
         </div>
-        <div>
-          <dt>{t('guestCard.tile.spent')}</dt>
-          <dd>{formatMoney(card.spentTotal)}</dd>
-        </div>
-        <div>
-          <dt>{t('guestCard.tile.average')}</dt>
-          <dd>{card.averageCheck === null ? '—' : formatMoney(card.averageCheck)}</dd>
-        </div>
+        {points ? (
+          <>
+            <div>
+              <dt>{t('guestCard.tile.spent')}</dt>
+              <dd>{formatMoney(card.spentTotal)}</dd>
+            </div>
+            <div>
+              <dt>{t('guestCard.tile.average')}</dt>
+              <dd>{card.averageCheck === null ? '—' : formatMoney(card.averageCheck)}</dd>
+            </div>
+          </>
+        ) : null}
       </dl>
     </>
   )

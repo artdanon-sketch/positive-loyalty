@@ -22,11 +22,14 @@ export function GuestList({
   rows,
   selectedId,
   filters,
+  points,
   onOpen,
 }: {
   rows: readonly AdminGuestRow[]
   selectedId: string | null
   filters: GuestFilters
+  /** В заведении есть баллы. Нет — на их месте визиты. */
+  points: boolean
   onOpen: (guestId: string) => void
 }): ReactElement {
   const t = useT()
@@ -78,10 +81,16 @@ export function GuestList({
               <span>{row.phone ?? t('guests.noPhone')}</span>
             </span>
             <span className="guest-list__sum">
-              <b>
-                {formatPoints(row.pointsBalance)}
-                <span className="visually-hidden"> {t('guests.col.points')}</span>
-              </b>
+              {points ? (
+                <b>
+                  {formatPoints(row.pointsBalance)}
+                  <span className="visually-hidden"> {t('guests.col.points')}</span>
+                </b>
+              ) : (
+                <b>
+                  {row.visitsTotal} {tp('guests.visits', row.visitsTotal)}
+                </b>
+              )}
               <span>{about(row)}</span>
             </span>
           </button>

@@ -10,7 +10,7 @@ import { BirthdayForm } from './birthday-form'
  * Свои данные и своя кнопка сохранения: подарок — отдельный вход на сервере,
  * и сохранение статусов или приглашений его не переписывает.
  */
-export function BirthdaySettingsSection(): ReactElement {
+export function BirthdaySettingsSection({ points }: { points: boolean }): ReactElement {
   const t = useT()
   const settings = useBirthdaySettings()
 
@@ -39,7 +39,7 @@ export function BirthdaySettingsSection(): ReactElement {
           </button>
         </div>
       ) : (
-        <BirthdayForm initial={settings.data} />
+        <BirthdayForm initial={settings.data} points={points} />
       )}
     </section>
   )

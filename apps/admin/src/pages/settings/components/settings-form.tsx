@@ -27,7 +27,14 @@ const toNumber = (value: string): number => Number(value.replace(',', '.').trim(
 
 const MODES: readonly ProgramMode[] = ['CASHBACK', 'DISCOUNT']
 
-export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactElement {
+export function SettingsForm({
+  initial,
+  points,
+}: {
+  initial: ProgramSettings
+  /** В заведении есть баллы. Нет — остаётся только то, что касается поиска гостя и кассы. */
+  points: boolean
+}): ReactElement {
   const t = useT()
   const save = useSaveProgramSettings()
 
@@ -106,119 +113,130 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
 
   return (
     <form className="settings" onSubmit={submit}>
-      <section className="panel" aria-labelledby="settings-points-title">
-        <h2 className="panel__title" id="settings-points-title">
-          {t('settings.points.title')}
-        </h2>
+      {points ? (
+        <>
+          {' '}
+          <section className="panel" aria-labelledby="settings-points-title">
+            <h2 className="panel__title" id="settings-points-title">
+              {t('settings.points.title')}
+            </h2>
 
-        <fieldset className="choice">
-          <legend className="field__label">{t('settings.mode.label')}</legend>
-          {MODES.map((option) => (
-            <label
-              className={`choice__option${mode === option ? ' choice__option--on' : ''}`}
-              key={option}
-            >
-              <input
-                type="radio"
-                name="settings-mode"
-                value={option}
-                checked={mode === option}
-                onChange={() => {
-                  setMode(option)
-                }}
-              />
-              <span className="choice__text">
-                <b>
-                  {t(option === 'CASHBACK' ? 'settings.mode.cashback' : 'settings.mode.discount')}
-                </b>
-                <span>
-                  {t(
-                    option === 'CASHBACK'
-                      ? 'settings.mode.cashback.hint'
-                      : 'settings.mode.discount.hint',
-                  )}
-                </span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+            <fieldset className="choice">
+              <legend className="field__label">{t('settings.mode.label')}</legend>
+              {MODES.map((option) => (
+                <label
+                  className={`choice__option${mode === option ? ' choice__option--on' : ''}`}
+                  key={option}
+                >
+                  <input
+                    type="radio"
+                    name="settings-mode"
+                    value={option}
+                    checked={mode === option}
+                    onChange={() => {
+                      setMode(option)
+                    }}
+                  />
+                  <span className="choice__text">
+                    <b>
+                      {t(
+                        option === 'CASHBACK' ? 'settings.mode.cashback' : 'settings.mode.discount',
+                      )}
+                    </b>
+                    <span>
+                      {t(
+                        option === 'CASHBACK'
+                          ? 'settings.mode.cashback.hint'
+                          : 'settings.mode.discount.hint',
+                      )}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
 
-        <div className="panel__grid">
-          <div className="field">
-            <label className="field__label" htmlFor="settings-earn">
-              {t(mode === 'DISCOUNT' ? 'settings.discount.label' : 'settings.earn.label')}
-            </label>
-            <input
-              id="settings-earn"
-              className="field__input"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-invalid={!earnOk}
-              aria-describedby={earnOk ? undefined : 'settings-earn-error'}
-              value={earn}
-              onChange={(event) => {
-                setEarn(event.target.value)
-              }}
-            />
-            {earnOk ? null : (
-              <span className="field__hint field__hint--error" id="settings-earn-error">
-                {t('settings.invalid.earn')}
-              </span>
-            )}
-          </div>
+            <div className="panel__grid">
+              <div className="field">
+                <label className="field__label" htmlFor="settings-earn">
+                  {t(mode === 'DISCOUNT' ? 'settings.discount.label' : 'settings.earn.label')}
+                </label>
+                <input
+                  id="settings-earn"
+                  className="field__input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-invalid={!earnOk}
+                  aria-describedby={earnOk ? undefined : 'settings-earn-error'}
+                  value={earn}
+                  onChange={(event) => {
+                    setEarn(event.target.value)
+                  }}
+                />
+                {earnOk ? null : (
+                  <span className="field__hint field__hint--error" id="settings-earn-error">
+                    {t('settings.invalid.earn')}
+                  </span>
+                )}
+              </div>
 
-          <div className="field">
-            <label className="field__label" htmlFor="settings-redeem">
-              {t('settings.redeem.label')}
-            </label>
-            <input
-              id="settings-redeem"
-              className="field__input"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-invalid={!redeemOk}
-              aria-describedby={redeemOk ? undefined : 'settings-redeem-error'}
-              value={redeem}
-              onChange={(event) => {
-                setRedeem(event.target.value)
-              }}
-            />
-            {redeemOk ? null : (
-              <span className="field__hint field__hint--error" id="settings-redeem-error">
-                {t('settings.invalid.redeem')}
-              </span>
-            )}
-          </div>
-        </div>
+              <div className="field">
+                <label className="field__label" htmlFor="settings-redeem">
+                  {t('settings.redeem.label')}
+                </label>
+                <input
+                  id="settings-redeem"
+                  className="field__input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-invalid={!redeemOk}
+                  aria-describedby={redeemOk ? undefined : 'settings-redeem-error'}
+                  value={redeem}
+                  onChange={(event) => {
+                    setRedeem(event.target.value)
+                  }}
+                />
+                {redeemOk ? null : (
+                  <span className="field__hint field__hint--error" id="settings-redeem-error">
+                    {t('settings.invalid.redeem')}
+                  </span>
+                )}
+              </div>
+            </div>
 
-        {earnOk && redeemOk ? (
-          <EarnExample mode={mode} earnRate={earnRate} redeemRate={redeemRate} />
-        ) : null}
-      </section>
-
+            {earnOk && redeemOk ? (
+              <EarnExample mode={mode} earnRate={earnRate} redeemRate={redeemRate} />
+            ) : null}
+          </section>
+        </>
+      ) : null}
       <section className="panel" aria-labelledby="settings-till-title">
         <h2 className="panel__title" id="settings-till-title">
           {t('settings.till.title')}
         </h2>
 
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={requireReceipt}
-            aria-describedby="settings-receipt-hint"
-            onChange={(event) => {
-              setRequireReceipt(event.target.checked)
-            }}
-          />
-          <span className="toggle__text">
-            <b>{t('settings.receipt.label')}</b>
-          </span>
-        </label>
-        <span className="field__hint toggle__hint" id="settings-receipt-hint">
-          {t('settings.receipt.hint')}
-        </span>
+        {points ? (
+          <>
+            {' '}
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={requireReceipt}
+                aria-describedby="settings-receipt-hint"
+                onChange={(event) => {
+                  setRequireReceipt(event.target.checked)
+                }}
+              />
+              <span className="toggle__text">
+                <b>{t('settings.receipt.label')}</b>
+              </span>
+            </label>
+            <span className="field__hint toggle__hint" id="settings-receipt-hint">
+              {t('settings.receipt.hint')}
+            </span>
+          </>
+        ) : null}
 
         <label className="toggle">
           <input
@@ -234,7 +252,7 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
           </span>
         </label>
         <span className="field__hint toggle__hint" id="settings-manual-hint">
-          {t('settings.manual.hint')}
+          {t(points ? 'settings.manual.hint' : 'settings.manual.hint.visits')}
         </span>
 
         <label className="toggle">
@@ -272,55 +290,59 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
           {t('settings.tagging.hint')}
         </span>
 
-        <div className="field settings__cap">
-          <label className="field__label" htmlFor="settings-expire">
-            {t('settings.expire.label')}
-          </label>
-          <input
-            id="settings-expire"
-            className="field__input"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            aria-invalid={!expireOk}
-            aria-describedby="settings-expire-hint"
-            value={expire}
-            onChange={(event) => {
-              setExpire(event.target.value.replace(/\D/g, ''))
-            }}
-          />
-          <span
-            className={expireOk ? 'field__hint' : 'field__hint field__hint--error'}
-            id="settings-expire-hint"
-          >
-            {t('settings.expire.hint')}
-          </span>
-        </div>
-
-        <div className="field settings__cap">
-          <label className="field__label" htmlFor="settings-cap">
-            {t('settings.cap.label')}
-          </label>
-          <input
-            id="settings-cap"
-            className="field__input"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            aria-invalid={!capOk}
-            aria-describedby="settings-cap-hint"
-            value={cap}
-            onChange={(event) => {
-              setCap(event.target.value)
-            }}
-          />
-          <span
-            className={capOk ? 'field__hint' : 'field__hint field__hint--error'}
-            id="settings-cap-hint"
-          >
-            {capOk ? t('settings.cap.hint') : t('settings.invalid.cap')}
-          </span>
-        </div>
+        {points ? (
+          <>
+            {' '}
+            <div className="field settings__cap">
+              <label className="field__label" htmlFor="settings-expire">
+                {t('settings.expire.label')}
+              </label>
+              <input
+                id="settings-expire"
+                className="field__input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                aria-invalid={!expireOk}
+                aria-describedby="settings-expire-hint"
+                value={expire}
+                onChange={(event) => {
+                  setExpire(event.target.value.replace(/\D/g, ''))
+                }}
+              />
+              <span
+                className={expireOk ? 'field__hint' : 'field__hint field__hint--error'}
+                id="settings-expire-hint"
+              >
+                {t('settings.expire.hint')}
+              </span>
+            </div>
+            <div className="field settings__cap">
+              <label className="field__label" htmlFor="settings-cap">
+                {t('settings.cap.label')}
+              </label>
+              <input
+                id="settings-cap"
+                className="field__input"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                aria-invalid={!capOk}
+                aria-describedby="settings-cap-hint"
+                value={cap}
+                onChange={(event) => {
+                  setCap(event.target.value)
+                }}
+              />
+              <span
+                className={capOk ? 'field__hint' : 'field__hint field__hint--error'}
+                id="settings-cap-hint"
+              >
+                {capOk ? t('settings.cap.hint') : t('settings.invalid.cap')}
+              </span>
+            </div>
+          </>
+        ) : null}
       </section>
 
       <section className="panel" aria-labelledby="settings-cashier-title">
@@ -328,22 +350,27 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
           {t('settings.cashier.title')}
         </h2>
 
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={ownHistory}
-            aria-describedby="settings-own-history-hint"
-            onChange={(event) => {
-              setOwnHistory(event.target.checked)
-            }}
-          />
-          <span className="toggle__text">
-            <b>{t('settings.ownHistory.label')}</b>
-          </span>
-        </label>
-        <span className="field__hint toggle__hint" id="settings-own-history-hint">
-          {t('settings.ownHistory.hint')}
-        </span>
+        {points ? (
+          <>
+            {' '}
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={ownHistory}
+                aria-describedby="settings-own-history-hint"
+                onChange={(event) => {
+                  setOwnHistory(event.target.checked)
+                }}
+              />
+              <span className="toggle__text">
+                <b>{t('settings.ownHistory.label')}</b>
+              </span>
+            </label>
+            <span className="field__hint toggle__hint" id="settings-own-history-hint">
+              {t('settings.ownHistory.hint')}
+            </span>
+          </>
+        ) : null}
 
         <label className="toggle">
           <input
@@ -359,7 +386,7 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
           </span>
         </label>
         <span className="field__hint toggle__hint" id="settings-own-stats-hint">
-          {t('settings.ownStats.hint')}
+          {t(points ? 'settings.ownStats.hint' : 'settings.ownStats.hint.visits')}
         </span>
 
         <label className="toggle">
@@ -379,22 +406,27 @@ export function SettingsForm({ initial }: { initial: ProgramSettings }): ReactEl
           {t('settings.invite.hint')}
         </span>
 
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={alongsidePos}
-            aria-describedby="settings-alongside-hint"
-            onChange={(event) => {
-              setAlongsidePos(event.target.checked)
-            }}
-          />
-          <span className="toggle__text">
-            <b>{t('settings.alongsidePos.label')}</b>
-          </span>
-        </label>
-        <span className="field__hint toggle__hint" id="settings-alongside-hint">
-          {t('settings.alongsidePos.hint')}
-        </span>
+        {points ? (
+          <>
+            {' '}
+            <label className="toggle">
+              <input
+                type="checkbox"
+                checked={alongsidePos}
+                aria-describedby="settings-alongside-hint"
+                onChange={(event) => {
+                  setAlongsidePos(event.target.checked)
+                }}
+              />
+              <span className="toggle__text">
+                <b>{t('settings.alongsidePos.label')}</b>
+              </span>
+            </label>
+            <span className="field__hint toggle__hint" id="settings-alongside-hint">
+              {t('settings.alongsidePos.hint')}
+            </span>
+          </>
+        ) : null}
       </section>
 
       <div className="save-bar">

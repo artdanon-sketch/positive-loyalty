@@ -67,10 +67,11 @@ export function PosPage(): ReactElement {
   const [tab, setTab] = useState<PosTab>('sale')
   const queue = useOfflineQueue()
   const config = usePosConfig()
+  const points = useVisitCard()?.card?.withPoints !== false
 
   // Пока правила не пришли, вкладок не рисуем: иначе «Пригласить» и «История»
   // появлялись бы через секунду и сдвигали экран под пальцем.
-  const tabs = config.data === undefined ? null : posTabs(config.data)
+  const tabs = config.data === undefined ? null : posTabs(config.data, points)
   // Владелец выключил вкладку посреди смены — возвращаемся к чеку, а не к отказу.
   const active: PosTab = tabs?.includes(tab) === true ? tab : 'sale'
 
@@ -85,7 +86,7 @@ export function PosPage(): ReactElement {
         ) : active === 'history' ? (
           <HistoryTab />
         ) : active === 'profile' ? (
-          <ProfileTab />
+          <ProfileTab points={points} />
         ) : (
           <SaleTab stage={stage} setStage={setStage} queue={queue} />
         )}
@@ -216,7 +217,10 @@ function SaleTab({
               setStage({ kind: 'SALE', guest })
             }}
             onOffline={(phone) => {
-              setStage({ kind: 'SALE_OFFLINE', phone })
+              // Без баллов чека нет: принимать вслепую нечего, отметку ставят со связью.
+              if (visits?.card?.withPoints !== false) {
+                setStage({ kind: 'SALE_OFFLINE', phone })
+              }
             }}
             aside={<RecentSales items={recent} onVoided={onVoided} />}
           />

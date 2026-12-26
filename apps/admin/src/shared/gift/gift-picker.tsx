@@ -32,11 +32,14 @@ export function GiftPicker({
   id,
   draft,
   problem,
+  points,
   onChange,
 }: {
   id: string
   draft: GiftDraft
   problem: GiftProblem | null
+  /** В заведении есть баллы: нет — и дарить их нечего. */
+  points: boolean
   onChange: (draft: GiftDraft) => void
 }): ReactElement {
   const t = useT()
@@ -59,7 +62,7 @@ export function GiftPicker({
             onChange({ ...draft, kind: kindOf(event.target.value) })
           }}
         >
-          {KINDS.map((option) => (
+          {KINDS.filter(({ kind }) => points || kind !== 'POINTS').map((option) => (
             <option key={option.kind} value={option.kind}>
               {t(option.label)}
             </option>
