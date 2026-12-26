@@ -166,7 +166,11 @@ export function useSurveyAction(): UseMutationResult<AdminSurvey, Error, SurveyA
     mutationFn: ({ kind, id, ...body }) =>
       authFetch<AdminSurvey>(`/admin/surveys/${id}/${kind}`, send(body)),
     onSuccess: (survey) => {
-      queryClient.setQueryData([...KEY, 'one', survey.id], survey)
+      // Черновик в кэш не кладём: он прожил бы там пять минут, мимо `gcTime: 0`,
+      // и форма открылась бы без последних правок.
+      if (survey.status !== 'DRAFT') {
+        queryClient.setQueryData([...KEY, 'one', survey.id], survey)
+      }
       void queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] })
     },
   })

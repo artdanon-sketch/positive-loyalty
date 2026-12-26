@@ -192,6 +192,36 @@ describe('Опросы', () => {
     expect(writes[3]?.body).toEqual({ version: 2 })
   })
 
+  it('копию поправили и сохранили — повторно открытая форма с правкой', async () => {
+    const source = '00000000-0000-4000-8000-0000000000e4'
+    let copy = saved(INPUT)
+    const stopped = saved(INPUT, {
+      id: source,
+      status: 'STOPPED',
+      can: { edit: false, launch: false, stop: false, copy: true },
+    })
+    open(`/reviews/surveys/${source}`, 'OWNER', {
+      'GET /admin/surveys': () => ({ body: { items: [copy] } }),
+      [`GET /admin/surveys/${source}`]: () => ({ body: stopped }),
+      [`POST /admin/surveys/${source}/copy`]: () => ({ body: copy }),
+      [`GET /admin/surveys/${SURVEY}`]: () => ({ body: copy }),
+      [`PUT /admin/surveys/${SURVEY}`]: (body) => {
+        const { version, ...input } = body as UpdateSurveyInput
+        copy = saved(input, { version: version + 1 })
+        return { body: copy }
+      },
+    })
+
+    await press(t('surveys.results.copy'))
+    fireEvent.change(await screen.findByLabelText(t('surveys.title')), {
+      target: { value: 'Новое имя' },
+    })
+    await press(t('surveys.saveDraft'))
+    fireEvent.click(await screen.findByText('Новое имя', { selector: '.survey-row b' }))
+
+    expect(await screen.findByLabelText(t('surveys.title'))).toHaveValue('Новое имя')
+  })
+
   it('менеджер готовит черновик, но запустить не может', async () => {
     const calls = open('/reviews/surveys/new?template=menu', 'MANAGER', {
       'POST /admin/surveys': (body) => ({ body: saved(body as CreateSurveyInput) }),
