@@ -20,6 +20,8 @@
   "nav.guests": "ลูกค้า",
   "auth.restoring": "กำลังเปิดหลังร้าน…",
   "auth.logout": "ออกจากระบบ",
+  "auth.offline.title": "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้",
+  "auth.offline.hint": "คุณยังเข้าสู่ระบบอยู่ เมื่อเชื่อมต่อได้ หน้าจอจะเปิดเอง",
   "role.owner": "เจ้าของ",
   "role.manager": "ผู้จัดการ",
   "role.cashier": "แคชเชียร์",

@@ -21,6 +21,11 @@ import type { AuthContextValue, AuthStatus, Session } from './auth-context'
 
 const REFRESH_STORAGE_KEY = 'positive.admin.refresh'
 
+/** Как часто повторять, пока связи нет. */
+const RETRY_MS = 5_000
+/** Дольше ответа не ждём: повтор того же токена сервер прощает минуту (`common/session/replay`). */
+const REFRESH_TIMEOUT_MS = 15_000
+
 const readStoredRefresh = (): string | null => {
   try {
     return window.localStorage.getItem(REFRESH_STORAGE_KEY)
@@ -40,6 +45,46 @@ const writeStoredRefresh = (token: string | null): void => {
     // Приватный режим: сессия проживёт до перезагрузки страницы, и это честно.
   }
 }
+
+/**
+ * Смена refresh — под замком на все вкладки: хранилище у них общее, а токен одноразовый.
+ * Вторая ждёт и читает уже новый. Страницу закрыли — браузер снимает замок сам.
+ * Без `navigator.locks` (тесты, старые браузеры) — без замка: одновременный повтор
+ * сервер поймёт.
+ */
+const withRefreshLock = async <T,>(work: () => Promise<T>): Promise<T> => {
+  if (!('locks' in navigator)) {
+    return work()
+  }
+  let result: T | undefined
+  await navigator.locks.request(REFRESH_STORAGE_KEY, async () => {
+    result = await work()
+  })
+  return result as T
+}
+
+const requestTokens = async (refreshToken: string): Promise<AuthTokens> => {
+  const abort = new AbortController()
+  const timer = window.setTimeout(() => {
+    abort.abort()
+  }, REFRESH_TIMEOUT_MS)
+  try {
+    return await requestJson<AuthTokens>('/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+      signal: abort.signal,
+    })
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+/**
+ * Вход стираем, только когда его отверг сервер. Обрыв, перезапуск API или страница входа в
+ * гостиничный Wi-Fi — не повод просить пароль: refresh ещё годен.
+ */
+const isRejected = (cause: unknown): boolean =>
+  cause instanceof ApiError && [400, 401, 403].includes(cause.status)
 
 /**
  * Открыть бэк-офис заново в заведении из `tokens` — на экране `path`.
@@ -69,13 +114,14 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
    * повторное использование отозванного звена, расценивает как кражу и гасит
    * всю цепочку. Мы бы разлогинивали пользователя собственной параллельностью.
    */
-  const refreshInFlight = useRef<Promise<Session | null> | null>(null)
+  const refreshInFlight = useRef<Promise<Session> | null>(null)
 
   const applyTokens = useCallback((tokens: AuthTokens): Session => {
     const next: Session = { accessToken: tokens.accessToken, subject: tokens.subject }
     writeStoredRefresh(tokens.refreshToken)
     sessionRef.current = next
     setSession(next)
+    setStatus('ready')
     return next
   }, [])
 
@@ -85,42 +131,47 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     setSession(null)
   }, [])
 
-  const refreshSession = useCallback((): Promise<Session | null> => {
+  /**
+   * Обновить сессию или бросить причину. Сервер отверг — вход стёрт; связи нет — остаётся:
+   * следующая попытка его использует.
+   */
+  const refreshSession = useCallback((): Promise<Session> => {
     const running = refreshInFlight.current
     if (running !== null) {
       return running
     }
 
-    const stored = readStoredRefresh()
-    if (stored === null) {
-      // Ронять состояние здесь нельзя: путь синхронный, а вызов приходит и из
-      // эффекта монтирования — синхронный setState в эффекте каскадит рендеры.
-      // Сессии и так нет: sessionRef чист, хранилище пусто.
-      return Promise.resolve(null)
-    }
-
-    const attempt = (async (): Promise<Session | null> => {
-      try {
-        const tokens = await requestJson<AuthTokens>('/auth/refresh', {
-          method: 'POST',
-          body: JSON.stringify({ refreshToken: stored }),
-        })
-        const before = sessionRef.current
-        if (before !== null && before.subject.tenantId !== tokens.subject.tenantId) {
-          // В соседней вкладке владелец перешёл в другое заведение: refresh один на
-          // браузер. Повторить здесь начатый запрос значило бы записать его ЧУЖОМУ
-          // заведению — поэтому не отвечаем вовсе и открываем вкладку заново.
-          return await reopenIn(tokens)
+    const attempt = withRefreshLock(async (): Promise<Session> => {
+      // Читаем под замком: соседняя вкладка могла уже сменить токен.
+      let stored = readStoredRefresh()
+      while (stored !== null) {
+        const tokens = await requestTokens(stored)
+        const now = readStoredRefresh()
+        if (now === stored) {
+          const before = sessionRef.current
+          if (before !== null && before.subject.tenantId !== tokens.subject.tenantId) {
+            // В соседней вкладке владелец перешёл в другое заведение: refresh один на
+            // браузер. Повторить здесь начатый запрос значило бы записать его ЧУЖОМУ
+            // заведению — поэтому не отвечаем вовсе и открываем вкладку заново.
+            return reopenIn(tokens)
+          }
+          return applyTokens(tokens)
         }
-        return applyTokens(tokens)
-      } catch {
-        // Просрочен, отозван или сервер недоступен — сессии больше нет.
-        dropSession()
-        return null
-      } finally {
-        refreshInFlight.current = null
+        // Пока ждали ответа, здесь или в соседней вкладке вышли или вошли заново:
+        // тот вход главнее, и наш ответ поверх него класть нельзя.
+        stored = now
       }
-    })()
+      throw new ApiError(401, 'UNAUTHORIZED', 'Сессия не установлена')
+    })
+      .catch((cause: unknown) => {
+        if (isRejected(cause)) {
+          dropSession()
+        }
+        throw cause
+      })
+      .finally(() => {
+        refreshInFlight.current = null
+      })
 
     refreshInFlight.current = attempt
     return attempt
@@ -128,11 +179,31 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
 
   // Восстановление после перезагрузки: пока идёт — заставка, а не мигание
   // экраном входа перед человеком с живой сессией.
-  useEffect(() => {
-    void refreshSession().finally(() => {
-      setStatus('ready')
-    })
+  const restore = useCallback((): void => {
+    void refreshSession().then(
+      () => {
+        setStatus('ready')
+      },
+      (cause: unknown) => {
+        setStatus(isRejected(cause) ? 'ready' : 'offline')
+      },
+    )
   }, [refreshSession])
+
+  useEffect(restore, [restore])
+
+  // Связи нет — пробуем сами: планшет на стойке некому нажимать «Повторить».
+  useEffect(() => {
+    if (status !== 'offline') {
+      return
+    }
+    const timer = window.setInterval(restore, RETRY_MS)
+    window.addEventListener('online', restore)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('online', restore)
+    }
+  }, [restore, status])
 
   const login = useCallback(
     async (deviceId: string, pin: string): Promise<void> => {
@@ -209,15 +280,11 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
         }
 
         const renewed = await refreshSession()
-        if (renewed === null) {
-          dropSession()
-          throw error
-        }
 
         return requestJson<T>(path, withToken(renewed.accessToken))
       }
     },
-    [dropSession, refreshSession],
+    [refreshSession],
   )
 
   /**
@@ -256,15 +323,10 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
 
         const renewed = await refreshSession()
 
-        if (renewed === null) {
-          dropSession()
-          throw error
-        }
-
         return open(renewed.accessToken)
       }
     },
-    [dropSession, refreshSession],
+    [refreshSession],
   )
 
   const switchVenue = useCallback(
@@ -293,9 +355,17 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   }, [])
 
   const logout = useCallback(() => {
-    // Отзыв цепочки на сервере приедет вместе с эндпоинтом logout;
-    // пока честно забываем сессию на клиенте.
+    const refreshToken = readStoredRefresh()
     dropSession()
+    setStatus('ready')
+    if (refreshToken !== null) {
+      // Сервер закрывает вход и для уже выданного токена. Связи нет — здесь мы всё равно вышли.
+      void requestJson('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken }),
+        keepalive: true,
+      }).catch(() => undefined)
+    }
   }, [dropSession])
 
   const value = useMemo<AuthContextValue>(
@@ -310,6 +380,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       switchVenue,
       redeemOwnerCode,
       logout,
+      restore,
       authFetch,
       authStream,
     }),
@@ -324,6 +395,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       switchVenue,
       redeemOwnerCode,
       logout,
+      restore,
       session,
       status,
     ],

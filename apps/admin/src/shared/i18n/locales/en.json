@@ -20,6 +20,8 @@
   "nav.guests": "Guests",
   "auth.restoring": "Opening your workspace…",
   "auth.logout": "Sign out",
+  "auth.offline.title": "No connection to the server",
+  "auth.offline.hint": "You are still signed in. The screen will open once the connection is back.",
   "role.owner": "owner",
   "role.manager": "manager",
   "role.cashier": "cashier",

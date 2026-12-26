@@ -48,6 +48,22 @@ function RequireAuth({ children }: { children: ReactNode }): ReactElement {
     )
   }
 
+  if (auth.session === null && auth.status === 'offline') {
+    return (
+      <div className="splash" role="status">
+        <span className="app-header__mark" aria-hidden="true" />
+        <p className="state__title">{t('auth.offline.title')}</p>
+        <p className="state__hint">{t('auth.offline.hint')}</p>
+        <button type="button" className="button button--primary" onClick={auth.restore}>
+          {t('common.retry')}
+        </button>
+        <button type="button" className="button" onClick={auth.logout}>
+          {t('auth.logout')}
+        </button>
+      </div>
+    )
+  }
+
   if (auth.session === null) {
     return <Navigate to="/login" replace />
   }

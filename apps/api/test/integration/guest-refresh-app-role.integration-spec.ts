@@ -105,7 +105,7 @@ describe('Гостевой refresh под positive_app', () => {
 
   it('отозванный refresh по-прежнему отклоняется', async () => {
     const { refreshToken } = await login()
-    await auth.refresh(refreshToken)
+    await auth.refresh((await auth.refresh(refreshToken)).refreshToken)
 
     await expect(auth.refresh(refreshToken)).rejects.toThrow()
   })

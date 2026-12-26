@@ -171,6 +171,24 @@ export class AuthController {
 
     return this.authService.refresh(parsed.data.refreshToken)
   }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Выйти: закрыть этот вход на сервере',
+    description: 'Гаснет вся цепочка сессии. Негодный или чужой токен — тот же 204.',
+  })
+  async logout(@Body() body: unknown): Promise<void> {
+    const parsed = RefreshInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
+      })
+    }
+
+    await this.authService.logout(parsed.data.refreshToken)
+  }
 }
 
 /**

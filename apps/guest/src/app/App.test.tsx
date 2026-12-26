@@ -682,6 +682,24 @@ describe('Гостевое приложение', () => {
     await screen.findByRole('heading', { level: 1, name: t('signin.title') })
   })
 
+  it('вышел, пока шло обновление, — ответ вход не возвращает', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    let answer: (response: Response) => void = () => undefined
+    stubApi({
+      '/v1/auth/otp/refresh': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        }),
+    })
+    render(<App />)
+    // Вышли в соседней вкладке: хранилище у них общее.
+    window.localStorage.removeItem('positive.guest.refresh')
+    answer(json(AUTH_RESPONSE))
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
+  })
+
   it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
     stubApi({
       '/v1/guest/history?offset=0&detail=1': () =>

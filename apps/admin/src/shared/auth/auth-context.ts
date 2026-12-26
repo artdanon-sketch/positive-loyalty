@@ -14,7 +14,8 @@ export interface Session {
   readonly subject: AuthSubject
 }
 
-export type AuthStatus = 'restoring' | 'ready'
+/** `offline` — вход есть, но сервер не ответил: проситься заново не о чем, ждём связи. */
+export type AuthStatus = 'restoring' | 'offline' | 'ready'
 
 export interface AuthContextValue {
   readonly status: AuthStatus
@@ -36,6 +37,8 @@ export interface AuthContextValue {
    */
   readonly redeemOwnerCode: (claimToken: string) => Promise<boolean>
   readonly logout: () => void
+  /** Ещё раз открыть сохранённый вход, не дожидаясь автоматического повтора. */
+  readonly restore: () => void
   /**
    * Запрос от имени сессии: подставляет токен, на 401 один раз обновляет
    * сессию и повторяет. Второй 401 подряд означает, что сессия мертва.

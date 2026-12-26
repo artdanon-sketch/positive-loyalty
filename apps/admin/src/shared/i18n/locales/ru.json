@@ -20,6 +20,8 @@
   "nav.guests": "Гости",
   "auth.restoring": "Открываем кабинет…",
   "auth.logout": "Выйти",
+  "auth.offline.title": "Нет связи с сервером",
+  "auth.offline.hint": "Вход сохранён. Связь вернётся — экран откроется сам.",
   "role.owner": "владелец",
   "role.manager": "менеджер",
   "role.cashier": "кассир",
