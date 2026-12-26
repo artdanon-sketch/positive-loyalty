@@ -1,5 +1,6 @@
 import {
   GuestAuthResult,
+  isSameLogin,
   OtpRequestResult,
   TelegramClaimResult,
   TelegramLoginStartResult,
@@ -8,7 +9,7 @@ import type { TelegramLoginState } from '@positive/contracts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import type { ZodType } from 'zod'
+import { z, type ZodType } from 'zod'
 
 import { ApiError, apiRequest, isStaleApiRejection } from '../api/api-client'
 import { forgetLastCard, setLastCardOwner } from '../errors/last-card'
@@ -31,6 +32,9 @@ import type { GuestSession, SessionContextValue, SessionStatus } from './session
  */
 
 const REFRESH_STORAGE_KEY = 'positive.guest.refresh'
+
+/** Дольше не ждём: под замком стоят и соседние вкладки. Повтор токена сервер прощает минуту. */
+const REFRESH_TIMEOUT_MS = 15_000
 
 const readStoredRefresh = (): string | null => {
   try {
@@ -78,6 +82,22 @@ const withRefreshLock = async <T,>(work: () => Promise<T>): Promise<T> => {
  */
 const isRejected = (error: unknown): boolean =>
   error instanceof ApiError && (error.status === 401 || error.status === 403)
+
+const requestTokens = async (refreshToken: string): Promise<GuestAuthResult> => {
+  const abort = new AbortController()
+  const timer = window.setTimeout(() => {
+    abort.abort()
+  }, REFRESH_TIMEOUT_MS)
+  try {
+    return await apiRequest('/auth/otp/refresh', GuestAuthResult, {
+      method: 'POST',
+      body: { refreshToken },
+      signal: abort.signal,
+    })
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
 
 export function SessionProvider({ children }: { children: ReactNode }): ReactElement {
   const [status, setStatus] = useState<SessionStatus>('restoring')
@@ -139,6 +159,18 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
     setStatus('ready')
   }, [clearSession, forgetGuest])
 
+  /** Гость вышел сам: вход закрывается и на сервере, украденный refresh уже не откроет карту. */
+  const signOut = useCallback(() => {
+    const refreshToken = readStoredRefresh()
+    dropSession()
+    if (refreshToken !== null) {
+      void apiRequest('/auth/otp/logout', z.unknown(), {
+        method: 'POST',
+        body: { refreshToken },
+      }).catch(() => undefined)
+    }
+  }, [dropSession])
+
   const refreshSession = useCallback((): Promise<GuestSession | null> => {
     const running = refreshInFlight.current
     if (running !== null) {
@@ -160,15 +192,21 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       try {
         return await withRefreshLock(async () => {
           // Читаем под замком: соседняя вкладка могла уже ротировать токен.
-          const stored = readStoredRefresh()
-          if (stored === null) {
-            return null
+          let stored = readStoredRefresh()
+          while (stored !== null) {
+            const tokens = await requestTokens(stored)
+            const now = readStoredRefresh()
+            // Без замка соседняя вкладка могла записать звено того же входа: наш ответ позже,
+            // её звено сервер уже заменил, и предъявлять его нельзя.
+            if (now !== null && (now === stored || isSameLogin(now, tokens.refreshToken))) {
+              return applyTokens(tokens)
+            }
+            // Пока ждали, гость вышел или вошёл заново: ответ поверх того входа не кладём.
+            stored = now
           }
-          const tokens = await apiRequest('/auth/otp/refresh', GuestAuthResult, {
-            method: 'POST',
-            body: { refreshToken: stored },
-          })
-          return applyTokens(tokens)
+          clearSession()
+          setStatus('ready')
+          return null
         })
       } catch (error) {
         // Сеть: токен сохраняем и пробуем снова с экрана «связь потерялась» — вход у
@@ -351,7 +389,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       signInWithTelegramMiniApp,
       startTelegramLogin,
       pollTelegramLogin,
-      signOut: dropSession,
+      signOut,
       authGet,
       authPost,
       authPut,
@@ -360,7 +398,6 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       authGet,
       authPost,
       authPut,
-      dropSession,
       failure,
       pollTelegramLogin,
       requestCode,
@@ -368,6 +405,7 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
       session,
       signInWithGoogle,
       signInWithTelegramMiniApp,
+      signOut,
       startTelegramLogin,
       status,
       verifyCode,

@@ -50,12 +50,25 @@ export class GuestPushService {
    * Неизвестный адрес — тоже успех: гость просил тишины и получил её, а отказ
    * в этом месте заставил бы приложение показывать ошибку на действие, которое
    * уже случилось.
+   *
+   * СТРОКА ОСТАЁТСЯ, АДРЕС ОСВОБОЖДАЕТСЯ — так же, как при слиянии карт. Удалять роль
+   * приложения не может, а погашенная строка с адресом заперла бы устройство: следующий
+   * гость этого телефона её не видит и подписаться бы не смог.
    */
   async unsubscribe(endpoint: string): Promise<void> {
     const guestId = currentGuestId()
 
     await this.prisma.forGuest(guestId, async (tx) => {
-      await tx.pushSubscription.deleteMany({ where: { endpoint, guestId } })
+      const mine = await tx.pushSubscription.findFirst({
+        where: { endpoint, guestId },
+        select: { id: true },
+      })
+      if (mine !== null) {
+        await tx.pushSubscription.updateMany({
+          where: { id: mine.id },
+          data: { endpoint: `off:${mine.id}`, goneAt: new Date() },
+        })
+      }
     })
   }
 

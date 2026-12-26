@@ -107,6 +107,24 @@ export const RefreshInput = z
 
 export type RefreshInput = z.infer<typeof RefreshInput>
 
+const familyOf = (refreshToken: string): unknown => {
+  try {
+    const body = (refreshToken.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')
+    return (JSON.parse(globalThis.atob(body)) as { familyId?: unknown }).familyId
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Два refresh одного и того же входа? Подпись не проверяем: ответ нужен вкладке, чтобы отличить
+ * «соседняя обновила тот же вход» от «вошли заново».
+ */
+export const isSameLogin = (one: string, other: string): boolean => {
+  const family = familyOf(one)
+  return typeof family === 'string' && family === familyOf(other)
+}
+
 /** Кто вошёл. Ни PIN, ни телефон целиком наружу не отдаются. */
 export const AuthSubject = z
   .object({

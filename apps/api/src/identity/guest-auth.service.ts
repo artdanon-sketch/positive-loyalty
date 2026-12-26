@@ -18,6 +18,7 @@ import jwt from 'jsonwebtoken'
 
 import { hashPin, verifyPin } from '../auth/pin'
 import { getEnv } from '../common/config/env'
+import { ROTATED, SUPERSEDED, undeliveredLink } from '../common/session/replay'
 import { signGuestToken } from '../common/tenant/access-token'
 import { maskPhone } from '../common/pii/mask-phone'
 import { PrismaService } from '../core/prisma.service'
@@ -502,78 +503,123 @@ export class GuestAuthService {
 
   /** Ротация refresh гостя. Механика та же, что у сотрудников: повтор гасит цепочку. */
   async refresh(refreshToken: string): Promise<GuestAuthResult> {
-    let claims: GuestRefreshClaims
-
-    try {
-      const payload = jwt.verify(refreshToken, this.secret, { algorithms: ['HS256'] })
-      const raw = (typeof payload === 'object' && payload !== null ? payload : {}) as Record<
-        string,
-        unknown
-      >
-      if (
-        raw['kind'] !== 'guest-refresh' ||
-        typeof raw['guestId'] !== 'string' ||
-        typeof raw['sessionId'] !== 'string' ||
-        typeof raw['familyId'] !== 'string'
-      ) {
-        throw new Error('не гостевой refresh')
-      }
-      claims = {
-        guestId: raw['guestId'],
-        sessionId: raw['sessionId'],
-        familyId: raw['familyId'],
-      }
-    } catch (error) {
-      throw this.rejected('refresh не прошёл проверку', {
-        reason: error instanceof Error ? error.message : 'неизвестно',
-      })
+    const claims = this.readRefresh(refreshToken)
+    if (claims === null) {
+      throw this.rejected('refresh не прошёл проверку')
     }
 
-    const session = await this.prisma.guestSession.findFirst({
-      where: { refreshTokenHash: hashToken(refreshToken) },
+    const refreshTokenHash = hashToken(refreshToken)
+    const found = await this.prisma.guestSession.findFirst({
+      where: { refreshTokenHash },
+      select: { guestId: true },
     })
 
-    if (session === null) {
+    if (found === null) {
       throw this.rejected('сессия не найдена', { sessionId: claims.sessionId })
     }
 
-    if (session.revokedAt !== null) {
-      const revoked = await this.prisma.guestSession.updateMany({
-        where: { familyId: session.familyId, revokedAt: null },
-        data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
+    // В КОНТУРЕ ГОСТЯ: без него под ролью приложения (positive_app, как в бою) его строка не
+    // видна вовсе, и каждая перезагрузка карты выкидывала на вход (круг 1, Б1; страж —
+    // guest-refresh-app-role). Идентификатор — из сессии по хэшу refresh, а не из клеймов.
+    const { guestId } = found
+    const attempt = await this.prisma.forGuest(guestId, async (tx) => {
+      await lockGuest(tx, guestId)
+      const session = await tx.guestSession.findUniqueOrThrow({ where: { refreshTokenHash } })
+      const chain = { guestId, familyId: session.familyId }
+      const undelivered =
+        session.revokedAt === null
+          ? null
+          : await undeliveredLink(tx.guestSession, chain, session, new Date())
+
+      if (session.revokedAt !== null && undelivered === null) {
+        // Гасить здесь нельзя: отказ откатил бы отзыв вместе с транзакцией.
+        return { outcome: 'REUSE_DETECTED' as const, chain }
+      }
+
+      if (session.expiresAt <= new Date()) {
+        throw this.rejected('срок сессии истёк', { sessionId: session.id })
+      }
+
+      const guest = await tx.guest.findFirst({ where: { id: guestId } })
+      if (guest === null) {
+        throw this.rejected('гость сессии не найден', { sessionId: session.id })
+      }
+
+      const now = new Date()
+      await tx.guestSession.update({
+        where: { id: undelivered?.id ?? session.id },
+        data: {
+          usedAt: undelivered === null ? now : null,
+          revokedAt: now,
+          revokedReason: undelivered === null ? ROTATED : SUPERSEDED,
+        },
       })
-      this.logger.error(
-        `Повтор отозванного гостевого refresh: цепочка ${session.familyId} погашена, ` +
-          `звеньев ${revoked.count}.`,
+
+      const tokens = await this.issueTokens(
+        guest,
+        false,
+        session.familyId,
+        undelivered?.id ?? session.id,
+        tx,
       )
-      throw this.rejected('повтор отозванного refresh', { familyId: session.familyId })
-    }
-
-    if (session.expiresAt <= new Date()) {
-      throw this.rejected('срок сессии истёк', { sessionId: session.id })
-    }
-
-    // Гостя читаем В ЕГО КОНТУРЕ. Простой `prisma.guest.findFirst` под ролью
-    // приложения (positive_app, как в бою) не видел строку никогда: политика
-    // `guest_self` сверяет её с app.guest_id, а `tenant_isolation_select` — с
-    // app.tenant_id, и не было объявлено ни то, ни другое. Итог — каждая
-    // перезагрузка карты выкидывала гостя на вход, а три перевхода упирались в
-    // лимит кодов (круг 1, Б1). Тесты ходят владельцем, которого RLS не касается,
-    // поэтому баг жил незамеченным; страж — guest-refresh-app-role.
-    // Идентификатор берём из сессии, найденной по хэшу refresh, а не из клеймов.
-    const guest = await this.prisma.forGuest(session.guestId, (tx) =>
-      tx.guest.findFirst({ where: { id: session.guestId } }),
-    )
-    if (guest === null) {
-      throw this.rejected('гость сессии не найден', { sessionId: session.id })
-    }
-
-    await this.prisma.guestSession.update({
-      where: { id: session.id },
-      data: { usedAt: new Date(), revokedAt: new Date(), revokedReason: 'TOKEN_ROTATED' },
+      return { outcome: 'OK' as const, tokens }
     })
 
-    return this.issueTokens(guest, false, session.familyId, session.id)
+    if (attempt.outcome === 'REUSE_DETECTED') {
+      const { familyId } = attempt.chain
+      const revoked = await this.prisma.forGuest(guestId, async (tx) => {
+        // В очередь с обновлениями: звено, выданное в этот же миг, иначе уцелело бы.
+        await lockGuest(tx, guestId)
+        return tx.guestSession.updateMany({
+          where: { ...attempt.chain, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
+        })
+      })
+      if (revoked.count > 0) {
+        this.logger.error(
+          `Повтор отозванного гостевого refresh: цепочка ${familyId} погашена, ` +
+            `звеньев ${revoked.count}.`,
+        )
+      }
+      throw this.rejected('повтор отозванного refresh', { familyId })
+    }
+
+    return attempt.tokens
+  }
+
+  /** Выход гостя: вся цепочка. Негодный токен — тоже успех, выйти нельзя «не суметь». */
+  async logout(refreshToken: string): Promise<void> {
+    const claims = this.readRefresh(refreshToken)
+    if (claims === null) {
+      return
+    }
+
+    const { guestId, familyId } = claims
+    await this.prisma.forGuest(guestId, async (tx) => {
+      await lockGuest(tx, guestId)
+      await tx.guestSession.updateMany({
+        where: { guestId, familyId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'LOGOUT' },
+      })
+    })
+  }
+
+  private readRefresh(refreshToken: string): GuestRefreshClaims | null {
+    try {
+      const raw = jwt.verify(refreshToken, this.secret, { algorithms: ['HS256'] }) as Record<
+        string,
+        unknown
+      >
+      const { kind, guestId, sessionId, familyId } = raw
+      return kind === 'guest-refresh' &&
+        typeof guestId === 'string' &&
+        typeof sessionId === 'string' &&
+        typeof familyId === 'string'
+        ? { guestId, sessionId, familyId }
+        : null
+    } catch {
+      return null
+    }
   }
 
   private async issueTokens(
@@ -581,6 +627,7 @@ export class GuestAuthService {
     isNew: boolean,
     familyId: string,
     parentId: string | null,
+    db: Pick<Prisma.TransactionClient, 'guestSession'> = this.prisma,
   ): Promise<GuestAuthResult> {
     const sessionId = randomUUID()
     const nonce = randomBytes(32).toString('base64url')
@@ -591,7 +638,7 @@ export class GuestAuthService {
       { algorithm: 'HS256', expiresIn: GUEST_REFRESH_TTL_SECONDS },
     )
 
-    await this.prisma.guestSession.create({
+    await db.guestSession.create({
       data: {
         id: sessionId,
         guestId: guest.id,
@@ -615,6 +662,11 @@ export class GuestAuthService {
       isNew,
     }
   }
+}
+
+/** Обновления одного гостя — по очереди. */
+const lockGuest = async (tx: Prisma.TransactionClient, guestId: string): Promise<void> => {
+  await tx.$queryRaw`SELECT id FROM "Guest" WHERE id = ${guestId}::text FOR NO KEY UPDATE`
 }
 
 /** Отказ с этим кодом из `conflict()`. */

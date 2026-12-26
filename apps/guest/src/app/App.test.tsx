@@ -682,6 +682,47 @@ describe('Гостевое приложение', () => {
     await screen.findByRole('heading', { level: 1, name: t('signin.title') })
   })
 
+  it('вышел, пока шло обновление, — ответ вход не возвращает', async () => {
+    window.localStorage.setItem('positive.guest.refresh', 'stored-refresh')
+    let answer: (response: Response) => void = () => undefined
+    stubApi({
+      '/v1/auth/otp/refresh': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        }),
+    })
+    render(<App />)
+    // Вышли в соседней вкладке: хранилище у них общее.
+    window.localStorage.removeItem('positive.guest.refresh')
+    answer(json(AUTH_RESPONSE))
+
+    await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+    expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
+  })
+
+  it('соседняя вкладка записала звено того же входа — его не предъявляем', async () => {
+    const link = (n: number) => `h.${btoa(JSON.stringify({ familyId: 'one', n }))}.s`
+    window.localStorage.setItem('positive.guest.refresh', link(0))
+    let answer: (response: Response) => void = () => undefined
+    let asked = 0
+    stubApi({
+      '/v1/auth/otp/refresh': () => {
+        asked += 1
+        return new Promise<Response>((resolve) => {
+          answer = resolve
+        })
+      },
+    })
+    render(<App />)
+    window.localStorage.setItem('positive.guest.refresh', link(1))
+    answer(json({ ...AUTH_RESPONSE, refreshToken: link(2) }))
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem('positive.guest.refresh')).toBe(link(2))
+    })
+    expect(asked).toBe(1)
+  })
+
   it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
     stubApi({
       '/v1/guest/history?offset=0&detail=1': () =>
@@ -2716,6 +2757,27 @@ describe('Заведения: вступить из приложения', () =>
 
     await findCard()
     expect(window.location.pathname).toBe('/')
+  })
+
+  it('«НОВЫЕ ЗАВЕДЕНИЯ»: БЕЗ БАЛЛОВ, С ОДНОЙ КАРТОЧКОЙ ПОСЕЩЕНИЙ — БЕЗ «0% БАЛЛАМИ»', async () => {
+    const [kefir] = DIRECTORY.items
+    stubApi({
+      '/v1/guest/venues': () =>
+        json({
+          items: [
+            { ...kefir, brandName: 'Салон', earnRate: 0, welcome: null },
+            { ...kefir, tenantId: crypto.randomUUID(), brandName: 'Пекарня', welcome: null },
+          ],
+        }),
+    })
+    render(<App />)
+    await signIn()
+    await findCard()
+
+    const strip = within(await screen.findByRole('region', { name: t('home.newVenues') }))
+    expect(strip.getByRole('link', { name: 'Салон' })).toBeInTheDocument()
+    expect(strip.getByRole('link', { name: /Пекарня.*5% баллами/ })).toBeInTheDocument()
+    expect(strip.queryByText(/^0%/)).not.toBeInTheDocument()
   })
 
   it('НОВЫЙ ГОСТЬ БЕЗ ЗАВЕДЕНИЙ: ПУСТАЯ КАРТА ВЕДЁТ В СПИСОК; ПУСТОЙ СПИСОК — ПОДСКАЗКА', async () => {

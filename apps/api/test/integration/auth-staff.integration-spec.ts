@@ -220,9 +220,14 @@ describe('Ротация refresh-токенов', () => {
       .post('/v1/auth/refresh')
       .send({ refreshToken: first.refreshToken })
       .expect(200)
-    const second = (rotated.body as TokensBody).refreshToken
+    const next = await request(server())
+      .post('/v1/auth/refresh')
+      .send({ refreshToken: (rotated.body as TokensBody).refreshToken })
+      .expect(200)
+    const second = (next.body as TokensBody).refreshToken
 
-    // Вор пытается использовать перехваченное первое звено.
+    // Вор пытается использовать перехваченное первое звено: новым уже пользовались,
+    // так что на потерянный ответ это не похоже (session-replay-app-role).
     await request(server())
       .post('/v1/auth/refresh')
       .send({ refreshToken: first.refreshToken })

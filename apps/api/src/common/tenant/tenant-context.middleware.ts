@@ -132,6 +132,7 @@ export class TenantContextMiddleware implements NestMiddleware {
             staffClaims.actorId,
             staffClaims.posOwnerId ?? null,
             staffClaims.tabletId ?? null,
+            staffClaims.familyId ?? null,
           )
         } catch (error) {
           // База не ответила. Не пропускаем по подписи «на всякий случай»:
@@ -157,6 +158,7 @@ export class TenantContextMiddleware implements NestMiddleware {
           actorId: staffClaims.actorId,
           role,
           posOwnerId: staffClaims.posOwnerId ?? null,
+          familyId: staffClaims.familyId ?? null,
           guestId: null,
           requestId,
         },
@@ -192,13 +194,15 @@ export class TenantContextMiddleware implements NestMiddleware {
    *
    * Вошёл владелец сети — жив обязан быть и его доступ: строка владельца общая, и
    * отозвать человека, не запирая заведение, можно только здесь. Вошли с планшета —
-   * не должен быть отключён и он: иначе украденный работал бы до конца токена.
+   * не должен быть отключён и он: иначе украденный работал бы до конца токена. И сама
+   * сессия жива: вышли, сменили PIN или пароль — токен умирает на следующем запросе.
    */
   private async liveStaff(
     tenantId: string,
     staffId: string,
     posOwnerId: string | null,
     tabletId: string | null,
+    familyId: string | null,
   ): Promise<{ role: string } | null> {
     return this.prisma.forTenant(tenantId, async (tx) =>
       tx.staff.findFirst({
@@ -208,6 +212,10 @@ export class TenantContextMiddleware implements NestMiddleware {
           isActive: true,
           ...(posOwnerId === null ? {} : { posOwnerAccesses: liveOwnerAccess(posOwnerId) }),
           ...(tabletId === null ? {} : { tenant: liveTablet(tabletId) }),
+          // Токены, выданные до 27.12.2026, цепочки не знают и доживают свой срок.
+          ...(familyId === null
+            ? {}
+            : { sessions: { some: { tenantId, familyId, revokedAt: null } } }),
         },
         select: { role: true },
       }),

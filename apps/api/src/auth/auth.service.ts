@@ -26,6 +26,7 @@ import type {
 import jwt from 'jsonwebtoken'
 
 import { getEnv } from '../common/config/env'
+import { ROTATED, SUPERSEDED, undeliveredLink } from '../common/session/replay'
 import { signAccessToken } from '../common/tenant/access-token'
 import { liveOwnerAccess, ownerAccessUntil } from '../common/tenant/owner-access'
 import { liveTablet, tabletDeviceId, tabletOfDevice } from '../common/tenant/tablet-access'
@@ -439,9 +440,20 @@ export class AuthService {
     }
 
     const passwordHash = await hashPin(input.newPassword)
-    await this.prisma.forTenant(tenantId, (tx) =>
-      tx.staff.update({ where: { id: staff.id }, data: { passwordHash } }),
-    )
+    const familyId = TenantContext.get()?.familyId ?? null
+    await this.prisma.forTenant(tenantId, async (tx) => {
+      await tx.staff.update({ where: { id: staff.id }, data: { passwordHash } })
+      // Пароль меняют и потому, что его узнал чужой: остальные входы закрываются, этот остаётся.
+      await tx.session.updateMany({
+        where: {
+          tenantId,
+          staffId: staff.id,
+          revokedAt: null,
+          ...(familyId === null ? {} : { familyId: { not: familyId } }),
+        },
+        data: { revokedAt: new Date(), revokedReason: 'PASSWORD_CHANGED' },
+      })
+    })
     await this.audit.write({
       action: 'STAFF_PASSWORD_CHANGED',
       actorType: actorFor(staff.role),
@@ -1044,7 +1056,7 @@ export class AuthService {
    * Обновление сессии с ротацией.
    *
    * ПОВТОРНОЕ ИСПОЛЬЗОВАНИЕ ОТОЗВАННОГО REFRESH — СИГНАЛ КРАЖИ, а не ошибка
-   * клиента. Отзывается ВСЯ цепочка (`familyId`), а не одно звено: если токен
+   * клиента; исключение одно — ответ не доехал (`common/session/replay`). Отзывается ВСЯ цепочка (`familyId`), а не одно звено: если токен
    * украли, у вора и у владельца на руках разные звенья одной цепочки, и
    * отозвать надо обоих — законный владелец переживёт повторный вход,
    * вор не получит ничего (docs/05, раздел 2).
@@ -1053,50 +1065,44 @@ export class AuthService {
    * прошёл бы RLS, а принимать заведение от клиента непроверенным нельзя.
    */
   async refresh(refreshToken: string): Promise<AuthTokens> {
-    let claims: RefreshClaims
-
-    try {
-      const payload = jwt.verify(refreshToken, this.secret, { algorithms: ['HS256'] })
-      if (typeof payload !== 'object' || payload === null) {
-        throw new Error('нагрузка не объект')
-      }
-      const raw = payload as Record<string, unknown>
-      if (
-        typeof raw['tenantId'] !== 'string' ||
-        typeof raw['sessionId'] !== 'string' ||
-        typeof raw['familyId'] !== 'string'
-      ) {
-        throw new Error('в токене нет обязательных полей')
-      }
-      claims = {
-        tenantId: raw['tenantId'],
-        sessionId: raw['sessionId'],
-        familyId: raw['familyId'],
-      }
-    } catch (error) {
-      throw this.rejected('refresh не прошёл проверку подписи или срока', {
-        reason: error instanceof Error ? error.message : 'неизвестно',
-      })
+    const claims = this.readRefresh(refreshToken)
+    if (claims === null) {
+      throw this.rejected('refresh не прошёл проверку подписи или срока')
     }
 
     const tokenHash = hashToken(refreshToken)
 
     const attempt = await this.prisma.forTenant(claims.tenantId, async (tx) => {
-      const session = await tx.session.findFirst({
+      const found = await tx.session.findFirst({
         where: { refreshTokenHash: tokenHash, tenantId: claims.tenantId },
+        select: { id: true, staffId: true },
       })
 
-      if (session === null) {
+      if (found === null) {
         throw this.rejected('сессия не найдена', { sessionId: claims.sessionId })
       }
 
-      if (session.revokedAt !== null) {
+      // Обновления одного сотрудника — по очереди, и со сменой пароля или PIN тоже: она
+      // меняет ту же строку раньше, чем гасит сессии. Звено читаем уже под блокировкой.
+      await lockStaff(tx, found.staffId)
+      const session = await tx.session.findUniqueOrThrow({ where: { id: found.id } })
+      const chain = { tenantId: claims.tenantId, familyId: session.familyId }
+      const undelivered =
+        session.revokedAt === null
+          ? null
+          : await undeliveredLink(tx.session, chain, session, new Date())
+
+      if (session.revokedAt !== null && undelivered === null) {
         // Кража. Но гасить цепочку ЗДЕСЬ нельзя: мы внутри транзакции, из
         // которой сейчас полетит отказ, и он откатит отзыв вместе с собой.
         // Та же ловушка, что со счётчиком неудачных PIN — и обнаружилась она
         // тоже тестом: украденный токен отвергался, а цепочка оставалась живой,
         // то есть вор просто пробовал следующее звено.
-        return { outcome: 'REUSE_DETECTED' as const, familyId: session.familyId }
+        return {
+          outcome: 'REUSE_DETECTED' as const,
+          familyId: session.familyId,
+          staffId: session.staffId,
+        }
       }
 
       if (session.expiresAt <= new Date()) {
@@ -1124,9 +1130,14 @@ export class AuthService {
         throw this.rejected('сотрудник сессии неактивен', { sessionId: session.id })
       }
 
+      const now = new Date()
       await tx.session.update({
-        where: { id: session.id },
-        data: { usedAt: new Date(), revokedAt: new Date(), revokedReason: 'TOKEN_ROTATED' },
+        where: { id: undelivered?.id ?? session.id },
+        data: {
+          usedAt: undelivered === null ? now : null,
+          revokedAt: now,
+          revokedReason: undelivered === null ? ROTATED : SUPERSEDED,
+        },
       })
 
       const tokens = await this.issueTokens(tx, {
@@ -1136,7 +1147,7 @@ export class AuthService {
         role: staff.role,
         deviceId: session.deviceId,
         familyId: session.familyId,
-        parentId: session.id,
+        parentId: undelivered?.id ?? session.id,
         posOwnerId: session.posOwnerId,
       })
 
@@ -1144,13 +1155,57 @@ export class AuthService {
     })
 
     if (attempt.outcome === 'REUSE_DETECTED') {
-      await this.revokeFamily(claims.tenantId, attempt.familyId)
+      await this.revokeFamily(claims.tenantId, attempt.familyId, attempt.staffId)
       throw this.rejected('повторное использование отозванного refresh', {
         familyId: attempt.familyId,
       })
     }
 
     return attempt.tokens
+  }
+
+  /**
+   * Выход: цепочка гаснет целиком, вместе с уже выданным токеном доступа.
+   *
+   * Предъявитель любого звена может только закрыть вход — открыть им нечего, поэтому годится
+   * и погашенное. Негодный токен — тоже успех: выйти нельзя «не суметь».
+   */
+  async logout(refreshToken: string): Promise<void> {
+    const claims = this.readRefresh(refreshToken)
+    if (claims === null) {
+      return
+    }
+
+    const { tenantId, familyId } = claims
+    await this.prisma.forTenant(tenantId, async (tx) => {
+      const link = await tx.session.findFirst({
+        where: { tenantId, familyId },
+        select: { staffId: true },
+      })
+      await lockStaff(tx, link?.staffId ?? null)
+      await tx.session.updateMany({
+        where: { tenantId, familyId, revokedAt: null },
+        data: { revokedAt: new Date(), revokedReason: 'LOGOUT' },
+      })
+    })
+  }
+
+  /** Подпись, срок и поля refresh. Заведению и цепочке из него верим: подписали мы. */
+  private readRefresh(refreshToken: string): RefreshClaims | null {
+    try {
+      const raw = jwt.verify(refreshToken, this.secret, { algorithms: ['HS256'] }) as Record<
+        string,
+        unknown
+      >
+      const { tenantId, sessionId, familyId } = raw
+      return typeof tenantId === 'string' &&
+        typeof sessionId === 'string' &&
+        typeof familyId === 'string'
+        ? { tenantId, sessionId, familyId }
+        : null
+    } catch {
+      return null
+    }
   }
 
   /**
@@ -1163,13 +1218,24 @@ export class AuthService {
    * Отдельная транзакция по той же причине, что и штраф за PIN: вызывающий
    * сразу после этого бросает отказ, и запись внутри его транзакции откатилась бы.
    */
-  private async revokeFamily(tenantId: string, familyId: string): Promise<void> {
-    const revoked = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.session.updateMany({
+  private async revokeFamily(
+    tenantId: string,
+    familyId: string,
+    staffId: string | null,
+  ): Promise<void> {
+    const revoked = await this.prisma.forTenant(tenantId, async (tx) => {
+      // В очередь с обновлениями: звено, выданное в этот же миг, иначе уцелело бы.
+      await lockStaff(tx, staffId)
+      return tx.session.updateMany({
         where: { tenantId, familyId, revokedAt: null },
         data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
-      }),
-    )
+      })
+    })
+
+    if (revoked.count === 0) {
+      // Цепочку уже погасили выходом, увольнением или прошлым повтором — тревожиться не о чем.
+      return
+    }
 
     this.logger.error(
       `Повторное использование отозванного refresh: цепочка ${familyId} погашена ` +
@@ -1231,6 +1297,7 @@ export class AuthService {
         role: input.role,
         posOwnerId: input.posOwnerId ?? null,
         tabletId: tabletOfDevice(input.deviceId),
+        familyId: input.familyId,
       },
       this.secret,
       STAFF_ACCESS_TTL_SECONDS,
@@ -1248,6 +1315,11 @@ export class AuthService {
       },
     }
   }
+}
+
+/** Строку берём без ключа (`NO KEY`): журнал и чеки ссылаются на неё и ждать не должны. */
+const lockStaff = async (tx: Prisma.TransactionClient, staffId: string | null): Promise<void> => {
+  await tx.$queryRaw`SELECT id FROM "Staff" WHERE id = ${staffId}::text FOR NO KEY UPDATE`
 }
 
 const ownerCodeClosed = (): BadRequestException =>

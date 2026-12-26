@@ -1286,7 +1286,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Размеры явно: «:lang(th) { calc(1em + 1px) }» прибавляет пиксель на каждом уровне. */
 .merge__sum b {
   color: var(--tx);
   font-size: 1em;
@@ -3565,7 +3564,6 @@ a.savings {
   list-style: none;
 }
 
-/* Размер явно: `:lang(th)` прибавляет пиксель на каждом уровне вложенности. */
 .dialog-list .menu__label {
   overflow: hidden;
   font-size: 16px;
@@ -4130,7 +4128,6 @@ a.savings {
   overflow-wrap: anywhere;
 }
 
-/* Размеры явно: `:lang(th)` прибавляет пиксель на каждом уровне вложенности. */
 .visits p,
 .visits__dots i,
 .visits-gift p,

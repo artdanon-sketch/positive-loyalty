@@ -61,4 +61,17 @@ export class GuestAuthController {
     }
     return this.guestAuthService.refresh(parsed.data.refreshToken)
   }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Выйти: закрыть этот вход гостя на сервере' })
+  async logout(@Body() body: unknown): Promise<void> {
+    const parsed = GuestRefreshInput.safeParse(body)
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: { code: 'VALIDATION_FAILED', message: 'Некорректный запрос' },
+      })
+    }
+    await this.guestAuthService.logout(parsed.data.refreshToken)
+  }
 }

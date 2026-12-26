@@ -27,6 +27,8 @@ export interface AccessTokenClaims {
   readonly posOwnerId?: string | null
   /** Планшет программы кассира, с которого вошли (`TillTablet`). Нет — другое устройство. */
   readonly tabletId?: string | null
+  /** Цепочка сессии: погасили её — токен умирает сразу, а не через восемь часов. */
+  readonly familyId?: string | null
 }
 
 const isNonEmptyString = (value: unknown): value is string =>
@@ -71,6 +73,7 @@ export function verifyAccessToken(token: string, secret: string): AccessTokenCla
     role: isNonEmptyString(claims['role']) ? claims['role'] : null,
     posOwnerId: isNonEmptyString(claims['posOwnerId']) ? claims['posOwnerId'] : null,
     tabletId: isNonEmptyString(claims['tabletId']) ? claims['tabletId'] : null,
+    familyId: isNonEmptyString(claims['familyId']) ? claims['familyId'] : null,
   }
 }
 

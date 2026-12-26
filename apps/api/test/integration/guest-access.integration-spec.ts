@@ -789,7 +789,12 @@ describe('Ротация гостевого refresh', () => {
       .post('/v1/auth/otp/refresh')
       .send({ refreshToken: auth.refreshToken })
       .expect(200)
-    const second = (rotated.body as GuestAuthBody).refreshToken
+    // Новым уже воспользовались: повтор старого — не потерянный ответ, а кража.
+    const next = await request(server())
+      .post('/v1/auth/otp/refresh')
+      .send({ refreshToken: (rotated.body as GuestAuthBody).refreshToken })
+      .expect(200)
+    const second = (next.body as GuestAuthBody).refreshToken
 
     await request(server())
       .post('/v1/auth/otp/refresh')

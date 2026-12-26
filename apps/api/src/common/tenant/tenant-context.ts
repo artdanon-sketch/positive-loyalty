@@ -19,6 +19,8 @@ export interface TenantContextValue {
   readonly role: string | null
   /** Владелец сети POSitive, если вошёл билетом POSik: по нему — переключатель заведений. */
   readonly posOwnerId?: string | null
+  /** Цепочка сессии, которой подписан токен: своя среди остальных входов сотрудника. */
+  readonly familyId?: string | null
   /** Гость из гостевого токена. Взаимоисключим с tenantId: субъект один. */
   readonly guestId: string | null
   /** Сквозная трассировка: тот же идентификатор уходит в логи и в X-Request-Id. */
