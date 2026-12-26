@@ -4,7 +4,7 @@ import type { PrismaService } from './prisma.service'
 
 /** Фоновые задачи, которые идут по всем заведениям. Условия — в функции базы. */
 export type BackgroundJob =
-  'BROADCASTS' | 'AUTOMATIONS' | 'POINTS_EXPIRY' | 'STAFF_REWARDS' | 'VENUE_BOTS'
+  'BROADCASTS' | 'AUTOMATIONS' | 'POINTS_EXPIRY' | 'STAFF_REWARDS' | 'VENUE_BOTS' | 'SURVEYS'
 
 /**
  * Заведения, у которых есть работа для этой задачи. docs/02, раздел 5.4.2.

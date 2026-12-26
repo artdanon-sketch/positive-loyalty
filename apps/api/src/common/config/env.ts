@@ -181,6 +181,13 @@ const EnvSchema = z
     POS_TILL_REDEEMS_CODES: z.enum(['0', '1']).optional(),
 
     /**
+     * Раздел «Опросы» в бэк-офисе. Закрыт, пока опрос некому отправить: запущенный
+     * обещал бы гостям подарок, которого они не увидят. Умолчание меняется на '1'
+     * вместе с отправкой в Telegram. docs/02, раздел 5.22.
+     */
+    SURVEYS_ENABLED: z.enum(['0', '1']).default('0'),
+
+    /**
      * Общий секрет с сервером POSitive для входа из POSik без пароля (15.12.2026).
      *
      * НАСТОЯЩИЙ СЕКРЕТ: вместе с ключом связки кассы он подписывает билет, по
@@ -229,6 +236,7 @@ const EnvSchema = z
       (raw.NODE_ENV === 'production' ? 'https://api-production-b615.up.railway.app/api/v1' : '')
     ).replace(/\/+$/, ''),
     posTillRedeemsCodes: raw.POS_TILL_REDEEMS_CODES === '1',
+    surveysEnabled: raw.SURVEYS_ENABLED === '1',
     posTicketSecret: raw.POS_LOYALTY_TICKET_SECRET?.trim() ?? '',
     vapidPublicKey: raw.VAPID_PUBLIC_KEY?.trim() ?? '',
     vapidPrivateKey: raw.VAPID_PRIVATE_KEY?.trim() ?? '',
