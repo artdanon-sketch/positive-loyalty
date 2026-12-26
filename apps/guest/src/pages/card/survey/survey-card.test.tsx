@@ -149,6 +149,14 @@ describe('Опрос на карте', () => {
     })
   })
 
+  it('длинный вопрос открывается с начала: кнопка внизу лист не прокручивает', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    open({ items: [lunch] })
+    await press('Ответить и получить 50 баллов')
+    await screen.findByRole('dialog')
+    expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }])
+  })
+
   it('ответили в Telegram, пока карточка была на экране, — виден следующий вопрос', async () => {
     open({ items: [lunch], one: () => rating })
     await press('Ответить и получить 50 баллов')

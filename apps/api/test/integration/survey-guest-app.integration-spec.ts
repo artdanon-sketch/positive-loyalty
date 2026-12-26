@@ -120,7 +120,9 @@ describe('Опрос в приложении гостя', () => {
     const id = await survey()
     await stand.app.get(SurveyAnswersService).answer(guestId, id, { position: 0, optionIds: [1] })
     const response = await call('get', '')
-    expect(GuestSurveys.parse(response.body).items).toMatchObject([{ id, question: { position: 1 } }])
+    expect(GuestSurveys.parse(response.body).items).toMatchObject([
+      { id, question: { position: 1 } },
+    ])
   })
 
   it('ЧУЖОЙ, НЕСУЩЕСТВУЮЩИЙ И КРИВОЙ АДРЕС — ОДИН И ТОТ ЖЕ 404, И НИЧЕГО НЕ ЗАПИСАНО', async () => {

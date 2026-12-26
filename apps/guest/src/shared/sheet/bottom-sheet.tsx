@@ -42,7 +42,8 @@ export function BottomSheet({
   // Фокус — на «Готово»: читалка экрана сразу внутри листа. Escape закрывает,
   // Tab по кругу внутри листа, страница под затемнением не прокручивается.
   useEffect(() => {
-    done.current?.focus()
+    // Кнопка внизу: без запрета прокрутки длинный лист открылся бы с конца, без заголовка.
+    done.current?.focus({ preventScroll: true })
     const scroll = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (event: KeyboardEvent): void => {
