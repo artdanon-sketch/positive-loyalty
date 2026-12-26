@@ -34,6 +34,8 @@ describe('Язык при первом запуске', () => {
     expect(getInitialLocale()).toBe('ru')
     device('de-DE', 'en-AU', 'ru')
     expect(getInitialLocale()).toBe('en')
+    device('th-TH', 'en-US')
+    expect(getInitialLocale()).toBe('th')
     device('de-DE')
     expect(getInitialLocale()).toBe('en')
   })
@@ -84,6 +86,14 @@ describe('Числа и даты — на языке экрана', () => {
     expect(formatMoney(12_000)).toBe('120 ฿')
     expect(formatCalendarDay('2026-09-15')).toBe('15.09.2026')
     expect(formatBirthday({ day: 4, month: 2, year: null })).toBe('04.02')
+  })
+
+  it('th: год буддийский, знак бата впереди', () => {
+    applyLocale('th')
+    expect(formatMoney(122_050)).toBe('฿1,220.50')
+    expect(formatCalendarDay('2026-09-15')).toBe('15/09/2569')
+    expect(formatDate('2026-09-15T05:00:00Z')).toBe('15/09/2569')
+    expect(formatBirthday({ day: 4, month: 2, year: 1990 })).toBe('04/02/2533')
   })
 
   it('en', () => {

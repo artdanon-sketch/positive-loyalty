@@ -14,7 +14,7 @@
  * запятая, кавычки — по RFC 4180, суммы — с точкой, даты — по часам заведения.
  */
 
-export type ExportLocale = 'ru' | 'en'
+export type ExportLocale = 'ru' | 'en' | 'th'
 
 export interface ExportRow {
   readonly name: string | null
@@ -57,11 +57,24 @@ const HEADER: Readonly<Record<ExportLocale, readonly string[]>> = {
     'Member since',
     'Last visit',
   ],
+  th: [
+    'ชื่อ',
+    'โทรศัพท์',
+    'นักท่องเที่ยวหรือคนในพื้นที่',
+    'ระดับ',
+    'ช่องทาง',
+    'คะแนน, ฿',
+    'จำนวนครั้งที่มา',
+    'ยอดซื้อ, ฿',
+    'เป็นสมาชิกตั้งแต่',
+    'มาล่าสุด',
+  ],
 }
 
 const MODE: Readonly<Record<ExportLocale, Record<ExportRow['mode'], string>>> = {
   ru: { TOURIST: 'турист', RESIDENT: 'резидент' },
   en: { TOURIST: 'tourist', RESIDENT: 'resident' },
+  th: { TOURIST: 'นักท่องเที่ยว', RESIDENT: 'คนในพื้นที่' },
 }
 
 const SOURCE: Readonly<Record<ExportLocale, Record<ExportRow['source'], string>>> = {
@@ -78,6 +91,13 @@ const SOURCE: Readonly<Record<ExportLocale, Record<ExportRow['source'], string>>
     REFERRAL: 'referred',
     STAFF: 'added by staff',
     IMPORT: 'imported',
+  },
+  th: {
+    ORGANIC: 'มาเอง',
+    CATALOG: 'จากรายชื่อร้าน',
+    REFERRAL: 'เพื่อนชวน',
+    STAFF: 'พนักงานเพิ่ม',
+    IMPORT: 'จากฐานข้อมูลเดิม',
   },
 }
 

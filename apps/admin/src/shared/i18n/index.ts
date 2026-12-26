@@ -3,7 +3,7 @@
  *
  * Библиотеку сознательно не тянем: словарь плоский, ключи по смыслу
  * (`overview.feed.empty`), тип ключей выводится из ru.json — забытый перевод
- * в en.json ловит компилятор, а не тестировщик.
+ * в en.json или th.json ловит компилятор, а не тестировщик.
  *
  * Плюрализация — на `Intl.PluralRules`, который есть в каждом браузере
  * (docs/04, раздел 7: «в русском три формы, в тайском одна»). Библиотеку ICU
@@ -16,8 +16,9 @@ import type { ReactElement, ReactNode } from 'react'
 
 import en from './locales/en.json'
 import ru from './locales/ru.json'
+import th from './locales/th.json'
 
-export const LOCALES = ['ru', 'en'] as const
+export const LOCALES = ['ru', 'en', 'th'] as const
 
 export type Locale = (typeof LOCALES)[number]
 
@@ -32,7 +33,7 @@ const FALLBACK_LOCALE: Locale = 'en'
 
 export const LOCALE_STORAGE_KEY = 'positive.admin.locale'
 
-const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ru, en }
+const dictionaries: Record<Locale, Record<TranslationKey, string>> = { ru, en, th }
 
 function isLocale(value: string | null | undefined): value is Locale {
   return typeof value === 'string' && (LOCALES as readonly string[]).includes(value)

@@ -13,7 +13,7 @@ import { useLocale, useT } from '../../../shared/i18n'
  */
 export function SpecialReport({ offer }: { offer: AdminOfferCard }): ReactElement | null {
   const t = useT()
-  const lang = useLocale() === 'ru' ? 'ru' : 'en'
+  const lang = useLocale()
   const { report, flow, rules } = offer
   const reward = specialReward(rules?.reward)
   const baht = (minor: number | null | undefined): string => specialBaht(minor ?? 0, lang)

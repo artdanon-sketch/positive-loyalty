@@ -4,10 +4,10 @@ import { LOCALES, useLocale, useSetLocale, useT } from '../i18n'
 import type { Locale } from '../i18n'
 
 /** Название — на самом языке: кассир ищет свой, а не перевод своего на чужой. */
-const NAME: Readonly<Record<Locale, string>> = { ru: 'Русский', en: 'English' }
+const NAME: Readonly<Record<Locale, string>> = { ru: 'Русский', en: 'English', th: 'ไทย' }
 
 /** Коротко — для шапки кассы. */
-const SHORT: Readonly<Record<Locale, string>> = { ru: 'RU', en: 'EN' }
+const SHORT: Readonly<Record<Locale, string>> = { ru: 'RU', en: 'EN', th: 'ไทย' }
 
 /**
  * Выбор языка: на входе и рядом с видом и выходом. Меняет экран сразу, помнится на этом

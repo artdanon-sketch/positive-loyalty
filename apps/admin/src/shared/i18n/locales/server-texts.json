@@ -257,7 +257,7 @@
   },
   "POS_COUNTS_RECEIPTS": {
     "en": "Points here are added by the POSitive till. Ring up the receipt there. If the till is down, the owner can switch on the backup in Settings → Loyalty programme.",
-    "th": "ที่นี่ระบบแคชเชียร์ POSitive เป็นผู้ให้คะแนน กรุณาคิดเงินบนเครื่องนั้น หากเครื่องใช้งานไม่ได้ เจ้าของเปิดวิธีสำรองได้ที่ การตั้งค่า → โปรแกรมสะสมคะแนน"
+    "th": "ที่นี่ระบบ POSitive เป็นผู้ให้คะแนน กรุณาคิดเงินบนเครื่องนั้น หากเครื่องใช้งานไม่ได้ เจ้าของเปิดวิธีสำรองได้ที่ การตั้งค่า → โปรแกรมสะสมคะแนน"
   },
   "POS_LINK_EXPIRED": {
     "en": "The linking page is out of date. Open the loyalty back office from POSik again.",
@@ -277,7 +277,7 @@
   },
   "RECEIPT_ALREADY_COUNTED": {
     "en": "This receipt has already been counted: the POSitive till has just made one for the same amount. Points are not added twice.",
-    "th": "บิลนี้คิดคะแนนแล้ว แคชเชียร์ POSitive เพิ่งออกบิลยอดเดียวกันให้ลูกค้า จะไม่ให้คะแนนซ้ำ"
+    "th": "บิลนี้คิดคะแนนแล้ว ระบบ POSitive เพิ่งออกบิลยอดเดียวกันให้ลูกค้า จะไม่ให้คะแนนซ้ำ"
   },
   "RECEIPT_REQUIRED": {
     "en": "Enter the receipt number. The programme settings require it.",

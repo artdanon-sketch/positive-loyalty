@@ -48,7 +48,7 @@ export function SpecialForm({
   onChange: (next: SpecialDraft) => void
 }): ReactElement {
   const t = useT()
-  const lang = useLocale() === 'ru' ? 'ru' : 'en'
+  const lang = useLocale()
   const set = (patch: Partial<SpecialDraft>): void => {
     onChange({ ...draft, ...patch })
   }

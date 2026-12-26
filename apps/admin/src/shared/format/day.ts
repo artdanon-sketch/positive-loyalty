@@ -25,7 +25,9 @@ export function formatDay(iso: string): string {
 
 /** `2026-12-25` → «Пт». Дата календарная, без пояса: полдень UTC не съедет на соседний день. */
 export function weekday(iso: string, locale: string): string {
-  const name = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
+  // Тайское short новые браузеры пишут целиком («อาทิตย์») и под столбик не влезает; narrow — «อา», «พฤ».
+  const width = locale.startsWith('th') ? 'narrow' : 'short'
+  const name = new Intl.DateTimeFormat(locale, { weekday: width, timeZone: 'UTC' }).format(
     new Date(`${iso}T12:00:00Z`),
   )
 

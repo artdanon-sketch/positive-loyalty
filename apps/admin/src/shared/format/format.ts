@@ -11,7 +11,7 @@
 import { activeLocale } from '../i18n'
 import type { Locale } from '../i18n'
 
-const INTL: Readonly<Record<Locale, string>> = { ru: 'ru-RU', en: 'en-GB' }
+const INTL: Readonly<Record<Locale, string>> = { ru: 'ru-RU', en: 'en-GB', th: 'th-TH' }
 
 /** Полный тег языка экрана для `Intl`: en — en-GB, день впереди месяца. */
 export const intlTag = (locale: Locale = activeLocale()): string => INTL[locale]
@@ -110,7 +110,8 @@ export function formatDate(iso: string | null): string {
   return Number.isNaN(date.getTime()) ? '—' : dateFormat().format(date)
 }
 
-const calendarYear = (year: number): number => year
+/** Тайцы пишут год буддийского календаря — так же его даёт `Intl` для th-TH. */
+const calendarYear = (year: number): number => (activeLocale() === 'th' ? year + 543 : year)
 
 /** Разделитель цифровой даты: «14.02» по-русски, «14/02» у остальных. */
 export const dateDot = (): string => (activeLocale() === 'ru' ? '.' : '/')
