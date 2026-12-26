@@ -988,6 +988,12 @@ model GuestIdentity {
   /// У Telegram почты нет — там склейка только вручную, кнопкой в приложении.
   email String?
 
+  /// Ник Telegram: без @, нижним регистром. ТОЛЬКО ДЛЯ ПОИСКА: ник меняют и отдают
+  /// другому, поэтому перед любым действием его сверяют с Telegram по externalId
+  /// (PromoRecipientService). Гостям, кассирам и в журналы не показывать.
+  username   String?
+  usernameAt DateTime?
+
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime?
 
@@ -998,6 +1004,7 @@ model GuestIdentity {
   @@unique([provider, externalId])
   @@index([guestId])
   @@index([email])
+  @@index([username])
 }
 
 /// Сессия гостя: звено цепочки refresh-токенов. Устройство ротации то же,

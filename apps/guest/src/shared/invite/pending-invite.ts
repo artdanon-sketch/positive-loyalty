@@ -9,6 +9,8 @@ import { z } from 'zod'
 import { insideTelegram, telegramStartParam } from '../telegram/mini-app'
 import { openVenueFrom } from '../venue/selected-venue'
 
+import { captureGift } from './pending-gift'
+
 /**
  * Ссылка в заведение, открытая до входа. docs/02, разделы 2.5 и 2.6 · docs/11, У6 и У7.
  *
@@ -119,6 +121,13 @@ export const captureInvite = (
 ): void => {
   const params = new URLSearchParams(location.search)
 
+  if (captureGift(params)) {
+    params.delete('venue')
+    params.delete('gift')
+    cleanAddress(params, location, history)
+    return
+  }
+
   if (!params.has('venue') && !params.has('ref') && !params.has('src') && !params.has('partner')) {
     captureTelegramStart(location)
     return
@@ -142,6 +151,10 @@ export const captureInvite = (
   params.delete('src')
   params.delete('partner')
   params.delete('survey')
+  cleanAddress(params, location, history)
+}
+
+const cleanAddress = (params: URLSearchParams, location: Location, history: History): void => {
   const search = params.toString()
 
   history.replaceState(

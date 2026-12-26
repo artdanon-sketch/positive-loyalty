@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { WalletMembership, WalletVoucher } from '@positive/contracts'
+import { Navigate } from 'react-router-dom'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { ActiveOrder } from './components/active-order'
@@ -25,6 +26,7 @@ import { VenueSwitch } from './components/venue-switch'
 import { VenueAbout, VenueTop } from './components/venue-top'
 import { Trouble } from '../../shared/errors/trouble'
 import { useTrouble } from '../../shared/errors/use-trouble'
+import { giftWaiting } from '../../shared/invite/pending-gift'
 import { useVenueLook } from '../../shared/venue/venue-look'
 import { SavingsCard } from '../profile/savings-card'
 import { PromoCodeTile } from '../promo-codes/components/promo-code-tile'
@@ -49,6 +51,11 @@ import { venueTone } from './venue-tone'
  * подтверждения, что ссылка сработала.
  */
 export function Page(): ReactElement {
+  // Подарок по ссылке владельца забирает страница промокодов: там же виден и сам код.
+  return giftWaiting() ? <Navigate to="/promo-codes" replace /> : <Home />
+}
+
+function Home(): ReactElement {
   const wallet = useWallet()
   const trouble = useTrouble(wallet)
   const memberships = wallet.data?.memberships ?? []

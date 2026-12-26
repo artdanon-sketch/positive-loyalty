@@ -14,6 +14,7 @@ import { PrismaService } from '../core/prisma.service'
 
 import { GuestAuthService } from './guest-auth.service'
 import { TelegramBotService } from './telegram-bot.service'
+import { TelegramUsernameService } from './telegram-username.service'
 import { verifyTelegramInitData } from './telegram-init-data'
 import type { TelegramMiniAppUser } from './telegram-init-data'
 import { LOGIN_APPROVE_PREFIX } from './telegram-api'
@@ -131,6 +132,7 @@ export class TelegramLoginService {
     private readonly prisma: PrismaService,
     private readonly bot: TelegramBotService,
     private readonly guestAuth: GuestAuthService,
+    private readonly usernames: TelegramUsernameService,
   ) {}
 
   private unavailable(): BadRequestException {
@@ -403,6 +405,8 @@ export class TelegramLoginService {
       },
       request.locale ?? 'ru',
     )
+    // Вход Telegram не ждёт: ник нужен владельцу потом, а не гостю сейчас.
+    void this.usernames.refresh(request.telegramUserId)
 
     return { state: 'READY', session }
   }
@@ -440,6 +444,7 @@ export class TelegramLoginService {
       { externalId: request.telegramUserId, email: null, displayName: request.displayName },
       merge,
     )
+    void this.usernames.refresh(request.telegramUserId)
 
     return offer === null ? { state: 'READY' } : { state: 'PENDING', merge: offer }
   }
@@ -502,6 +507,7 @@ export class TelegramLoginService {
       },
       user.languageCode ?? 'ru',
     )
+    await this.usernames.remember(user.id, user.username)
 
     // Из чата бота (кнопка приветствия, «Моя карта») чат уже есть — второе приветствие ни к чему.
     if (result.isNew && user.allowsWriteToPm && user.openedByLink) {

@@ -1,4 +1,4 @@
-import { decodeTelegramStart } from '@positive/contracts'
+import { decodeGiftStart, decodeTelegramStart, giftCardUrl } from '@positive/contracts'
 
 /**
  * Первое сообщение бота человеку, который пришёл по приглашению или табличке.
@@ -34,6 +34,11 @@ const CHANNEL =
   'Нажмите «Открыть карту» — входить отдельно не нужно.\n\n' +
   'Карта всегда здесь: этот чат и кнопка «Моя карта» внизу.'
 
+const GIFT =
+  'Вам подарили промокод в программе лояльности BonusOK.\n\n' +
+  'Нажмите «Открыть карту» — промокод сам ляжет в «Мои промокоды».\n\n' +
+  'You have a gift promo code. Open your card and it will be added to “My promo codes”.'
+
 /** Человек открыл мини-приложение впервые, мимо чата (старый QR, ссылка `startapp`). */
 export const NEW_GUEST_WELCOME =
   'Добро пожаловать в BonusOK! Ваша карта гостя открыта.\n\n' +
@@ -44,12 +49,18 @@ export const NEW_GUEST_WELCOME =
  * значит, это одноразовый код входа, его разбирает `TelegramLoginService.confirm`.
  */
 export function inviteWelcome(payload: string | null, cardUrl: string): TelegramWelcome | null {
+  const base = cardUrl.replace(/\/+$/, '')
+
+  const gift = decodeGiftStart(payload)
+  if (gift !== null) {
+    return { text: GIFT, url: base === '' ? null : giftCardUrl(base, gift) }
+  }
+
   const start = decodeTelegramStart(payload)
   if (start === null) {
     return null
   }
 
-  const base = cardUrl.replace(/\/+$/, '')
   const key = start.kind === 'referral' ? 'ref' : 'src'
 
   return {

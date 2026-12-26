@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { parseLoginApproval, parseStart } from './telegram-api'
+import { parseLoginApproval, parseStart, senderOf, TelegramApi } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 
 /**
@@ -164,5 +164,42 @@ describe('parseLoginApproval', () => {
     expect(
       parseLoginApproval(update({ from: person, chat: privateChat, text: '/start x' })),
     ).toBeNull()
+  })
+})
+
+describe('Кто за числовым id', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const reply = (body: object): void => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify(body))))
+  }
+  const api = new TelegramApi('test-only-not-a-token')
+
+  it('НИК И ИМЯ — НЫНЕШНИЕ; ГРУППА И ЧУЖОЙ ID — НЕ ЧЕЛОВЕК', async () => {
+    const chat = { id: 42, type: 'private', username: 'Ira', first_name: 'Ира' }
+    reply({ ok: true, result: chat })
+    expect(await api.getPerson('42')).toEqual({ username: 'Ira', displayName: 'Ира' })
+    expect(await api.getPerson('43')).toBeNull()
+    reply({ ok: true, result: { ...chat, type: 'supergroup' } })
+    expect(await api.getPerson('42')).toBeNull()
+  })
+
+  it('«НЕТ ТАКОГО» — null, ПРОЧИЙ ОТКАЗ — ОШИБКА', async () => {
+    reply({ ok: false, description: 'Bad Request: chat not found' })
+    expect(await api.getPerson('42')).toBeNull()
+    reply({ ok: false, description: 'Too Many Requests: retry after 5' })
+    await expect(api.getPerson('42')).rejects.toThrow('getChat')
+  })
+
+  it('ОТПРАВИТЕЛЬ — ИЗ СООБЩЕНИЯ ИЛИ НАЖАТИЯ, БОТЫ НЕ В СЧЁТ', () => {
+    const from = { ...person, username: 'Ira' }
+    expect(senderOf(update({ from, chat: privateChat }))).toEqual({
+      userId: '778899',
+      username: 'Ira',
+    })
+    expect(senderOf(update({ from: { ...from, is_bot: true }, chat: privateChat }))).toBeNull()
+    expect(senderOf(update(undefined))).toBeNull()
   })
 })
