@@ -5379,6 +5379,51 @@ PUT /v1/guest/me/notices          { "points": false } → { "points": false }
 пробе хранит `SurveyChat` (слот `TEST`): ни ответа, ни подарка от неё не остаётся. Правка черновика
 пробу обрывает.
 
+#### Опрос в приложении гостя
+
+Те же ответы, другой экран: начатое в Telegram дописывают здесь и наоборот
+(`identity/guest-surveys.service.ts`, `apps/guest/src/pages/card/survey/`).
+
+```http
+GET  /v1/guest/surveys?locale=ru              → { "items": [ …до трёх опросов ] }
+GET  /v1/guest/surveys/:id?locale=ru          → один опрос, по ссылке из уведомления
+POST /v1/guest/surveys/:id/answer?locale=ru   { "position": 0, "optionIds": [1, 3], "text": "Вид" }
+POST /v1/guest/surveys/:id/decline?locale=ru  {}
+GET  /v1/guest/surveys/settings               → { "surveys": true }
+PUT  /v1/guest/surveys/settings               { "surveys": false }
+```
+
+```json
+{
+  "id": "…",
+  "tenantId": "…",
+  "venue": "Kefir",
+  "locale": "ru",
+  "outcome": "NEXT",
+  "total": 3,
+  "question": {
+    "position": 0,
+    "kind": "SINGLE",
+    "text": "Как вам обед?",
+    "options": [{ "id": 1, "text": "Вкусно" }],
+    "allowOwn": false
+  },
+  "gift": { "kind": "POINTS", "amount": 5000 },
+  "giftState": "PROMISED",
+  "giftLimit": 100,
+  "canGoOn": false
+}
+```
+
+- `locale` — язык экрана. Ответ уже на одном языке: на просьбу, если переведено всё, иначе на
+  исходном; слова вокруг вопроса приложение берёт из `survey-text.ts` на языке `locale` ответа;
+- `giftState`: `PROMISED` — за полный ответ, `LATER` — выдаётся, `GIVEN` — уже на карте;
+- чужой, несуществующий и не приглашавший гостя опрос — один и тот же 404;
+- повтор и прошлый вопрос — `STALE` с текущим вопросом; `POST` без записи не бывает ошибкой;
+- попросил не присылать или раздел выключен (`SURVEYS_ENABLED=0`) — в списке только начатые;
+- ссылка уведомления — `/?venue=<заведение>&survey=<опрос>`: номер ждёт входа во вкладке и
+  открывается один раз.
+
 ## 6. Админка платформы
 
 Отдельный неймспейс `/v1/platform/*`, отдельная роль, отдельный контур входа с обязательной 2FA.

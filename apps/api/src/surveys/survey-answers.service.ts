@@ -72,6 +72,54 @@ export class SurveyAnswersService {
   }
 
   /**
+   * Опросы, которые гость ещё может пройти: свежие приглашения первыми. Попросил не присылать
+   * или раздел выключен (`fresh = false`) — только начатые.
+   */
+  async open(guestId: string, fresh: boolean, now = new Date()): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const card = await currentCard(tx, guestId)
+      await asGuest(tx, card)
+      const guest = await tx.guest.findUnique({
+        where: { id: card },
+        select: { surveysOptOut: true },
+      })
+      const seats = await tx.surveyRecipient.findMany({
+        where: { guestId: card },
+        orderBy: { createdAt: 'desc' },
+        select: { surveyId: true },
+      })
+      const responses = await tx.surveyResponse.findMany({
+        where: { guestId: card, slot: 'LIVE' },
+        select: { surveyId: true, startedAt: true, finishedAt: true, declinedAt: true },
+      })
+      const mine = new Map(responses.map((response) => [response.surveyId, response]))
+      const wanted = seats
+        .map((seat) => seat.surveyId)
+        .filter((id) => {
+          const response = mine.get(id)
+          if (response?.finishedAt || response?.declinedAt) return false
+          return response?.startedAt != null || (fresh && guest?.surveysOptOut !== true)
+        })
+      if (wanted.length === 0) {
+        return []
+      }
+
+      const since = new Date(now.getTime() - SURVEY_HOLD_MS)
+      const live = await tx.survey.findMany({
+        where: {
+          id: { in: wanted },
+          status: { in: ['RUNNING', 'STOPPED', 'FINISHED'] },
+          endsAt: { gt: since },
+          OR: [{ closedAt: null }, { closedAt: { gt: since } }],
+        },
+        select: { id: true },
+      })
+      const alive = new Set(live.map((survey) => survey.id))
+      return wanted.filter((id) => alive.has(id))
+    })
+  }
+
+  /**
    * Приглашён ли гость и от имени какого заведения. Канал знает человека по его аккаунту и
    * спрашивает здесь, его ли это опрос.
    */
@@ -135,6 +183,17 @@ export class SurveyAnswersService {
         await asTenant(tx, tenantId)
       }
       return step({ ...desk, response: next }, 'DECLINED')
+    })
+  }
+
+  async optedOut(guestId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const card = await currentCard(tx, guestId)
+      const guest = await tx.guest.findUnique({
+        where: { id: card },
+        select: { surveysOptOut: true },
+      })
+      return guest?.surveysOptOut === true
     })
   }
 

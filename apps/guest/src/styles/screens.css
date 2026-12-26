@@ -3881,3 +3881,225 @@ a.savings {
     transform: translate(var(--x), calc(var(--y) + 60px)) rotate(var(--turn));
   }
 }
+
+/* ── Опрос (26.12.2026) ───────────────────────────────────────────────────── */
+.survey-card {
+  position: relative;
+  padding: 18px 16px 16px;
+  border-radius: 24px;
+  background: var(--soft);
+}
+
+.survey-card__title {
+  padding-right: 36px;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.survey-card__note {
+  margin-top: 4px;
+  color: var(--tx-2);
+  font-size: 14.5px;
+}
+
+.survey-card__button {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 14px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--button);
+  color: var(--button-ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.survey-card__close {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: var(--hit-target);
+  height: var(--hit-target);
+  border: 0;
+  background: none;
+  color: var(--tx-2);
+}
+
+.survey-card__close svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Лист белый в обеих темах — и цвет заведения на нём тот, что читается на белом. */
+.survey-sheet__bars,
+.survey-sheet__scale,
+.survey-sheet__options,
+.survey-sheet__gift {
+  --survey: var(--look-deep, var(--qr-ink));
+}
+
+.survey-sheet__bars {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.survey-sheet__bars i {
+  flex: 1;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--qr-ink) 12%, var(--qr-paper));
+}
+
+.survey-sheet__bars i[data-on='true'] {
+  background: var(--survey);
+}
+
+.survey-sheet__number {
+  font-size: 14px;
+  opacity: 0.66;
+  outline: none;
+}
+
+.survey-sheet__options {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.survey-choice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 8px 16px;
+  border: 1.5px solid color-mix(in srgb, var(--qr-ink) 16%, var(--qr-paper));
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.survey-choice[aria-pressed='true'] {
+  border-color: var(--survey);
+  background: color-mix(in srgb, var(--survey) 9%, var(--qr-paper));
+}
+
+.survey-choice i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid color-mix(in srgb, var(--qr-ink) 30%, var(--qr-paper));
+}
+
+.survey-choice__box {
+  border-radius: 8px;
+}
+
+.survey-choice__dot {
+  border-radius: 50%;
+}
+
+.survey-choice svg {
+  width: 20px;
+  fill: none;
+  stroke: var(--qr-paper);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.survey-choice[aria-pressed='true'] i {
+  border-color: var(--survey);
+  background: var(--survey);
+}
+
+.survey-sheet__own {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--survey);
+  border-radius: 16px;
+  background: var(--qr-paper);
+  color: var(--qr-ink);
+  font: inherit;
+  font-size: 16px;
+  resize: none;
+}
+
+.survey-sheet__scale {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.survey-sheet__scale button {
+  min-height: 58px;
+  border: 1.5px solid color-mix(in srgb, var(--qr-ink) 16%, var(--qr-paper));
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.survey-sheet__scale button[aria-pressed='true'] {
+  border-color: var(--survey);
+  background: var(--survey);
+  color: var(--qr-paper);
+}
+
+.survey-sheet__quiet {
+  width: 100%;
+  min-height: var(--hit-target);
+  margin-top: 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.survey-sheet__gift {
+  color: var(--survey);
+  font-size: 60px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.survey-sheet__line {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.survey-card button:focus-visible,
+.survey-choice:focus-visible,
+.survey-sheet__scale button:focus-visible,
+.survey-sheet__quiet:focus-visible {
+  outline: 3px solid currentcolor;
+  outline-offset: 2px;
+}

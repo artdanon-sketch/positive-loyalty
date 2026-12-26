@@ -19,14 +19,17 @@ import { useT } from '../i18n/i18n-context'
  */
 
 export function BottomSheet({
+  head,
   title,
   sub,
   onClose,
   close,
   children,
 }: {
+  /** Над заголовком: ход опроса. */
+  head?: ReactNode
   title: string
-  sub: string
+  sub?: string
   onClose: () => void
   /** Главная кнопка — своя, внутри листа; тогда закрывает тихая с этой подписью. */
   close?: string
@@ -76,10 +79,11 @@ export function BottomSheet({
         aria-labelledby="sheet-title"
       >
         <span className="sheet__grab" aria-hidden="true" />
+        {head}
         <h2 className="sheet__title" id="sheet-title">
           {title}
         </h2>
-        <p className="sheet__sub">{sub}</p>
+        {sub === undefined ? null : <p className="sheet__sub">{sub}</p>}
 
         {children}
 
@@ -99,7 +103,9 @@ export function BottomSheet({
 
 /** Tab с последнего элемента листа — на первый, Shift+Tab с первого — на последний. */
 function trapTab(event: KeyboardEvent, panel: HTMLElement): void {
-  const focusable = [...panel.querySelectorAll<HTMLElement>('button, [href], input, [tabindex]')]
+  const focusable = [
+    ...panel.querySelectorAll<HTMLElement>('button, [href], input, textarea, [tabindex]'),
+  ]
   const first = focusable[0]
   const last = focusable.at(-1)
   if (first === undefined || last === undefined) {
