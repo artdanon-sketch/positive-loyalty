@@ -15,6 +15,7 @@ import { useGuestCatalog, useSelectedVenue, useVenuePage, useWallet } from '../c
 import { nearestGift, venueGifts } from '../card/nearest-gift'
 import { sharedVenueNames } from '../card/shared-points'
 import { venueTone } from '../card/venue-tone'
+import { hasPoints } from '../../shared/venue/visits'
 
 /** Чек для примера: 600 ฿. */
 const SAMPLE = 60_000
@@ -48,8 +49,8 @@ export function Page(): ReactElement {
     )
   }
 
-  // Открыли адрес без единого заведения — тратить нечего.
-  return selected === null ? (
+  // Открыли адрес без единого заведения или там, где баллов нет, — тратить нечего.
+  return selected === null || !hasPoints(selected) ? (
     <Navigate to="/" replace />
   ) : (
     <Spend

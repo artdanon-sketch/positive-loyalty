@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing'
 import { zonedMoment } from '@positive/contracts'
 import type {
   GuestVisitCardResult,
+  GuestWallet,
   PosVisitCard,
   PosVisitGuest,
   VisitActivity,
@@ -511,6 +512,30 @@ describe('кому что видно', () => {
     })
   })
 
+  it('ПЛИТКА КАРТЫ: СЧЁТ И ПОДАРКИ В КОШЕЛЬКЕ, И ТОЛЬКО ПО СПРОСУ', async () => {
+    const venue = await openVenue({ needed: 3 })
+    await marks(venue, venue.thai, venue.thai, venue.thai, venue.oil)
+    const wallet = async (query: string, token = venue.guest) =>
+      (
+        (
+          await http()
+            .get(`/v1/guest/wallet?detail=2${query}`)
+            .set(...bearer(token))
+        ).body as GuestWallet
+      ).memberships[0]
+
+    expect((await wallet('&visits=1'))?.visits).toEqual({
+      isActive: true,
+      needed: 3,
+      withPoints: false,
+      done: 1,
+      gifts: 1,
+    })
+    expect(await wallet('')).not.toHaveProperty('visits')
+    const kefir = await openVenue(null)
+    expect((await wallet('&visits=1', kefir.guest))?.visits).toBeNull()
+  })
+
   it('роли: сервер кассы не отмечает, кассир не видит бэк-офиса, менеджер не меняет', async () => {
     const venue = await openVenue()
     const { master, manager, link, owner: boss } = venue
@@ -550,6 +575,43 @@ describe('бэк-офис', () => {
     expect([refused.status, codeOf(refused)]).toEqual([409, 'VISIT_CARD_HAS_POINTS'])
     await balance(0)
     expect((await put()).body).toMatchObject({ card: { withPoints: false } })
+  })
+
+  it('БАЛЛЫ ВЫКЛЮЧИЛИ — ВМЕСТЕ С НИМИ СТАВКИ, СТАТУСЫ И ПОДАРКИ БАЛЛАМИ', async () => {
+    const venue = await openVenue({ withPoints: true })
+    const settings = {
+      baseEarnRate: 5,
+      baseRedeemRate: 50,
+      welcomeBonus: { enabled: true, amount: 5_000 },
+      referral: { enabled: true, reward: 5_000 },
+      ordering: { mode: 'EXTERNAL_LINK', url: 'https://siri.example' },
+    }
+    await owner.tenant.update({ where: { id: venue.tenantId }, data: { settings } })
+    const put = (withPoints: boolean) =>
+      http()
+        .put('/v1/admin/visit-card')
+        .set(...bearer(venue.owner))
+        .send({ isActive: true, needed: 9, countBy: 'OPTION', withPoints })
+        .expect(200)
+    const now = async () =>
+      (await owner.tenant.findUniqueOrThrow({ where: { id: venue.tenantId } })).settings
+
+    await put(true)
+    expect(await now()).toEqual(settings)
+    await put(false)
+    expect(await now()).toMatchObject({
+      baseEarnRate: 0,
+      baseRedeemRate: 0,
+      tiers: [],
+      welcomeBonus: { enabled: false },
+      referral: { enabled: false },
+      ordering: { mode: 'EXTERNAL_LINK', url: 'https://siri.example' },
+    })
+    // Прежние правила — в журнале.
+    const log = await owner.auditLog.findFirstOrThrow({
+      where: { tenantId: venue.tenantId, action: 'PROGRAM_CONFIG_CHANGED' },
+    })
+    expect(log.oldValue).toMatchObject({ baseEarnRate: 5, welcomeBonus: { amount: 5_000 } })
   })
 
   it('услугу добавили и переименовали — прошлая отметка помнит прежнее имя', async () => {

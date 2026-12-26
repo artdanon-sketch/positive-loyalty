@@ -9,6 +9,7 @@ import { BottomSheet } from '../../../shared/sheet/bottom-sheet'
 import { OrderLink } from '../../card/components/order-link'
 import { useMe } from '../../card/hooks'
 import type { useJoinFromList } from '../../card/hooks'
+import { visitsRule } from '../../../shared/venue/visits'
 import { mapUrl, venueRateText } from '../venue-filter'
 import { KIND_LABEL, kindOf } from '../venue-kind'
 
@@ -26,6 +27,7 @@ export function JoinSheet({
   const format = useFormat()
   const errorText = useErrorText()
   const me = useMe()
+  const rule = visitsRule(venue.visits, t)
 
   return (
     <BottomSheet
@@ -45,6 +47,7 @@ export function JoinSheet({
           </li>
         )}
         {venue.earnRate > 0 ? <li>{venueRateText(venue, t, format.percent)}</li> : null}
+        {rule === null ? null : <li>{rule}</li>}
       </ul>
 
       {venue.address === null && venue.point === null ? null : (

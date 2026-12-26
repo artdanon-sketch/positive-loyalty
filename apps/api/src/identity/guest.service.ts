@@ -8,6 +8,7 @@ import type {
   GuestQrToken,
   GuestSavings,
   GuestWallet,
+  WalletVisits,
   WalletVoucher,
   WelcomeBonus,
   WelcomeOffer,
@@ -30,6 +31,7 @@ import { posLinkedTenants, tillRedeemsCode } from '../core/pos-link'
 import { upcomingExpiry } from '../core/points-expiry'
 import { PrismaService } from '../core/prisma.service'
 import { resolveTier, tierProgress } from '../core/tiers'
+import { VisitCardService } from '../core/visit-card.service'
 import { welcomeAwaiting } from '../core/welcome-offer'
 import { activePointsIntent } from '../core/points-intent'
 import { guestNetworkPoints } from '../core/points-network'
@@ -76,6 +78,7 @@ export class GuestService {
     private readonly prisma: PrismaService,
     private readonly birthdays: BirthdayService,
     private readonly cardCodes: GuestCardCodeService,
+    private readonly visits: VisitCardService,
   ) {}
 
   async me(): Promise<GuestMe> {
@@ -264,6 +267,7 @@ export class GuestService {
     withOffers = false,
     withShared = false,
     withIntent = false,
+    withVisits = false,
   ): Promise<GuestWallet> {
     // 2 — ещё и welcomePending: строгая схема сборок с detail=1 (APK 141) его не знает.
     const detail = level > 0
@@ -303,6 +307,8 @@ export class GuestService {
     const withBot = detail ? await this.venuesWithBot(rows.map((row) => row.tenantId)) : null
     // Где гость — блогер-партнёр (`partner=1`): таблица блогеров под контуром заведения.
     const partnerOf = withPartner ? await this.partnerMemberships(rows) : null
+    // Карточки посещений (`visits=1`) — тоже под контуром заведения.
+    const visitsOf = withVisits ? await this.visitCards(rows) : null
 
     // Что сгорит ближайшим днём — одним запросом на все участия: гость должен
     // узнать заранее, а не обнаружить пропажу баллов у стойки.
@@ -361,6 +367,7 @@ export class GuestService {
             }),
         ...(partnerOf === null ? {} : { partner: partnerOf.has(row.id) }),
         ...(withShared ? { sharedPoints: row.tenant.pointsNetworkId } : {}),
+        ...(visitsOf === null ? {} : { visits: visitsOf.get(row.id) ?? null }),
         tier: tier === null ? null : { name: tier.name },
         nextTier:
           progress === null
@@ -521,6 +528,17 @@ export class GuestService {
   }
 
   /** Участия гостя, привязанные к блогеру-партнёру. Под контуром каждого заведения. */
+  private async visitCards(
+    rows: readonly { id: string; tenantId: string }[],
+  ): Promise<Map<string, WalletVisits | null>> {
+    const found = new Map<string, WalletVisits | null>()
+    for (const row of rows) {
+      found.set(row.id, await this.visits.forWallet(row.tenantId, row.id))
+    }
+
+    return found
+  }
+
   private async partnerMemberships(
     rows: readonly { id: string; tenantId: string }[],
   ): Promise<Set<string>> {

@@ -4,6 +4,7 @@ import { VenueVertical } from './partnership.js'
 import { VenueBrand } from './tenant-brand.js'
 import { ProgramMode } from './tenant.js'
 import { MapPoint, VenueCategory } from './venue-place.js'
+import { VenueVisits } from './visit-card.js'
 import { WelcomeOffer } from './welcome-offer.js'
 
 /**
@@ -37,6 +38,8 @@ export const ListedVenue = z.object({
       until: z.string().nullable(),
     })
     .nullable(),
+  /** Карточка посещений; null — её нет. Поля нет — сервер старше приложения. */
+  visits: VenueVisits.nullable().optional(),
 })
 
 export type ListedVenue = z.infer<typeof ListedVenue>

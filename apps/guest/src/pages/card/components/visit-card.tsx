@@ -3,6 +3,7 @@ import { visitItemWords } from '@positive/contracts'
 import type { GuestVisitCard } from '@positive/contracts'
 
 import { useLocale, useT } from '../../../shared/i18n/i18n-context'
+import { visitsCount, visitsRule } from '../../../shared/venue/visits'
 
 /**
  * Карточка посещений: кружки, сколько осталось и что подарят. docs/02, раздел 3.13.
@@ -25,11 +26,7 @@ export function VisitCard({ card }: { card: GuestVisitCard }): ReactElement | nu
           <h2 className="visits__title" id="visits-title">
             {t('visits.title')}
           </h2>
-          <p>
-            {t('visits.rule')
-              .replace('{next}', String(needed + 1))
-              .replace('{needed}', String(needed))}
-          </p>
+          <p>{visitsRule(card, t)}</p>
           <div className="visits__dots" aria-hidden="true">
             {Array.from({ length: needed }, (_, index) => (
               <i key={index} data-on={index < done || undefined}>
@@ -40,9 +37,7 @@ export function VisitCard({ card }: { card: GuestVisitCard }): ReactElement | nu
           </div>
           <p className="visits__left">
             <span className="visually-hidden">
-              {t('visits.count')
-                .replace('{done}', String(done))
-                .replace('{needed}', String(needed))}
+              {visitsCount(card, t)}
               {'. '}
             </span>
             {t('visits.left').replace('{left}', String(Math.max(0, needed - done)))}

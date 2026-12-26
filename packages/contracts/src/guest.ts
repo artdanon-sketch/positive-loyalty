@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { GuestLocale, PointsIntent } from './guest-profile.js'
+import { WalletVisits } from './visit-card.js'
 import { WelcomeOffer } from './welcome-offer.js'
 
 /**
@@ -233,6 +234,12 @@ export const WalletMembership = z
      * Только в ответе `?shared=1`: строгая схема сборок, которые уже на телефонах, поля не знает.
      */
     sharedPoints: z.string().nullable().optional(),
+    /**
+     * Карточка посещений: «5 из 9» и готовые подарки на плитке карты; `withPoints: false` —
+     * баллов в заведении нет, и число `points` не показываем. null — карточки нет.
+     * Только в ответе `?visits=1`: строгая схема сборок, которые уже на телефонах, поля не знает.
+     */
+    visits: WalletVisits.nullable().optional(),
   })
   .strict()
 

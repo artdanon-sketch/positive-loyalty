@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { parseProgramConfig, VisitPriceList } from '@positive/contracts'
+import { parseProgramConfig, VisitPriceList, withoutPointPromises } from '@positive/contracts'
 import type { VisitServiceInput } from '@positive/contracts'
 
 import { loadApiRuntime } from './api-runtime.ts'
@@ -114,15 +114,7 @@ try {
                 // Баллов нет — нет и обещаний о них: ни ставки, ни подарков за вступление.
                 ...(list.card.withPoints
                   ? {}
-                  : {
-                      baseEarnRate: 0,
-                      baseRedeemRate: 0,
-                      tiers: [],
-                      welcomeBonus: { ...settings.welcomeBonus, enabled: false },
-                      referral: { ...settings.referral, enabled: false },
-                      birthday: { ...settings.birthday, enabled: false },
-                      staffReward: { ...settings.staffReward, enabled: false },
-                    }),
+                  : withoutPointPromises(settings)),
                 profile: {
                   about: '',
                   website: null,

@@ -6,6 +6,7 @@ import { PrismaService } from '../core/prisma.service'
 import { BRAND_SELECT, toVenueBrand } from '../core/venue-brand'
 import { toVenuePlace } from '../core/venue-place'
 import { VenueRatingService } from '../core/venue-rating.service'
+import { VisitCardService } from '../core/visit-card.service'
 import { loadOfferCandidates } from '../rules/offer-candidates'
 import { evaluateOffers } from '../rules/rules-engine'
 
@@ -43,6 +44,7 @@ export class GuestVenueListService {
     private readonly prisma: PrismaService,
     private readonly venues: GuestVenuesService,
     private readonly ratings: VenueRatingService,
+    private readonly visits: VisitCardService,
   ) {}
 
   async list(now = new Date()): Promise<VenueList> {
@@ -95,6 +97,7 @@ export class GuestVenueListService {
         brand: toVenueBrand(brand),
         points: member === undefined ? null : (pointsHere.get(venue.tenantId) ?? null),
         rating: await this.orNull(this.ratings.of(venue.tenantId)),
+        visits: await this.orNull(this.visits.ofVenue(venue.tenantId)),
         offer: await this.orNull(
           this.offerNow(venue.tenantId, guestId, member, own.guest?.mode ?? 'RESIDENT', now),
         ),
@@ -104,12 +107,12 @@ export class GuestVenueListService {
     return { items: listed }
   }
 
-  /** Рейтинг и акция — украшения: без них заведение всё равно видно, и вступить можно. */
+  /** Рейтинг, карточка и акция — украшения: без них заведение всё равно видно, и вступить можно. */
   private async orNull<T>(value: Promise<T>): Promise<T | null> {
     try {
       return await value
     } catch (error) {
-      this.logger.error('Список заведений: рейтинг или акция не прочитались', error)
+      this.logger.error('Список заведений: рейтинг, карточка или акция не прочитались', error)
       return null
     }
   }

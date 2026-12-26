@@ -221,6 +221,32 @@ export const parseProgramConfig = (settings: unknown): ProgramConfig =>
   ProgramConfig.parse(settings ?? {})
 
 /**
+ * Настройки заведения без баллов (карточка посещений, `withPoints: false`): ни ставок, ни
+ * статусов, ни подарков баллами. Одно место на бэк-офис и загрузку прайса: включённое здесь
+ * гость увидел бы обещанием, которое касса не выполнит.
+ */
+export const withoutPointPromises = (
+  config: ProgramConfig,
+): Pick<
+  ProgramConfig,
+  | 'baseEarnRate'
+  | 'baseRedeemRate'
+  | 'tiers'
+  | 'welcomeBonus'
+  | 'referral'
+  | 'birthday'
+  | 'staffReward'
+> => ({
+  baseEarnRate: 0,
+  baseRedeemRate: 0,
+  tiers: [],
+  welcomeBonus: { ...config.welcomeBonus, enabled: false },
+  referral: { ...config.referral, enabled: false },
+  birthday: { ...config.birthday, enabled: false },
+  staffReward: { ...config.staffReward, enabled: false },
+})
+
+/**
  * Настройки программы, которые владелец меняет из бэк-офиса. docs/02, раздел 5.6.
  *
  * ТОЛЬКО ТО, ЧТО КАССА УЖЕ СОБЛЮДАЕТ. Статусы и приветственные баллы касса

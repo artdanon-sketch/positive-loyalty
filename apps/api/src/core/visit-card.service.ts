@@ -10,11 +10,13 @@ import type {
   GuestVisitCard,
   PosVisitCard,
   PosVisitGuest,
+  VenueVisits,
   VisitCardState,
   VisitGiftRedeemResult,
   VisitGiftView,
   VisitMarkInput,
   VisitMarkResult,
+  WalletVisits,
 } from '@positive/contracts'
 
 import type { Prisma } from '../generated/prisma/client'
@@ -59,6 +61,12 @@ export const visitSettings = (row: {
     countBy: row.countBy,
     withPoints: row.withPoints,
   })
+
+const venueVisits = ({ isActive, needed, withPoints }: VisitCardSettings): VenueVisits => ({
+  isActive,
+  needed,
+  withPoints,
+})
 
 export const visitService = (row: {
   id: string
@@ -397,6 +405,29 @@ export class VisitCardService {
         isActive: card.isActive,
         withPoints: card.withPoints,
         tally: tallyOf(await this.openMarks(tx, membershipId)),
+      }
+    })
+  }
+
+  /** Карточка заведения для списка «Заведения»; null — её нет. */
+  async ofVenue(tenantId: string): Promise<VenueVisits | null> {
+    const row = await this.prisma.forTenant(tenantId, async (tx) =>
+      tx.visitCard.findUnique({ where: { tenantId } }),
+    )
+    return row === null ? null : venueVisits(visitSettings(row))
+  }
+
+  /** Она же для кошелька: плитке карты хватает чисел. Участие проверяет вызывающий. */
+  async forWallet(tenantId: string, membershipId: string): Promise<WalletVisits | null> {
+    return this.prisma.forTenant(tenantId, async (tx) => {
+      const row = await tx.visitCard.findUnique({ where: { tenantId } })
+      if (row === null) {
+        return null
+      }
+      return {
+        ...venueVisits(visitSettings(row)),
+        done: await tx.visitMark.count({ where: { membershipId, voidedAt: null, giftId: null } }),
+        gifts: await tx.visitGift.count({ where: { membershipId, state: 'ISSUED' } }),
       }
     })
   }

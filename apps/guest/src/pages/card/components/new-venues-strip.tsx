@@ -1,9 +1,11 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router-dom'
+import type { ListedVenue } from '@positive/contracts'
 
 import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import { venueRateText } from '../../venues/venue-filter'
-import { useVenueDirectory } from '../hooks'
+import { useVenueList } from '../hooks'
+import { visitsRule } from '../../../shared/venue/visits'
 import { VenueLogo } from './venue-logo'
 
 /**
@@ -13,9 +15,8 @@ import { VenueLogo } from './venue-logo'
  */
 export function NewVenuesStrip(): ReactElement | null {
   const t = useT()
-  const format = useFormat()
-  const directory = useVenueDirectory()
-  const fresh = (directory.data?.items ?? []).filter((venue) => !venue.joined)
+  const list = useVenueList()
+  const fresh = (list.data?.items ?? []).filter((venue) => venue.points === null)
 
   if (fresh.length === 0) {
     return null
@@ -35,20 +36,15 @@ export function NewVenuesStrip(): ReactElement | null {
         {fresh.map((venue) => (
           <li key={venue.tenantId}>
             <Link className="new-venue" to="/venues">
-              <VenueLogo tenantId={venue.tenantId} name={venue.brandName} size="lg" />
+              <VenueLogo
+                brand={venue.brand}
+                name={venue.brandName}
+                size="lg"
+                tenantId={venue.tenantId}
+              />
               <span className="new-venue__text">
                 <b className="new-venue__name">{venue.brandName}</b>
-                {/* Без баллов и скидки (только карточка посещений) «0%» не обещаем. */}
-                {venue.welcome === null && venue.earnRate === 0 ? null : (
-                  <span className="new-venue__offer">
-                    {venue.welcome === null
-                      ? venueRateText(venue, t, format.percent)
-                      : t('home.welcome').replace(
-                          '{amount}',
-                          format.bahtShort(venue.welcome.amount),
-                        )}
-                  </span>
-                )}
+                <Offer venue={venue} />
               </span>
             </Link>
           </li>
@@ -56,4 +52,18 @@ export function NewVenuesStrip(): ReactElement | null {
       </ul>
     </section>
   )
+}
+
+/** Одна строка выгоды: подарок за вступление, ставка или карточка посещений. Нет — строки нет. */
+function Offer({ venue }: { venue: ListedVenue }): ReactElement | null {
+  const t = useT()
+  const format = useFormat()
+  const text =
+    venue.welcome !== null
+      ? t('home.welcome').replace('{amount}', format.bahtShort(venue.welcome.amount))
+      : venue.earnRate > 0
+        ? venueRateText(venue, t, format.percent)
+        : visitsRule(venue.visits, t)
+
+  return text === null ? null : <span className="new-venue__offer">{text}</span>
 }
