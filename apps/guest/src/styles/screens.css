@@ -4104,7 +4104,7 @@ a.savings {
   outline-offset: 2px;
 }
 
-/* ── Карточка посещений (docs/02, раздел 3.12) ── */
+/* ── Карточка посещений (docs/02, раздел 3.13) ── */
 
 .visits,
 .visits-gift,
@@ -4112,6 +4112,19 @@ a.savings {
   padding: 18px 16px;
   border-radius: 24px;
   overflow-wrap: anywhere;
+}
+
+/* Размеры явно: `:lang(th)` прибавляет пиксель на каждом уровне вложенности. */
+.visits p,
+.visits__dots i,
+.visits-gift p,
+.visits-tally p,
+.visits-tally li {
+  font-size: var(--fs-body-lg);
+}
+
+.visits-tally li * {
+  font-size: 1em;
 }
 
 /* Цвет заведения, а где его нет — тот же, что у статуса. */
@@ -4159,7 +4172,7 @@ a.savings {
   font-size: 20px;
 }
 
-.visits__left {
+.visits .visits__left {
   font-size: 20px;
   font-weight: 750;
 }
@@ -4169,7 +4182,7 @@ a.savings {
   background: var(--soft);
 }
 
-.visits-gift__name {
+.visits-gift .visits-gift__name {
   margin: 4px 0;
   font-size: 17px;
   font-weight: 700;

@@ -14,6 +14,7 @@ import type { TranslationKey } from '../shared/i18n'
 import { isNativeApp } from '../shared/config/platform'
 import { useNetwork, useNetworkAccess } from '../shared/network/use-network'
 import { readTabletKey } from '../shared/tablet/tablet-key'
+import { LanguageSelect, LanguageSwitch } from '../shared/ui/language-switch'
 import { ThemeToggle } from '../shared/ui/theme-toggle'
 import { VersionLine } from '../shared/update/version-line'
 import { GlobalSearch } from './global-search'
@@ -179,6 +180,7 @@ function Account({ onOpen }: { onOpen?: () => void }): ReactElement {
         </Link>
       )}
       <VersionLine />
+      <LanguageSwitch />
       <div className="app-account__actions">
         <ThemeToggle />
         <button className="app-account__out" type="button" onClick={auth.logout}>
@@ -292,6 +294,7 @@ function TillShell(): ReactElement {
 
       <header className="till-top">
         <span className="till-top__venue">{me.data?.venue ?? t('app.brand')}</span>
+        <LanguageSelect />
         <ThemeToggle />
         <button className="till-top__who" type="button" onClick={auth.logout}>
           <span className="till-top__name">{name}</span> ·{' '}

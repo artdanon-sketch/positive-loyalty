@@ -182,7 +182,9 @@ describe('Отправка накопленного', () => {
     enqueue(sale())
 
     const sender = workingSender()
-    sender.commit = () => Promise.reject(new ApiError(422, 'BALANCE_CHANGED', 'Баланс изменился'))
+    // Экран кассира на английском; в очереди остаются слова сервера — их прочтёт и владелец.
+    sender.commit = () =>
+      Promise.reject(new ApiError(422, 'BALANCE_CHANGED', 'Points changed', {}, 'Баланс изменился'))
 
     const result = await flushQueue(sender, TENANT, 2_000)
 

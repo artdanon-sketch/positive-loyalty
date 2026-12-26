@@ -42,9 +42,24 @@ const Sender = z.object({
   is_bot: z.boolean(),
   first_name: z.string().optional(),
   last_name: z.string().optional(),
+  username: z.string().optional(),
   /** Язык интерфейса Telegram: «ru», «en», «th», иногда с областью — «zh-hans». */
   language_code: z.string().optional(),
 })
+
+/** Человек по числовому id: нынешние ник и имя — такими их видит сам Telegram. */
+const Chat = z.object({
+  id: z.number().int(),
+  type: z.string(),
+  username: z.string().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+})
+
+export interface TelegramPerson {
+  readonly username: string | null
+  readonly displayName: string | null
+}
 
 /** Отправленное сообщение: по его номеру узнаём, на что именно ответил гость. */
 const Sent = z.object({ message_id: z.number().int() })
@@ -80,6 +95,17 @@ const Update = z.object({
 })
 
 export type TelegramUpdate = z.infer<typeof Update>
+
+/** Кто написал или нажал. Ник здесь — от самого Telegram, а не со слов приложения. */
+export const senderOf = (
+  update: TelegramUpdate,
+): { readonly userId: string; readonly username: string | null } | null => {
+  const from = update.message?.from ?? update.callback_query?.from
+
+  return from === undefined || from.is_bot
+    ? null
+    : { userId: String(from.id), username: from.username ?? null }
+}
 
 /** Команда «Запустить» с одноразовым кодом из ссылки. */
 export interface TelegramStart {
@@ -382,6 +408,35 @@ export class TelegramApi {
     }
 
     return parsed.data
+  }
+
+  /**
+   * Кто сейчас стоит за числовым id. `null` — Telegram его боту не показывает: человек
+   * с ботом не говорил или удалил аккаунт. Сбой связи — ошибка, а не `null`: «не нашли»
+   * и «не смогли спросить» — разные ответы.
+   */
+  async getPerson(userId: string): Promise<TelegramPerson | null> {
+    let result: unknown
+
+    try {
+      result = await this.call('getChat', { chat_id: userId }, 10_000)
+    } catch (error) {
+      if (error instanceof TelegramError && /chat not found|user not found/i.test(error.message)) {
+        return null
+      }
+      throw error
+    }
+
+    const chat = Chat.safeParse(result)
+    if (!chat.success) {
+      throw new TelegramError('getChat', 'ответ не разобран')
+    }
+    if (chat.data.type !== 'private' || String(chat.data.id) !== userId) {
+      return null
+    }
+
+    const name = [chat.data.first_name, chat.data.last_name].filter(Boolean).join(' ').trim()
+    return { username: chat.data.username ?? null, displayName: name === '' ? null : name }
   }
 
   /**

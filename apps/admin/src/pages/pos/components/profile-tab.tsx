@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { PosMe } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatBaht, formatRating } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { VersionLine } from '../../../shared/update/version-line'
@@ -65,7 +65,7 @@ export function ProfileTab(): ReactElement {
             <dd>
               {stats.rating === null
                 ? t('pos.profile.noRating')
-                : fill(t('pos.profile.ratingValue'), { rating: stats.rating.toFixed(1) })}
+                : fill(t('pos.profile.ratingValue'), { rating: formatRating(stats.rating) })}
             </dd>
           </div>
         </dl>

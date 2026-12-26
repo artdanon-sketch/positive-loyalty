@@ -27,7 +27,7 @@ import { TelegramBotService } from '../../src/identity/telegram-bot.service'
 import { createMembershipFixture } from './ledger-test-context'
 
 /**
- * Карточка посещений «9 массажей — 10-й в подарок». docs/02, раздел 3.12.
+ * Карточка посещений «9 массажей — 10-й в подарок». docs/02, раздел 3.13.
  *
  * Приложение поднято под РОЛЬЮ ПРИЛОЖЕНИЯ, как в бою: под владельцем базы политики RLS не
  * действуют, и чужие строки были бы видны. Telegram и Firebase подменены.

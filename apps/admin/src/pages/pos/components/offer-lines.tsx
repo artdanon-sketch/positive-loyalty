@@ -4,6 +4,7 @@ import type { AppliedOffer, IssuedGrant, SkippedOffer } from '@positive/contract
 import { fill } from '../../../shared/format/fill'
 import { formatPoints } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { serverText } from '../../../shared/i18n/server-text'
 
 /**
  * Акции в чеке: что применилось и почему не применилось остальное.
@@ -47,7 +48,7 @@ export function OfferLines({
           {skipped.map((offer) => (
             <li key={offer.offerId} className="pos-offers__item pos-offers__item--skipped">
               <span>{offer.title ?? t('pos.offers.untitled')}</span>
-              <span className="pos-offers__why">{offer.message}</span>
+              <span className="pos-offers__why">{serverText(offer.message, offer.reason)}</span>
             </li>
           ))}
         </ul>

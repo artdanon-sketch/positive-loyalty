@@ -47,9 +47,19 @@ const ClaimReply = z.discriminatedUnion('ok', [
 ])
 export type PromoClaimReply = z.infer<typeof ClaimReply>
 
+const InviteReply = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    already: z.boolean(),
+    senderName: z.string().nullable().default(null),
+    item: PositivePromo,
+  }),
+  z.object({ ok: z.literal(false), problem: PromoCodeProblem }),
+])
+
 /** Ответа нет, он не наш или POSitive прежней версии — `null`: раздел скажет «не отвечает». */
 const ask = async (
-  action: 'list' | 'claim',
+  action: 'list' | 'claim' | 'invite',
   link: PositiveLink,
   payload: object,
 ): Promise<unknown> => {
@@ -98,5 +108,16 @@ export const claimPositivePromo = async (
   code: string,
 ): Promise<PromoClaimReply | null> => {
   const reply = ClaimReply.safeParse(await ask('claim', link, { ...guest, code }))
+  return reply.success ? reply.data : null
+}
+
+/** Одноразовое приглашение: кто открыл первым, тому код. `name` — чтобы владелец видел, кто забрал. */
+export const claimPositiveInvite = async (
+  link: PositiveLink,
+  guest: PosPromoGuest,
+  key: string,
+  name: string | null,
+): Promise<z.infer<typeof InviteReply> | null> => {
+  const reply = InviteReply.safeParse(await ask('invite', link, { ...guest, key, name }))
   return reply.success ? reply.data : null
 }

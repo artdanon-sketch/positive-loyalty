@@ -66,9 +66,3 @@ export const SIGNAL_LABELS: Readonly<Record<CashierSignal, TranslationKey>> = {
   SELF_LINKED: 'security.signal.SELF_LINKED',
   BURST: 'security.signal.BURST',
 }
-
-/** «2026-09-15» → «15.09.2026»: день заведения показывается как есть, без часового пояса. */
-export const dayLabel = (day: string): string => {
-  const [year, month, date] = day.split('-')
-  return `${date ?? ''}.${month ?? ''}.${year ?? ''}`
-}

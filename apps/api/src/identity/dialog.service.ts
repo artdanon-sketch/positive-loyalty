@@ -45,8 +45,10 @@ export interface TeamMessage {
   readonly staffId: string | null
   readonly text: string
   readonly dedupeKey: string
-  /** Ответ на одно обращение (прежний экран «Жалоб и предложений»), а не на все ждущие. */
-  readonly answers?: string
+  /** Ответ на одно обращение (прежний экран «Жалоб и предложений»), а не на все ждущие; null — ни на одно. */
+  readonly answers?: string | null
+  /** Куда ведёт кнопка. Нет — в саму переписку. */
+  readonly opens?: 'promo-codes'
 }
 
 export type SendRefusal =
@@ -217,14 +219,17 @@ export class DialogService {
       })
       // Обращения, ждавшие ответа, отвечены: приложения прежних сборок показывают ответ
       // только под самим обращением, и лимит «три без ответа» считается по нему же.
-      await tx.guestMessage.updateMany({
-        where: {
-          tenantId,
-          guestId,
-          ...(message.answers === undefined ? { reply: null } : { id: message.answers }),
-        },
-        data: { reply: message.text, repliedAt: createdAt, repliedBy: message.staffId },
-      })
+      // Подаренный промокод жалобу не закрывает: `answers: null`.
+      if (message.answers !== null) {
+        await tx.guestMessage.updateMany({
+          where: {
+            tenantId,
+            guestId,
+            ...(message.answers === undefined ? { reply: null } : { id: message.answers }),
+          },
+          data: { reply: message.text, repliedAt: createdAt, repliedBy: message.staffId },
+        })
+      }
 
       return { refusal: null, messageId, repeated: false, first }
     })
@@ -432,7 +437,7 @@ export class DialogService {
   }
 
   private async notify(
-    { tenantId, guestId, text }: TeamMessage,
+    { tenantId, guestId, text, opens }: TeamMessage,
     first: boolean,
   ): Promise<{
     telegram: TelegramReport & { failed: boolean }
@@ -474,8 +479,8 @@ export class DialogService {
         title: venue.brandName,
         text,
         telegramText: `${venue.brandName}:\n${text}${hint}`,
-        path: `/messages/${tenantId}`,
-        button: texts.open,
+        path: opens === undefined ? `/messages/${tenantId}` : `/${opens}`,
+        button: opens === undefined ? texts.open : texts.openCard,
       }),
     ])
     const telegram = ownReport ?? report.telegram

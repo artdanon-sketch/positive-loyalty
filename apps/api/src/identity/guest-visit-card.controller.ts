@@ -15,7 +15,7 @@ import { VisitCardService } from '../core/visit-card.service'
 import { currentGuestId } from './current-guest'
 import { GuestGuard } from './guest.guard'
 
-/** Карточка посещений в приложении гостя. docs/02, раздел 3.12. */
+/** Карточка посещений в приложении гостя. docs/02, раздел 3.13. */
 @ApiTags('guest')
 @Controller('guest/venues/:tenantId/visit-card')
 @Public()

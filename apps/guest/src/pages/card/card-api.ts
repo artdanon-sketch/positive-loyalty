@@ -120,7 +120,7 @@ export function fetchVenuePage(authGet: AuthGet, tenantId: string): Promise<Venu
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/page`, VenuePage)
 }
 
-/** Карточка посещений (docs/02, раздел 3.12). Сервер без неё отвечает 404. */
+/** Карточка посещений (docs/02, раздел 3.13). Сервер без неё отвечает 404. */
 export function fetchVisitCard(authGet: AuthGet, tenantId: string): Promise<GuestVisitCardResult> {
   return authGet(`/guest/venues/${encodeURIComponent(tenantId)}/visit-card`, GuestVisitCardResult)
 }

@@ -40,7 +40,7 @@ const parse = <T>(schema: ZodType<T>, body: unknown): T => {
   return parsed.data
 }
 
-/** Карточка посещений в бэк-офисе: настройки, услуги, кто копит. docs/02, раздел 3.12. */
+/** Карточка посещений в бэк-офисе: настройки, услуги, кто копит. docs/02, раздел 3.13. */
 @ApiTags('admin')
 @Controller('admin/visit-card')
 @Roles('MANAGER', 'OWNER')

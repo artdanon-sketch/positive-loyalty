@@ -40,7 +40,7 @@ const assertNoPoints = async (tx: Prisma.TransactionClient, tenantId: string): P
   }
 }
 
-/** Карточка посещений глазами владельца. docs/02, раздел 3.12. Отметки — core/visit-card.service. */
+/** Карточка посещений глазами владельца. docs/02, раздел 3.13. Отметки — core/visit-card.service. */
 @Injectable()
 export class AdminVisitCardService {
   constructor(

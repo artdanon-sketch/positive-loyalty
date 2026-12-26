@@ -10,6 +10,20 @@
  * значение под ближайший токен нельзя: это меняет вид экрана.
  */
 
+/* Тайский: общее правило токенов прибавляет пиксель на КАЖДОМ уровне вложенности —
+   на глубине десяти блоков текст вдвое крупнее. Здесь прибавка одна, у body, дальше
+   наследуется. Стоит первым в файле: размеры классов ниже должны побеждать. */
+:lang(th) {
+  font-size: inherit;
+  line-height: inherit;
+  word-break: normal;
+}
+
+body:lang(th) {
+  font-size: calc(var(--fs-body-lg) + 1px);
+  line-height: var(--lh-cjk);
+}
+
 /* Onest: кириллица и латиница, вместе 50 КБ, лежат у нас. Пока не загрузился — системный. */
 @font-face {
   font-family: Onest;
@@ -490,14 +504,83 @@ textarea {
   /* Иначе крупное поле кода распирает карточку шире телефона. */
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 24px;
+  /* Сверху — место под язык и вид: на телефоне карточка доставала до них. */
+  padding: calc(76px + env(safe-area-inset-top)) 24px 24px;
   position: relative;
 }
 
-.login__theme {
+.login__tools {
   position: absolute;
-  top: 16px;
+  top: calc(16px + env(safe-area-inset-top));
   right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Язык ──────────────────────────────────────────────────────────────── */
+
+.lang {
+  display: flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm-lg);
+  background: var(--surf);
+}
+
+.lang__option {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--r-sm-lg) - 3px);
+  background: none;
+  color: var(--tx-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lang__option[aria-checked='true'] {
+  background: var(--tx);
+  color: var(--bg);
+}
+
+/* Видно «RU ▾», нажимается прозрачный системный список поверх. */
+.lang-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: var(--hit-target);
+  min-height: var(--hit-target);
+  padding: 0 10px;
+  border: 1px solid var(--line-2, var(--line));
+  border-radius: var(--r-sm-lg);
+  color: var(--tx);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.lang-select > span::after {
+  content: ' ▾';
+}
+
+.lang-select:focus-within {
+  outline: 2px solid var(--tx);
+  outline-offset: 2px;
+}
+
+.lang-select select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .login__card {
@@ -3707,7 +3790,8 @@ a.login__submit:not(.button--primary) {
 .till-top__who {
   display: flex;
   gap: 5px;
-  max-width: 52vw;
+  /* Рядом язык и вид — заведение должно остаться читаемым. */
+  max-width: min(52vw, 100% - 210px);
   padding: 10px 14px;
   border: 0;
   border-radius: 999px;
@@ -4428,7 +4512,7 @@ form[aria-labelledby='catalog-form'] {
   gap: var(--sp-3);
 }
 
-/* ── Карточка посещений (docs/02, раздел 3.12) ─────────────────────────────── */
+/* ── Карточка посещений (docs/02, раздел 3.13) ─────────────────────────────── */
 
 .visit-who {
   overflow: visible;

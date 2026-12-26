@@ -11,7 +11,7 @@ import type {
 import { useAuth } from '../../shared/auth/auth-context'
 import { newKey } from '../../shared/ids/new-key'
 
-/** Карточка посещений в бэк-офисе. docs/02, раздел 3.12. */
+/** Карточка посещений в бэк-офисе. docs/02, раздел 3.13. */
 
 const KEY = ['admin', 'visit-card'] as const
 const STALE_MS = 5 * 60 * 1000

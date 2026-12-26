@@ -1,0 +1,870 @@
+{
+  "OTHER": {
+    "en": "Not done. Try again; if it repeats, tell support the code {code}.",
+    "th": "ทำรายการไม่สำเร็จ ลองอีกครั้ง หากยังเป็นอยู่ แจ้งฝ่ายช่วยเหลือพร้อมรหัส {code}"
+  },
+  "VALIDATION_FAILED": {
+    "en": "Something is filled in incorrectly. Check the fields and try again.",
+    "th": "กรอกข้อมูลไม่ถูกต้อง ตรวจสอบช่องต่าง ๆ แล้วลองอีกครั้ง"
+  },
+  "NOT_FOUND": {
+    "en": "Not found. Refresh the page.",
+    "th": "ไม่พบข้อมูล ลองรีเฟรชหน้า"
+  },
+  "FORBIDDEN": {
+    "en": "You do not have permission for this.",
+    "th": "คุณไม่มีสิทธิ์ทำรายการนี้"
+  },
+  "UNAUTHORIZED": {
+    "en": "You need to sign in again.",
+    "th": "ต้องเข้าสู่ระบบใหม่"
+  },
+  "UNAUTHENTICATED": {
+    "en": "You need to sign in again.",
+    "th": "ต้องเข้าสู่ระบบใหม่"
+  },
+  "RATE_LIMITED": {
+    "en": "Too many attempts. Wait ten minutes.",
+    "th": "ลองหลายครั้งเกินไป รอสิบนาทีแล้วลองใหม่"
+  },
+  "INTERNAL_ERROR": {
+    "en": "The server failed. Try again in a minute.",
+    "th": "เซิร์ฟเวอร์ขัดข้อง ลองใหม่ในอีกสักครู่"
+  },
+  "ALREADY_CONNECTED": {
+    "en": "The till is already connected.",
+    "th": "เชื่อมต่อระบบแคชเชียร์แล้ว"
+  },
+  "ALREADY_EXPIRED": {
+    "en": "This promo code has already expired.",
+    "th": "โค้ดนี้หมดอายุแล้ว"
+  },
+  "ALREADY_REVERSED": {
+    "en": "This operation has already been cancelled.",
+    "th": "รายการนี้ถูกยกเลิกไปแล้ว"
+  },
+  "ALREADY_VOIDED": {
+    "en": "This receipt has already been fully cancelled.",
+    "th": "บิลนี้ถูกยกเลิกทั้งหมดแล้ว"
+  },
+  "AMOUNT_ABOVE_CAP": {
+    "en": "The amount is above the cashier limit. Call a manager.",
+    "th": "ยอดเกินวงเงินของแคชเชียร์ กรุณาเรียกผู้จัดการ"
+  },
+  "BALANCE_CHANGED": {
+    "en": "The guest's balance has changed. Calculate again.",
+    "th": "คะแนนของลูกค้าเปลี่ยนไปแล้ว คำนวณใหม่อีกครั้ง"
+  },
+  "BLOCKED_BY_RECIPIENT": {
+    "en": "This venue does not accept invitations from you.",
+    "th": "ร้านนี้ไม่รับคำเชิญจากคุณ"
+  },
+  "BOT_TOKEN_REJECTED": {
+    "en": "Telegram did not accept this key. Check that you copied all of it.",
+    "th": "Telegram ไม่ยอมรับคีย์นี้ ตรวจสอบว่าคัดลอกมาครบ"
+  },
+  "BRAND_IMAGE_INVALID": {
+    "en": "Use a PNG, JPEG or WebP image up to 70 KB.",
+    "th": "ใช้รูป PNG, JPEG หรือ WebP ขนาดไม่เกิน 70 KB"
+  },
+  "CERTIFICATE_NOT_FOUND": {
+    "en": "The certificate was not found or is switched off. Choose an active one.",
+    "th": "ไม่พบคูปองหรือปิดใช้งานอยู่ เลือกคูปองที่เปิดใช้งาน"
+  },
+  "CERTIFICATES_NOT_ENOUGH": {
+    "en": "There are fewer certificates left than gifts in the survey.",
+    "th": "คูปองเหลือน้อยกว่าจำนวนของขวัญในแบบสอบถาม"
+  },
+  "CHANNEL_CODE_UNAVAILABLE": {
+    "en": "Could not create a link code. Try again.",
+    "th": "สร้างรหัสลิงก์ไม่สำเร็จ ลองอีกครั้ง"
+  },
+  "CHANNEL_EXISTS": {
+    "en": "There is already a source with this name.",
+    "th": "มีช่องทางชื่อนี้อยู่แล้ว"
+  },
+  "CODE_TAKEN": {
+    "en": "This code has already been issued at this venue.",
+    "th": "โค้ดนี้ถูกออกที่ร้านนี้แล้ว"
+  },
+  "COMMENT_REQUIRED": {
+    "en": "A manager or owner must add a comment to cancel.",
+    "th": "ผู้จัดการหรือเจ้าของต้องใส่หมายเหตุเมื่อยกเลิก"
+  },
+  "CURRENT_PASSWORD_INVALID": {
+    "en": "The current password is wrong.",
+    "th": "รหัสผ่านปัจจุบันไม่ถูกต้อง"
+  },
+  "DIALOG_GUEST_LEFT": {
+    "en": "The guest has left the programme.",
+    "th": "ลูกค้าออกจากโปรแกรมแล้ว"
+  },
+  "DIALOG_NO_APP": {
+    "en": "The guest has never opened the app, so there is nowhere to show the message.",
+    "th": "ลูกค้ายังไม่เคยเปิดแอป จึงไม่มีที่แสดงข้อความ"
+  },
+  "DIALOG_STOPPED": {
+    "en": "The guest has stopped this chat. You can write only after they write to you.",
+    "th": "ลูกค้าปิดรับข้อความแล้ว เขียนได้อีกเมื่อลูกค้าทักมาเอง"
+  },
+  "DIALOG_UNANSWERED_LIMIT": {
+    "en": "The guest has not answered your last messages. Wait for a reply or for a day.",
+    "th": "ลูกค้ายังไม่ตอบข้อความก่อนหน้า รอคำตอบหรือรอหนึ่งวัน"
+  },
+  "GIFT_LIMIT": {
+    "en": "The venue has used up its gifts for today. Only the owner can give more.",
+    "th": "วันนี้ร้านให้ของขวัญครบจำนวนแล้ว ให้เพิ่มได้เฉพาะเจ้าของ"
+  },
+  "GRANT_ALREADY_USED": {
+    "en": "This code has already been used.",
+    "th": "โค้ดนี้ถูกใช้ไปแล้ว"
+  },
+  "GRANT_EXPIRED": {
+    "en": "This code has expired.",
+    "th": "โค้ดนี้หมดอายุแล้ว"
+  },
+  "GRANT_NOT_FOUND": {
+    "en": "There is no such code.",
+    "th": "ไม่พบโค้ดนี้"
+  },
+  "GRANT_NOT_STARTED": {
+    "en": "This offer has not started yet.",
+    "th": "ข้อเสนอนี้ยังไม่เริ่ม"
+  },
+  "GRANT_OUT_OF_WINDOW": {
+    "en": "This code works on another day or at another time.",
+    "th": "โค้ดนี้ใช้ได้ในวันหรือเวลาอื่น"
+  },
+  "GRANT_WITH_POINTS": {
+    "en": "Points are used on this receipt. They cannot be combined with a special offer.",
+    "th": "บิลนี้ใช้คะแนนแล้ว ใช้ร่วมกับข้อเสนอพิเศษไม่ได้"
+  },
+  "GRANT_WRONG_TENANT": {
+    "en": "This code was issued by another venue.",
+    "th": "โค้ดนี้ออกโดยร้านอื่น"
+  },
+  "GUEST_NOT_FOUND": {
+    "en": "No guest with this phone in the venue's programme.",
+    "th": "ไม่พบลูกค้าที่ใช้เบอร์นี้ในโปรแกรมของร้าน"
+  },
+  "IDEMPOTENCY_KEY_REUSED": {
+    "en": "This was already sent with different data. Refresh the page and try again.",
+    "th": "รายการนี้ถูกส่งไปแล้วด้วยข้อมูลอื่น รีเฟรชหน้าแล้วลองอีกครั้ง"
+  },
+  "INSUFFICIENT_BALANCE": {
+    "en": "The guest does not have enough points.",
+    "th": "ลูกค้ามีคะแนนไม่พอ"
+  },
+  "INSUFFICIENT_PARTNER_DUE": {
+    "en": "This is more than the amount due.",
+    "th": "มากกว่ายอดที่ต้องจ่าย"
+  },
+  "INSUFFICIENT_REFERRAL_CASH": {
+    "en": "You cannot pay out more than the amount due.",
+    "th": "จ่ายเกินยอดที่ต้องจ่ายไม่ได้"
+  },
+  "INVALID_TRANSITION": {
+    "en": "This offer was just changed. Refresh the list.",
+    "th": "โปรโมชันนี้เพิ่งถูกแก้ไข รีเฟรชรายการ"
+  },
+  "INVITES_SUSPENDED": {
+    "en": "Invitations are paused: several venues have complained about you. The platform will look into it.",
+    "th": "ระงับการส่งคำเชิญชั่วคราว เพราะมีหลายร้านร้องเรียน ทีมงานจะตรวจสอบ"
+  },
+  "INVITE_COOLDOWN": {
+    "en": "This venue declined recently. You can invite it again in a month.",
+    "th": "ร้านนี้เพิ่งปฏิเสธไป เชิญใหม่ได้ในอีกหนึ่งเดือน"
+  },
+  "INVITE_QUOTA_EXCEEDED": {
+    "en": "No more free invitations today.",
+    "th": "วันนี้ใช้คำเชิญฟรีครบแล้ว"
+  },
+  "MANUAL_ENTRY_DISABLED": {
+    "en": "Typing the number by hand is switched off in the programme settings.",
+    "th": "ปิดการกรอกหมายเลขเองไว้ในการตั้งค่าโปรแกรม"
+  },
+  "NOT_A_RECEIPT": {
+    "en": "This works only for operations made with a receipt.",
+    "th": "ทำได้เฉพาะรายการที่มีบิล"
+  },
+  "NOT_COUNTERPARTY": {
+    "en": "The other side accepts your terms: by offering them you have already agreed.",
+    "th": "อีกฝ่ายต้องเป็นผู้ยอมรับเงื่อนไขของคุณ การเสนอถือว่าคุณตกลงแล้ว"
+  },
+  "NOT_PAUSER": {
+    "en": "The other side set this pause, so only they can lift it.",
+    "th": "อีกฝ่ายเป็นผู้พักไว้ จึงมีแต่อีกฝ่ายที่เปิดต่อได้"
+  },
+  "NOT_RECIPIENT": {
+    "en": "Only the invited venue can answer an invitation.",
+    "th": "ตอบคำเชิญได้เฉพาะร้านที่ได้รับเชิญ"
+  },
+  "OFFER_EXPIRED": {
+    "en": "The offer period has already ended.",
+    "th": "หมดช่วงเวลาโปรโมชันแล้ว"
+  },
+  "OFFER_NOT_SUPPORTED": {
+    "en": "The till cannot calculate this offer yet, so it is too early to launch it.",
+    "th": "ระบบแคชเชียร์ยังคำนวณโปรโมชันนี้ไม่ได้ จึงยังเปิดใช้ไม่ได้"
+  },
+  "OWNER_CODE_INVALID": {
+    "en": "The code is wrong or out of date. Get a new one on the page opened from POSik.",
+    "th": "รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสใหม่จากหน้าที่เปิดจาก POSik"
+  },
+  "OWNER_NETWORK_REQUIRED": {
+    "en": "Confirm in POSik that you are the owner: a password opens only one venue.",
+    "th": "ยืนยันใน POSik ว่าคุณเป็นเจ้าของ รหัสผ่านเปิดได้เพียงร้านเดียว"
+  },
+  "OWNER_NOT_MANAGED": {
+    "en": "The venue owner cannot be changed from the team list.",
+    "th": "แก้ไขเจ้าของร้านจากรายชื่อทีมไม่ได้"
+  },
+  "PARTNERSHIP_EXISTS": {
+    "en": "You are already talking with this venue.",
+    "th": "กำลังคุยกับร้านนี้อยู่แล้ว"
+  },
+  "PARTNERSHIP_LIMIT": {
+    "en": "You have the maximum number of active partnerships.",
+    "th": "มีพาร์ทเนอร์ที่ใช้งานอยู่ครบจำนวนสูงสุดแล้ว"
+  },
+  "PARTNERSHIP_STATE": {
+    "en": "Terms are discussed after the invitation is accepted and before the partnership ends.",
+    "th": "ตกลงเงื่อนไขได้หลังรับคำเชิญและก่อนยุติความร่วมมือ"
+  },
+  "PARTNER_NOT_FOUND": {
+    "en": "There is no such partner.",
+    "th": "ไม่พบพาร์ทเนอร์นี้"
+  },
+  "PARTNER_NOT_LINKED": {
+    "en": "The blogger has not opened the invitation yet, so there is nowhere to add points.",
+    "th": "บล็อกเกอร์ยังไม่ได้เปิดคำเชิญ จึงยังเพิ่มคะแนนไม่ได้"
+  },
+  "PARTNER_OFFER": {
+    "en": "Terms of a partner offer are changed only in the partnership.",
+    "th": "แก้เงื่อนไขโปรโมชันพาร์ทเนอร์ได้ในหน้าความร่วมมือเท่านั้น"
+  },
+  "PIN_INVALID": {
+    "en": "Wrong PIN. Forgot it? The owner sets a new one.",
+    "th": "PIN ไม่ถูกต้อง หากลืม PIN ให้เจ้าของตั้งใหม่"
+  },
+  "POINTS_NETWORK_OWNER_ONLY": {
+    "en": "Only the owner signed in from POSik can turn on shared points.",
+    "th": "เปิดใช้คะแนนร่วมได้เฉพาะเจ้าของที่เข้าจาก POSik"
+  },
+  "POINTS_WITH_OFFER": {
+    "en": "This receipt has a special offer. Points cannot be used with it.",
+    "th": "บิลนี้มีข้อเสนอพิเศษ ใช้คะแนนร่วมไม่ได้"
+  },
+  "POS_COUNTS_RECEIPTS": {
+    "en": "Points here are added by the POSitive till. Ring up the receipt there. If the till is down, the owner can switch on the backup in Settings → Loyalty programme.",
+    "th": "ที่นี่ระบบ POSitive เป็นผู้ให้คะแนน กรุณาคิดเงินบนเครื่องนั้น หากเครื่องใช้งานไม่ได้ เจ้าของเปิดวิธีสำรองได้ที่ การตั้งค่า → โปรแกรมสะสมคะแนน"
+  },
+  "POS_LINK_EXPIRED": {
+    "en": "The linking page is out of date. Open the loyalty back office from POSik again.",
+    "th": "หน้าสำหรับเชื่อมบัญชีหมดอายุ เปิดหลังร้านสะสมคะแนนจาก POSik อีกครั้ง"
+  },
+  "POS_LINK_OTHER_TENANT": {
+    "en": "This email belongs to another venue. Use the email of the venue the POSik button opens.",
+    "th": "อีเมลนี้เป็นของพนักงานร้านอื่น ใช้อีเมลของร้านที่ปุ่มใน POSik เปิด"
+  },
+  "POS_TICKET_LINK_REQUIRED": {
+    "en": "Sign in once with this venue's email and password. After that POSik opens it without a password.",
+    "th": "เข้าสู่ระบบด้วยอีเมลและรหัสผ่านของร้านนี้หนึ่งครั้ง ครั้งต่อไปเข้าจาก POSik ได้โดยไม่ต้องใช้รหัสผ่าน"
+  },
+  "PREVIEW_EXPIRED": {
+    "en": "The calculation is out of date. Calculate the amount again.",
+    "th": "การคำนวณหมดอายุแล้ว คำนวณยอดใหม่อีกครั้ง"
+  },
+  "RECEIPT_ALREADY_COUNTED": {
+    "en": "This receipt has already been counted: the POSitive till has just made one for the same amount. Points are not added twice.",
+    "th": "บิลนี้คิดคะแนนแล้ว ระบบ POSitive เพิ่งออกบิลยอดเดียวกันให้ลูกค้า จะไม่ให้คะแนนซ้ำ"
+  },
+  "RECEIPT_REQUIRED": {
+    "en": "Enter the receipt number. The programme settings require it.",
+    "th": "กรอกเลขที่บิล การตั้งค่าโปรแกรมกำหนดไว้"
+  },
+  "SALE_KIND_EXISTS": {
+    "en": "There is already a sale type with this name.",
+    "th": "มีประเภทการขายชื่อนี้อยู่แล้ว"
+  },
+  "SALE_KIND_NOT_FOUND": {
+    "en": "The sale type was not found or is switched off.",
+    "th": "ไม่พบประเภทการขายหรือปิดใช้งานอยู่"
+  },
+  "SALE_NOT_FOUND": {
+    "en": "There was no sale with this receipt.",
+    "th": "ไม่พบการขายของบิลนี้"
+  },
+  "SAME_PASSWORD": {
+    "en": "The new password is the same as the current one.",
+    "th": "รหัสผ่านใหม่เหมือนรหัสผ่านปัจจุบัน"
+  },
+  "SELF_INVITE": {
+    "en": "You cannot invite yourself.",
+    "th": "เชิญร้านตัวเองไม่ได้"
+  },
+  "SURVEY_CHANGED": {
+    "en": "The survey has been changed or launched meanwhile. Open it again.",
+    "th": "แบบสอบถามถูกแก้ไขหรือเริ่มไปแล้ว เปิดใหม่อีกครั้ง"
+  },
+  "SURVEY_NOBODY": {
+    "en": "No guest matches these conditions.",
+    "th": "ไม่มีลูกค้าตรงตามเงื่อนไขนี้"
+  },
+  "SURVEY_NOT_READY": {
+    "en": "The survey is not complete yet.",
+    "th": "แบบสอบถามยังกรอกไม่ครบ"
+  },
+  "SURVEY_OTHER_VENUES": {
+    "en": "Other venues take part in this survey. Only their owner can change it.",
+    "th": "แบบสอบถามนี้มีร้านอื่นร่วมด้วย แก้ไขได้เฉพาะเจ้าของร้านเหล่านั้น"
+  },
+  "TABLET_CODE_INVALID": {
+    "en": "The code is wrong or out of date. Create a new one in the back office, Team section.",
+    "th": "รหัสไม่ถูกต้องหรือหมดอายุ สร้างรหัสใหม่ในหลังร้าน เมนูทีมงาน"
+  },
+  "TABLET_REVOKED": {
+    "en": "This tablet is disconnected. Ask the owner to connect it again in Team.",
+    "th": "แท็บเล็ตถูกยกเลิกการเชื่อมต่อ ให้เจ้าของเชื่อมต่อใหม่ในเมนูทีมงาน"
+  },
+  "TAG_EXISTS": {
+    "en": "There is already a tag with this name.",
+    "th": "มีแท็กชื่อนี้อยู่แล้ว"
+  },
+  "TEAM_TEST_NOT_ALLOWED": {
+    "en": "A team receipt is made only at the till and without using points.",
+    "th": "บิลของทีมงานทำได้ที่แคชเชียร์เท่านั้นและใช้คะแนนไม่ได้"
+  },
+  "TELEGRAM_OFF": {
+    "en": "The Telegram bot is not responding right now.",
+    "th": "บอต Telegram ไม่ตอบสนองในขณะนี้"
+  },
+  "TENANT_MISCONFIGURED": {
+    "en": "The venue settings cannot be read. Contact support.",
+    "th": "อ่านการตั้งค่าของร้านไม่ได้ ติดต่อฝ่ายช่วยเหลือ"
+  },
+  "TENANT_NOT_FOUND": {
+    "en": "The venue was not found.",
+    "th": "ไม่พบร้าน"
+  },
+  "TERM_NOT_FOUND": {
+    "en": "The term was not found.",
+    "th": "ไม่พบเงื่อนไข"
+  },
+  "TOO_MANY_CERTIFICATES": {
+    "en": "You have the maximum number of certificate templates.",
+    "th": "มีแบบคูปองครบจำนวนสูงสุดแล้ว"
+  },
+  "TOO_MANY_CHANNELS": {
+    "en": "You have the maximum number of sources.",
+    "th": "มีช่องทางครบจำนวนสูงสุดแล้ว"
+  },
+  "TOO_MANY_SALE_KINDS": {
+    "en": "You have the maximum number of sale types.",
+    "th": "มีประเภทการขายครบจำนวนสูงสุดแล้ว"
+  },
+  "TOO_MANY_TAGS": {
+    "en": "You have the maximum number of tags.",
+    "th": "มีแท็กครบจำนวนสูงสุดแล้ว"
+  },
+  "UNKNOWN_TAG": {
+    "en": "This tag does not exist here. Refresh the list of tags.",
+    "th": "ไม่พบแท็กนี้ในร้าน รีเฟรชรายการแท็ก"
+  },
+  "UNKNOWN_TIER": {
+    "en": "There is no such level in the programme settings.",
+    "th": "ไม่มีระดับนี้ในการตั้งค่าโปรแกรม"
+  },
+  "VOID_NOT_OWN_RECEIPT": {
+    "en": "Another cashier made this receipt. A manager can cancel it.",
+    "th": "พนักงานคนอื่นเป็นผู้ทำบิลนี้ ผู้จัดการยกเลิกได้"
+  },
+  "VOID_WINDOW_EXPIRED": {
+    "en": "The cashier's time to cancel is over. Call a manager.",
+    "th": "หมดเวลาที่แคชเชียร์ยกเลิกได้ กรุณาเรียกผู้จัดการ"
+  },
+  "MISCONFIGURED": {
+    "en": "This offer is set up with a mistake. Fix it in the back office.",
+    "th": "โปรโมชันนี้ตั้งค่าผิด ต้องแก้ไขในหลังร้าน"
+  },
+  "CONTROL_GROUP": {
+    "en": "The guest is in the control group, so offers do not apply.",
+    "th": "ลูกค้าอยู่ในกลุ่มควบคุม จึงไม่ได้รับโปรโมชัน"
+  },
+  "AUDIENCE": {
+    "en": "This offer is for other guests.",
+    "th": "โปรโมชันนี้สำหรับลูกค้ากลุ่มอื่น"
+  },
+  "LIMIT_REACHED": {
+    "en": "The guest has already used this offer.",
+    "th": "ลูกค้าใช้โปรโมชันนี้แล้ว"
+  },
+  "SCHEDULE": {
+    "en": "The offer does not run today.",
+    "th": "วันนี้ไม่มีโปรโมชันนี้"
+  },
+  "Не удалось войти": {
+    "en": "Sign-in failed. Check the details.",
+    "th": "เข้าสู่ระบบไม่สำเร็จ ตรวจสอบข้อมูลอีกครั้ง"
+  },
+  "PIN не подошёл. После {n} ошибок подряд вход закрывается на {m} минут. Забыли PIN — новый задаст владелец": {
+    "en": "Wrong PIN. After {n} mistakes in a row sign-in is locked for {m} minutes. Forgot it? The owner sets a new one.",
+    "th": "PIN ไม่ถูกต้อง หากผิดติดกัน {n} ครั้ง ระบบจะล็อก {m} นาที ลืม PIN ให้เจ้าของตั้งใหม่"
+  },
+  "Приглашение гостей с кассы выключено в настройках": {
+    "en": "Inviting guests at the till is switched off in the settings.",
+    "th": "ปิดการชวนลูกค้าที่แคชเชียร์ไว้ในการตั้งค่า"
+  },
+  "История смены выключена в настройках": {
+    "en": "Shift history is switched off in the settings.",
+    "th": "ปิดประวัติกะไว้ในการตั้งค่า"
+  },
+  "Теги на кассе выключены в настройках": {
+    "en": "Tags at the till are switched off in the settings.",
+    "th": "ปิดแท็กที่แคชเชียร์ไว้ในการตั้งค่า"
+  },
+  "Операция не найдена": {
+    "en": "The operation was not found.",
+    "th": "ไม่พบรายการ"
+  },
+  "Гость не найден": {
+    "en": "The guest was not found.",
+    "th": "ไม่พบลูกค้า"
+  },
+  "Гость здесь не участник": {
+    "en": "This guest is not a member here.",
+    "th": "ลูกค้าคนนี้ไม่ได้เป็นสมาชิกที่นี่"
+  },
+  "Сотрудник не найден": {
+    "en": "The staff member was not found.",
+    "th": "ไม่พบพนักงาน"
+  },
+  "Акция не найдена": {
+    "en": "The offer was not found.",
+    "th": "ไม่พบโปรโมชัน"
+  },
+  "Такого тега нет в справочнике": {
+    "en": "There is no such tag in the list.",
+    "th": "ไม่มีแท็กนี้ในรายการ"
+  },
+  "Предрасчёт не найден": {
+    "en": "The calculation is out of date. Calculate the amount again.",
+    "th": "การคำนวณหมดอายุแล้ว คำนวณยอดใหม่อีกครั้ง"
+  },
+  "Такой награды нет на витрине": {
+    "en": "This reward is not on offer.",
+    "th": "ไม่มีของรางวัลนี้ให้แลก"
+  },
+  "Код не читается — попросите гостя обновить экран": {
+    "en": "The code cannot be read. Ask the guest to refresh the screen.",
+    "th": "อ่านโค้ดไม่ได้ ขอให้ลูกค้ารีเฟรชหน้าจอ"
+  },
+  "Гость не найден. Новый гость? Попросите его нажать на карте «{button}» и наберите шесть цифр": {
+    "en": "Guest not found. New guest? Ask them to tap “Show code at the till” on their card, then enter the six digits.",
+    "th": "ไม่พบลูกค้า หากเป็นลูกค้าใหม่ ให้กด “แสดงโค้ดที่แคชเชียร์” บนบัตร แล้วกรอกเลข 6 หลัก"
+  },
+  "Код не найден — попросите гостя нажать на карте «{button}» и продиктовать цифры ещё раз": {
+    "en": "Code not found. Ask the guest to tap “Show code at the till” on their card and read the digits again.",
+    "th": "ไม่พบโค้ด ให้ลูกค้ากด “แสดงโค้ดที่แคชเชียร์” บนบัตรแล้วบอกตัวเลขอีกครั้ง"
+  },
+  "Наберите шесть цифр с карты гостя или его телефон. Цифры гость откроет на карте кнопкой «{button}»": {
+    "en": "Enter the six digits from the guest's card or their phone. The guest opens the digits with “Show code at the till”.",
+    "th": "กรอกเลข 6 หลักจากบัตรลูกค้าหรือเบอร์โทร ลูกค้าเปิดดูตัวเลขได้ที่ปุ่ม “แสดงโค้ดที่แคชเชียร์”"
+  },
+  "Слишком много неверных кодов. Подождите десять минут или отсканируйте QR.": {
+    "en": "Too many wrong codes. Wait ten minutes or scan the QR code.",
+    "th": "กรอกโค้ดผิดหลายครั้งเกินไป รอสิบนาทีหรือสแกน QR"
+  },
+  "Списать больше, чем есть у гостя, нельзя": {
+    "en": "You cannot take more points than the guest has.",
+    "th": "ใช้คะแนนเกินที่ลูกค้ามีไม่ได้"
+  },
+  "Недостаточно баллов: доступно {a}, требуется {b}": {
+    "en": "The guest does not have enough points.",
+    "th": "ลูกค้ามีคะแนนไม่พอ"
+  },
+  "Акция завершена — её можно только посмотреть": {
+    "en": "This offer has ended. You can only view it.",
+    "th": "โปรโมชันนี้สิ้นสุดแล้ว ดูได้อย่างเดียว"
+  },
+  "Черновик ещё не запущен — ставить на паузу нечего": {
+    "en": "The draft has not been launched, so there is nothing to pause.",
+    "th": "ฉบับร่างยังไม่เริ่มใช้ จึงไม่มีอะไรให้พัก"
+  },
+  "Сегодняшнее приглашение уже отправлено: после трёх отказов за неделю — одно в день": {
+    "en": "Today's invitation has already been sent: after three refusals in a week it is one a day.",
+    "th": "ส่งคำเชิญของวันนี้แล้ว หลังถูกปฏิเสธสามครั้งในหนึ่งสัปดาห์ ส่งได้วันละหนึ่งครั้ง"
+  },
+  "Сертификатов «{title}» осталось {n} — меньше, чем подарков в опросе": {
+    "en": "“{title}”: only {n} certificates left, fewer than gifts in the survey.",
+    "th": "คูปอง “{title}” เหลือ {n} ใบ น้อยกว่าจำนวนของขวัญในแบบสอบถาม"
+  },
+  "Акция начнётся {date}": {
+    "en": "The offer starts on {date}",
+    "th": "โปรโมชันเริ่ม {date}"
+  },
+  "Акция уже закончилась": {
+    "en": "The offer has already ended",
+    "th": "โปรโมชันสิ้นสุดแล้ว"
+  },
+  "Сегодня акция не действует — только в свои дни недели": {
+    "en": "Not today: the offer runs only on its own weekdays",
+    "th": "วันนี้ใช้ไม่ได้ โปรโมชันมีเฉพาะบางวันของสัปดาห์"
+  },
+  "Действует с {from} до {to}": {
+    "en": "Runs from {from} to {to}",
+    "th": "ใช้ได้ {from}–{to}"
+  },
+  "Гость уже получал эту акцию": {
+    "en": "The guest has already used this offer",
+    "th": "ลูกค้าใช้โปรโมชันนี้แล้ว"
+  },
+  "Акция разобрана: все промокоды выданы": {
+    "en": "All promo codes for this offer have been given out",
+    "th": "แจกโค้ดของโปรโมชันนี้หมดแล้ว"
+  },
+  "Нужен чек от {min} — сейчас {now}": {
+    "en": "Needs a receipt from {min}, now {now}",
+    "th": "ต้องมียอดบิลตั้งแต่ {min} ตอนนี้ {now}"
+  },
+  "Только для первого визита": {
+    "en": "First visit only",
+    "th": "เฉพาะการมาครั้งแรก"
+  },
+  "Только для туристов": {
+    "en": "Tourists only",
+    "th": "เฉพาะนักท่องเที่ยว"
+  },
+  "Только для резидентов": {
+    "en": "Residents only",
+    "th": "เฉพาะผู้อยู่อาศัยในพื้นที่"
+  },
+  "Для тех, кто не был больше {n} дней": {
+    "en": "For guests away for more than {n} days",
+    "th": "สำหรับลูกค้าที่ไม่ได้มาเกิน {n} วัน"
+  },
+  "Не суммируется с акцией выше": {
+    "en": "Cannot be combined with the offer above",
+    "th": "ใช้ร่วมกับโปรโมชันด้านบนไม่ได้"
+  },
+  "Этот срок уже прошёл": {
+    "en": "This date has already passed.",
+    "th": "วันที่นี้ผ่านไปแล้ว"
+  },
+  "Конец периода раньше начала": {
+    "en": "The period ends before it starts.",
+    "th": "วันสิ้นสุดอยู่ก่อนวันเริ่มต้น"
+  },
+  "Начало периода позже конца": {
+    "en": "The period ends before it starts.",
+    "th": "วันสิ้นสุดอยู่ก่อนวันเริ่มต้น"
+  },
+  "Для произвольного периода нужны обе даты": {
+    "en": "Choose both dates.",
+    "th": "เลือกวันที่ให้ครบทั้งสองวัน"
+  },
+  "Введите почту": {
+    "en": "Enter an email.",
+    "th": "กรอกอีเมล"
+  },
+  "Не короче восьми знаков": {
+    "en": "At least eight characters.",
+    "th": "อย่างน้อย 8 ตัวอักษร"
+  },
+  "PIN — от четырёх до шести цифр": {
+    "en": "A PIN is four to six digits.",
+    "th": "PIN ต้องมี 4–6 หลัก"
+  },
+  "PIN состоит только из цифр": {
+    "en": "A PIN has digits only.",
+    "th": "PIN ใช้ได้เฉพาะตัวเลข"
+  },
+  "Слишком простой PIN: такие подбирают первыми": {
+    "en": "This PIN is too easy to guess.",
+    "th": "PIN นี้เดาง่ายเกินไป"
+  },
+  "Код — восемь букв и цифр": {
+    "en": "The code is eight letters and digits.",
+    "th": "โค้ดมีตัวอักษรและตัวเลขรวม 8 ตัว"
+  },
+  "Код планшета — восемь букв и цифр из «Команды»": {
+    "en": "A tablet code is eight letters and digits from Team.",
+    "th": "รหัสแท็บเล็ตมีตัวอักษรและตัวเลขรวม 8 ตัว ดูได้ในเมนูทีมงาน"
+  },
+  "Код карты — шесть цифр": {
+    "en": "A card code is six digits.",
+    "th": "โค้ดบัตรมี 6 หลัก"
+  },
+  "Восемь цифр": {
+    "en": "Eight digits.",
+    "th": "ตัวเลข 8 หลัก"
+  },
+  "Телефон в формате E.164, например {phone}": {
+    "en": "Enter the phone with the country code, e.g. +66812345678.",
+    "th": "กรอกเบอร์พร้อมรหัสประเทศ เช่น +66812345678"
+  },
+  "Напишите текст сообщения": {
+    "en": "Write the message.",
+    "th": "เขียนข้อความ"
+  },
+  "Напишите сообщение": {
+    "en": "Write a message.",
+    "th": "เขียนข้อความ"
+  },
+  "Напишите ответ": {
+    "en": "Write a reply.",
+    "th": "เขียนคำตอบ"
+  },
+  "Напишите текст новости": {
+    "en": "Write the news text.",
+    "th": "เขียนเนื้อหาข่าว"
+  },
+  "Не длиннее {n} знаков": {
+    "en": "No longer than {n} characters.",
+    "th": "ไม่เกิน {n} ตัวอักษร"
+  },
+  "Ответ — не длиннее {n} знаков": {
+    "en": "No longer than {n} characters.",
+    "th": "ไม่เกิน {n} ตัวอักษร"
+  },
+  "Текст — не длиннее {n} знаков": {
+    "en": "No longer than {n} characters.",
+    "th": "ไม่เกิน {n} ตัวอักษร"
+  },
+  "Заголовок — не длиннее {n} знаков": {
+    "en": "The title is no longer than {n} characters.",
+    "th": "หัวข้อไม่เกิน {n} ตัวอักษร"
+  },
+  "Заголовок — от 2 знаков": {
+    "en": "The title needs at least 2 characters.",
+    "th": "หัวข้ออย่างน้อย 2 ตัวอักษร"
+  },
+  "Назовите рассылку": {
+    "en": "Name the campaign.",
+    "th": "ตั้งชื่อการส่งข้อความ"
+  },
+  "Назовите позицию": {
+    "en": "Name the item.",
+    "th": "ตั้งชื่อรายการ"
+  },
+  "Назовите заведение": {
+    "en": "Name the venue.",
+    "th": "ใส่ชื่อร้าน"
+  },
+  "Назовите опрос": {
+    "en": "Name the survey.",
+    "th": "ตั้งชื่อแบบสอบถาม"
+  },
+  "Назовите вопрос": {
+    "en": "Write the question.",
+    "th": "เขียนคำถาม"
+  },
+  "Выберите заведение": {
+    "en": "Choose a venue.",
+    "th": "เลือกร้าน"
+  },
+  "Нужна ссылка на картинку": {
+    "en": "Add a link to an image.",
+    "th": "ใส่ลิงก์รูปภาพ"
+  },
+  "Ссылка должна начинаться с https://": {
+    "en": "The link must start with https://",
+    "th": "ลิงก์ต้องขึ้นต้นด้วย https://"
+  },
+  "Ссылка должна начинаться с http": {
+    "en": "The link must start with http",
+    "th": "ลิงก์ต้องขึ้นต้นด้วย http"
+  },
+  "Картинка больше 70 КБ": {
+    "en": "The image is larger than 70 KB.",
+    "th": "รูปมีขนาดเกิน 70 KB"
+  },
+  "Нечего менять": {
+    "en": "Nothing to change.",
+    "th": "ไม่มีอะไรเปลี่ยนแปลง"
+  },
+  "Нечего менять: не передано ни одного поля": {
+    "en": "Nothing to change.",
+    "th": "ไม่มีอะไรเปลี่ยนแปลง"
+  },
+  "Правка на ноль ничего не меняет": {
+    "en": "A zero change does nothing.",
+    "th": "แก้ไขเป็นศูนย์ไม่มีผล"
+  },
+  "Напишите, что дарите: «десерт», «кофе», «скидка 10%»": {
+    "en": "Write what the gift is: “dessert”, “coffee”, “10% off”.",
+    "th": "เขียนว่าให้อะไร เช่น “ของหวาน” “กาแฟ” “ส่วนลด 10%”"
+  },
+  "Напишите, что дарите: «десерт», «кофе», «скидка 10%» — или выберите сертификат": {
+    "en": "Write what the gift is, or choose a certificate.",
+    "th": "เขียนว่าให้อะไร หรือเลือกคูปอง"
+  },
+  "Для «другой причины» напишите пару слов — через месяц никто не вспомнит, за что подарили": {
+    "en": "For “other reason” add a few words, so it is clear later why the gift was given.",
+    "th": "หากเลือก “เหตุผลอื่น” เขียนสั้น ๆ ว่าให้เพราะอะไร จะได้ดูย้อนหลังได้"
+  },
+  "Опишите причину — не меньше восьми знаков": {
+    "en": "Give a reason of at least eight characters.",
+    "th": "เขียนเหตุผลอย่างน้อย 8 ตัวอักษร"
+  },
+  "Имя слишком короткое": {
+    "en": "The name is too short.",
+    "th": "ชื่อสั้นเกินไป"
+  },
+  "Имя слишком длинное": {
+    "en": "The name is too long.",
+    "th": "ชื่อยาวเกินไป"
+  },
+  "Дата рождения — не из будущего": {
+    "en": "A birthday cannot be in the future.",
+    "th": "วันเกิดต้องไม่ใช่วันในอนาคต"
+  },
+  "Время в формате ЧЧ:ММ": {
+    "en": "Enter the time as HH:MM.",
+    "th": "กรอกเวลาแบบ ชช:นน"
+  },
+  "Окно не может начинаться и кончаться в одну минуту": {
+    "en": "The start and end time cannot be the same.",
+    "th": "เวลาเริ่มและสิ้นสุดต้องไม่เท่ากัน"
+  },
+  "Акция должна закончиться позже, чем начнётся": {
+    "en": "The offer must end after it starts.",
+    "th": "โปรโมชันต้องสิ้นสุดหลังวันเริ่ม"
+  },
+  "Промо не может кончиться раньше, чем начнётся": {
+    "en": "The offer must end after it starts.",
+    "th": "โปรโมชันต้องสิ้นสุดหลังวันเริ่ม"
+  },
+  "Укажите, сколько раз одному гостю": {
+    "en": "Say how many times one guest can use it.",
+    "th": "ระบุว่าลูกค้าหนึ่งคนใช้ได้กี่ครั้ง"
+  },
+  "В сообщении незнакомая подстановка в фигурных скобках — вставьте её кнопкой": {
+    "en": "There is an unknown {…} in the message. Insert it with a button.",
+    "th": "มีตัวแปรในวงเล็บปีกกาที่ไม่รู้จัก ใช้ปุ่มแทรกแทน"
+  },
+  "Процент — не больше одного знака после запятой": {
+    "en": "One digit after the decimal point at most.",
+    "th": "ทศนิยมได้ไม่เกินหนึ่งตำแหน่ง"
+  },
+  "Код — латиница, цифры, _ и -, 3–24 знака": {
+    "en": "A code is 3–24 characters: Latin letters, digits, _ and -.",
+    "th": "โค้ดยาว 3–24 ตัว ใช้ตัวอักษรอังกฤษ ตัวเลข _ และ -"
+  },
+  "Включённые приглашения должны что-то давать: разовую награду или процент": {
+    "en": "Active invitations must give something: a one-off reward or a percentage.",
+    "th": "ถ้าเปิดการชวนเพื่อน ต้องมีรางวัลครั้งเดียวหรือเปอร์เซ็นต์"
+  },
+  "Включённая доплата не может быть нулевой": {
+    "en": "An active staff reward cannot be zero.",
+    "th": "ถ้าเปิดรางวัลพนักงาน ต้องมากกว่าศูนย์"
+  },
+  "Включённые приветственные баллы не могут быть нулём": {
+    "en": "Active welcome points cannot be zero.",
+    "th": "ถ้าเปิดคะแนนต้อนรับ ต้องมากกว่าศูนย์"
+  },
+  "У двух статусов один id": {
+    "en": "Two levels cannot have the same name.",
+    "th": "ระดับสองระดับใช้ชื่อเดียวกันไม่ได้"
+  },
+  "Два статуса с одним названием гость не различит": {
+    "en": "Two levels cannot have the same name.",
+    "th": "ระดับสองระดับใช้ชื่อเดียวกันไม่ได้"
+  },
+  "Адрес сайта — https://… с именем сайта": {
+    "en": "Enter the site address: https://…",
+    "th": "กรอกที่อยู่เว็บไซต์ https://…"
+  },
+  "Не похоже на ключ бота: ожидается «<число>:<строка>»": {
+    "en": "This does not look like a bot key.",
+    "th": "ดูเหมือนไม่ใช่คีย์ของบอต"
+  },
+  "Напишите хотя бы {n} знаков: кто вы и что предлагаете": {
+    "en": "Write at least {n} characters: who you are and what you offer.",
+    "th": "เขียนอย่างน้อย {n} ตัวอักษร ว่าคุณคือใครและเสนออะไร"
+  },
+  "Порог — не меньше {n} чеков": {
+    "en": "At least {n} receipts.",
+    "th": "อย่างน้อย {n} บิล"
+  },
+  "Порог — не больше {n} чеков": {
+    "en": "At most {n} receipts.",
+    "th": "ไม่เกิน {n} บิล"
+  },
+  "Цвет вида #0a9be8": {
+    "en": "Enter a colour like #0a9be8.",
+    "th": "กรอกสีในรูปแบบ #0a9be8"
+  },
+  "MEMBERSHIP_NOT_FOUND": {
+    "en": "No guest with this phone in the venue's programme.",
+    "th": "ไม่พบลูกค้าที่ใช้เบอร์นี้ในโปรแกรมของร้าน"
+  },
+  "LEDGER_WRITE_CONFLICT": {
+    "en": "The guest's balance has changed. Calculate again.",
+    "th": "คะแนนของลูกค้าเปลี่ยนไปแล้ว คำนวณใหม่อีกครั้ง"
+  },
+  "Карточка посещений выключена": {
+    "en": "The stamp card is off. New stamps cannot be added.",
+    "th": "บัตรสะสมครั้งปิดอยู่ บันทึกครั้งใหม่ไม่ได้"
+  },
+  "Карточки посещений здесь нет": {
+    "en": "This venue has no stamp card.",
+    "th": "ร้านนี้ไม่มีบัตรสะสมครั้ง"
+  },
+  "Такой услуги в карточке нет": {
+    "en": "This service is not on the stamp card. Refresh the page.",
+    "th": "บริการนี้ไม่อยู่ในบัตรสะสมครั้ง ลองรีเฟรชหน้า"
+  },
+  "Отметка не найдена": {
+    "en": "Stamp not found. Refresh the page.",
+    "th": "ไม่พบการบันทึกนี้ ลองรีเฟรชหน้า"
+  },
+  "Отменить эту отметку может менеджер": {
+    "en": "Only a manager can cancel this stamp.",
+    "th": "ต้องให้ผู้จัดการยกเลิกการบันทึกนี้"
+  },
+  "Подарок за эту отметку уже выдан — отменить нельзя": {
+    "en": "The gift for this stamp has already been given, so the stamp cannot be cancelled.",
+    "th": "มอบของขวัญจากการบันทึกนี้แล้ว จึงยกเลิกไม่ได้"
+  },
+  "Подарок не найден": {
+    "en": "Gift not found. Refresh the page.",
+    "th": "ไม่พบของขวัญ ลองรีเฟรชหน้า"
+  },
+  "Этот подарок уже выдан": {
+    "en": "This gift has already been given.",
+    "th": "มอบของขวัญนี้ไปแล้ว"
+  },
+  "Подарок отменён вместе с отметкой": {
+    "en": "The gift was cancelled with its stamp.",
+    "th": "ของขวัญถูกยกเลิกพร้อมกับการบันทึกแล้ว"
+  },
+  "Гость не участвует в программе заведения": {
+    "en": "This guest is not in your venue's program.",
+    "th": "ลูกค้าคนนี้ไม่ได้อยู่ในโปรแกรมของร้าน"
+  },
+  "Карта гостя меняется — повторите": {
+    "en": "The guest's card is being updated. Try again.",
+    "th": "บัตรลูกค้ากำลังอัปเดต ลองอีกครั้ง"
+  },
+  "Этот ключ уже использован для другой отметки": {
+    "en": "This was already sent for another stamp. Refresh the page and try again.",
+    "th": "รายการนี้ถูกส่งไปแล้วสำหรับการบันทึกอื่น รีเฟรชหน้าแล้วลองอีกครั้ง"
+  },
+  "У гостей уже есть баллы. Оставьте отметку «В заведении есть и баллы»": {
+    "en": "Guests already have points. Keep “This venue has points too” on.",
+    "th": "ลูกค้ามีคะแนนอยู่แล้ว ต้องเปิด “ร้านนี้มีคะแนนด้วย” ไว้"
+  },
+  "Услуг не больше {max}": {
+    "en": "No more than {max} services.",
+    "th": "เพิ่มบริการได้ไม่เกิน {max} รายการ"
+  },
+  "Услуга не найдена": {
+    "en": "Service not found. Refresh the page.",
+    "th": "ไม่พบบริการนี้ ลองรีเฟรชหน้า"
+  },
+  "Варианты услуги не должны повторяться": {
+    "en": "The options of a service must not repeat.",
+    "th": "ตัวเลือกของบริการต้องไม่ซ้ำกัน"
+  }
+}

@@ -70,6 +70,8 @@ import { SurveySweeper } from './survey.sweeper'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramLoginService } from './telegram-login.service'
 import { TelegramUpdatesService } from './telegram-updates.service'
+import { TelegramUsernameService } from './telegram-username.service'
+import { PromoRecipientService } from './promo-recipient.service'
 
 /** Identity: гости, OTP, каналы (docs/01, раздел 2 — структура модулей). */
 @Module({
@@ -145,6 +147,8 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     TelegramBotService,
     TelegramLoginService,
     TelegramUpdatesService,
+    TelegramUsernameService,
+    PromoRecipientService,
   ],
   // Бот нужен рассылкам (AdminModule): канал доставки один и тот же, и заводить
   // второго клиента Telegram значило бы держать два разных представления о боте.
@@ -155,6 +159,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestOrderStore,
     DialogService,
     PointsNoticeService,
+    PromoRecipientService,
   ],
 })
 export class IdentityModule {}

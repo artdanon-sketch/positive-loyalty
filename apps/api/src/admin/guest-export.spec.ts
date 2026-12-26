@@ -51,5 +51,6 @@ describe('Выгрузка гостей в CSV', () => {
 
     expect(csv.slice(1).split('\r\n')[1]).toBe(',,resident,,came on their own,301.75,4,6035.00,,')
     expect(csv).toContain('Member since')
+    expect(guestsCsv([ANNA], { locale: 'th', timezone: 'Asia/Bangkok' })).toContain('คนในพื้นที่')
   })
 })

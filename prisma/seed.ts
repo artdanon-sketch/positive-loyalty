@@ -461,7 +461,7 @@ const upsertCatalog = async (items: readonly CatalogItemSeed[]): Promise<void> =
   }
 }
 
-/** Карточка посещений — у спа (docs/02, раздел 3.12). Баллы у него тоже есть. */
+/** Карточка посещений — у спа (docs/02, раздел 3.13). Баллы у него тоже есть. */
 const upsertVisitCards = async (): Promise<void> => {
   const spa = TENANTS.find((tenant) => tenant.vertical === 'SPA')
   if (spa === undefined) {

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
+import { LanguageSwitch } from '../../shared/ui/language-switch'
 
 /**
  * Вход из POSik без пароля (15.12.2026): кнопка «Бэк-офис лояльности» в POSik
@@ -104,6 +105,9 @@ export function PosSignInPage(): ReactElement {
   if (linkToken !== null) {
     return (
       <div className="login">
+        <div className="login__tools">
+          <LanguageSwitch />
+        </div>
         <form className="login__card" onSubmit={submitLink}>
           <span className="app-header__mark" aria-hidden="true" />
           <h1 className="login__title">{t('posSignIn.title')}</h1>
@@ -164,6 +168,9 @@ export function PosSignInPage(): ReactElement {
 
   return (
     <div className="login">
+      <div className="login__tools">
+        <LanguageSwitch />
+      </div>
       <div className="login__card">
         <span className="app-header__mark" aria-hidden="true" />
         <h1 className="login__title">{t('posSignIn.title')}</h1>

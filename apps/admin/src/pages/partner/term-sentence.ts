@@ -6,6 +6,7 @@ import type {
 } from '@positive/contracts'
 
 import { fill } from '../../shared/format/fill'
+import { formatMoney } from '../../shared/format/format'
 import type { TranslationKey } from '../../shared/i18n'
 
 /**
@@ -35,8 +36,7 @@ export interface TermForSentence {
 }
 
 /** Баты без копеек, если их нет: «5 000 ฿», а не «5 000,00 ฿» — во фразе копейки шумят. */
-export const bahtShort = (minor: number): string =>
-  `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(minor / 100)} ฿`
+export const bahtShort = (minor: number): string => formatMoney(minor)
 
 const triggerPhrase = (
   trigger: PartnershipTrigger,

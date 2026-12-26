@@ -1,6 +1,6 @@
 import type { VisitCountBy, VisitItem } from '@positive/contracts'
 
-/** Правила карточки посещений. docs/02, раздел 3.12. Чистые функции. */
+/** Правила карточки посещений. docs/02, раздел 3.13. Чистые функции. */
 
 export interface CountedMark {
   readonly item: VisitItem

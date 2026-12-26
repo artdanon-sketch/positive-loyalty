@@ -1,10 +1,11 @@
 import { getApiUrl } from '../config/api-url'
+import { serverText } from '../i18n/server-text'
 
 /**
  * Ошибка API в форме единого конверта docs/02, раздел 0:
  * `{ error: { code, message } }`. Код — машиночитаемый, по нему ветвится
- * обработка; message показывается человеку как есть — он уже локализован
- * и написан сервером для экрана, а не для лога.
+ * обработка; message показывается человеку как есть: он написан сервером для
+ * экрана, а не для лога. Написан по-русски — на другой язык его переводит `serverText`.
  */
 export class ApiError extends Error {
   readonly code: string
@@ -12,17 +13,25 @@ export class ApiError extends Error {
   /** `error.details` конверта — то, что сервер приложил к отказу (поля, пропуск на привязку). */
   readonly details: Readonly<Record<string, unknown>>
 
+  /**
+   * Слова сервера до перевода. Их кладут туда, откуда прочтёт другой человек: причина
+   * застрявшего чека уходит владельцу, а его язык может быть не языком кассира.
+   */
+  readonly original: string
+
   constructor(
     status: number,
     code: string,
     message: string,
     details: Readonly<Record<string, unknown>> = {},
+    original: string = message,
   ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
+    this.original = original
   }
 }
 
@@ -47,7 +56,7 @@ const readEnvelope = (payload: unknown, status: number): ApiError => {
       ? (envelope.error.details as Record<string, unknown>)
       : {}
 
-  return new ApiError(status, code, message, details)
+  return new ApiError(status, code, serverText(message, code, status), details, message)
 }
 
 /**

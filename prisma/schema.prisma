@@ -996,6 +996,12 @@ model GuestIdentity {
   /// У Telegram почты нет — там склейка только вручную, кнопкой в приложении.
   email String?
 
+  /// Ник Telegram: без @, нижним регистром. ТОЛЬКО ДЛЯ ПОИСКА: ник меняют и отдают
+  /// другому, поэтому перед любым действием его сверяют с Telegram по externalId
+  /// (PromoRecipientService). Гостям, кассирам и в журналы не показывать.
+  username   String?
+  usernameAt DateTime?
+
   createdAt  DateTime  @default(now())
   lastSeenAt DateTime?
 
@@ -1006,6 +1012,7 @@ model GuestIdentity {
   @@unique([provider, externalId])
   @@index([guestId])
   @@index([email])
+  @@index([username])
 }
 
 /// Сессия гостя: звено цепочки refresh-токенов. Устройство ротации то же,
@@ -2963,7 +2970,7 @@ model SurveyAnswer {
 }
 
 /// Карточка посещений: N услуг — следующая в подарок, и дарится та, которой было больше
-/// (владелец 27.12.2026). docs/02, раздел 3.12. Строки нет — заведение механикой не пользуется.
+/// (владелец 27.12.2026). docs/02, раздел 3.13. Строки нет — заведение механикой не пользуется.
 ///
 /// Отдельная таблица, а не ключ в `Tenant.settings`: схема настроек строгая, и откат API на
 /// прежнюю сборку оставил бы заведение без кассы (`TENANT_MISCONFIGURED`).

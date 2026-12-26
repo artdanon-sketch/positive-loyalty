@@ -6,7 +6,7 @@ import type { VisitServiceInput } from '@positive/contracts'
 import { loadApiRuntime } from './api-runtime.ts'
 
 /**
- * Включает заведению карточку посещений и загружает его прайс. docs/02, раздел 3.12.
+ * Включает заведению карточку посещений и загружает его прайс. docs/02, раздел 3.13.
  *
  *   pnpm setup:visit-card "<название>" <прайс.json>           — показать, что изменится
  *   pnpm setup:visit-card "<название>" <прайс.json> --write   — записать
