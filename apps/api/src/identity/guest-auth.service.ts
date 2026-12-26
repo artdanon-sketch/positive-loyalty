@@ -567,9 +567,13 @@ export class GuestAuthService {
 
     if (attempt.outcome === 'REUSE_DETECTED') {
       const { familyId } = attempt.chain
-      const revoked = await this.prisma.guestSession.updateMany({
-        where: { ...attempt.chain, revokedAt: null },
-        data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
+      const revoked = await this.prisma.forGuest(guestId, async (tx) => {
+        // В очередь с обновлениями: звено, выданное в этот же миг, иначе уцелело бы.
+        await lockGuest(tx, guestId)
+        return tx.guestSession.updateMany({
+          where: { ...attempt.chain, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
+        })
       })
       if (revoked.count > 0) {
         this.logger.error(

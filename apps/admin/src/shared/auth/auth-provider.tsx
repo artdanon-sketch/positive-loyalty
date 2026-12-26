@@ -1,4 +1,4 @@
-import type { AuthTokens, OwnerCodeRedeemed } from '@positive/contracts'
+import { isSameLogin, type AuthTokens, type OwnerCodeRedeemed } from '@positive/contracts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -147,7 +147,9 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       while (stored !== null) {
         const tokens = await requestTokens(stored)
         const now = readStoredRefresh()
-        if (now === stored) {
+        // Без замка соседняя вкладка могла записать звено того же входа. Наш ответ пришёл
+        // позже — живое звено у нас, а её уже заменено: предъявить его значило бы «украсть».
+        if (now !== null && (now === stored || isSameLogin(now, tokens.refreshToken))) {
           const before = sessionRef.current
           if (before !== null && before.subject.tenantId !== tokens.subject.tenantId) {
             // В соседней вкладке владелец перешёл в другое заведение: refresh один на

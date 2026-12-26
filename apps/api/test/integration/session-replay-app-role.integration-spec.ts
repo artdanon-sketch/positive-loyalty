@@ -92,6 +92,8 @@ const pinLogin = async (): Promise<Tokens> => {
 }
 
 const guestLogin = async (): Promise<Tokens> => {
+  // Свой номер на каждый вход: на один — лишь несколько кодов в час.
+  guestPhone = `+6691${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`
   const otp = await request(server())
     .post('/v1/auth/otp/request')
     .send({ phone: guestPhone })
@@ -120,7 +122,6 @@ beforeEach(async () => {
     select: { id: true },
   })
   staffId = staff.id
-  guestPhone = `+6691${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`
 })
 
 const shift = (at: Date | null, ms: number): Date | null =>
@@ -198,6 +199,19 @@ describe.each(KINDS)('Повтор refresh: $name', ({ refreshPath, logoutPath, 
       alive.push(table)
     }
     expect(alive.reduce((sum, one) => sum + one, 0)).toBe(1)
+  })
+
+  it('КРАЖА ЗАМЕЧЕНА, ПОКА ХОЗЯИН ОБНОВЛЯЕТСЯ, — ЖИВЫХ ЗВЕНЬЕВ НЕ ОСТАЁТСЯ', async () => {
+    for (let round = 0; round < 12; round += 1) {
+      const first = await login()
+      const live = await refresh((await refresh(first.refreshToken)).refreshToken)
+      const [, renewed] = await Promise.all([
+        send(first.refreshToken).expect(401),
+        send(live.refreshToken),
+      ])
+      const last = renewed.status === 200 ? (renewed.body as Tokens) : live
+      await send(last.refreshToken).expect(401)
+    }
   })
 
   it('ОКНО ЗАКРЫЛОСЬ — ПОВТОР СНОВА КРАЖА, ГАСНЕТ ВСЯ ЦЕПОЧКА', async () => {

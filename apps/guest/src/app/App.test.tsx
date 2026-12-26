@@ -700,6 +700,29 @@ describe('Гостевое приложение', () => {
     expect(window.localStorage.getItem('positive.guest.refresh')).toBeNull()
   })
 
+  it('соседняя вкладка записала звено того же входа — его не предъявляем', async () => {
+    const link = (n: number) => `h.${btoa(JSON.stringify({ familyId: 'one', n }))}.s`
+    window.localStorage.setItem('positive.guest.refresh', link(0))
+    let answer: (response: Response) => void = () => undefined
+    let asked = 0
+    stubApi({
+      '/v1/auth/otp/refresh': () => {
+        asked += 1
+        return new Promise<Response>((resolve) => {
+          answer = resolve
+        })
+      },
+    })
+    render(<App />)
+    window.localStorage.setItem('positive.guest.refresh', link(1))
+    answer(json({ ...AUTH_RESPONSE, refreshToken: link(2) }))
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem('positive.guest.refresh')).toBe(link(2))
+    })
+    expect(asked).toBe(1)
+  })
+
   it('API старше фронта не знает detail — история всё равно показывается (ревью, О2)', async () => {
     stubApi({
       '/v1/guest/history?offset=0&detail=1': () =>

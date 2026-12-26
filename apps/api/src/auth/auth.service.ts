@@ -1098,7 +1098,11 @@ export class AuthService {
         // Та же ловушка, что со счётчиком неудачных PIN — и обнаружилась она
         // тоже тестом: украденный токен отвергался, а цепочка оставалась живой,
         // то есть вор просто пробовал следующее звено.
-        return { outcome: 'REUSE_DETECTED' as const, familyId: session.familyId }
+        return {
+          outcome: 'REUSE_DETECTED' as const,
+          familyId: session.familyId,
+          staffId: session.staffId,
+        }
       }
 
       if (session.expiresAt <= new Date()) {
@@ -1151,7 +1155,7 @@ export class AuthService {
     })
 
     if (attempt.outcome === 'REUSE_DETECTED') {
-      await this.revokeFamily(claims.tenantId, attempt.familyId)
+      await this.revokeFamily(claims.tenantId, attempt.familyId, attempt.staffId)
       throw this.rejected('повторное использование отозванного refresh', {
         familyId: attempt.familyId,
       })
@@ -1214,13 +1218,19 @@ export class AuthService {
    * Отдельная транзакция по той же причине, что и штраф за PIN: вызывающий
    * сразу после этого бросает отказ, и запись внутри его транзакции откатилась бы.
    */
-  private async revokeFamily(tenantId: string, familyId: string): Promise<void> {
-    const revoked = await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.session.updateMany({
+  private async revokeFamily(
+    tenantId: string,
+    familyId: string,
+    staffId: string | null,
+  ): Promise<void> {
+    const revoked = await this.prisma.forTenant(tenantId, async (tx) => {
+      // В очередь с обновлениями: звено, выданное в этот же миг, иначе уцелело бы.
+      await lockStaff(tx, staffId)
+      return tx.session.updateMany({
         where: { tenantId, familyId, revokedAt: null },
         data: { revokedAt: new Date(), revokedReason: 'TOKEN_REUSED' },
-      }),
-    )
+      })
+    })
 
     if (revoked.count === 0) {
       // Цепочку уже погасили выходом, увольнением или прошлым повтором — тревожиться не о чем.

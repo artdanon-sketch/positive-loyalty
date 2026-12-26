@@ -1,5 +1,6 @@
 import {
   GuestAuthResult,
+  isSameLogin,
   OtpRequestResult,
   TelegramClaimResult,
   TelegramLoginStartResult,
@@ -195,7 +196,9 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
           while (stored !== null) {
             const tokens = await requestTokens(stored)
             const now = readStoredRefresh()
-            if (now === stored) {
+            // Без замка соседняя вкладка могла записать звено того же входа: наш ответ позже,
+            // её звено сервер уже заменил, и предъявлять его нельзя.
+            if (now !== null && (now === stored || isSameLogin(now, tokens.refreshToken))) {
               return applyTokens(tokens)
             }
             // Пока ждали, гость вышел или вошёл заново: ответ поверх того входа не кладём.

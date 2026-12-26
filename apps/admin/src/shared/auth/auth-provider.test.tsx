@@ -184,6 +184,28 @@ describe('Две вкладки', () => {
   })
 })
 
+describe('Две вкладки без замка браузера', () => {
+  it('СОСЕДНЯЯ УСПЕЛА ЗАПИСАТЬ СВОЁ ЗВЕНО ТОГО ЖЕ ВХОДА — ЕГО НЕ ПРЕДЪЯВЛЯЕМ', async () => {
+    const link = (n: number) => `h.${btoa(JSON.stringify({ familyId: 'one', n }))}.s`
+    window.localStorage.setItem(REFRESH, link(0))
+    let answer: (response: Response) => void = () => undefined
+    const calls = stub({
+      '/auth/refresh': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve
+        }),
+    })
+    open()
+    // Соседняя получила ответ раньше; сервер её звено уже заменил нашим.
+    window.localStorage.setItem(REFRESH, link(1))
+    answer(json({ ...tokens(2), refreshToken: link(2) }))
+
+    await sees('ready:access-2')
+    expect(calls).toHaveLength(1)
+    expect(stored()).toBe(link(2))
+  })
+})
+
 describe('Посреди работы', () => {
   it('ТОКЕН ИСТЁК, А СВЯЗИ НЕТ — ЭКРАН ОСТАЁТСЯ', async () => {
     let first = true
