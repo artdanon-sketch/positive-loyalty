@@ -15,6 +15,7 @@ import { LedgerService } from '../../src/core/ledger.service'
 import { OfferGrantService } from '../../src/core/offer-grant.service'
 import { PrismaService } from '../../src/core/prisma.service'
 import { CardMergeService } from '../../src/identity/card-merge.service'
+import { PushService } from '../../src/identity/push.service'
 import { TelegramApiFactory } from '../../src/identity/telegram-api.factory'
 
 import { addGuest, DAY, network, openStand, type Stand } from './surveys-context'
@@ -210,6 +211,40 @@ describe('Карты сложили между списком и отправк�
     expect(grants.map((grant) => grant.guestId)).toEqual([main])
   })
 
+  it.each(['на обеих картах', 'только на второй'])(
+    'ПИСАТЬ МОЖНО ТОЛЬКО НА УСТРОЙСТВО ВТОРОЙ КАРТЫ, ЗАВЕДЕНИЕ %s — УВЕДОМЛЕНИЕ ПРИХОДИТ',
+    async (where) => {
+      const push = app.get(PushService)
+      const was = push.enabled
+      Object.assign(push, { enabled: true })
+      const send = vi.spyOn(push, 'sendToGuest').mockResolvedValue(null)
+      try {
+        const main = await addGuest(owner, where === 'на обеих картах' ? [tenantId] : [])
+        const second = await addGuest(owner, [tenantId])
+        const [endpoint, token] = [`https://push.test/${randomUUID()}`, randomUUID()]
+        await owner.pushSubscription.create({
+          data: { guestId: second, endpoint, p256dh: 'p', auth: 'a' },
+        })
+        await owner.pushDevice.create({ data: { guestId: second, token } })
+        const id = await create()
+        await merge(main, second)
+        await sendUntilDone(id)
+
+        const ours = send.mock.calls.filter(([, payload]) => payload.body === tenantId)
+        expect(ours.map(([guestId]) => guestId)).toEqual([main])
+        expect(await recipient(id, main)).toMatchObject({ delivery: 'SENT', channel: 'PUSH' })
+        const live = (guestId: string) => ({ where: { guestId, goneAt: null } })
+        expect(await owner.pushSubscription.findMany(live(main))).toMatchObject([
+          { endpoint, p256dh: 'p', auth: 'a' },
+        ])
+        expect(await owner.pushDevice.findMany(live(main))).toMatchObject([{ token }])
+        expect(await owner.pushSubscription.count(live(second))).toBe(0)
+      } finally {
+        Object.assign(push, { enabled: was })
+      }
+    },
+  )
+
   it.each(['основной', 'второй'])(
     'ПОДАРОК УЖЕ НА КАРТЕ (%s) — ЕЩЁ ОДИН НЕ ВЫДАЁТСЯ',
     async (first) => {
@@ -364,6 +399,27 @@ describe('Автосценарии', () => {
     const id = await runUntilStarted()
     await sendUntilDone(id)
     expect(await gifts(id)).toHaveLength(1)
+  })
+
+  it('КАРТЫ СЛОЖИЛИ В МИГ ЗАПУСКА — ПОДАРОК ПРИХОДИТ НАЗАВТРА, А НЕ ПРОПАДАЕТ', async () => {
+    const main = await addGuest(owner, [])
+    const second = await addGuest(owner, [tenantId])
+    await rule()
+    const broadcasts = app.get(BroadcastsService)
+    const original = broadcasts.createFor.bind(broadcasts)
+    let merged = false
+    vi.spyOn(broadcasts, 'createFor').mockImplementation(async (...args) => {
+      // Проход берёт и чужие заведения общей базы.
+      if (!merged && args[0] === tenantId) {
+        merged = true
+        await merge(main, second)
+      }
+      return original(...args)
+    })
+    await runUntilStarted()
+    expect(merged).toBe(true)
+
+    expect(await waiting('JOINED_NO_PURCHASE', 7)).toEqual([main])
   })
 
   it('СЦЕНАРИЙ УЖЕ ОДАРИЛ ВТОРУЮ КАРТУ — ПОСЛЕ СЛИЯНИЯ ОСНОВНАЯ НЕ ЖДЁТ', async () => {
