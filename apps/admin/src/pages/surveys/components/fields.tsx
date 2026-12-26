@@ -83,3 +83,36 @@ export function Glyph({ name }: { name: keyof typeof PATHS }): ReactElement {
     </svg>
   )
 }
+
+/** День и час. */
+export function Moment({
+  id,
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  hint?: string
+  value: string
+  onChange: (value: string) => void
+}): ReactElement {
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={id}>
+        {label}
+      </label>
+      <input
+        className="field__input"
+        id={id}
+        type="datetime-local"
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value)
+        }}
+      />
+      {hint === undefined ? null : <p className="field__hint">{hint}</p>}
+    </div>
+  )
+}

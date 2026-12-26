@@ -271,6 +271,7 @@ model Guest {
   surveyRecipients SurveyRecipient[]
   surveyResponses  SurveyResponse[]
   surveyAnswers    SurveyAnswer[]
+  surveyChats      SurveyChat[]
 }
 
 /// Две карты одного человека стали одной (владелец 22.12.2026). docs/02, раздел 1.3.3.
@@ -2736,6 +2737,10 @@ enum SurveyDelivery {
   SKIPPED_NO_CHANNEL
   /// Карты гостя слили, и опрос ему приходит на другую.
   SKIPPED_MERGED
+  /// Между запуском и отправкой попросил не присылать опросы или остановил переписку.
+  SKIPPED_OPTED_OUT
+  /// Ответил или отказался в приложении раньше, чем дошла очередь до сообщения.
+  SKIPPED_ANSWERED
 }
 
 /// Место на подарок: RESERVED — обещано, гость отвечает; PENDING — ответил, ждёт выдачи;
@@ -2804,6 +2809,7 @@ model SurveyTenant {
   giftOffer  Offer?            @relation(fields: [giftOfferId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   recipients SurveyRecipient[]
   responses  SurveyResponse[]
+  chats      SurveyChat[]
 
   @@id([surveyId, tenantId])
   @@index([tenantId])
@@ -2875,6 +2881,8 @@ model SurveyResponse {
   /// Запись журнала баллов или выданный промокод.
   giftRef       String?
   giftIssuedAt  DateTime?
+  /// Гость прочёл, что подарок у него. null при выданном — об этом ещё напишет фон.
+  giftToldAt    DateTime?
   /// Почему выдача не прошла в прошлый раз. Подарок при этом остаётся за гостем.
   giftError     String?
   createdAt     DateTime        @default(now())
@@ -2888,6 +2896,39 @@ model SurveyResponse {
   @@unique([surveyId, guestId, slot])
   @@index([tenantId, giftState])
   @@index([guestId])
+}
+
+/// Опрос в Telegram: где он на экране у гостя и что гость уже отметил, не нажав «Готово».
+/// Не ответ и не право отвечать: пропадёт строка — гость нажмёт кнопку, и она появится снова.
+model SurveyChat {
+  id          String   @id @default(uuid())
+  surveyId    String
+  tenantId    String
+  guestId     String
+  /// LIVE | TEST — как у SurveyResponse.
+  slot        String   @default("LIVE")
+  /// VENUE_BOT | TELEGRAM: номера сообщений у каждого бота свои.
+  bot         String
+  /// Сообщение, под которым сейчас кнопки.
+  messageId   Int?
+  /// Просьбы «Напишите ответ»: {номер сообщения: номер вопроса}. Ответ на них — это ответ на вопрос.
+  prompts     Json     @default("{}")
+  /// Последнее сообщение гостя, принятое ответом: Telegram может принести его дважды.
+  lastReplyId Int?
+  /// К какому вопросу относятся отметки.
+  position    Int      @default(0)
+  marks       Int[]    @default([])
+  /// Прочёл «подарки закончились» и согласился отвечать так.
+  withoutGift Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  /// Cascade: правка черновика пересоздаёт участников — проба прежней версии уходит вместе с ними.
+  participant SurveyTenant @relation(fields: [surveyId, tenantId], references: [surveyId, tenantId], onDelete: Cascade, onUpdate: Restrict)
+  guest       Guest        @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([surveyId, guestId, slot])
+  @@index([guestId])
+  @@index([tenantId])
 }
 
 model SurveyAnswer {

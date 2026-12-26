@@ -4,6 +4,7 @@ import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 import { getEnv } from '../common/config/env'
 
 import { DialogBotService } from './dialog-bot.service'
+import { SurveyBotService } from './survey-bot.service'
 import { parseLoginApproval, parseStart, parseText } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
@@ -51,6 +52,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     private readonly bot: TelegramBotService,
     private readonly login: TelegramLoginService,
     private readonly dialogs: DialogBotService,
+    private readonly surveys: SurveyBotService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -126,6 +128,11 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
+    // Опрос — первым: ответ на его вопрос не должен уйти в переписку. Остальное он не берёт.
+    if (await this.surveys.fromShared(update, new Date(now))) {
+      return
+    }
+
     // Слова гостя заведению не стареют: накопленное за выкладку передаём целиком.
     const words = parseText(update)
     if (words !== null) {

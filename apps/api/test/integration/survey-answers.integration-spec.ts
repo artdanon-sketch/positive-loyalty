@@ -7,8 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
 import { CardMergeService } from '../../src/identity/card-merge.service'
-import { SurveyAnswersService, type SurveyStep } from '../../src/surveys/survey-answers.service'
+import { SurveyAnswersService } from '../../src/surveys/survey-answers.service'
 import { SurveyBackgroundService } from '../../src/surveys/survey-background.service'
+import type { SurveyStep } from '../../src/surveys/survey-step'
 
 import { addGuest, DAY, HOUR, network, openStand, question, type Stand } from './surveys-context'
 
@@ -149,7 +150,7 @@ describe('Подарок ровно один раз', () => {
 
     const first = await answers.answer(guestId, surveyId, YES)
     expect(first).toMatchObject({ outcome: 'NEXT', question: { position: 1 } })
-    expect(first.gift).toEqual({ state: 'RESERVED', points: 50 })
+    expect(first.gift).toEqual({ state: 'RESERVED', points: 50, promised: true })
     expect(await balance(tenantId, guestId)).toBe(0)
 
     const last = await answers.answer(guestId, surveyId, LAST)

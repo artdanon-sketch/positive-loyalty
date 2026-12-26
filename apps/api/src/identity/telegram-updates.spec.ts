@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetEnvCache } from '../common/config/env'
 
 import type { DialogBotService } from './dialog-bot.service'
+import type { SurveyBotService } from './survey-bot.service'
 import type { TelegramUpdate } from './telegram-api'
 import type { TelegramBotService } from './telegram-bot.service'
 import type { TelegramLoginService } from './telegram-login.service'
@@ -37,6 +38,7 @@ describe('Бот: ответ на вход', () => {
     { enabled: true, api } as unknown as TelegramBotService,
     login as unknown as TelegramLoginService,
     dialogs as unknown as DialogBotService,
+    { fromShared: () => Promise.resolve(false) } as unknown as SurveyBotService,
   )
 
   beforeEach(() => {
@@ -123,6 +125,7 @@ describe('Бот: запуск сервера', () => {
       { enabled: true, api } as unknown as TelegramBotService,
       {} as TelegramLoginService,
       {} as DialogBotService,
+      {} as SurveyBotService,
     )
 
     updates.onApplicationBootstrap()

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 
 import { CoreModule } from '../core/core.module'
+import { SurveysModule } from '../surveys/surveys.module'
 
 import { GuestAuthController } from './guest-auth.controller'
 import { CardMergeService } from './card-merge.service'
@@ -60,13 +61,16 @@ import { GuestController } from './guest.controller'
 import { GuestSocialController } from './guest-social.controller'
 import { GuestGuard } from './guest.guard'
 import { GuestService } from './guest.service'
+import { SurveyBotService } from './survey-bot.service'
+import { SurveySendService } from './survey-send.service'
+import { SurveySweeper } from './survey.sweeper'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramLoginService } from './telegram-login.service'
 import { TelegramUpdatesService } from './telegram-updates.service'
 
 /** Identity: гости, OTP, каналы (docs/01, раздел 2 — структура модулей). */
 @Module({
-  imports: [CoreModule],
+  imports: [CoreModule, SurveysModule],
   controllers: [
     GuestAuthController,
     GuestSocialController,
@@ -128,6 +132,9 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     PointsNoticeService,
     OrderNoticeSweeper,
     GuestMessagesService,
+    SurveyBotService,
+    SurveySendService,
+    SurveySweeper,
     GuestGuard,
     TelegramBotService,
     TelegramLoginService,
