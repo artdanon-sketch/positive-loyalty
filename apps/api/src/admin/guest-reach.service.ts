@@ -13,8 +13,6 @@ export interface Reach {
     readonly guestId: string
     readonly isControlGroup: boolean
     readonly lastVisitAt: Date | null
-    /** Карта влита в другую (слияние карт гостя). */
-    readonly mergedIntoId: string | null
   }>
   /** Кому есть куда слать. */
   readonly reachable: ReadonlySet<string>
@@ -28,6 +26,9 @@ export interface Reach {
  *
  * ТРИ КАНАЛА, И ДОСТАТОЧНО ЛЮБОГО: чат с ботом заведения, связанный Telegram или
  * уведомления в приложении.
+ *
+ * ВЛИТОЙ КАРТЫ ЗДЕСЬ НЕТ: это пустая оболочка, а её гость уже есть под основной. С ней человек
+ * получал бы два сообщения и два подарка. docs/02, раздел 1.3.3.
  *
  * Отдельные запросы вместо одного: каналы и сообщения живут в разных таблицах, и склеивать
  * их в один SQL значило бы написать то, что Prisma всё равно разберёт обратно.
@@ -45,13 +46,12 @@ export class GuestReachService {
     filters: BroadcastAudience,
   ): Promise<Reach> {
     const memberships = await tx.membership.findMany({
-      where: await this.audience.where(tx, tenantId, filters),
+      where: { AND: [await this.audience.where(tx, tenantId, filters), { mergedIntoId: null }] },
       select: {
         id: true,
         guestId: true,
         isControlGroup: true,
         lastVisitAt: true,
-        mergedIntoId: true,
       },
     })
 

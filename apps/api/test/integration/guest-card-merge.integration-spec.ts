@@ -4,7 +4,7 @@ import type { Server } from 'node:http'
 import type { INestApplication } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
 import request from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
 import { resetEnvCache } from '../../src/common/config/env'
@@ -175,6 +175,24 @@ beforeAll(async () => {
   ledger = appRef.get(LedgerService)
 }, 60_000)
 
+/**
+ * Сосед успевает записать то же участие посреди первых `times` попыток слияния: база отвечает
+ * настоящим конфликтом сериализации, и каждый раз — в одном и том же месте.
+ */
+const disturb = (membershipId: string, times: number): (() => number) => {
+  const original = ledger.transferForMerge.bind(ledger)
+  let calls = 0
+  vi.spyOn(ledger, 'transferForMerge').mockImplementation(async (...args) => {
+    calls += 1
+    if (calls <= times) {
+      await owner.membership.update({ where: { id: membershipId }, data: { note: `#${calls}` } })
+    }
+    return original(...args)
+  })
+  return () => calls
+}
+
+afterEach(() => vi.restoreAllMocks())
 afterAll(async () => {
   await app.close()
   await ownerRef.close()
@@ -490,5 +508,47 @@ describe('Слияние двух карт одного человека', () =>
     expect(response.status).toBe(409)
     expect(codeOf(response)).toBe('CARD_MERGED')
     expect(await balanceOf(thirdKefir)).toBe(70)
+  })
+
+  it('СОСЕДНЯЯ ЗАПИСЬ СБИВАЕТ СЛИЯНИЕ ПЯТЬ РАЗ ПОДРЯД — ШЕСТОЕ ПРОХОДИТ, И ВСЁ ПЕРЕНЕСЕНО ОДИН РАЗ', async () => {
+    const [kefir] = await network(1)
+    const mine = await guest()
+    const myKefir = await member(mine, kefir!, 100)
+    const theirs = await guest()
+    await member(theirs, kefir!, 50)
+    const claim = await confirmed(await withTelegram(theirs), mine)
+    const attempts = disturb(myKefir, 5)
+
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(200)
+
+    expect(attempts()).toBe(6)
+    expect(await balanceOf(myKefir)).toBe(150)
+    expect(await owner.guestCardMerge.count({ where: { absorbedGuestId: theirs } })).toBe(1)
+    const audit = { where: { action: 'GUEST_CARDS_MERGED', entityId: mine } }
+    expect(await owner.auditLog.count(audit)).toBe(1)
+  })
+
+  it('КОНФЛИКТ НЕ КОНЧАЕТСЯ — ПОПЫТОК НЕ БОЛЬШЕ ШЕСТИ, ДАННЫЕ ЦЕЛЫ; ДРУГАЯ ОШИБКА НЕ ПОВТОРЯЕТСЯ', async () => {
+    const [kefir] = await network(1)
+    const mine = await guest()
+    const myKefir = await member(mine, kefir!, 100)
+    const theirs = await guest()
+    const theirKefir = await member(theirs, kefir!, 50)
+    const claim = await confirmed(await withTelegram(theirs), mine)
+
+    const attempts = disturb(myKefir, Infinity)
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(500)
+    expect(attempts()).toBe(6)
+    expect(await balanceOf(myKefir)).toBe(100)
+    expect(await balanceOf(theirKefir)).toBe(50)
+    vi.restoreAllMocks()
+
+    const broken = vi.spyOn(ledger, 'transferForMerge').mockRejectedValue(new Error('сломалось'))
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(500)
+    expect(broken).toHaveBeenCalledTimes(1)
+    vi.restoreAllMocks()
+
+    expect((await link(mine, { ...claim, merge: 'confirm' })).status).toBe(200)
+    expect(await balanceOf(myKefir)).toBe(150)
   })
 })

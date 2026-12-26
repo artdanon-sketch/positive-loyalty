@@ -1,7 +1,11 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common'
 import { BroadcastGift, CertificateOfferReward } from '@positive/contracts'
 
-import { IdempotencyKeyReusedError, isLedgerError } from '../core/ledger.errors'
+import {
+  IdempotencyKeyReusedError,
+  isLedgerError,
+  LedgerWriteConflictError,
+} from '../core/ledger.errors'
 import { LedgerService } from '../core/ledger.service'
 import { OfferGrantService } from '../core/offer-grant.service'
 import { PrismaService } from '../core/prisma.service'
@@ -21,6 +25,10 @@ import type { Prisma } from '../generated/prisma/client'
  * ПОДАРОК — НЕ ДОСТАВКА. Его получает и тот, до кого сообщение не дошло:
  * подарок лежит на карте и ждёт. Поэтому учёт отдельный — `giftAt`, а не
  * статус доставки.
+ *
+ * ОТМЕТКА И ПОДАРОК — ОДНА ТРАНЗАКЦИЯ, и отметка первая. Карты гостя могут сложить, пока мы
+ * идём по списку: строка тогда уже не его (core/broadcast-merge.ts), отметка её не найдёт, и
+ * подарка не будет. А слияние, встретив отметку, знает, что подарок у человека есть.
  *
  * КОНТРОЛЬНАЯ ГРУППА ПОДАРКОВ НЕ ПОЛУЧАЕТ — как и подарка ко дню рождения.
  * Иначе сравнивать программу будет не с чем.
@@ -68,6 +76,14 @@ export const assertGiftUsable = async (
     })
   }
 }
+
+interface GiftRow {
+  readonly id: string
+  readonly guestId: string
+}
+
+/** Строку получателя забрало слияние карт или соседний процесс. */
+class RecipientGoneError extends Error {}
 
 @Injectable()
 export class BroadcastGiftService {
@@ -155,30 +171,33 @@ export class BroadcastGiftService {
       const membership = byGuest.get(row.guestId)
 
       if (membership === undefined || membership.isControlGroup) {
-        await this.mark(tenantId, row.id, now, true)
+        await this.mark(tenantId, row, now, true)
         continue
       }
 
       try {
-        await this.issue(tenantId, broadcastId, gift, validityDays, membership, row.guestId, now)
-        await this.mark(tenantId, row.id, now, false)
+        await this.issue(tenantId, broadcastId, gift, validityDays, membership, row, now)
         issued += 1
       } catch (error) {
-        if (error instanceof IdempotencyKeyReusedError) {
-          // Ключ уже занят этим же подарком с другими данными — подарок у гостя есть.
-          await this.mark(tenantId, row.id, now, false)
+        if (error instanceof RecipientGoneError) {
           continue
         }
 
-        if (isLedgerError(error)) {
+        if (error instanceof IdempotencyKeyReusedError) {
+          // Ключ уже занят этим же подарком с другими данными — подарок у гостя есть.
+          await this.mark(tenantId, row, now, false)
+          continue
+        }
+
+        if (isLedgerError(error) && !(error instanceof LedgerWriteConflictError)) {
           // Отказ журнала по существу повтором не лечится: помечаем и идём дальше,
           // чтобы один гость не держал всю рассылку открытой.
           this.logger.warn(`Подарок рассылки ${broadcastId} не выдан: ${error.code}`)
-          await this.mark(tenantId, row.id, now, true)
+          await this.mark(tenantId, row, now, true)
           continue
         }
 
-        // Сбой связи или базы — оставляем на следующий проход.
+        // Сбой связи или базы, затянувшийся конфликт записи — оставляем на следующий проход.
         this.logger.warn(
           `Подарок рассылки ${broadcastId} отложен: ${error instanceof Error ? error.message : String(error)}`,
         )
@@ -198,10 +217,16 @@ export class BroadcastGiftService {
     gift: BroadcastGift,
     validityDays: number | null,
     membership: { id: string },
-    guestId: string,
+    row: GiftRow,
     now: Date,
   ): Promise<void> {
+    const { guestId } = row
     const idempotencyKey = giftKey(broadcastId, guestId)
+    const before = async (tx: Prisma.TransactionClient): Promise<void> => {
+      if (!(await take(tx, tenantId, row, now, false))) {
+        throw new RecipientGoneError()
+      }
+    }
 
     if (gift.kind === 'POINTS') {
       await this.ledger.grant(
@@ -215,6 +240,7 @@ export class BroadcastGiftService {
           actorType: 'SYSTEM',
         },
         { tenantId },
+        before,
       )
       return
     }
@@ -226,15 +252,26 @@ export class BroadcastGiftService {
       validityDays: validityDays ?? 30,
       idempotencyKey,
       now,
+      before,
     })
   }
 
-  private async mark(tenantId: string, id: string, now: Date, skipped: boolean): Promise<void> {
-    await this.prisma.forTenant(tenantId, async (tx) =>
-      tx.broadcastRecipient.updateMany({
-        where: { id, tenantId },
-        data: { giftAt: now, giftSkipped: skipped },
-      }),
-    )
+  private async mark(tenantId: string, row: GiftRow, now: Date, skipped: boolean): Promise<void> {
+    await this.prisma.forTenant(tenantId, (tx) => take(tx, tenantId, row, now, skipped))
   }
+}
+
+/** Отметить подарок обработанным. false — строка уже не этого гостя или отмечена до нас. */
+const take = async (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  { id, guestId }: GiftRow,
+  now: Date,
+  skipped: boolean,
+): Promise<boolean> => {
+  const { count } = await tx.broadcastRecipient.updateMany({
+    where: { id, tenantId, guestId, giftAt: null },
+    data: { giftAt: now, giftSkipped: skipped },
+  })
+  return count === 1
 }

@@ -4,15 +4,24 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common'
 import type { CardMergeOffer, CardMergeRefusal, CardMergeVenue } from '@positive/contracts'
 
 import { AuditService } from '../core/audit.service'
-import { isRetryableTransactionError, LedgerService } from '../core/ledger.service'
+import { mergeBroadcasts } from '../core/broadcast-merge'
+import {
+  isRetryableTransactionError,
+  LedgerService,
+  pauseBeforeRetry,
+} from '../core/ledger.service'
 import { PrismaService } from '../core/prisma.service'
 import type { IdentityProvider, Prisma } from '../generated/prisma/client'
 import { mergeSurveys } from '../surveys/survey-merge'
 
 type Tx = Prisma.TransactionClient
 
-/** Сколько раз повторить транзакцию после конфликта сериализации. */
-const ATTEMPTS = 3
+/**
+ * Попыток на конфликт сериализации. Последний ответ на опрос — четыре записи подряд (ответ,
+ * «выдаём», подарок, «выдано»), и каждая способна сбить свою попытку: трёх без паузы не хватало.
+ * Повторяется транзакция целиком, а снаружи неё у слияния действий нет.
+ */
+const ATTEMPTS = 6
 
 interface Card {
   readonly id: string
@@ -64,6 +73,7 @@ export interface CardMergeRequest {
  * - переписка с заведением и чат его бота — на основную: иначе ответ гостя ушёл бы в карту
  *   без входов, которую никто не откроет;
  * - ответы на опросы — на основную; ответили обе — подарок остаётся один (survey-merge.ts);
+ * - строки рассылок — на основную; в списке обе — сообщение и подарок одни (broadcast-merge.ts);
  * - подарки и заказы второй карты, её входы и телефон — на основную; её сессии гаснут;
  * - строка `GuestCardMerge` и запись аудита в каждом заведении: было, стало, кто пригласил.
  *
@@ -156,6 +166,7 @@ export class CardMergeService {
         if (attempt >= ATTEMPTS || !isRetryableTransactionError(error)) {
           throw error
         }
+        await pauseBeforeRetry(attempt)
       }
     }
   }
@@ -235,14 +246,18 @@ export class CardMergeService {
   ): Promise<'MERGED'> {
     const venues: Array<CardMergeVenue & { referredById: string | null }> = []
     const mergeId = randomUUID()
+    const now = new Date()
 
     // Раньше промокодов: выдача подарка за опрос запирает строки в том же порядке.
-    await mergeSurveys(tx, survivor.id, absorbed.id, new Date())
+    await mergeSurveys(tx, survivor.id, absorbed.id, now)
     await asGuest(tx, absorbed.id)
 
     for (const theirs of absorbed.memberships) {
       await asTenant(tx, theirs.tenantId)
       const mine = survivor.memberships.find((own) => own.tenantId === theirs.tenantId)
+
+      // Раньше участия: подарок рассылки запирает строки в том же порядке.
+      await mergeBroadcasts(tx, theirs.tenantId, survivor.id, absorbed.id, now)
 
       venues.push(
         mine === undefined

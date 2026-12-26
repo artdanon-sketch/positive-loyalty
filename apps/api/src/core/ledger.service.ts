@@ -177,6 +177,7 @@ interface CommitParams {
   readonly tenantId: string
   readonly expectation: ReplayExpectation
   readonly write: (tx: TransactionClient) => Promise<LedgerEntry>
+  readonly before?: InTransaction | undefined
 }
 
 /** Поля происхождения, общие для earn, redeem и reverse. */
@@ -244,6 +245,9 @@ const parseInput = <Schema extends z.ZodType>(
   return parsed.data
 }
 
+/** Проверка внутри транзакции операции, до записи. Бросила — операции не было. */
+export type InTransaction = (tx: TransactionClient) => Promise<void>
+
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms)
@@ -254,6 +258,9 @@ const backoffDelayMs = (attempt: number): number => {
   const ceiling = Math.min(RETRY_BASE_DELAY_MS * 2 ** (attempt - 1), RETRY_MAX_DELAY_MS)
   return Math.round(Math.random() * ceiling)
 }
+
+/** Пауза перед повтором транзакции `attempt` + 1. */
+export const pauseBeforeRetry = (attempt: number): Promise<void> => sleep(backoffDelayMs(attempt))
 
 /** Достаёт код ошибки PostgreSQL из того, что отдал драйвер (у pg он лежит в `code`). */
 const readErrorCode = (error: unknown): string | undefined => {
@@ -674,8 +681,15 @@ export class LedgerService {
    * Идемпотентность та же, что у остальных операций: ключ несёт смысл подарка
    * (`welcome:{membershipId}`), и второй раз тот же подарок не запишется.
    * Отменяется подарок обычной компенсацией — счётчиков она не тронет.
+   *
+   * `before` — в той же транзакции, и на повторе по ключу тоже: «подарок выдан» у вызывающего
+   * и сам подарок появляются вместе.
    */
-  async grant(input: GrantInput, scope: TenantScope): Promise<LedgerOperationResult> {
+  async grant(
+    input: GrantInput,
+    scope: TenantScope,
+    before?: InTransaction,
+  ): Promise<LedgerOperationResult> {
     const parsed = parseInput(GrantInput, input, 'grant')
 
     return this.commit({
@@ -683,6 +697,7 @@ export class LedgerService {
       idempotencyKey: parsed.idempotencyKey,
       tenantId: scope.tenantId,
       expectation: { type: 'GRANT', membershipId: parsed.membershipId, amount: parsed.amount },
+      before,
       write: async (tx) => {
         const membership = await loadMembership(tx, parsed.membershipId, scope.tenantId)
         const balanceAfter = shiftBalance(membership.pointsBalance, parsed.amount, membership.id)
@@ -1165,6 +1180,8 @@ export class LedgerService {
         params.operation,
         params.tenantId,
         async (tx) => {
+          await params.before?.(tx)
+
           const existing = await tx.ledgerEntry.findUnique({
             where: { idempotencyKey: params.idempotencyKey },
           })

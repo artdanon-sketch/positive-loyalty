@@ -85,6 +85,9 @@ export interface Newcomer {
  *
  * Один расчёт на запуск и на экран: «ждут 37» на экране обязано совпасть
  * с тем, сколько гостей получат письмо наутро.
+ *
+ * ЧЕЛОВЕК, А НЕ КАРТА: влитая карта — не гость, а эпизод, который получила она, получен и
+ * основной. Иначе сценарий дарил бы второй раз после слияния. docs/02, раздел 1.3.3.
  */
 export const newcomers = async (
   tx: Prisma.TransactionClient,
@@ -95,7 +98,7 @@ export const newcomers = async (
 ): Promise<Newcomer[]> => {
   const where = await audience.where(tx, tenantId, audienceOf(kind, threshold))
   const candidates = await tx.membership.findMany({
-    where,
+    where: { AND: [where, { mergedIntoId: null }] },
     select: { guestId: true, lastVisitAt: true },
   })
 
@@ -103,11 +106,20 @@ export const newcomers = async (
     return []
   }
 
+  const guestIds = candidates.map((row) => row.guestId)
+  const merged = await tx.$queryRaw<Array<{ card: string; absorbed: string }>>`
+    SELECT c.id AS card, a.id AS absorbed
+    FROM unnest(${guestIds}::text[]) AS c(id) CROSS JOIN LATERAL merged_guest_ids(c.id) AS a(id)
+  `
+  const cardOf = new Map(merged.map((row) => [row.absorbed, row.card]))
+
   const hits = await tx.automationHit.findMany({
-    where: { tenantId, kind, guestId: { in: candidates.map((row) => row.guestId) } },
+    where: { tenantId, kind, guestId: { in: [...guestIds, ...cardOf.keys()] } },
     select: { guestId: true, episode: true },
   })
-  const done = new Set(hits.map((hit) => `${hit.guestId}|${hit.episode}`))
+  const done = new Set(
+    hits.map((hit) => `${cardOf.get(hit.guestId) ?? hit.guestId}|${hit.episode}`),
+  )
 
   return candidates
     .map((row) => ({ guestId: row.guestId, episode: episodeOf(kind, threshold, row.lastVisitAt) }))
