@@ -2,7 +2,8 @@ import type { ReactElement } from 'react'
 import type { DashboardPeriod } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { useLocale, useT } from '../../../shared/i18n'
+import { formatPercent } from '../../../shared/format/format'
+import { useT } from '../../../shared/i18n'
 import { useCustomersReport } from '../hooks'
 import { DayBars } from './day-bars'
 import { ReportState } from './report-state'
@@ -13,7 +14,6 @@ import { ReportState } from './report-state'
  */
 export function CustomersReportView({ period }: { period: DashboardPeriod }): ReactElement {
   const t = useT()
-  const locale = useLocale()
   const report = useCustomersReport(period)
 
   return (
@@ -32,7 +32,7 @@ export function CustomersReportView({ period }: { period: DashboardPeriod }): Re
                 <p className="tile__meta">
                   <span className="tile__hint">
                     {fill(t('reports.customers.buyersPct'), {
-                      pct: data.buyersPct.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US'),
+                      pct: formatPercent(data.buyersPct),
                     })}
                   </span>
                 </p>

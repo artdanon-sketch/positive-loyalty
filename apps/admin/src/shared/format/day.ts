@@ -1,6 +1,7 @@
 /**
  * Подписи дней на графиках по дням: «Обзор» и «Отчёты».
  */
+import { dateDot } from './format'
 
 /**
  * Через сколько столбцов подписывать дату.
@@ -19,7 +20,7 @@ export const tickClass = (index: number, length: number): string =>
 /** `2026-08-27` → `27.08`. Год в подписи столбца не нужен: период короче года. */
 export function formatDay(iso: string): string {
   const [, month, day] = iso.split('-')
-  return `${day ?? ''}.${month ?? ''}`
+  return `${day ?? ''}${dateDot()}${month ?? ''}`
 }
 
 /** `2026-12-25` → «Пт». Дата календарная, без пояса: полдень UTC не съедет на соседний день. */

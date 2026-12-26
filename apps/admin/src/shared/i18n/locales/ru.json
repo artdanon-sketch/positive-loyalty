@@ -1,5 +1,7 @@
 {
   "app.brand": "BonusOK",
+  "app.title": "BonusOK — бэк-офис",
+  "lang.label": "Язык",
   "venues.label": "Заведение",
   "venues.error": "Не удалось перейти. Попробуйте ещё раз.",
   "app.skipToContent": "Перейти к содержимому",

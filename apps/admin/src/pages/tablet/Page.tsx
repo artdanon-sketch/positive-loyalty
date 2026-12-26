@@ -7,6 +7,7 @@ import { ApiError, requestJson } from '../../shared/api/http'
 import { useAuth } from '../../shared/auth/auth-context'
 import { useT } from '../../shared/i18n'
 import { readTabletKey, tabletCodeFrom, writeTabletKey } from '../../shared/tablet/tablet-key'
+import { LanguageSwitch } from '../../shared/ui/language-switch'
 import { QrScanner } from '../pos/components/qr-scanner'
 import { isScannerSupported } from '../pos/components/scanner-support'
 
@@ -65,6 +66,9 @@ export function TabletPage(): ReactElement {
 
   return (
     <div className="login">
+      <div className="login__tools">
+        <LanguageSwitch />
+      </div>
       <form className="login__card" onSubmit={submit}>
         <span className="app-header__mark" aria-hidden="true" />
         <h1 className="login__title">{t('tablet.title')}</h1>

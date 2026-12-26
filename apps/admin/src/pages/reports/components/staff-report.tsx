@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { DashboardPeriod, StaffReportCounts, StaffReportRow } from '@positive/contracts'
 
 import { fill } from '../../../shared/format/fill'
-import { formatBaht } from '../../../shared/format/format'
+import { formatBaht, formatRating } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { useStaffReport } from '../hooks'
@@ -43,7 +43,7 @@ const earnedCell = (row: StaffReportCounts): string => {
 const ratingCell = (row: StaffReportCounts, translate: (key: TranslationKey) => string): string =>
   row.rating === null
     ? '—'
-    : fill(translate('reports.staff.rating'), { rating: row.rating.toFixed(1), n: row.reviews })
+    : fill(translate('reports.staff.rating'), { rating: formatRating(row.rating), n: row.reviews })
 
 export function StaffReportView({ period }: { period: DashboardPeriod }): ReactElement {
   const t = useT()
