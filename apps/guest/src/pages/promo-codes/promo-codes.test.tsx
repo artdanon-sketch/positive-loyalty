@@ -103,6 +103,19 @@ describe('страница промокодов', () => {
     expect(screen.getByText(ru['promoCodes.withPoints'])).toBeTruthy()
   })
 
+  it('ТОЛЬКО В ЗАЛЕ ИЛИ ТОЛЬКО ДОСТАВКА — СТРОКОЙ; НЕЗНАКОМОЕ МЕСТО НЕ ПОКАЗЫВАЕМ', async () => {
+    answer('ready', [
+      code({ scope: 'hall' }),
+      code({ id: '22222222-2222-4222-8222-222222222222', code: 'DOM', scope: 'away' }),
+      code({ id: '33333333-3333-4333-8333-333333333333', code: 'ANY', scope: 'all' }),
+      code({ id: '44444444-4444-4444-8444-444444444444', code: 'NEW', scope: 'moon' }),
+    ])
+    show(<Page />)
+    expect(await screen.findByText('SPRING20')).toBeTruthy()
+    expect(screen.getAllByText(ru['promoCodes.scope.hall'])).toHaveLength(1)
+    expect(screen.getAllByText(ru['promoCodes.scope.away'])).toHaveLength(1)
+  })
+
   it('ИСПОЛЬЗОВАННЫЕ И ПРОСРОЧЕННЫЕ — ОТДЕЛЬНО', async () => {
     answer('ready', [code({ status: 'used' })])
     show(<Page />)

@@ -39,6 +39,11 @@ export const GuestPromoCode = z.object({
   firstOrderOnly: z.boolean(),
   /** Где код принимают: `till` — касса, `site` — сайт. Незнакомое место приложение не показывает. */
   channels: z.array(z.string()),
+  /**
+   * Вид заказа: `hall` — только в зале, `away` — только доставка, самовывоз и навынос.
+   * Строкой, а не перечнем: незнакомое значение приложение из APK пропускает. Нет поля — везде.
+   */
+  scope: z.string().optional(),
   /** Где заказать с этим кодом через сайт: заведения гостя с адресом «Заказать». Нет поля — кнопки нет. */
   order: z.array(z.object({ venueId: z.string(), name: z.string(), url: z.string() })).optional(),
 })
