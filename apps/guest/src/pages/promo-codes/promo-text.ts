@@ -26,6 +26,12 @@ export const promoBenefit = (item: GuestPromoCode, t: T, format: Formatters): st
   return gift === '' ? t('promoCodes.giftAny') : t('promoCodes.gift').replace('{gift}', gift)
 }
 
+/** Ограничение по виду заказа; сервер проверяет его сам, здесь — чтобы гость узнал заранее. */
+const scope = (item: GuestPromoCode): TranslationKey | null => {
+  if (item.scope === 'hall') return 'promoCodes.scope.hall'
+  return item.scope === 'away' ? 'promoCodes.scope.away' : null
+}
+
 const place = (item: GuestPromoCode): TranslationKey | null => {
   const till = item.channels.includes('till')
   const site = item.channels.includes('site')
@@ -37,8 +43,10 @@ const place = (item: GuestPromoCode): TranslationKey | null => {
 /** Условия — строками: гость читает их до кассы, а не узнаёт у неё. */
 export const promoTerms = (item: GuestPromoCode, t: T, format: Formatters): string[] => {
   const where = place(item)
+  const only = scope(item)
   const gift = item.gift
   return [
+    only === null ? null : t(only),
     where === null ? null : t(where),
     item.balance === null
       ? null

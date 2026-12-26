@@ -337,6 +337,8 @@
   "promoCodes.order": "Заказать с кодом",
   "promoCodes.withPoints": "Можно вместе с баллами",
   "promoCodes.noPoints": "В одном заказе — промокод или баллы",
+  "promoCodes.scope.hall": "Только в зале",
+  "promoCodes.scope.away": "Только доставка, самовывоз и навынос",
   "promoCodes.place.both": "На кассе и на сайте",
   "promoCodes.place.till": "На кассе",
   "promoCodes.place.site": "Только на сайте",
