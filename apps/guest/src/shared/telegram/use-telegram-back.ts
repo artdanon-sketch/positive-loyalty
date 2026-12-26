@@ -1,17 +1,21 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 
-import { insideTelegram, showTelegramBack } from './mini-app'
+let taken: (() => void) | null = null
 
-/** Показать «назад» в шапке Telegram, пока компонент на экране. `null` — кнопка не наша. */
-export function useTelegramBack(onBack: (() => void) | null): void {
-  const latest = useRef(onBack)
+/** Нажали «назад» в шапке Telegram: своё действие экрана, если он его просил, иначе общее. */
+export function pressTelegramBack(common: () => void): void {
+  ;(taken ?? common)()
+}
+
+/**
+ * Пока экран открыт, «назад» Telegram делает `onBack`. Саму кнопку держит `TelegramBack`: вместо
+ * экрана гость может увидеть «связь потерялась», и без кнопки «назад» закрыло бы карту целиком.
+ */
+export function useTelegramBack(onBack: () => void): void {
   useEffect(() => {
-    latest.current = onBack
-  })
-
-  const active = onBack !== null
-  useEffect(
-    () => (active && insideTelegram() ? showTelegramBack(() => latest.current?.()) : undefined),
-    [active],
-  )
+    taken = onBack
+    return () => {
+      taken = null
+    }
+  }, [onBack])
 }

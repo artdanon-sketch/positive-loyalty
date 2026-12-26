@@ -1,9 +1,10 @@
+import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { useCanGoBack, useGoBack } from '../navigation/go-back'
 import { ORDER_PATH } from '../order/embed'
-import { telegramHeadHasBack } from './mini-app'
-import { useTelegramBack } from './use-telegram-back'
+import { insideTelegram, showTelegramBack } from './mini-app'
+import { pressTelegramBack } from './use-telegram-back'
 
 /**
  * «Назад» внутри Telegram — шаг назад по карте (владелец 15.12.2026). Кнопка в шапке
@@ -13,16 +14,23 @@ import { useTelegramBack } from './use-telegram-back'
  * Компонент, а не хук в `AppRoutes`: подписка на адрес перерисовывала бы всё дерево
  * маршрутов на каждом шаге, включая открытие листа кода.
  *
- * На экране заказа кнопкой распоряжается сам экран (`order-screen.tsx`): два обработчика
- * сработали бы оба.
+ * На экране заказа кнопка есть всегда: своей полоски «назад» там нет (`order-screen.tsx`).
  */
 export function TelegramBack(): null {
   const canGoBack = useCanGoBack()
   const goBack = useGoBack()
+  const onOrder = useLocation().pathname === ORDER_PATH
+  const visible = canGoBack || onOrder
 
-  const orderOwnsBack = useLocation().pathname === ORDER_PATH && telegramHeadHasBack()
+  useEffect(() => {
+    if (!visible || !insideTelegram()) {
+      return undefined
+    }
 
-  useTelegramBack(canGoBack && !orderOwnsBack ? goBack : null)
+    return showTelegramBack(() => {
+      pressTelegramBack(goBack)
+    })
+  }, [goBack, visible])
 
   return null
 }

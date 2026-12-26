@@ -1,14 +1,14 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { TelegramBack } from './telegram-back'
 
 const pressed = new Set<() => void>()
-const telegram = (modern: boolean): void => {
+beforeEach(() => {
   vi.stubGlobal('Telegram', {
     WebApp: {
-      isVersionAtLeast: () => modern,
+      isVersionAtLeast: () => true,
       BackButton: {
         show: vi.fn(),
         hide: vi.fn(),
@@ -17,13 +17,15 @@ const telegram = (modern: boolean): void => {
       },
     },
   })
-}
+})
 
 const open = async (path: string) => {
   window.history.replaceState({ idx: 0 }, '', '/')
   const router = createBrowserRouter([{ path: '*', element: <TelegramBack /> }])
   render(<RouterProvider router={router} />)
-  await act(() => router.navigate(path))
+  if (path !== '/') {
+    await act(() => router.navigate(path))
+  }
 }
 
 afterEach(() => {
@@ -32,18 +34,23 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('вложенный экран — кнопка наша; на экране заказа ею распоряжается он сам', async () => {
-  telegram(true)
+it('вложенный экран — кнопка есть, на карте — нет', async () => {
   await open('/history')
   expect(pressed.size).toBe(1)
   cleanup()
 
-  await open('/order')
+  await open('/')
   expect(pressed.size).toBe(0)
 })
 
-it('старый клиент: на экране заказа своя полоска, шаг назад — общий', async () => {
-  telegram(false)
+it('/order без экрана заказа («связь потерялась») — кнопка есть и ведёт на карту', async () => {
   await open('/order')
   expect(pressed.size).toBe(1)
+  await act(async () => {
+    pressed.forEach((fn) => {
+      fn()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(window.location.pathname).toBe('/')
 })

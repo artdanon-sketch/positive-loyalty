@@ -27,7 +27,7 @@ export function OrderScreen({ target }: { target: OrderTarget }): ReactElement {
   const ticket = useOrderTicket(target.venueId, target.orderNumber)
   const site = useOrderFrame(target, frame, leave)
   const telegramHead = telegramHeadHasBack()
-  useTelegramBack(telegramHead ? leave : null)
+  useTelegramBack(leave)
   const hidden = leaving || site.phase !== 'shown'
 
   return (

@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { I18nContext } from '../../shared/i18n/i18n-context'
 import { frameRefused } from '../../shared/order/embed'
 import { SessionContext, type SessionContextValue } from '../../shared/session/session-context'
+import { TelegramBack } from '../../shared/telegram/telegram-back'
 import { Page } from './Page'
 
 const KEFIR = 'https://kefir.asia'
@@ -17,7 +18,15 @@ const show = async (state: unknown = TARGET) => {
   const router = createMemoryRouter(
     [
       { path: '/', element: <p>карта</p> },
-      { path: '/order', element: <Page /> },
+      {
+        path: '/order',
+        element: (
+          <>
+            <TelegramBack />
+            <Page />
+          </>
+        ),
+      },
     ],
     { initialEntries: ['/', { pathname: '/order', state }] },
   )
@@ -203,13 +212,13 @@ describe('экран заказа', () => {
 
     expect(screen.queryByRole('heading', { name: 'Kefir' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
-    expect(button.show).toHaveBeenCalledOnce()
+    expect(button.show).toHaveBeenCalled()
     expect(pressed.size).toBe(1)
     press()
     await pass(10)
     expect(router.state.location.pathname).toBe('/')
     expect(pressed.size).toBe(0)
-    expect(button.hide).toHaveBeenCalledOnce()
+    expect(button.hide).toHaveBeenCalled()
   })
 
   it('в Telegram сайт не открылся — полоска возвращается', async () => {
@@ -225,10 +234,9 @@ describe('экран заказа', () => {
     ['клиент без кнопки', { BackButton: undefined }],
     ['во весь экран', { isFullscreen: true }],
   ])('Telegram, %s — полоска остаётся', async (_, app) => {
-    const { pressed } = inTelegram(app)
+    inTelegram(app)
     await show()
     expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy()
-    expect(pressed.size).toBe(0)
   })
 
   it('открыли адрес без заведения — карта', async () => {
