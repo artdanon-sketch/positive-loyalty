@@ -412,10 +412,6 @@ export class SurveysService {
       }
 
       for (const membership of memberships) {
-        // Влитая карта — оболочка: её гость в списке уже есть под основной.
-        if (membership.mergedIntoId !== null) {
-          continue
-        }
         const next: Candidate = {
           tenantId,
           standing: standingOf(membership.guestId, membership.isControlGroup),

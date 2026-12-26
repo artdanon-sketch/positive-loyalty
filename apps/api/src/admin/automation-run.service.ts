@@ -151,14 +151,24 @@ export class AutomationRunService {
         {
           onlyGuestIds: fresh.map((row) => row.guestId),
           afterCreate: async (tx, broadcastId) => {
+            // Только тем, кто попал в список: карту, влитую в другую секунду назад, он не взял,
+            // а эпизод на ней засчитался бы основной — и человек остался бы без подарка.
+            const listed = await tx.broadcastRecipient.findMany({
+              where: { tenantId: rule.tenantId, broadcastId },
+              select: { guestId: true },
+            })
+            const reached = new Set(listed.map((row) => row.guestId))
+
             await tx.automationHit.createMany({
-              data: fresh.map((row) => ({
-                tenantId: rule.tenantId,
-                kind: rule.kind,
-                guestId: row.guestId,
-                episode: row.episode,
-                broadcastId,
-              })),
+              data: fresh
+                .filter((row) => reached.has(row.guestId))
+                .map((row) => ({
+                  tenantId: rule.tenantId,
+                  kind: rule.kind,
+                  guestId: row.guestId,
+                  episode: row.episode,
+                  broadcastId,
+                })),
               skipDuplicates: true,
             })
           },
