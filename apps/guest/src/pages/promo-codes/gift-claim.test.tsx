@@ -99,6 +99,16 @@ describe('Подарок по ссылке', () => {
     expect(readGift()).toBeNull()
   })
 
+  it('НЕТ ТЕЛЕФОНА В КАРТЕ — КЛЮЧ ЦЕЛ: ПОДТВЕРДИТ НОМЕР И ЗАБЕРЁТ', async () => {
+    open(`?venue=${VENUE}&gift=${KEY}`)
+    api.post.mockResolvedValue({ ok: false, problem: 'need_phone' })
+    show()
+
+    expect(await screen.findByText(ru['promoCodes.problem.need_phone'])).toBeTruthy()
+    expect(screen.getByRole('button', { name: ru['promoCodes.invite.retry'] })).toBeTruthy()
+    expect(readGift()).not.toBeNull()
+  })
+
   it('КАССА МОЛЧИТ — КЛЮЧ ЦЕЛ, «ПОВТОРИТЬ» СРАБАТЫВАЕТ, С КАРТЫ СЮДА ЗАНОВО НЕ УВОДИТ', async () => {
     open(`?venue=${VENUE}&gift=${KEY}`)
     api.post.mockResolvedValueOnce({ ok: false, problem: 'unavailable' })

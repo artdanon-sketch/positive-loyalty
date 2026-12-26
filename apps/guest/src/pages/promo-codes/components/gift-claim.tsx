@@ -6,8 +6,12 @@ import { useT } from '../../../shared/i18n/i18n-context'
 import { clearGift, giftShown, readGift } from '../../../shared/invite/pending-gift'
 import { useClaimGift } from '../hooks'
 
-/** Ответ не окончательный: ключ не забываем, гость нажмёт «Повторить» или зайдёт позже. */
-const RETRY = new Set<string>(['unavailable', 'too_many'])
+/**
+ * Ответ не окончательный: ключ не забываем, гость нажмёт «Повторить» или зайдёт позже.
+ * `need_phone` — тоже: подтвердит номер, и подарок ляжет сам. Гостем заведения он ещё не стал,
+ * поэтому без ключа код не нашёлся бы и по номеру.
+ */
+const RETRY = new Set<string>(['unavailable', 'too_many', 'need_phone'])
 
 /** Подарок по ссылке владельца: забираем сами, как только открылась страница. */
 export function GiftClaim(): ReactElement | null {
