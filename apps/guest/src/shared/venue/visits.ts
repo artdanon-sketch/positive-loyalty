@@ -9,8 +9,11 @@ type T = (key: TranslationKey) => string
  * процентов, ни «Коплю / Трачу» у него не показываем. Сервер о карточке промолчал (старый) —
  * баллы есть.
  */
-export const hasPoints = (membership: Pick<WalletMembership, 'visits'>): boolean =>
-  membership.visits?.withPoints !== false
+export const hasPoints = ({
+  visits,
+}: {
+  readonly visits?: VenueVisits | null | undefined
+}): boolean => visits?.withPoints !== false
 
 /** Есть ли гостю что копить баллами. Заведений ещё нет — говорим как обычно. */
 export const collectsPoints = (memberships: readonly WalletMembership[]): boolean =>

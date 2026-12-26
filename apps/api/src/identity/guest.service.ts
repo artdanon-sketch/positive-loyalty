@@ -527,7 +527,7 @@ export class GuestService {
     return withBot
   }
 
-  /** Участия гостя, привязанные к блогеру-партнёру. Под контуром каждого заведения. */
+  /** Карточки посещений по участиям гостя. Под контуром каждого заведения. */
   private async visitCards(
     rows: readonly { id: string; tenantId: string }[],
   ): Promise<Map<string, WalletVisits | null>> {
@@ -539,6 +539,7 @@ export class GuestService {
     return found
   }
 
+  /** Участия гостя, привязанные к блогеру-партнёру. Под контуром каждого заведения. */
   private async partnerMemberships(
     rows: readonly { id: string; tenantId: string }[],
   ): Promise<Set<string>> {

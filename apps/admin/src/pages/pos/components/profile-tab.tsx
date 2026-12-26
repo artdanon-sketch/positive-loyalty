@@ -54,7 +54,6 @@ export function ProfileTab({ points }: { points: boolean }): ReactElement {
         <dl className="pos__summary" aria-label={t('pos.profile.stats')}>
           {points ? (
             <>
-              {' '}
               <div className="pos__row pos__row--accent">
                 <dt>{t('pos.profile.revenue')}</dt>
                 <dd>{formatBaht(stats.shiftRevenue)}</dd>

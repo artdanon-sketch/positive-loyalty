@@ -115,7 +115,6 @@ export function SettingsForm({
     <form className="settings" onSubmit={submit}>
       {points ? (
         <>
-          {' '}
           <section className="panel" aria-labelledby="settings-points-title">
             <h2 className="panel__title" id="settings-points-title">
               {t('settings.points.title')}
@@ -218,7 +217,6 @@ export function SettingsForm({
 
         {points ? (
           <>
-            {' '}
             <label className="toggle">
               <input
                 type="checkbox"
@@ -292,7 +290,6 @@ export function SettingsForm({
 
         {points ? (
           <>
-            {' '}
             <div className="field settings__cap">
               <label className="field__label" htmlFor="settings-expire">
                 {t('settings.expire.label')}
@@ -352,7 +349,6 @@ export function SettingsForm({
 
         {points ? (
           <>
-            {' '}
             <label className="toggle">
               <input
                 type="checkbox"
@@ -408,7 +404,6 @@ export function SettingsForm({
 
         {points ? (
           <>
-            {' '}
             <label className="toggle">
               <input
                 type="checkbox"

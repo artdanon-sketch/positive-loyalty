@@ -112,9 +112,7 @@ try {
               settings: {
                 ...settings,
                 // Баллов нет — нет и обещаний о них: ни ставки, ни подарков за вступление.
-                ...(list.card.withPoints
-                  ? {}
-                  : withoutPointPromises(settings)),
+                ...(list.card.withPoints ? {} : withoutPointPromises(settings)),
                 profile: {
                   about: '',
                   website: null,

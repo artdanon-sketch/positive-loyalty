@@ -2259,16 +2259,43 @@ describe('QR для другого телефона', () => {
     expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
   })
 
+  const SALON_ID = '55555555-5555-4555-8555-555555555555'
+
   it('ВТОРАЯ КАРТА С БАЛЛАМИ: СНАЧАЛА «100 + 50 = 150», СЛИВАЕТСЯ ТОЛЬКО ПО КНОПКЕ', async () => {
     const offer = {
       state: 'PENDING',
       merge: {
-        venues: [{ tenantId: KATA_ID, venue: 'Kefir', mine: 10_000, theirs: 5_000, total: 15_000 }],
+        venues: [
+          { tenantId: KATA_ID, venue: 'Kefir', mine: 10_000, theirs: 5_000, total: 15_000 },
+          { tenantId: SALON_ID, venue: 'Hey Siri Massage', mine: 0, theirs: 0, total: 0 },
+        ],
       },
     }
     const linkBodies: unknown[] = []
     stubApi({
       ...bot,
+      '/v1/guest/venue-list': () =>
+        json({
+          items: [
+            {
+              tenantId: SALON_ID,
+              brandName: 'Hey Siri Massage',
+              brand: { color: null, logo: null, cover: null },
+              vertical: 'SPA',
+              category: null,
+              address: null,
+              point: null,
+              mode: 'CASHBACK',
+              earnRate: 0,
+              welcome: null,
+              orderUrl: null,
+              rating: null,
+              points: 0,
+              offer: null,
+              visits: { isActive: true, needed: 9, withPoints: false },
+            },
+          ],
+        }),
       '/v1/guest/logins/telegram/start': () =>
         json({
           requestId: '44444444-4444-4444-8444-444444444444',
@@ -2299,6 +2326,10 @@ describe('QR для другого телефона', () => {
       await sheet.findByRole('heading', { name: t('profile.merge.title') }, { timeout: 4_000 }),
     ).toBeVisible()
     expect(sheet.getByText('Kefir')).toBeVisible()
+    expect(sheet.getByText('100 + 50 =', { exact: false })).toBeVisible()
+    // Салон без баллов: складывать нечего — остаётся имя.
+    expect(sheet.getByText('Hey Siri Massage')).toBeVisible()
+    expect(sheet.queryByText('0 + 0 =', { exact: false })).not.toBeInTheDocument()
     expect(linkBodies).toEqual([expect.objectContaining({ merge: 'ask' })])
 
     fireEvent.click(sheet.getByRole('button', { name: t('profile.merge.confirm') }))
