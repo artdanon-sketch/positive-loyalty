@@ -1,10 +1,8 @@
 import { Injectable } from '@nestjs/common'
-import { BROADCAST_FATIGUE_DAYS, BROADCAST_FATIGUE_LIMIT } from '@positive/contracts'
 import type {
   AdminBroadcast,
   AdminBroadcastsList,
   AdminBroadcastsQuery,
-  BroadcastAudience,
   BroadcastPreview,
   BroadcastPreviewInput,
   CreateBroadcastInput,
@@ -14,9 +12,8 @@ import { TenantContext } from '../common/tenant/tenant-context'
 import { AuditService, type AuditActorType } from '../core/audit.service'
 import { PrismaService } from '../core/prisma.service'
 import type { Prisma } from '../generated/prisma/client'
-import { PushService } from '../identity/push.service'
 import { assertGiftUsable, parseGift } from './broadcast-gift.service'
-import { GuestAudienceService } from './guest-audience.service'
+import { GuestReachService, type Reach } from './guest-reach.service'
 
 /**
  * Рассылки заведения. docs/02, раздел 5.4 · docs/03, раздел 5.
@@ -35,23 +32,6 @@ import { GuestAudienceService } from './guest-audience.service'
  * владельца не должен ждать тысячу обращений к Telegram.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/**
- * Три канала связи, и достаточно любого: чат с ботом заведения, связанный
- * Telegram или уведомления в приложении. Недостижим тот, у кого нет ни одного.
- */
-const TELEGRAM = 'TELEGRAM' as const
-
-interface Reach {
-  /** Участия, подходящие под фильтры. */
-  readonly memberships: ReadonlyArray<{ id: string; guestId: string }>
-  /** Кому есть куда слать. */
-  readonly reachable: ReadonlySet<string>
-  /** Кто уже получил свои четыре сообщения за окно. */
-  readonly tired: ReadonlySet<string>
-}
-
 /**
  * Что нужно сценарию сверх обычного создания.
  *
@@ -69,8 +49,7 @@ export class BroadcastsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly audience: GuestAudienceService,
-    private readonly push: PushService,
+    private readonly guests: GuestReachService,
   ) {}
 
   /** Сколько нашлось и сколько из них реально получит сообщение. */
@@ -78,7 +57,7 @@ export class BroadcastsService {
     const { tenantId } = TenantContext.getOrThrow()
 
     return this.prisma.forTenant(tenantId, async (tx) => {
-      const reach = await this.reach(tx, tenantId, input.audience)
+      const reach = await this.guests.reach(tx, tenantId, input.audience)
 
       return countReach(reach)
     })
@@ -111,7 +90,10 @@ export class BroadcastsService {
     const row = await this.prisma.forTenant(tenantId, async (tx) => {
       await assertGiftUsable(tx, tenantId, input.gift)
 
-      const reach = narrow(await this.reach(tx, tenantId, input.audience), options.onlyGuestIds)
+      const reach = narrow(
+        await this.guests.reach(tx, tenantId, input.audience),
+        options.onlyGuestIds,
+      )
 
       const broadcast = await tx.broadcast.create({
         data: {
@@ -179,74 +161,6 @@ export class BroadcastsService {
 
       return { total, items }
     })
-  }
-
-  /**
-   * Кто попадает под фильтры, кому есть куда слать и кто устал.
-   *
-   * Отдельные запросы вместо одного: «есть ли Telegram», «есть ли устройство
-   * с уведомлениями» и «сколько получил за месяц» живут в разных таблицах,
-   * и склеивать их в один SQL значило бы написать то, что Prisma всё равно
-   * разберёт обратно.
-   */
-  private async reach(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    filters: BroadcastAudience,
-  ): Promise<Reach> {
-    const where = await this.audience.where(tx, tenantId, filters)
-
-    const memberships = await tx.membership.findMany({
-      where,
-      select: { id: true, guestId: true },
-    })
-
-    if (memberships.length === 0) {
-      return { memberships, reachable: new Set(), tired: new Set() }
-    }
-
-    const guestIds = memberships.map((membership) => membership.guestId)
-    const since = new Date(Date.now() - BROADCAST_FATIGUE_DAYS * DAY_MS)
-
-    const [identities, devices, venueChats, recent] = await Promise.all([
-      tx.guestIdentity.findMany({
-        where: { guestId: { in: guestIds }, provider: TELEGRAM },
-        select: { guestId: true },
-      }),
-      // Устройства с живой подпиской на уведомления: приложение на телефоне
-      // тоже канал, и гость, поставивший карту, больше не «некуда слать».
-      this.push.reachable(tx, guestIds),
-      // Чаты с ботом самого заведения: гость, запустивший его, достижим
-      // даже без общего Telegram и без уведомлений.
-      tx.venueBotChat.findMany({
-        where: { tenantId, guestId: { in: guestIds }, blockedAt: null },
-        select: { guestId: true },
-      }),
-      tx.broadcastRecipient.groupBy({
-        by: ['guestId'],
-        where: {
-          tenantId,
-          guestId: { in: guestIds },
-          delivery: 'SENT',
-          sentAt: { gte: since },
-        },
-        _count: { _all: true },
-      }),
-    ])
-
-    return {
-      memberships,
-      reachable: new Set([
-        ...identities.map((identity) => identity.guestId),
-        ...devices,
-        ...venueChats.map((chat) => chat.guestId),
-      ]),
-      tired: new Set(
-        recent
-          .filter((row) => row._count._all >= BROADCAST_FATIGUE_LIMIT)
-          .map((row) => row.guestId),
-      ),
-    }
   }
 
   private async readOne(

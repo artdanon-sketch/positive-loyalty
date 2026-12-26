@@ -110,6 +110,12 @@ export type AuditAction =
   | 'GUEST_DIALOG_SENT'
   /** Владелец создал рассылку: сообщение уходит всей выбранной базе. */
   | 'BROADCAST_CREATED'
+  /** Черновик опроса сохранён. */
+  | 'SURVEY_SAVED'
+  /** Владелец запустил опрос: он уходит гостям и обещает подарки. */
+  | 'SURVEY_LAUNCHED'
+  | 'SURVEY_STOPPED'
+  | 'SURVEY_EXTENDED'
   /** Включён, выключен или изменён автоматический сценарий рассылки. */
   | 'AUTOMATION_CHANGED'
   | 'TENANT_PROFILE_CHANGED'

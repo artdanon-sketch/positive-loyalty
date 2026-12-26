@@ -7,6 +7,7 @@ import { AuditService } from '../core/audit.service'
 import { isRetryableTransactionError, LedgerService } from '../core/ledger.service'
 import { PrismaService } from '../core/prisma.service'
 import type { IdentityProvider, Prisma } from '../generated/prisma/client'
+import { mergeSurveys } from '../surveys/survey-merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -62,6 +63,7 @@ export interface CardMergeRequest {
  *   оборот складываются, пригласивший — тот, чьё приглашение раньше;
  * - переписка с заведением и чат его бота — на основную: иначе ответ гостя ушёл бы в карту
  *   без входов, которую никто не откроет;
+ * - ответы на опросы — на основную; ответили обе — подарок остаётся один (survey-merge.ts);
  * - подарки и заказы второй карты, её входы и телефон — на основную; её сессии гаснут;
  * - строка `GuestCardMerge` и запись аудита в каждом заведении: было, стало, кто пригласил.
  *
@@ -234,6 +236,10 @@ export class CardMergeService {
     const venues: Array<CardMergeVenue & { referredById: string | null }> = []
     const mergeId = randomUUID()
 
+    // Раньше промокодов: выдача подарка за опрос запирает строки в том же порядке.
+    await mergeSurveys(tx, survivor.id, absorbed.id, new Date())
+    await asGuest(tx, absorbed.id)
+
     for (const theirs of absorbed.memberships) {
       await asTenant(tx, theirs.tenantId)
       const mine = survivor.memberships.find((own) => own.tenantId === theirs.tenantId)
@@ -283,15 +289,19 @@ export class CardMergeService {
       data: { revokedAt: new Date(), revokedReason: 'CARD_MERGED' },
     })
 
-    // Отказ от сообщений о баллах — отказ человека, а не карты: склейка его не отменяет.
+    // Отказ от сообщений о баллах и от опросов — отказ человека, а не карты: склейка его
+    // не отменяет.
     await asGuest(tx, absorbed.id)
     const theirs = await tx.guest.findUnique({
       where: { id: absorbed.id },
-      select: { pointsNotices: true },
+      select: { pointsNotices: true, surveysOptOut: true },
     })
     await asGuest(tx, survivor.id)
     if (theirs?.pointsNotices === false) {
       await tx.guest.update({ where: { id: survivor.id }, data: { pointsNotices: false } })
+    }
+    if (theirs?.surveysOptOut === true) {
+      await tx.guest.update({ where: { id: survivor.id }, data: { surveysOptOut: true } })
     }
 
     await tx.guestCardMerge.create({

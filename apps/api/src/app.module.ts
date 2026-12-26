@@ -16,6 +16,7 @@ import { IdentityModule } from './identity/identity.module'
 import { IntegrationsModule } from './integrations/integrations.module'
 import { PartnershipsModule } from './partnerships/partnerships.module'
 import { PosModule } from './pos/pos.module'
+import { SurveysModule } from './surveys/surveys.module'
 
 /**
  * Корневой модуль. Сейчас в нём конфигурация, health-check, ядро (Prisma + ledger)
@@ -40,6 +41,7 @@ import { PosModule } from './pos/pos.module'
     AuthModule,
     IdentityModule,
     AdminModule,
+    SurveysModule,
     PartnershipsModule,
     PosModule,
     IntegrationsModule,

@@ -58,6 +58,9 @@ import { TenantProfileService } from './tenant-profile.service'
 import { DialogsController } from './dialogs.controller'
 import { DialogsService } from './dialogs.service'
 import { GuestAudienceService } from './guest-audience.service'
+import { GuestReachService } from './guest-reach.service'
+import { SurveysController } from './surveys.controller'
+import { SurveysService } from './surveys.service'
 import { GuestBirthdaysService } from './guest-birthdays.service'
 import { MessagesController } from './messages.controller'
 import { MessagesService } from './messages.service'
@@ -112,6 +115,7 @@ import { StaffService } from './staff.service'
     TenantBrandController,
     TenantProfileController,
     BroadcastsController,
+    SurveysController,
     TodayController,
     OverviewController,
     OwnerNetworkController,
@@ -156,6 +160,8 @@ import { StaffService } from './staff.service'
     TenantBrandService,
     TenantProfileService,
     GuestAudienceService,
+    GuestReachService,
+    SurveysService,
     GuestBirthdaysService,
     TodayService,
     OverviewService,
