@@ -112,7 +112,8 @@ describe('Карточка посещений на кассе', () => {
     )
     await act(async () => {
       late(guest(2))
-      await Promise.resolve()
+      // Экран перерисовывается отдельной задачей: даём позднему ответу дойти до него.
+      await new Promise((resolve) => setTimeout(resolve, 50))
     })
     expect(result.current.card.data?.done).toBe(3)
   })
