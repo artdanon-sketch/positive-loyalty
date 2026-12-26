@@ -141,6 +141,7 @@ export const captureInvite = (
   params.delete('ref')
   params.delete('src')
   params.delete('partner')
+  params.delete('survey')
   const search = params.toString()
 
   history.replaceState(

@@ -20,6 +20,8 @@ export const surveyVoice = async (
   survey: LoadedSurvey,
   tenantId: string,
   guestId: string,
+  /** Язык экрана. null — тот, на котором гость пользуется картой. */
+  screen: SurveyLocale | null = null,
 ): Promise<SurveyVoice> => {
   await asGuest(tx, guestId)
   await asTenant(tx, tenantId)
@@ -32,7 +34,7 @@ export const surveyVoice = async (
   ]
 
   const source = survey.sourceLocale as SurveyLocale
-  const own = surveyLocale(guest?.locale ?? source)
+  const own = screen ?? surveyLocale(guest?.locale ?? source)
   const locale = localesOf(survey).includes(own) ? own : source
 
   return {
@@ -61,6 +63,7 @@ export const voiceOf = async (
   surveyId: string,
   tenantId: string,
   guestId: string,
+  screen: SurveyLocale | null = null,
 ): Promise<SurveyVoice> => {
   await asGuest(tx, guestId)
   await asTenant(tx, tenantId)
@@ -68,5 +71,5 @@ export const voiceOf = async (
     where: { id: surveyId },
     include: surveyInclude,
   })
-  return surveyVoice(tx, survey, tenantId, guestId)
+  return surveyVoice(tx, survey, tenantId, guestId, screen)
 }

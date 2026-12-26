@@ -59,6 +59,8 @@ import { PushService } from './push.service'
 import { GuestNewsService } from './guest-news.service'
 import { GuestController } from './guest.controller'
 import { GuestSocialController } from './guest-social.controller'
+import { GuestSurveysController } from './guest-surveys.controller'
+import { GuestSurveysService } from './guest-surveys.service'
 import { GuestGuard } from './guest.guard'
 import { GuestService } from './guest.service'
 import { SurveyBotService } from './survey-bot.service'
@@ -96,6 +98,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     GuestMessagesController,
     GuestDialogsController,
     GuestNoticesController,
+    GuestSurveysController,
   ],
   providers: [
     CardMergeService,
@@ -132,6 +135,7 @@ import { TelegramUpdatesService } from './telegram-updates.service'
     PointsNoticeService,
     OrderNoticeSweeper,
     GuestMessagesService,
+    GuestSurveysService,
     SurveyBotService,
     SurveySendService,
     SurveySweeper,

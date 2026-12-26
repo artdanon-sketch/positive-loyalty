@@ -370,6 +370,54 @@ export type SurveyAnswerInput = z.infer<typeof SurveyAnswerInput>
 export const SurveyTestLink = z.object({ url: z.url(), expiresAt: z.iso.datetime() }).strict()
 export type SurveyTestLink = z.infer<typeof SurveyTestLink>
 
+/**
+ * Опрос на карте гостя: что показать сейчас, уже на одном языке. docs/02, раздел 5.22.
+ * Слова вокруг вопросов — `survey-text.ts` на языке `locale`.
+ */
+export const GuestSurvey = z
+  .object({
+    id: z.uuid(),
+    /** От имени какого заведения опрос: оно и дарит. */
+    tenantId: z.string(),
+    venue: z.string(),
+    locale: SurveyLocale,
+    /** Ответ на нажатие; `STALE` — уже ответили в другом месте, показан текущий вопрос. */
+    outcome: z.enum(['NEXT', 'DONE', 'STALE', 'GIFTS_OVER', 'DECLINED', 'CLOSED']),
+    total: count,
+    /** null — отвечать больше не на что. */
+    question: z
+      .object({
+        position: count,
+        kind: SurveyQuestionKind,
+        text: z.string(),
+        options: z.array(z.object({ id: z.number().int(), text: z.string() }).strict()),
+        allowOwn: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+    /** Баллы — в минорных единицах. null — опрос без подарка или этому гостю его не будет. */
+    gift: z
+      .discriminatedUnion('kind', [
+        z.object({ kind: z.literal('POINTS'), amount: count }).strict(),
+        z.object({ kind: z.literal('CERTIFICATE'), title: z.string() }).strict(),
+      ])
+      .nullable(),
+    /** `PROMISED` — за полный ответ, `LATER` — выдаётся, `GIVEN` — уже на карте. */
+    giftState: z.enum(['NONE', 'PROMISED', 'LATER', 'GIVEN']),
+    /** Подарки закончились: сколько их было и можно ли ответить без подарка. */
+    giftLimit: count.nullable(),
+    canGoOn: z.boolean(),
+  })
+  .strict()
+export type GuestSurvey = z.infer<typeof GuestSurvey>
+
+export const GuestSurveys = z.object({ items: z.array(GuestSurvey) }).strict()
+export type GuestSurveys = z.infer<typeof GuestSurveys>
+
+/** Присылать ли гостю опросы — на человека, а не на заведение. */
+export const GuestSurveySettings = z.object({ surveys: z.boolean() }).strict()
+export type GuestSurveySettings = z.infer<typeof GuestSurveySettings>
+
 /** Итоги опроса: по одному вопросу на строку, в том же порядке, что в опросе. */
 export const SurveyResults = z
   .object({
