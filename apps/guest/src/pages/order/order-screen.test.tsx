@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { I18nContext } from '../../shared/i18n/i18n-context'
 import { frameRefused } from '../../shared/order/embed'
 import { SessionContext, type SessionContextValue } from '../../shared/session/session-context'
+import { TelegramBack } from '../../shared/telegram/telegram-back'
 import { Page } from './Page'
 
 const KEFIR = 'https://kefir.asia'
@@ -17,7 +18,15 @@ const show = async (state: unknown = TARGET) => {
   const router = createMemoryRouter(
     [
       { path: '/', element: <p>карта</p> },
-      { path: '/order', element: <Page /> },
+      {
+        path: '/order',
+        element: (
+          <>
+            <TelegramBack />
+            <Page />
+          </>
+        ),
+      },
     ],
     { initialEntries: ['/', { pathname: '/order', state }] },
   )
@@ -65,8 +74,31 @@ beforeEach(() => {
   authPost.mockReset().mockResolvedValue({ url: `${KEFIR}/#lt=abc` })
 })
 
+/** Telegram с кнопкой «назад»; возвращает нажатие на неё. */
+const inTelegram = (app: Record<string, unknown> = {}) => {
+  const pressed = new Set<() => void>()
+  const button = {
+    show: vi.fn(),
+    hide: vi.fn(),
+    onClick: (fn: () => void) => pressed.add(fn),
+    offClick: (fn: () => void) => pressed.delete(fn),
+  }
+  vi.stubGlobal('Telegram', {
+    WebApp: { BackButton: button, isVersionAtLeast: () => true, ...app },
+  })
+  const press = (): void => {
+    act(() => {
+      pressed.forEach((fn) => {
+        fn()
+      })
+    })
+  }
+  return { button, pressed, press }
+}
+
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
   window.localStorage.clear()
 })
@@ -172,6 +204,88 @@ describe('экран заказа', () => {
     say({ type: 'close' })
     await pass(10)
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('в Telegram своей полоски нет, стрелка Telegram уводит на карту', async () => {
+    const { button, pressed, press } = inTelegram()
+    const router = await show()
+
+    expect(screen.queryByRole('heading', { name: 'Kefir' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull()
+    expect(button.show).toHaveBeenCalled()
+    expect(pressed.size).toBe(1)
+    press()
+    await pass(10)
+    expect(router.state.location.pathname).toBe('/')
+    expect(pressed.size).toBe(0)
+    expect(button.hide).toHaveBeenCalled()
+  })
+
+  const shown = (ready: Record<string, unknown>) => {
+    const ask = vi.spyOn(frame().contentWindow!, 'postMessage').mockReturnValue(undefined)
+    say({ type: 'ready', store: true, ...ready })
+    say({ type: 'shown' })
+    return ask
+  }
+
+  it('стрелка Telegram: сайт закрывает слои по одному, нечего закрывать — карта', async () => {
+    const { press } = inTelegram()
+    const router = await show()
+    const ask = shown({ back: true })
+
+    for (const layer of [1, 2, 3]) {
+      press()
+      expect(ask).toHaveBeenCalledTimes(layer)
+      expect(ask).toHaveBeenLastCalledWith({ tnApp: 1, type: 'back' }, KEFIR)
+      say({ type: 'back', handled: true })
+      await pass(2_000)
+      expect(router.state.location.pathname).toBe('/order')
+    }
+    press()
+    say({ type: 'back', handled: false })
+    await pass(10)
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('старый сайт закрывать не умеет — стрелка сразу ведёт на карту', async () => {
+    const { press } = inTelegram()
+    const router = await show()
+    const ask = shown({})
+    press()
+    await pass(10)
+    expect(ask).not.toHaveBeenCalled()
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('сайт завис и не ответил — через секунду карта', async () => {
+    const { press } = inTelegram()
+    const router = await show()
+    const ask = shown({ back: true })
+    press()
+    press()
+    expect(ask).toHaveBeenCalledOnce()
+    await pass(900)
+    expect(router.state.location.pathname).toBe('/order')
+    await pass(200)
+    expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('в Telegram сайт не открылся — полоска возвращается', async () => {
+    inTelegram()
+    await show()
+    say({ type: 'ready', store: false })
+    expect(screen.getByRole('heading', { name: 'Kefir' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy()
+  })
+
+  it.each([
+    ['старый клиент', { isVersionAtLeast: () => false }],
+    ['клиент без кнопки', { BackButton: undefined }],
+    ['во весь экран', { isFullscreen: true }],
+  ])('Telegram, %s — полоска остаётся', async (_, app) => {
+    inTelegram(app)
+    await show()
+    expect(screen.getByRole('button', { name: 'Назад' })).toBeTruthy()
   })
 
   it('открыли адрес без заведения — карта', async () => {

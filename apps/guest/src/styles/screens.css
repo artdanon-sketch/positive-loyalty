@@ -3426,15 +3426,31 @@ a.savings {
   background: var(--bg);
 }
 
+/* Полоска ниже обычной шапки — место отдано меню. Нажимается по-прежнему 44 px: недостающее
+   кнопка берёт у пустого поля над строкой поиска сайта, поэтому полоска лежит поверх фрейма. */
 .order-screen .screen-head {
+  position: relative;
+  z-index: 1;
   flex: none;
-  padding: max(4px, env(safe-area-inset-top)) 16px 4px;
+  min-height: 0;
+  padding: env(safe-area-inset-top) 16px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.order-screen .screen-head__back {
+  position: relative;
+  height: 36px;
+}
+
+.order-screen .screen-head__back::after {
+  position: absolute;
+  inset: 0 0 -8px;
+  content: '';
 }
 
 .order-screen .screen-head__title {
   overflow: hidden;
-  font-size: 18px;
+  font-size: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
