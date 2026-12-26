@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { as, draft, network, openStand, type Stand } from './surveys-context'
 
-/** Выключатель `SURVEYS_ENABLED`: пока отправлять опросы некому, раздела нет. */
+/** Аварийный выключатель `SURVEYS_ENABLED=0`: раздела нет. */
 
 let stand: Stand
 

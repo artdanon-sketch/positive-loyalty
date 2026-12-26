@@ -8,7 +8,7 @@ import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { inputOf, problemsOf } from '../draft'
 import type { StepProblem, SurveyDraft, SurveyStep } from '../draft'
-import { useSaveSurvey, useSurveyAction, useSurveyPreview } from '../hooks'
+import { useSaveSurvey, useSurveyAction, useSurveyPreview, useSurveyTest } from '../hooks'
 import type { SavedSurvey } from '../hooks'
 import { Glyph } from './fields'
 import { GuestSide } from './guest-side'
@@ -17,6 +17,7 @@ import { StepCheck } from './step-check'
 import { StepGift } from './step-gift'
 import { StepQuestions } from './step-questions'
 import { SurveyHead } from './survey-head'
+import { SurveyTest } from './survey-test'
 
 /**
  * Создание опроса: вопросы → кому и когда → подарок → проверка.
@@ -58,6 +59,7 @@ export function SurveyEditor({
   const [showsProblems, setShowsProblems] = useState(false)
   const save = useSaveSurvey()
   const action = useSurveyAction()
+  const test = useSurveyTest()
   const preview = useSurveyPreview({
     venueIds: [...draft.venueIds],
     audience: draft.audience,
@@ -66,12 +68,13 @@ export function SurveyEditor({
 
   const problems = problemsOf(draft, options.venues, new Date())
   const blocking = problems.filter((problem) => problem.step <= step)
-  const busy = save.isPending || action.isPending
+  const busy = save.isPending || action.isPending || test.isPending
 
   const change = (next: SurveyDraft): void => {
     setDraft(next)
     save.reset()
     action.reset()
+    test.reset()
   }
 
   const go = (next: SurveyStep): void => {
@@ -110,6 +113,14 @@ export function SurveyEditor({
     }
   }
 
+  /** На пробу уходит то, что на экране: сначала сохраняем. */
+  const tryOut = async (): Promise<void> => {
+    const stored = await store()
+    if (stored !== null) {
+      await test.mutateAsync(stored.id)
+    }
+  }
+
   /** Отказ показывает сама мутация — здесь его только не теряем в консоль. */
   const run = (work: () => Promise<void>): void => {
     if (!busy) {
@@ -120,7 +131,7 @@ export function SurveyEditor({
   const stepProps: StepProps = { draft, options, onChange: change }
   // Черновик сохраняется и недописанным: мешает только то, без чего его не записать.
   const shown = step === 4 ? problems : blocking
-  const failure = save.error ?? action.error
+  const failure = save.error ?? action.error ?? test.error
 
   return (
     <>
@@ -171,7 +182,19 @@ export function SurveyEditor({
           ) : step === 3 ? (
             <StepGift {...stepProps} willReceive={preview.data?.willReceive ?? null} />
           ) : (
-            <StepCheck {...stepProps} preview={preview.data} onStep={go} />
+            <>
+              <StepCheck {...stepProps} preview={preview.data} onStep={go} />
+              <button
+                className="survey-link"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  run(tryOut)
+                }}
+              >
+                {t('surveys.test')}
+              </button>
+            </>
           )}
 
           {showsProblems && shown.length > 0 ? <Problems problems={shown} /> : null}
@@ -245,6 +268,8 @@ export function SurveyEditor({
           locale={step === 1 ? locale : draft.sourceLocale}
         />
       </div>
+
+      {test.data === undefined ? null : <SurveyTest link={test.data} onClose={test.reset} />}
     </>
   )
 }

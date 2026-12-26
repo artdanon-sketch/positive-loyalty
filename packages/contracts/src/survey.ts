@@ -47,6 +47,23 @@ export const surveyText = (texts: SurveyTexts, locale: string, source: SurveyLoc
   return (own === undefined ? '' : (texts[own] ?? '')) || (texts[source] ?? '')
 }
 
+/** Язык слов вокруг опроса: незнакомый — английский, китайскому гостю он понятнее русского. */
+export const surveyLocale = (locale: string): SurveyLocale =>
+  SURVEY_LOCALES.find((item) => locale.startsWith(item)) ?? 'en'
+
+/** На какие языки опрос переведён целиком: половина вопросов на чужом — хуже исходного. */
+export const surveyLocales = (
+  questions: ReadonlyArray<{
+    readonly texts: SurveyTexts
+    readonly options: ReadonlyArray<{ readonly texts: SurveyTexts }>
+  }>,
+): SurveyLocale[] =>
+  SURVEY_LOCALES.filter((locale) =>
+    questions.every((question) =>
+      [question, ...question.options].every((item) => (item.texts[locale] ?? '') !== ''),
+    ),
+  )
+
 export const SurveyOption = z
   .object({
     /** Постоянный номер: перевод и перестановка не меняют смысл уже данного ответа. */
@@ -348,6 +365,10 @@ export const SurveyAnswerInput = z
   })
   .strict()
 export type SurveyAnswerInput = z.infer<typeof SurveyAnswerInput>
+
+/** Ссылка «Отправить себе на пробу»: открывает бота, который пришлёт опрос открывшему. */
+export const SurveyTestLink = z.object({ url: z.url(), expiresAt: z.iso.datetime() }).strict()
+export type SurveyTestLink = z.infer<typeof SurveyTestLink>
 
 /** Итоги опроса: по одному вопросу на строку, в том же порядке, что в опросе. */
 export const SurveyResults = z

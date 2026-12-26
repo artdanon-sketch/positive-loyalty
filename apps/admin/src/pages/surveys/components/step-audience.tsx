@@ -9,7 +9,7 @@ import type { TranslationKey } from '../../../shared/i18n'
 import { useTags } from '../../../shared/tags/hooks'
 import { AUDIENCE_SEGMENTS } from '../../reviews/broadcast-draft'
 import { inDays } from '../draft'
-import { Chip, Pick } from './fields'
+import { Chip, Moment, Pick } from './fields'
 import type { StepProps } from './survey-editor'
 
 /** Шаг 2: чьи гости, какие именно и когда. Цифры — сразу, как в рассылках. */
@@ -198,37 +198,5 @@ function Numbers({ preview }: { preview: SurveyPreview }): ReactElement {
         <p className="field__hint">{fill(t('surveys.control'), { n: preview.control })}</p>
       ) : null}
     </>
-  )
-}
-
-function Moment({
-  id,
-  label,
-  hint,
-  value,
-  onChange,
-}: {
-  id: string
-  label: string
-  hint?: string
-  value: string
-  onChange: (value: string) => void
-}): ReactElement {
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        className="field__input"
-        id={id}
-        type="datetime-local"
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value)
-        }}
-      />
-      {hint === undefined ? null : <p className="field__hint">{hint}</p>}
-    </div>
   )
 }

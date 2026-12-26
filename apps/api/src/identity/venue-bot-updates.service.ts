@@ -6,6 +6,7 @@ import { backgroundTenants } from '../core/background-tenants'
 import { PrismaService } from '../core/prisma.service'
 
 import { DialogBotService } from './dialog-bot.service'
+import { SurveyBotService } from './survey-bot.service'
 import { parseStart, parseText, type TelegramApi, type TelegramUpdate } from './telegram-api'
 import { TelegramApiFactory } from './telegram-api.factory'
 import { VenueBotLinkService } from './venue-bot-link.service'
@@ -53,6 +54,7 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
     private readonly links: VenueBotLinkService,
     private readonly telegram: TelegramApiFactory,
     private readonly dialogs: DialogBotService,
+    private readonly surveys: SurveyBotService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -169,6 +171,10 @@ export class VenueBotUpdatesService implements OnApplicationBootstrap, OnModuleD
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(tenantId: string, api: TelegramApi, update: TelegramUpdate): Promise<void> {
+    if (await this.surveys.fromVenue(tenantId, api, update)) {
+      return
+    }
+
     const text = parseText(update)
     if (text !== null) {
       await this.dialogs.fromVenue(tenantId, api, text)

@@ -1,7 +1,9 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 
 import { getEnv } from '../common/config/env'
-import { SurveyBackgroundService } from './survey-background.service'
+import { SurveyBackgroundService } from '../surveys/survey-background.service'
+
+import { SurveySendService } from './survey-send.service'
 
 const SWEEP_INTERVAL_MS = 30_000
 
@@ -12,7 +14,10 @@ export class SurveySweeper implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null
   private current: Promise<void> | null = null
 
-  constructor(private readonly surveys: SurveyBackgroundService) {}
+  constructor(
+    private readonly surveys: SurveyBackgroundService,
+    private readonly sender: SurveySendService,
+  ) {}
 
   onModuleInit(): void {
     // В тестах молчит: проход, идущий сам по себе, роняет соседний тест.
@@ -32,12 +37,15 @@ export class SurveySweeper implements OnModuleInit, OnModuleDestroy {
     if (this.timer !== null) {
       clearInterval(this.timer)
     }
+    // Начатое сообщение досылаем, следующее не берём.
+    this.sender.stop()
     await this.current
   }
 
   private async run(): Promise<void> {
     try {
       await this.surveys.tick()
+      await this.sender.tick()
     } catch (error) {
       this.logger.warn(
         `Проход опросов не удался: ${error instanceof Error ? error.message : String(error)}`,

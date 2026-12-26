@@ -21,6 +21,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger'
 import {
@@ -38,6 +39,7 @@ import type {
   SurveyFormOptions,
   SurveyPreview,
   SurveyResults,
+  SurveyTestLink,
 } from '@positive/contracts'
 import type { z } from 'zod'
 
@@ -46,7 +48,7 @@ import { Roles } from '../common/tenant/roles.decorator'
 import { SurveyResultsService } from './survey-results.service'
 import { SurveysService } from './surveys.service'
 
-/** Раздел закрыт (`SURVEYS_ENABLED`) — его нет: ни вкладки, ни маршрутов. */
+/** Раздел выключен (`SURVEYS_ENABLED=0`) — его нет: ни вкладки, ни маршрутов. */
 @Injectable()
 export class SurveysOpenGuard implements CanActivate {
   canActivate(): boolean {
@@ -83,7 +85,7 @@ const parse = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> => {
 @Roles('MANAGER', 'OWNER')
 @UseGuards(SurveysOpenGuard)
 @ApiForbiddenResponse({ description: 'Кассиру не показывается; запускает только владелец' })
-@ApiNotFoundResponse({ description: 'Опрос чужой — или раздел ещё закрыт' })
+@ApiNotFoundResponse({ description: 'Опрос чужой — или раздел выключен' })
 export class SurveysController {
   constructor(
     private readonly surveys: SurveysService,
@@ -157,6 +159,19 @@ export class SurveysController {
   @ApiOperation({ summary: 'Новый черновик с теми же вопросами' })
   async copy(@Param('id', ParseUUIDPipe) id: string): Promise<AdminSurvey> {
     return this.surveys.copy(id)
+  }
+
+  @Post(':id/test')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Ссылка «Отправить себе на пробу»',
+    description: 'Бот пришлёт опрос тому, кто её откроет. В итоги проба не идёт, подарка нет.',
+  })
+  @ApiOkResponse({ description: 'Действует от часа до двух' })
+  @ApiBadRequestResponse({ description: 'SURVEY_NOT_READY — вопросы не дописаны' })
+  @ApiServiceUnavailableResponse({ description: 'TELEGRAM_OFF — бот не отвечает' })
+  async test(@Param('id', ParseUUIDPipe) id: string): Promise<SurveyTestLink> {
+    return this.surveys.test(id)
   }
 
   @Post(':id/launch')

@@ -240,6 +240,54 @@ describe('Опросы', () => {
     expect(calls.some((call) => call.route.endsWith('/launch'))).toBe(false)
   })
 
+  it('менеджер отправляет опрос себе на пробу: сначала сохраняем то, что на экране', async () => {
+    const url = 'https://t.me/bot?start=abc'
+    const calls = open('/reviews/surveys/new?template=menu', 'MANAGER', {
+      'POST /admin/surveys': (body) => ({ body: saved(body as CreateSurveyInput) }),
+      [`POST /admin/surveys/${SURVEY}/test`]: () => ({
+        body: { url, expiresAt: '2026-12-26T12:00:00.000Z' },
+      }),
+    })
+
+    await press(t('surveys.next'))
+    await press(t('surveys.next'))
+    await press(t('surveys.next'))
+    await press(t('surveys.test'))
+
+    expect(await screen.findByRole('link', { name: t('surveys.test.open') })).toHaveAttribute(
+      'href',
+      url,
+    )
+    const routes = calls.map((call) => call.route)
+    expect(routes.indexOf('POST /admin/surveys')).toBeLessThan(
+      routes.indexOf(`POST /admin/surveys/${SURVEY}/test`),
+    )
+  })
+
+  it('владелец продлевает идущий опрос', async () => {
+    const running = saved(INPUT, {
+      status: 'RUNNING',
+      can: { edit: false, launch: false, stop: true, copy: true },
+    })
+    const calls = open(`/reviews/surveys/${SURVEY}`, 'OWNER', {
+      [`GET /admin/surveys/${SURVEY}`]: () => ({ body: running }),
+      [`GET /admin/surveys/${SURVEY}/results`]: () => ({ body: { questions: [] } }),
+      [`POST /admin/surveys/${SURVEY}/extend`]: () => ({ body: running }),
+    })
+
+    await press(t('surveys.extend'))
+    fireEvent.change(await screen.findByLabelText(t('surveys.endsAt')), {
+      target: { value: '2027-01-09T22:00' },
+    })
+    await press(t('surveys.extend.confirm'))
+
+    await waitFor(() => {
+      expect(calls.find((call) => call.route.endsWith('/extend'))?.body).toEqual({
+        endsAt: new Date('2027-01-09T22:00').toISOString(),
+      })
+    })
+  })
+
   it('пустой вопрос не пускает дальше и говорит, что исправить', async () => {
     open('/reviews/surveys/new', 'OWNER', {})
     await press(t('surveys.next'))

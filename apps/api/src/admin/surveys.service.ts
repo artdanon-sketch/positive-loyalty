@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common'
 import {
   BroadcastAudience,
@@ -24,6 +25,7 @@ import type {
   SurveyLocale,
   SurveyPreview,
   SurveyPreviewInput,
+  SurveyTestLink,
   UpdateSurveyInput,
 } from '@positive/contracts'
 import { z } from 'zod'
@@ -34,7 +36,9 @@ import { ownerNetworkVenues } from '../core/owner-network'
 import { PrismaService } from '../core/prisma.service'
 import { promoLeft, termsOf } from '../core/promo-terms'
 import type { Prisma, SurveyDelivery } from '../generated/prisma/client'
+import { TelegramBotService } from '../identity/telegram-bot.service'
 import { asTenant, type Tx } from '../surveys/survey-places'
+import { surveyTestCode } from '../surveys/survey-test-code'
 import { GuestReachService } from './guest-reach.service'
 
 /**
@@ -102,6 +106,7 @@ export class SurveysService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly guests: GuestReachService,
+    private readonly bot: TelegramBotService,
   ) {}
 
   async list(): Promise<AdminSurveysList> {
@@ -227,13 +232,7 @@ export class SurveysService {
     const venueIds = view.venues.map((venue) => venue.tenantId)
     const problems = surveyProblems({ ...view, venueIds }, now)
     if (problems.length > 0) {
-      throw new BadRequestException({
-        error: {
-          code: 'SURVEY_NOT_READY',
-          message: 'Опрос заполнен не до конца',
-          details: { problems },
-        },
-      })
+      throw notReady(problems)
     }
 
     const starts = view.sendMode === 'AT' && view.startsAt !== null ? new Date(view.startsAt) : now
@@ -272,6 +271,35 @@ export class SurveysService {
     )
 
     return this.one(id)
+  }
+
+  /**
+   * «Отправить себе на пробу»: ссылка на бота, который пришлёт опрос открывшему. Срок и подарок
+   * пробе не мешают — проверяем только вопросы.
+   */
+  async test(id: string): Promise<SurveyTestLink> {
+    const { view } = await this.find(id)
+    const venueIds = view.venues.map((venue) => venue.tenantId)
+    const problems = surveyProblems({ ...view, venueIds }, new Date()).filter(
+      ({ code, question }) => code === 'NO_QUESTIONS' || question !== undefined,
+    )
+    if (problems.length > 0) {
+      throw notReady(problems)
+    }
+
+    const bot = await this.bot.usernameOrNull()
+    if (bot === null) {
+      throw new ServiceUnavailableException({
+        error: { code: 'TELEGRAM_OFF', message: 'Бот Telegram сейчас не отвечает' },
+      })
+    }
+    const { tenantId } = TenantContext.getOrThrow()
+    const { code, expiresAt } = surveyTestCode(
+      venueIds.includes(tenantId) ? tenantId : (venueIds[0] ?? tenantId),
+      id,
+      new Date(),
+    )
+    return { url: `https://t.me/${bot}?start=${code}`, expiresAt: expiresAt.toISOString() }
   }
 
   /** Повторная остановка — не ошибка. */
@@ -546,6 +574,15 @@ export class SurveysService {
 }
 
 const isOwner = (): boolean => TenantContext.getOrThrow().role === 'OWNER'
+
+const notReady = (problems: ReturnType<typeof surveyProblems>): BadRequestException =>
+  new BadRequestException({
+    error: {
+      code: 'SURVEY_NOT_READY',
+      message: 'Опрос заполнен не до конца',
+      details: { problems },
+    },
+  })
 
 const changed = (): ConflictException =>
   new ConflictException({

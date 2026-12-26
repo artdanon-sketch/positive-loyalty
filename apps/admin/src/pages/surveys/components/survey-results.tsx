@@ -9,9 +9,11 @@ import { formatPercent, formatPoints } from '../../../shared/format/format'
 import { useLocale, useT, useTPlural } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
 import { Sheet } from '../../../shared/ui/sheet'
+import { fromLocalInput, toLocalInput } from '../draft'
 import { useSurveyAction, useSurveyAnswers, useSurveyResults } from '../hooks'
 import type { AnswerChoice } from '../hooks'
 import { percentOf, surveyDay, surveyState } from '../words'
+import { Moment } from './fields'
 import { SurveyHead } from './survey-head'
 
 /**
@@ -105,6 +107,9 @@ function Actions({ survey }: { survey: AdminSurvey }): ReactElement {
   const navigate = useNavigate()
   const action = useSurveyAction()
   const [isStopping, setIsStopping] = useState(false)
+  /** Новый конец срока. null — его не меняют. */
+  const [until, setUntil] = useState<string | null>(null)
+  const endsAt = until === null ? null : fromLocalInput(until)
 
   return (
     <div className="survey-results__actions">
@@ -130,6 +135,18 @@ function Actions({ survey }: { survey: AdminSurvey }): ReactElement {
         ) : null}
         {survey.can.stop ? (
           <button
+            className="button"
+            type="button"
+            disabled={action.isPending}
+            onClick={() => {
+              setUntil(survey.endsAt === null ? '' : toLocalInput(new Date(survey.endsAt)))
+            }}
+          >
+            {t('surveys.extend')}
+          </button>
+        ) : null}
+        {survey.can.stop ? (
+          <button
             className="button button--danger"
             type="button"
             disabled={action.isPending}
@@ -146,6 +163,42 @@ function Actions({ survey }: { survey: AdminSurvey }): ReactElement {
           {action.error.message}
         </p>
       ) : null}
+      {until === null ? null : (
+        <Sheet
+          title={t('surveys.extend.title')}
+          onClose={() => {
+            setUntil(null)
+          }}
+        >
+          <Moment
+            id="survey-until"
+            label={t('surveys.endsAt')}
+            hint={t('surveys.extend.hint')}
+            value={until}
+            onChange={setUntil}
+          />
+          <button
+            className="button button--primary"
+            type="button"
+            disabled={action.isPending || endsAt === null}
+            onClick={() => {
+              if (endsAt === null) {
+                return
+              }
+              action.mutate(
+                { kind: 'extend', id: survey.id, endsAt },
+                {
+                  onSettled: () => {
+                    setUntil(null)
+                  },
+                },
+              )
+            }}
+          >
+            {t('surveys.extend.confirm')}
+          </button>
+        </Sheet>
+      )}
       {isStopping ? (
         <Sheet
           title={t('surveys.stop.title')}

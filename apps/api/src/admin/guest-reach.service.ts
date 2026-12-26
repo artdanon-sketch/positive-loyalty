@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import { BROADCAST_FATIGUE_DAYS, BROADCAST_FATIGUE_LIMIT } from '@positive/contracts'
 import type { BroadcastAudience } from '@positive/contracts'
 
+import { tiredGuests } from '../core/guest-fatigue'
 import type { Prisma } from '../generated/prisma/client'
 import { PushService } from '../identity/push.service'
 import { GuestAudienceService } from './guest-audience.service'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 export interface Reach {
   /** Участия, подходящие под фильтры. */
@@ -30,8 +28,6 @@ export interface Reach {
  *
  * ТРИ КАНАЛА, И ДОСТАТОЧНО ЛЮБОГО: чат с ботом заведения, связанный Telegram или
  * уведомления в приложении.
- *
- * УСТАЛОСТЬ ОБЩАЯ: рассылки и опросы вместе. Свой счётчик у опросов стал бы обходом предела.
  *
  * Отдельные запросы вместо одного: каналы и сообщения живут в разных таблицах, и склеивать
  * их в один SQL значило бы написать то, что Prisma всё равно разберёт обратно.
@@ -64,13 +60,8 @@ export class GuestReachService {
     }
 
     const guestIds = memberships.map((membership) => membership.guestId)
-    const since = new Date(Date.now() - BROADCAST_FATIGUE_DAYS * DAY_MS)
-    const recent = {
-      where: { tenantId, guestId: { in: guestIds }, delivery: 'SENT', sentAt: { gte: since } },
-      _count: { _all: true },
-    } as const
 
-    const [identities, devices, venueChats, broadcasts, surveys] = await Promise.all([
+    const [identities, devices, venueChats, tired] = await Promise.all([
       tx.guestIdentity.findMany({
         where: { guestId: { in: guestIds }, provider: 'TELEGRAM' },
         select: { guestId: true },
@@ -80,14 +71,8 @@ export class GuestReachService {
         where: { tenantId, guestId: { in: guestIds }, blockedAt: null },
         select: { guestId: true },
       }),
-      tx.broadcastRecipient.groupBy({ by: ['guestId'], ...recent }),
-      tx.surveyRecipient.groupBy({ by: ['guestId'], ...recent }),
+      tiredGuests(tx, tenantId, guestIds),
     ])
-
-    const received = new Map<string, number>()
-    for (const row of [...broadcasts, ...surveys]) {
-      received.set(row.guestId, (received.get(row.guestId) ?? 0) + row._count._all)
-    }
 
     return {
       memberships,
@@ -96,11 +81,7 @@ export class GuestReachService {
         ...devices,
         ...venueChats.map((chat) => chat.guestId),
       ]),
-      tired: new Set(
-        [...received]
-          .filter(([, count]) => count >= BROADCAST_FATIGUE_LIMIT)
-          .map(([guestId]) => guestId),
-      ),
+      tired,
     }
   }
 }

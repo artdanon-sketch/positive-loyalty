@@ -1,25 +1,31 @@
-import { BadRequestException, Injectable } from '@nestjs/common'
-import { SURVEY_HOLD_MS, SurveyOption, SurveyTexts } from '@positive/contracts'
+import { Injectable } from '@nestjs/common'
+import { SURVEY_HOLD_MS } from '@positive/contracts'
 import type { SurveyAnswerInput, SurveyLocale } from '@positive/contracts'
-import { z } from 'zod'
 
 import { PrismaService } from '../core/prisma.service'
-import type {
-  Prisma,
-  SurveyGiftState,
-  SurveyQuestion,
-  SurveyResponse,
-} from '../generated/prisma/client'
+import type { SurveyGiftState, SurveyResponse } from '../generated/prisma/client'
 import { SurveyGiftsService } from './survey-gifts.service'
 import {
   asGuest,
   asTenant,
   closingAt,
+  currentCard,
   graceUntil,
+  MERGE_HOPS,
   returnPlace,
   takePlace,
   type Tx,
 } from './survey-places'
+import {
+  answerTo,
+  localesOf,
+  NOBODY,
+  readQuestion,
+  surveyInclude,
+  type LoadedSurvey,
+  type SurveyOutcome,
+  type SurveyStep,
+} from './survey-step'
 
 /**
  * Ответы гостя на опрос — одни на все каналы. docs/02, раздел 5.22.
@@ -35,49 +41,10 @@ import {
  * человек отвечает. Последний ответ и «подарок ждёт выдачи» — одна транзакция.
  */
 
-export type SurveyOutcome =
-  /** Ответ принят, дальше следующий вопрос. */
-  | 'NEXT'
-  /** Опрос пройден — сейчас или раньше. */
-  | 'DONE'
-  /** Повтор или старая кнопка: ничего не записано, показать текущий вопрос. */
-  | 'STALE'
-  /** Подарки разобрали. Ничего не записано; ответить без подарка — `withoutGift`. */
-  | 'GIFTS_OVER'
-  | 'DECLINED'
-  | 'CLOSED'
-  /** Гость в опрос не приглашён. */
-  | 'NOT_FOUND'
-
-export interface SurveyStep {
-  readonly outcome: SurveyOutcome
-  readonly responseId: string | null
-  /** От имени какого заведения опрос пришёл — оно и дарит. */
-  readonly tenantId: string | null
-  readonly sourceLocale: SurveyLocale
-  /** Текущий вопрос. null — отвечать больше не на что. */
-  readonly question: {
-    readonly position: number
-    readonly kind: SurveyQuestion['kind']
-    readonly allowOwn: boolean
-    readonly texts: SurveyTexts
-    readonly options: SurveyOption[]
-  } | null
-  readonly total: number
-  readonly gift: {
-    readonly state: SurveyGiftState
-    /** null — подарок сертификатом. */
-    readonly points: number | null
-  } | null
-  /** Подарки кончились, но ответить всё равно можно. */
-  readonly canGoOn: boolean
+export interface SurveySeat {
+  readonly guestId: string
+  readonly tenantId: string
 }
-
-const surveyInclude = {
-  questions: { orderBy: { position: 'asc' } },
-} satisfies Prisma.SurveyInclude
-
-type LoadedSurvey = Prisma.SurveyGetPayload<{ include: typeof surveyInclude }>
 
 interface Desk {
   readonly guestId: string
@@ -86,20 +53,6 @@ interface Desk {
   readonly survey: LoadedSurvey
   readonly response: SurveyResponse | null
 }
-
-const NOBODY: SurveyStep = {
-  outcome: 'NOT_FOUND',
-  responseId: null,
-  tenantId: null,
-  sourceLocale: 'ru',
-  question: null,
-  total: 0,
-  gift: null,
-  canGoOn: false,
-}
-
-/** Больше стольких слияний подряд у одного гостя не бывает. */
-const MERGE_HOPS = 5
 
 @Injectable()
 export class SurveyAnswersService {
@@ -112,8 +65,38 @@ export class SurveyAnswersService {
   async current(guestId: string, surveyId: string, now = new Date()): Promise<SurveyStep> {
     return this.prisma.$transaction(async (tx) => {
       const desk = await this.sit(tx, guestId, surveyId, null)
-      return desk === null ? NOBODY : step(desk, standing(desk, now) ?? 'NEXT')
+      return desk === null
+        ? NOBODY
+        : step(desk, standing(desk, now) ?? (giftsGone(desk) ? 'GIFTS_OVER' : 'NEXT'))
     })
+  }
+
+  /**
+   * Приглашён ли гость и от имени какого заведения. Канал знает человека по его аккаунту и
+   * спрашивает здесь, его ли это опрос.
+   */
+  async seat(guestId: string, surveyId: string): Promise<SurveySeat | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const card = await currentCard(tx, guestId)
+      const seat = await tx.surveyRecipient.findUnique({
+        where: { surveyId_guestId: { surveyId, guestId: card } },
+        select: { tenantId: true },
+      })
+      return seat === null ? null : { guestId: card, tenantId: seat.tenantId }
+    })
+  }
+
+  /** Гость прочёл «подарок у вас»: фону больше не о чем ему писать. */
+  async told({ tenantId, responseId, gift }: SurveyStep, now = new Date()): Promise<void> {
+    if (tenantId === null || responseId === null || gift?.state !== 'ISSUED') {
+      return
+    }
+    await this.prisma.forTenant(tenantId, (tx) =>
+      tx.surveyResponse.updateMany({
+        where: { id: responseId, tenantId, giftState: 'ISSUED', giftToldAt: null },
+        data: { giftToldAt: now },
+      }),
+    )
   }
 
   async answer(
@@ -322,23 +305,6 @@ interface ResponsePatch {
   giftHeldUntil?: Date
 }
 
-/** Карта, на которой гость сейчас: слитая ведёт на оставшуюся. */
-const currentCard = async (tx: Tx, guestId: string): Promise<string> => {
-  let id = guestId
-  for (let hop = 0; hop < MERGE_HOPS; hop += 1) {
-    await asGuest(tx, id)
-    const merge = await tx.guestCardMerge.findFirst({
-      where: { absorbedGuestId: id },
-      select: { survivorGuestId: true },
-    })
-    if (merge === null) {
-      return id
-    }
-    id = merge.survivorGuestId
-  }
-  return id
-}
-
 /** Почему отвечать уже нельзя. null — можно. */
 const standing = ({ survey, response }: Desk, now: Date): SurveyOutcome | null => {
   if (response !== null && response.finishedAt !== null) return 'DONE'
@@ -353,61 +319,35 @@ const standing = ({ survey, response }: Desk, now: Date): SurveyOutcome | null =
 const canGoOn = ({ survey, response }: Desk): boolean =>
   survey.giftsOver === 'KEEP_ASKING' || response !== null
 
-const Options = z.array(SurveyOption)
+/** Подарки обещаны, а мест больше нет: гость узнаёт об этом до ответа. */
+const giftsGone = ({ survey, response }: Desk): boolean =>
+  survey.giftLimit !== null &&
+  survey.giftsTaken >= survey.giftLimit &&
+  (response === null || response.giftState === 'RELEASED')
 
 const step = (desk: Desk, outcome: SurveyOutcome): SurveyStep => {
   const { survey, response, tenantId } = desk
-  const position = response?.position ?? 0
   const asking = outcome === 'NEXT' || outcome === 'STALE' || outcome === 'GIFTS_OVER'
-  const question = asking ? survey.questions[position] : undefined
+  const question = asking ? survey.questions[response?.position ?? 0] : undefined
+  const state = response?.giftState ?? 'NONE'
 
   return {
     outcome,
+    guestId: desk.guestId,
     responseId: response?.id ?? null,
     tenantId,
     sourceLocale: survey.sourceLocale as SurveyLocale,
-    question:
-      question === undefined
-        ? null
-        : {
-            position,
-            kind: question.kind,
-            allowOwn: question.allowOwn,
-            texts: SurveyTexts.parse(question.texts),
-            options: Options.parse(question.options),
-          },
+    locales: localesOf(survey),
+    question: question === undefined ? null : readQuestion(question),
     total: survey.questions.length,
     gift:
       survey.giftLimit === null
         ? null
-        : { state: response?.giftState ?? 'NONE', points: survey.giftPoints },
+        : {
+            state,
+            points: survey.giftPoints,
+            promised: state === 'RESERVED' || (response === null && !giftsGone(desk)),
+          },
     canGoOn: outcome === 'GIFTS_OVER' && canGoOn(desk),
   }
-}
-
-/** Ответ подходит к вопросу — или отказ: кнопок с такими номерами мы не показывали. */
-const answerTo = (
-  question: SurveyQuestion,
-  input: SurveyAnswerInput,
-): { optionIds: number[]; rating: number | null; text: string | null } => {
-  const optionIds = [...new Set(input.optionIds ?? [])]
-  const { rating = null, text = null } = input
-  const known = Options.parse(question.options).map((option) => option.id)
-
-  const fits =
-    question.kind === 'RATING'
-      ? rating !== null && optionIds.length === 0 && text === null
-      : rating === null &&
-        optionIds.every((id) => known.includes(id)) &&
-        (text === null || question.allowOwn) &&
-        (question.kind === 'SINGLE'
-          ? optionIds.length + (text === null ? 0 : 1) === 1
-          : optionIds.length > 0 || text !== null)
-
-  if (!fits) {
-    throw new BadRequestException({
-      error: { code: 'VALIDATION_FAILED', message: 'Такого ответа у вопроса нет' },
-    })
-  }
-  return { optionIds, rating, text }
 }
