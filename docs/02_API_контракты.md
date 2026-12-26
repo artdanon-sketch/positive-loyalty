@@ -1548,8 +1548,25 @@ POST /v1/guest/promo-codes            { "code": "SPRING20" }
   называет точки связками (`siteVenues`), адрес берём из «Заказать» заведения. Кнопка открывает меню внутри приложения
   (5.6.11) с `?promo=<КОД>`; сайт применяет код, когда гость открывает корзину, и проверяет его сам.
 
-**Запрос к POSitive** — `POST {POSITIVE_API_URL}/public/loyalty/guest-promos/{list|claim}`,
-`x-positive-timestamp` и `x-positive-signature: sha256=HMAC(секрет связки, "guest-promos/<list|claim>:<ts>.<тело>")`,
+**Подарок по ссылке владельца (26.12.2026).** Ника гостя в BonusOK нет — владелец отправляет одноразовую ссылку
+`t.me/<бот>?start=<заведение>_gift_<ключ>`. Бот отвечает кнопкой `/?venue=<заведение>&gift=<ключ>`; приложение помнит ключ до
+входа, открывает «Мои промокоды» и забирает код само.
+
+```http
+POST /v1/guest/promo-codes/invite     { "tenantId": "…", "key": "<22 знака A-Za-z0-9>" }
+  → { "ok": true, "already": false, "senderName": "Данил", "item": {...} }
+  → { "ok": false, "problem": "bound_other" }
+```
+
+- Ключ хранит и гасит POSitive (`guest-promos/invite`): **первый вошедший забирает код**, второй получает `bound_other`,
+  истёкшие ключ и код — `expired`, выдуманный или отменённый ключ — `not_found`. Отказ и сбой ключ не сжигают.
+- Успех делает человека гостем заведения: без участия «Мои промокоды» не спросили бы кассу об этом коде. Сначала код, потом
+  участие; оборвалось между ними — повтор ответит `already: true` и допишет участие.
+- Ключ — 22 знака без `_` и `-`: вместе с заведением это ровно 64, предел `start` у Telegram.
+- Приложение забывает ключ только после ясного ответа. `unavailable` и `too_many` оставляют кнопку «Повторить».
+
+**Запрос к POSitive** — `POST {POSITIVE_API_URL}/public/loyalty/guest-promos/{list|claim|invite}`,
+`x-positive-timestamp` и `x-positive-signature: sha256=HMAC(секрет связки, "guest-promos/<list|claim|invite>:<ts>.<тело>")`,
 окно 300 секунд, ожидание 5 секунд. `POSITIVE_API_URL` не задан: на боевой — адрес API POSitive,
 в разработке — раздел выключен.
 
@@ -2537,6 +2554,31 @@ SHA-256 с солью заведения; участник с этим номе�
 ```
 
 `due` — выдержка прошла; `holding` — ещё нет. `404 PARTNER_NOT_FOUND`.
+
+### 3.12 Промокод конкретному гостю (26.12.2026)
+
+Владелец 26.12.2026: «и промокоды тоже делай» — этап «Кому»: код человеку по нику Telegram. Роли `POS_LINK` и `OWNER`; кассиру,
+менеджеру, планшету — `403`: здесь полный телефон гостя, а ник у стойки не ищут.
+
+```http
+POST /v1/pos/promo-recipients/find          { "username": "@ira_phuket" }
+  → { "state": "found", "recipient": { "guestId", "displayName", "telegramId", "guest": {…promo-ref…}, "reach": {…5.15.1…} } }
+  → { "state": "not_found" } | { "state": "unverified" }
+GET  /v1/pos/promo-recipients/invite-link   → { "prefix": "https://t.me/<бот>?start=<заведение>_gift_" }
+POST /v1/pos/promo-recipients/messages      { "guestId", "promoId", "attempt": 1, "text" }
+  → { "ok": true, "repeated": false, "delivery": "SENT" | "IN_APP" | "FAILED" | "PENDING", "failure": null }
+  → { "ok": false, "refusal": "STOPPED" | "LEFT" | "NO_APP" | "NOT_FOUND" | "UNANSWERED_LIMIT" | "KEY_REUSED" }
+```
+
+- **Нику не верим.** Он нужен найти строку, а решает Telegram: `getChat` по числовому id обязан вернуть тот же ник. Ник сменили,
+  отдали другому, бот человека не видит — `not_found`. Telegram не ответил — `unverified`: это не «такого нет».
+- **Только гости этого заведения.** Гость чужой сети отвечает как выдуманный, и Telegram о нём не спрашиваем.
+- **Ник** лежит в `GuestIdentity.username` (без `@`, нижним регистром); запоминается из подписанного `initData` и из сообщений боту,
+  у прежнего хозяина стирается. Гостям, кассирам и в журналы не попадает; поиск — `POST`, чтобы не остался в адресах.
+- **Два нажатия — одно сообщение:** повтор той же пары `promoId` + `attempt` отвечает `repeated: true`. Новая попытка — только после
+  точного отказа. Сообщение ложится в переписку (5.15.1), её пределы и «Остановить» действуют; жалобы гостя оно не закрывает.
+- **Прежним гостям** ник дописывает `pnpm telegram:usernames` (предпросмотр; запись — `--write`). Без него гость находится, как только
+  откроет карту в Telegram или напишет боту.
 
 ## 4. Вебхуки от POSitive POS
 

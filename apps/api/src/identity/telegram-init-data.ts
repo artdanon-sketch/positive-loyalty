@@ -30,6 +30,8 @@ export interface TelegramMiniAppUser {
   /** Числовой идентификатор в Telegram — он же chat id для сообщений от бота. */
   readonly id: string
   readonly displayName: string | null
+  /** Ник без @. Подписан Telegram, но мог смениться после подписи. */
+  readonly username: string | null
   /** Язык интерфейса Telegram: «ru», «en», «th». Пусто — не сказали. */
   readonly languageCode: string | null
   /**
@@ -148,10 +150,12 @@ const readUser = (raw: string | null): Omit<TelegramMiniAppUser, 'openedByLink'>
   const last = typeof user['last_name'] === 'string' ? user['last_name'] : ''
   const displayName = `${first} ${last}`.trim()
   const language = user['language_code']
+  const username = user['username']
 
   return {
     id: String(id),
     displayName: displayName === '' ? null : displayName,
+    username: typeof username === 'string' && username !== '' ? username : null,
     languageCode: typeof language === 'string' && language !== '' ? language : null,
     allowsWriteToPm: user['allows_write_to_pm'] === true,
   }

@@ -44,6 +44,7 @@ describe('Вход через мини-приложение Telegram', () => {
     expect(result).toEqual({
       id: '4242',
       displayName: 'Аня К',
+      username: null,
       languageCode: 'ru',
       allowsWriteToPm: false,
       openedByLink: false,
@@ -112,6 +113,7 @@ describe('Вход через мини-приложение Telegram', () => {
     expect(verifyTelegramInitData(anonymous, BOT, NOW)).toEqual({
       id: '77',
       displayName: null,
+      username: null,
       languageCode: null,
       allowsWriteToPm: false,
       openedByLink: false,

@@ -5,9 +5,10 @@ import { getEnv } from '../common/config/env'
 
 import { DialogBotService } from './dialog-bot.service'
 import { SurveyBotService } from './survey-bot.service'
-import { parseLoginApproval, parseStart, parseText } from './telegram-api'
+import { parseLoginApproval, parseStart, parseText, senderOf } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
+import { TelegramUsernameService } from './telegram-username.service'
 import { TelegramLoginService } from './telegram-login.service'
 import { inviteWelcome } from './telegram-welcome'
 
@@ -53,6 +54,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     private readonly login: TelegramLoginService,
     private readonly dialogs: DialogBotService,
     private readonly surveys: SurveyBotService,
+    private readonly usernames: TelegramUsernameService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -128,6 +130,11 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
+    const sender = senderOf(update)
+    if (sender !== null) {
+      await this.usernames.remember(sender.userId, sender.username)
+    }
+
     // Опрос — первым: ответ на его вопрос не должен уйти в переписку. Остальное он не берёт.
     if (await this.surveys.fromShared(update, new Date(now))) {
       return

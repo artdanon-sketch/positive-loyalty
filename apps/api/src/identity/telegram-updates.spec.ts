@@ -6,6 +6,7 @@ import type { DialogBotService } from './dialog-bot.service'
 import type { SurveyBotService } from './survey-bot.service'
 import type { TelegramUpdate } from './telegram-api'
 import type { TelegramBotService } from './telegram-bot.service'
+import type { TelegramUsernameService } from './telegram-username.service'
 import type { TelegramLoginService } from './telegram-login.service'
 import { TelegramUpdatesService } from './telegram-updates.service'
 
@@ -39,6 +40,7 @@ describe('Бот: ответ на вход', () => {
     login as unknown as TelegramLoginService,
     dialogs as unknown as DialogBotService,
     { fromShared: () => Promise.resolve(false) } as unknown as SurveyBotService,
+    { remember: vi.fn(() => Promise.resolve()) } as unknown as TelegramUsernameService,
   )
 
   beforeEach(() => {
@@ -126,6 +128,7 @@ describe('Бот: запуск сервера', () => {
       {} as TelegramLoginService,
       {} as DialogBotService,
       {} as SurveyBotService,
+      {} as TelegramUsernameService,
     )
 
     updates.onApplicationBootstrap()
