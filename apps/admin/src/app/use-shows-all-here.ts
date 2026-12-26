@@ -3,8 +3,14 @@ import { useLocation } from 'react-router-dom'
 import { filtersFromParams, hasFilters } from '../pages/guests/filters'
 import { useNetwork } from '../shared/network/use-network'
 
-/** Разделы, которые умеют показать сеть целиком. */
-const NETWORK_PATHS: ReadonlySet<string> = new Set(['/', '/guests'])
+/** «Опросы» — вкладка «Общения», а не свой раздел; отзывы и переписка у каждого заведения свои. */
+export const isSurveys = (pathname: string, search: string): boolean =>
+  pathname.startsWith('/reviews/surveys/') ||
+  (pathname === '/reviews' && new URLSearchParams(search).get('tab') === 'surveys')
+
+/** Экран умеет показать сеть целиком? */
+export const isNetworkPlace = (pathname: string, search: string): boolean =>
+  pathname === '/' || pathname === '/guests' || isSurveys(pathname, search)
 
 /**
  * Этот экран показывает все заведения сразу? Срезы гостей («давно не были», сегменты
@@ -16,7 +22,7 @@ export function useShowsAllHere(): boolean {
 
   return (
     showsAll &&
-    NETWORK_PATHS.has(pathname) &&
+    isNetworkPlace(pathname, search) &&
     !hasFilters(filtersFromParams(new URLSearchParams(search)))
   )
 }

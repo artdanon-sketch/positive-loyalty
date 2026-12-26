@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { DashboardPeriod } from '@positive/contracts'
 
 import { useAuth } from '../../shared/auth/auth-context'
@@ -8,6 +8,8 @@ import { fill } from '../../shared/format/fill'
 import { useT } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { PERIODS } from '../overview/hooks'
+import { SurveysView } from '../surveys/components/surveys-view'
+import { isClosed, useSurveys } from '../surveys/hooks'
 import { AutomationView } from './components/automation-view'
 import { BroadcastsView } from './components/broadcasts-view'
 import { DialogsView } from './components/dialogs-view'
@@ -43,13 +45,14 @@ const ANSWERED_OPTIONS: ReadonlyArray<{ value: ReviewAnswered | null; label: Tra
   { value: 'yes', label: 'reviews.filter.answered' },
 ]
 
-type CommunicationTab = 'reviews' | 'messages' | 'news' | 'broadcasts' | 'automation'
+type CommunicationTab = 'reviews' | 'messages' | 'news' | 'broadcasts' | 'surveys' | 'automation'
 
 const COMMUNICATION_TABS: ReadonlyArray<{ value: CommunicationTab; label: TranslationKey }> = [
   { value: 'reviews', label: 'communication.tab.reviews' },
   { value: 'messages', label: 'communication.tab.messages' },
   { value: 'news', label: 'communication.tab.news' },
   { value: 'broadcasts', label: 'communication.tab.broadcasts' },
+  { value: 'surveys', label: 'communication.tab.surveys' },
   { value: 'automation', label: 'communication.tab.automation' },
 ]
 
@@ -58,20 +61,26 @@ const COMMUNICATION_TABS: ReadonlyArray<{ value: CommunicationTab; label: Transl
  *
  * Рассылки и автосценарии — только владельцу: сервер всё равно откажет менеджеру,
  * а вкладка, которая всегда отвечает «нельзя», — это обещание, которое мы не держим.
+ * Опросы готовит и менеджер; пока раздел закрыт на сервере, вкладки нет ни у кого.
  */
-const tabFromParams = (value: string | null, isOwner: boolean): CommunicationTab => {
-  if (value === 'news' || value === 'messages') {
-    return value
-  }
-
-  return (value === 'broadcasts' || value === 'automation') && isOwner ? value : 'reviews'
-}
+const isTabOpen = (tab: CommunicationTab, isOwner: boolean, hasSurveys: boolean): boolean =>
+  tab === 'broadcasts' || tab === 'automation' ? isOwner : tab !== 'surveys' || hasSurveys
 
 export function ReviewsPage(): ReactElement {
   const t = useT()
   const [params, setParams] = useSearchParams()
   const isOwner = useAuth().session?.subject.role === 'OWNER'
-  const tab = tabFromParams(params.get('tab'), isOwner)
+  const surveys = useSurveys()
+  const wanted = params.get('tab')
+  const tabs = COMMUNICATION_TABS.filter((option) =>
+    isTabOpen(
+      option.value,
+      isOwner,
+      // Открыли по ссылке — ждём ответа на вкладке, а не мелькаем отзывами.
+      surveys.data !== undefined || (wanted === 'surveys' && !isClosed(surveys.error)),
+    ),
+  )
+  const tab = tabs.find((option) => option.value === wanted)?.value ?? 'reviews'
   const filters = filtersFromParams(params)
   const unread = useDialogsUnread()
   const [period, setPeriod] = useState<DashboardPeriod>(
@@ -123,13 +132,15 @@ export function ReviewsPage(): ReactElement {
               </button>
             ))}
           </div>
+        ) : tab === 'surveys' ? (
+          <Link className="button button--primary" to="/reviews/surveys/new">
+            {t('surveys.create')}
+          </Link>
         ) : null}
       </header>
 
       <div className="tabs" role="tablist" aria-label={t('communication.tabs.label')}>
-        {COMMUNICATION_TABS.filter(
-          (option) => isOwner || (option.value !== 'broadcasts' && option.value !== 'automation'),
-        ).map((option) => (
+        {tabs.map((option) => (
           <button
             key={option.value}
             className={option.value === tab ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
@@ -156,6 +167,8 @@ export function ReviewsPage(): ReactElement {
         <NewsView />
       ) : tab === 'broadcasts' ? (
         <BroadcastsView />
+      ) : tab === 'surveys' ? (
+        <SurveysView surveys={surveys} />
       ) : tab === 'automation' ? (
         <AutomationView />
       ) : tab === 'messages' ? (

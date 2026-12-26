@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common'
 import {
@@ -26,19 +27,23 @@ import {
   CreateSurveyInput,
   ExtendSurveyInput,
   LaunchSurveyInput,
+  SurveyAnswersQuery,
   SurveyPreviewInput,
   UpdateSurveyInput,
 } from '@positive/contracts'
 import type {
   AdminSurvey,
   AdminSurveysList,
+  SurveyAnswersPage,
   SurveyFormOptions,
   SurveyPreview,
+  SurveyResults,
 } from '@positive/contracts'
 import type { z } from 'zod'
 
 import { getEnv } from '../common/config/env'
 import { Roles } from '../common/tenant/roles.decorator'
+import { SurveyResultsService } from './survey-results.service'
 import { SurveysService } from './surveys.service'
 
 /** Раздел закрыт (`SURVEYS_ENABLED`) — его нет: ни вкладки, ни маршрутов. */
@@ -80,7 +85,10 @@ const parse = <T extends z.ZodType>(schema: T, body: unknown): z.infer<T> => {
 @ApiForbiddenResponse({ description: 'Кассиру не показывается; запускает только владелец' })
 @ApiNotFoundResponse({ description: 'Опрос чужой — или раздел ещё закрыт' })
 export class SurveysController {
-  constructor(private readonly surveys: SurveysService) {}
+  constructor(
+    private readonly surveys: SurveysService,
+    private readonly answers: SurveyResultsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Опросы своих заведений, свежие сверху' })
@@ -109,6 +117,23 @@ export class SurveysController {
   @ApiOkResponse({ description: 'Та же форма, что в списке' })
   async one(@Param('id', ParseUUIDPipe) id: string): Promise<AdminSurvey> {
     return this.surveys.one(id)
+  }
+
+  @Get(':id/results')
+  @ApiOperation({ summary: 'Итоги по вопросам' })
+  @ApiOkResponse({ description: 'Только ответы гостей своих заведений' })
+  async results(@Param('id', ParseUUIDPipe) id: string): Promise<SurveyResults> {
+    return this.answers.results(id)
+  }
+
+  @Get(':id/answers')
+  @ApiOperation({ summary: 'Кто так ответил; свои ответы — словами гостя' })
+  @ApiOkResponse({ description: 'Только гости своих заведений, свежие сверху' })
+  async who(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ): Promise<SurveyAnswersPage> {
+    return this.answers.who(id, parse(SurveyAnswersQuery, query))
   }
 
   @Post()

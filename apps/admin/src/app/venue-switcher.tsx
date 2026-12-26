@@ -13,7 +13,7 @@ import { setNetworkView, useNetwork, useNetworkAccess } from '../shared/network/
 import { Sheet } from '../shared/ui/sheet'
 import { VenueMark, VenuePick } from '../shared/ui/venue-pick'
 import { sectionOf } from './sections'
-import { useShowsAllHere } from './use-shows-all-here'
+import { isNetworkPlace, isSurveys, useShowsAllHere } from './use-shows-all-here'
 
 /**
  * Какое заведение открыто — и выбор для владельца (16 и 26.12.2026).
@@ -104,14 +104,19 @@ function NetworkSheet({ onClose }: { onClose: () => void }): ReactElement {
   const change = useMutation({
     mutationFn: async (tenantId: string) => {
       // Начало раздела, а не точный адрес: карточка партнёра в другом заведении не найдётся.
-      await switchVenue(tenantId, sectionOf(pathname)?.pages[0]?.to ?? '/')
+      await switchVenue(
+        tenantId,
+        isSurveys(pathname, search)
+          ? '/reviews?tab=surveys'
+          : (sectionOf(pathname)?.pages[0]?.to ?? '/'),
+      )
     },
   })
 
   const pickAll = (): void => {
     setNetworkView('all')
     onClose()
-    if (pathname !== '/' && pathname !== '/guests') {
+    if (!isNetworkPlace(pathname, search)) {
       void navigate('/')
     } else if (hasFilters(filtersFromParams(new URLSearchParams(search)))) {
       // Срез считается по одному заведению: с ним «все» не открылись бы.

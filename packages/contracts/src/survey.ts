@@ -181,7 +181,7 @@ export const AdminSurvey = z
     startsAt: z.iso.datetime().nullable(),
     endsAt: z.iso.datetime().nullable(),
     gift: SurveyGiftInput.nullable(),
-    /** Название подарка-сертификата. */
+    /** Название подарка-сертификата; у заведений разные — через запятую. */
     giftTitle: z.string().nullable(),
     /** Не дороже, в минорных единицах. null — подарка нет или его цена не указана. */
     maxCost: count.nullable(),
@@ -202,8 +202,10 @@ export const AdminSurvey = z
         giftsPending: count,
       })
       .strict(),
-    /** Права уже посчитаны сервером: править, запускать, останавливать. */
-    can: z.object({ edit: z.boolean(), launch: z.boolean(), stop: z.boolean() }).strict(),
+    /** Права уже посчитаны сервером. `copy` нет — в опросе есть и чужие заведения. */
+    can: z
+      .object({ edit: z.boolean(), launch: z.boolean(), stop: z.boolean(), copy: z.boolean() })
+      .strict(),
   })
   .strict()
 export type AdminSurvey = z.infer<typeof AdminSurvey>
@@ -346,3 +348,64 @@ export const SurveyAnswerInput = z
   })
   .strict()
 export type SurveyAnswerInput = z.infer<typeof SurveyAnswerInput>
+
+/** Итоги опроса: по одному вопросу на строку, в том же порядке, что в опросе. */
+export const SurveyResults = z
+  .object({
+    questions: z.array(
+      z
+        .object({
+          /** Сколько гостей ответили на этот вопрос. */
+          answers: count,
+          /** Средняя оценка; null — вопрос не про оценку или ответов нет. */
+          average: z.number().nullable(),
+          /** Варианты или оценки. Ноль — никто не выбрал. */
+          rows: z.array(z.object({ value: z.number().int(), count }).strict()),
+          own: count,
+        })
+        .strict(),
+    ),
+  })
+  .strict()
+export type SurveyResults = z.infer<typeof SurveyResults>
+
+export const SURVEY_ANSWERS_PAGE = 10
+
+/** Кто так ответил. `value` — номер варианта или оценка; `own` — писали своими словами. */
+export const SurveyAnswersQuery = z
+  .object({
+    question: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(SURVEY_QUESTIONS_MAX - 1)
+      .optional(),
+    value: z.coerce.number().int().min(1).max(999).optional(),
+    own: z.enum(['1']).optional(),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+  })
+  .strict()
+  .refine((query) => query.value === undefined || query.question !== undefined, {
+    error: 'Назовите вопрос',
+  })
+export type SurveyAnswersQuery = z.infer<typeof SurveyAnswersQuery>
+
+export const SurveyAnswersPage = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          guestName: z.string().nullable(),
+          venue: z.string(),
+          question: count,
+          rating: z.number().int().nullable(),
+          text: z.string().nullable(),
+          createdAt: z.iso.datetime(),
+        })
+        .strict(),
+    ),
+    total: count,
+  })
+  .strict()
+export type SurveyAnswersPage = z.infer<typeof SurveyAnswersPage>
