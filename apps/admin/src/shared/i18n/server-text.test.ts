@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { applyLocale } from './index'
 import texts from './locales/server-texts.json'
-import { serverText } from './server-text'
+import { storedReason, serverText } from './server-text'
 
 describe('Слова сервера', () => {
   it('русскому экрану — как прислал сервер', () => {
@@ -20,6 +20,14 @@ describe('Слова сервера', () => {
     )
     expect(serverText('Internal server error', 'UNKNOWN', 500)).toBe(texts.INTERNAL_ERROR.en)
     expect(serverText('Совсем новая фраза', 'BRAND_NEW', 409)).toContain('BRAND_NEW')
+  })
+
+  it('причина застрявшего чека — на языке того, кто читает, а незнакомая — как есть', () => {
+    applyLocale('en')
+    expect(storedReason('Гость не найден')).toBe(texts['Гость не найден'].en)
+    expect(storedReason('Failed to fetch')).toBe('Failed to fetch')
+    applyLocale('ru')
+    expect(storedReason('Гость не найден')).toBe('Гость не найден')
   })
 
   it('В ПЕРЕВОДАХ НЕТ КИРИЛЛИЦЫ, ПОДСТАНОВКИ — ТОЛЬКО ТЕ, ЧТО ЕСТЬ В КЛЮЧЕ', () => {

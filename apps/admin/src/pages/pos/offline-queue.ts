@@ -253,7 +253,13 @@ export async function flushQueue(
       dequeue(sale.receiptId)
       sent += 1
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      // Исходный текст, не перевод: причину читают и кассир, и владелец, каждый на своём языке.
+      const message =
+        error instanceof ApiError
+          ? error.original
+          : error instanceof Error
+            ? error.message
+            : String(error)
 
       if (isNetworkFailure(error)) {
         update(sale.receiptId, { attempts: sale.attempts + 1, lastError: message })

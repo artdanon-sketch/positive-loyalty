@@ -17,8 +17,6 @@ import { AUDIENCE_LABELS, PROBLEM_LABELS, TYPE_LABELS, WEEKDAYS } from '../label
  * отсутствующего.
  */
 
-/** «2026-09-20» → «20.09.2026» без часовых поясов: дата уже по часам заведения. */
-
 export function OfferReview({ draft }: { draft: OfferDraft }): ReactElement {
   const t = useT()
   const locale = useLocale()

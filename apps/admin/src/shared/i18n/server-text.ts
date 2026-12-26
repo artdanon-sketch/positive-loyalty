@@ -42,13 +42,8 @@ const byStatus = (status: number | undefined): Text | undefined =>
             ? texts.NOT_FOUND
             : undefined
 
-export function serverText(message: string, code: string, status?: number): string {
-  const locale = activeLocale()
-
-  if (locale === 'ru') {
-    return message
-  }
-
+/** Перевод самой фразы: точное совпадение, затем шаблоны. */
+const translated = (message: string, locale: keyof Text): string | undefined => {
   const exact = byKey[message]
   if (exact !== undefined) {
     return exact[locale]
@@ -61,5 +56,24 @@ export function serverText(message: string, code: string, status?: number): stri
     }
   }
 
-  return fill((byKey[code] ?? byStatus(status) ?? texts.OTHER)[locale], { code })
+  return undefined
+}
+
+/** Причина, сохранённая без кода. Не нашёлся перевод — исходные слова: они точнее общего ответа. */
+export function storedReason(message: string): string {
+  const locale = activeLocale()
+  return locale === 'ru' ? message : (translated(message, locale) ?? message)
+}
+
+export function serverText(message: string, code: string, status?: number): string {
+  const locale = activeLocale()
+
+  if (locale === 'ru') {
+    return message
+  }
+
+  return (
+    translated(message, locale) ??
+    fill((byKey[code] ?? byStatus(status) ?? texts.OTHER)[locale], { code })
+  )
 }
