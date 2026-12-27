@@ -47,6 +47,9 @@ describe('Какой бот основной', () => {
     // Скопировали с пробелом — тоже годится.
     env(undefined, ` ${NEW}\n`)
     expect(sharedTokens()).toEqual({ main: NEW, former: '' })
+    // Прежнюю переменную очистили, а не удалили — сервер всё равно запускается.
+    env('', NEW)
+    expect(sharedTokens()).toEqual({ main: NEW, former: '' })
     env(`2000000002:${'z'.repeat(35)}`, NEW)
     expect(sharedTokens()).toEqual({ main: NEW, former: '' })
   })
