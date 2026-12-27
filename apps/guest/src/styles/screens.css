@@ -979,6 +979,37 @@
   margin-bottom: 14px;
 }
 
+/* Четыре плитки (28.12.2026, Hey Siri вытеснила ThaiNuki): мельче, чтобы ряд встал в 320 px,
+   и две средние подняты аркой. */
+.gate__row[data-count='4'] .gate__tile {
+  width: clamp(70px, 21vw, 100px);
+  height: clamp(70px, 21vw, 100px);
+  /* Нахлёст меньше, чем у трёх: при −8 поднятая плитка съедала край логотипа соседки. */
+  margin: 0 -3px;
+  border-width: 4px;
+  border-radius: 28px;
+}
+
+.gate__row[data-count='4'] .gate__tile:nth-child(3) {
+  z-index: 1;
+  margin-bottom: 14px;
+}
+
+.gate__row[data-count='4'] .gate__tile .venue-face__name {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+/* «+N» — заведений больше, чем плиток. */
+.gate__tile--more {
+  display: grid;
+  place-items: center;
+  background: var(--surf);
+  color: var(--tx);
+  font-size: clamp(20px, 6vw, 26px);
+  font-weight: 800;
+}
+
 .gate__tile .venue-face__name {
   padding: 0 8px;
   font-size: 13px;
