@@ -175,7 +175,7 @@ export class PromoRecipientService {
       return 'unknown'
     }
     try {
-      return await this.bot.api.getPerson(telegramId)
+      return await this.bot.person(telegramId)
     } catch (error) {
       // Текст TelegramError безопасен: ни ключа, ни ника, ни id в нём нет.
       this.logger.warn(

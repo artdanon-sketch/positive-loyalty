@@ -137,4 +137,20 @@ export class GuestSocialController {
 
     return this.telegramLogin.loginFromMiniApp(parsed.data.initData)
   }
+
+  /** Карта открыта в прежнем боте (старый QR, «Моя карта» в старом чате) — куда звать гостя. */
+  @Post('telegram/moved')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Переехал ли бот, в котором открыта карта' })
+  @ApiResponse({ status: 200, description: '{ botUsername } нового бота — или null' })
+  @ApiResponse({ status: 400, description: 'Тело запроса не соответствует контракту' })
+  async telegramMoved(@Body() body: unknown): Promise<TelegramBotName> {
+    const parsed = TelegramMiniAppInput.safeParse(body)
+
+    if (!parsed.success) {
+      throw this.invalid(parsed.error.issues.map((issue) => issue.path.join('.')))
+    }
+
+    return { botUsername: await this.telegramLogin.movedTo(parsed.data.initData) }
+  }
 }

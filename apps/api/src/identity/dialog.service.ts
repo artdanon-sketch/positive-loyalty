@@ -11,6 +11,7 @@ import { dialogTexts } from './dialog-texts'
 import { GuestNotifierService, telegramRefusal } from './guest-notifier.service'
 import type { TelegramReport } from './guest-notifier.service'
 import { PushService } from './push.service'
+import { botMark } from './shared-bots'
 import { TelegramApiFactory } from './telegram-api.factory'
 import { TelegramBotService } from './telegram-bot.service'
 
@@ -442,7 +443,7 @@ export class DialogService {
   ): Promise<{
     telegram: TelegramReport & { failed: boolean }
     push: 'SENT' | 'RETRY' | 'NO_CHANNEL'
-    bot: 'VENUE' | 'SHARED'
+    bot: string
   }> {
     const venue = await this.prisma.forTenant(tenantId, async (tx) => ({
       brandName: (
@@ -490,7 +491,7 @@ export class DialogService {
     return {
       telegram: { ...telegram, failed: tried && telegram.outcome !== 'SENT' },
       push: report.push,
-      bot: own === null ? 'SHARED' : 'VENUE',
+      bot: own === null ? botMark('SHARED', telegram.former === true) : 'VENUE',
     }
   }
 

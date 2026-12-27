@@ -7,6 +7,7 @@ import { mergeBroadcasts } from '../core/broadcast-merge'
 import { PrismaService } from '../core/prisma.service'
 import { Prisma } from '../generated/prisma/client'
 import { PushService } from '../identity/push.service'
+import { throughShared } from '../identity/shared-bots'
 import { TelegramApiFactory } from '../identity/telegram-api.factory'
 import { TelegramBotService } from '../identity/telegram-bot.service'
 import { currentCard } from '../surveys/survey-places'
@@ -448,14 +449,11 @@ export class BroadcastSendService {
     const card = getEnv().guestAppUrl
 
     try {
-      if (card === '') {
-        await this.telegram.api.sendMessage(chatId, text)
-      } else {
-        await this.telegram.api.sendMessageWithCard(chatId, text, {
-          text: 'Открыть карту',
-          url: card,
-        })
-      }
+      await throughShared(this.telegram, (api, note) =>
+        card === ''
+          ? api.sendMessage(chatId, `${text}${note}`)
+          : api.sendMessageWithCard(chatId, `${text}${note}`, { text: 'Открыть карту', url: card }),
+      )
 
       return null
     } catch (error) {

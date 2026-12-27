@@ -68,11 +68,14 @@ try {
   if (!write) {
     say('Это предпросмотр: ничего не спрошено и не записано. Записать — с ключом --write.')
   } else {
-    const token = process.env['TELEGRAM_BOT_TOKEN']?.trim() ?? ''
-    if (token === '') {
+    // Во время переезда ботов двое, и каждый видит только тех, кто с ним говорил.
+    const apis = ['TELEGRAM_BOT_TOKEN_NEW', 'TELEGRAM_BOT_TOKEN']
+      .map((name) => process.env[name]?.trim() ?? '')
+      .filter((token) => token !== '')
+      .map((token) => new TelegramApi(token))
+    if (apis.length === 0) {
       die('Не задан TELEGRAM_BOT_TOKEN: спрашивать Telegram нечем.')
     }
-    const api = new TelegramApi(token)
     const rows = await prisma.guestIdentity.findMany({
       where: waiting,
       orderBy: [{ lastSeenAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
@@ -84,7 +87,10 @@ try {
     let inRow = 0
     for (const row of rows) {
       try {
-        const person = await api.getPerson(row.externalId)
+        let person: Awaited<ReturnType<TelegramApiType['getPerson']>> = null
+        for (const api of apis) {
+          person ??= await api.getPerson(row.externalId)
+        }
         const username = person?.username?.toLowerCase() ?? null
         // Условие на usernameAt: гость мог войти, пока мы спрашивали, — его ответ свежее.
         const { count: written } = await prisma.guestIdentity.updateMany({

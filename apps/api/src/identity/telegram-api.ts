@@ -30,7 +30,12 @@ const Envelope = z.object({
 const Me = z.object({
   id: z.number().int(),
   username: z.string().min(1),
+  /** Включено ли Main Mini App: без него ссылки `t.me/<бот>?startapp` карту не откроют. */
+  has_main_web_app: z.boolean().optional(),
 })
+
+const Described = z.object({ description: z.string() })
+const ShortDescribed = z.object({ short_description: z.string() })
 
 /**
  * Отправитель сообщения. `id` числовой и он же служит адресом чата
@@ -129,7 +134,7 @@ const SUPPORTED_LOCALES = new Set(['ru', 'en', 'th', 'zh'])
  * язык не выдумываем: незнакомому гостю лучше увидеть русский, чем пустые
  * строки локализации.
  */
-export const toLocale = (raw: string | undefined): string => {
+export const toLocale = (raw: string | null | undefined): string => {
   const short = (raw ?? '').slice(0, 2).toLowerCase()
   return SUPPORTED_LOCALES.has(short) ? short : 'ru'
 }
@@ -400,7 +405,7 @@ export class TelegramApi {
   }
 
   /** Кто мы. Нужно ради имени бота: из него собирается ссылка `t.me/<имя>`. */
-  async getMe(): Promise<{ id: number; username: string }> {
+  async getMe(): Promise<z.infer<typeof Me>> {
     const parsed = Me.safeParse(await this.call('getMe', {}, 10_000))
 
     if (!parsed.success) {
@@ -596,6 +601,41 @@ export class TelegramApi {
     await this.call(
       'setChatMenuButton',
       { menu_button: { type: 'web_app', text, web_app: { url } } },
+      10_000,
+    )
+  }
+
+  /** Описание бота на языке: его видят до «Начать». Пусто — не задано. */
+  async getDescription(language: string): Promise<string> {
+    const body = { language_code: language }
+    return Described.parse(await this.call('getMyDescription', body, 10_000)).description
+  }
+
+  async setDescription(language: string, description: string): Promise<void> {
+    await this.call('setMyDescription', { language_code: language, description }, 10_000)
+  }
+
+  /** Строка в профиле бота и под ссылкой, которой им поделились. */
+  async getShortDescription(language: string): Promise<string> {
+    const body = { language_code: language }
+    const result = await this.call('getMyShortDescription', body, 10_000)
+    return ShortDescribed.parse(result).short_description
+  }
+
+  async setShortDescription(language: string, about: string): Promise<void> {
+    const body = { language_code: language, short_description: about }
+    await this.call('setMyShortDescription', body, 10_000)
+  }
+
+  /** Сообщение с кнопкой-ссылкой: открывается у Telegram, а не внутри этого бота. */
+  async sendMessageWithLink(
+    chatId: string,
+    text: string,
+    button: { readonly text: string; readonly url: string },
+  ): Promise<void> {
+    await this.call(
+      'sendMessage',
+      { chat_id: chatId, text, reply_markup: { inline_keyboard: [[button]] } },
       10_000,
     )
   }

@@ -57,7 +57,7 @@ export class TelegramUsernameService {
   /** Вход подтвердили кнопкой: аккаунт записан позже сообщения бота, поэтому спрашиваем ник сами. */
   async refresh(telegramId: string): Promise<void> {
     try {
-      const person = await this.bot.api.getPerson(telegramId)
+      const person = await this.bot.person(telegramId)
       if (person !== null) {
         await this.remember(telegramId, person.username)
       }

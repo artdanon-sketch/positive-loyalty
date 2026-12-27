@@ -2144,6 +2144,52 @@ describe('Карта внутри Telegram', () => {
     }
   })
 
+  it('ОТКРЫТО В ПРЕЖНЕМ БОТЕ — КАРТА РАБОТАЕТ И ЗОВЁТ В НОВОГО, ХВОСТ ССЫЛКИ ЦЕЛ', async () => {
+    const close = openInsideTelegram()
+    const openTelegramLink = vi.fn()
+    const { WebApp } = (globalThis as unknown as { Telegram: { WebApp: Record<string, unknown> } })
+      .Telegram
+    Object.assign(WebApp, {
+      openTelegramLink,
+      initDataUnsafe: { start_param: `${KATA_ID}_src_TBR2K7QX` },
+    })
+
+    try {
+      stubApi({
+        '/v1/auth/social/telegram/mini-app': () => json(AUTH_RESPONSE),
+        '/v1/auth/social/telegram/moved': () => json({ botUsername: 'new_bot' }),
+      })
+      render(<App />)
+
+      expect(await findCard()).toBeInTheDocument()
+      const section = within(await screen.findByRole('region', { name: t('movedBot.title') }))
+      expect(section.getByText(/@new_bot/)).toBeVisible()
+      fireEvent.click(section.getByRole('button', { name: t('movedBot.open') }))
+      expect(openTelegramLink).toHaveBeenCalledWith(
+        `https://t.me/new_bot?start=${KATA_ID}_src_TBR2K7QX`,
+      )
+    } finally {
+      close()
+    }
+  })
+
+  it('открыто в новом боте или сервер старый — плашки нет', async () => {
+    const close = openInsideTelegram()
+
+    try {
+      stubApi({
+        '/v1/auth/social/telegram/mini-app': () => json(AUTH_RESPONSE),
+        '/v1/auth/social/telegram/moved': () => json({ botUsername: null }),
+      })
+      render(<App />)
+
+      expect(await findCard()).toBeInTheDocument()
+      expect(screen.queryByText(t('movedBot.title'))).not.toBeInTheDocument()
+    } finally {
+      close()
+    }
+  })
+
   it('ПОВТОРНЫЙ ЗАХОД: ГОСТЬ УЖЕ ВОШЁЛ — КАРТА, А НЕ ВЕЧНАЯ ЗАСТАВКА', async () => {
     const close = openInsideTelegram()
 

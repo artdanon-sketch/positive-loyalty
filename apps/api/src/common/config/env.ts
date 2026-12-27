@@ -33,6 +33,9 @@ const resolveCorsOrigins = (raw: string | undefined, nodeEnv: NodeEnv): string[]
 export const NodeEnv = z.enum(['development', 'test', 'production'])
 export type NodeEnv = z.infer<typeof NodeEnv>
 
+/** Пустая строка годится: очистить переменную — то же, что убрать, а не повод не запуститься. */
+const BOT_TOKEN = /^(\d{5,}:[A-Za-z0-9_-]{30,})?$/
+
 const EnvSchema = z
   .object({
     NODE_ENV: NodeEnv.default('development'),
@@ -111,11 +114,27 @@ const EnvSchema = z
      * опечатка в переменной окружения должна ронять процесс на старте,
      * а не превращаться в непонятный отказ входа через неделю.
      *
-     * Пусто — вход через Telegram выключен целиком.
+     * Пусто — вход через Telegram выключен целиком (или держится на TELEGRAM_BOT_TOKEN_NEW).
      */
     TELEGRAM_BOT_TOKEN: z
       .string()
-      .regex(/^\d{5,}:[A-Za-z0-9_-]{30,}$/, 'не похоже на ключ бота: ожидается «<число>:<строка>»')
+      .trim()
+      .regex(BOT_TOKEN, 'не похоже на ключ бота: ожидается «<число>:<строка>»')
+      .optional(),
+
+    /**
+     * Ключ НОВОГО бота гостей на время переезда (docs/02, раздел 1.3.4). Такой же секрет.
+     * Задан — основной он, а `TELEGRAM_BOT_TOKEN` становится прежним: ведёт гостей в нового
+     * и пишет тем, кто ещё не перешёл. Пусто — бот один, всё как раньше.
+     *
+     * ПОСЛЕ ПЕРЕЕЗДА КЛЮЧ ОСТАЁТСЯ ЗДЕСЬ, прежний просто убирают. Перенести его в
+     * `TELEGRAM_BOT_TOKEN` нельзя: сообщения нового бота смешались бы в базе с прежними, и
+     * ответ гостя мог бы уйти не тому заведению.
+     */
+    TELEGRAM_BOT_TOKEN_NEW: z
+      .string()
+      .trim()
+      .regex(BOT_TOKEN, 'не похоже на ключ бота: ожидается «<число>:<строка>»')
       .optional(),
 
     /**
@@ -229,6 +248,7 @@ const EnvSchema = z
     databaseSslCa: raw.DATABASE_SSL_CA?.trim() === '' ? undefined : raw.DATABASE_SSL_CA,
     googleClientId: raw.GOOGLE_CLIENT_ID?.trim() ?? '',
     telegramBotToken: raw.TELEGRAM_BOT_TOKEN?.trim() ?? '',
+    telegramBotTokenNew: raw.TELEGRAM_BOT_TOKEN_NEW?.trim() ?? '',
     guestAppUrl: raw.GUEST_APP_URL?.trim() ?? '',
     publicApiUrl: raw.PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '',
     positiveApiUrl: (

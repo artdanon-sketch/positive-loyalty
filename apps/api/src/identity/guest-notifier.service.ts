@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { getEnv } from '../common/config/env'
 
 import { NO_PUSH_DEVICE, PushService } from './push.service'
+import { throughShared } from './shared-bots'
 import { TelegramBotService } from './telegram-bot.service'
 
 /** Отказы Telegram, которые повтор не исправит: гость закрыл боту дорогу. */
@@ -40,6 +41,8 @@ export interface TelegramReport {
   readonly messageId: number | null
   /** Гость заблокировал бота — это его отказ, а не сбой. */
   readonly blocked: boolean
+  /** Ушло через прежнего бота: в новом гость ещё не нажал «Начать» (shared-bots.ts). */
+  readonly former?: boolean
 }
 
 /** Разбор отказа Telegram: общий для своего и общего бота. */
@@ -82,7 +85,8 @@ export class GuestNotifierService {
   }
 
   private async viaTelegram(notice: GuestNotice): Promise<TelegramReport> {
-    if (notice.chatId === null || !this.telegram.enabled) {
+    const { chatId } = notice
+    if (chatId === null || !this.telegram.enabled) {
       return NO_TELEGRAM
     }
 
@@ -91,16 +95,17 @@ export class GuestNotifierService {
     const options = notice.quiet === true ? [{ silent: true }] : []
 
     try {
-      const messageId =
+      const { result: messageId, former } = await throughShared(this.telegram, (api, note) =>
         app === ''
-          ? await this.telegram.api.sendMessage(notice.chatId, text, ...options)
-          : await this.telegram.api.sendMessageWithCard(
-              notice.chatId,
-              text,
+          ? api.sendMessage(chatId, `${text}${note}`, ...options)
+          : api.sendMessageWithCard(
+              chatId,
+              `${text}${note}`,
               { text: notice.button, url: new URL(notice.path, app).toString() },
               ...options,
-            )
-      return { outcome: 'SENT', messageId, blocked: false }
+            ),
+      )
+      return { outcome: 'SENT', messageId, blocked: false, former }
     } catch (error) {
       return telegramRefusal(error)
     }

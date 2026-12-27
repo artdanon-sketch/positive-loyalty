@@ -6,12 +6,15 @@ import { getEnv } from '../common/config/env'
 import { VisitCardService } from '../core/visit-card.service'
 
 import { DialogBotService } from './dialog-bot.service'
+import { mainLine, type SharedLine } from './shared-bots'
 import { SurveyBotService } from './survey-bot.service'
 import { parseLoginApproval, parseStart, parseText, senderOf } from './telegram-api'
 import type { TelegramUpdate } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramUsernameService } from './telegram-username.service'
 import { TelegramLoginService } from './telegram-login.service'
+import { movedMessage } from './telegram-moved'
+import { describeBot } from './telegram-profile'
 import { inviteWelcome } from './telegram-welcome'
 
 /**
@@ -48,7 +51,7 @@ const RETRY_MAX_MS = 60_000
 export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(TelegramUpdatesService.name)
   private running = false
-  private loop: Promise<void> | null = null
+  private loops: Promise<void>[] = []
   private readonly stop = new AbortController()
 
   constructor(
@@ -73,8 +76,32 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     }
 
     this.running = true
-    this.loop = this.run()
-    void this.showCardButton()
+    const main = mainLine(this.bot)
+    const { former } = this.bot
+    const lines = former ? [main, { api: former, former: true }] : [main]
+    this.loops = lines.map((line) => this.run(line))
+    for (const line of lines) {
+      void this.showCardButton(line)
+    }
+    if (getEnv().telegramBotTokenNew !== '') {
+      void this.introduce(main)
+    }
+  }
+
+  /** Новый бот: описание на трёх языках и проверка, что владелец включил ему Main Mini App. */
+  private async introduce({ api }: SharedLine): Promise<void> {
+    try {
+      const me = await api.getMe()
+      this.logger.log(`Новый бот гостей: @${me.username}`)
+      if (me.has_main_web_app !== true) {
+        this.logger.warn('У нового бота не включено Main Mini App: QR и таблички карту не откроют')
+      }
+      await describeBot(api)
+    } catch (error) {
+      this.logger.warn(
+        `Новый бот не описан: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+    }
   }
 
   /**
@@ -84,7 +111,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
    * целиком, а не у отдельного чата. Не вышло — не беда: бот продолжает
    * работать, гость открывает карту ссылкой, как раньше.
    */
-  private async showCardButton(): Promise<void> {
+  private async showCardButton({ api }: SharedLine): Promise<void> {
     const url = getEnv().guestAppUrl
 
     if (url === '') {
@@ -93,7 +120,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     }
 
     try {
-      await this.bot.api.setMenuButton('Моя карта', url)
+      await api.setMenuButton('Моя карта', url)
       this.logger.log('Кнопка «Моя карта» выставлена боту')
     } catch (error) {
       this.logger.warn(
@@ -109,7 +136,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     this.stop.abort()
     // Но завершения круга дожидаемся: иначе процесс погасят посреди разбора
     // сообщения, и гость останется с подтверждением, о котором никто не узнал.
-    await this.loop
+    await Promise.all(this.loops)
   }
 
   private async pause(ms: number): Promise<void> {
@@ -142,21 +169,37 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
   }
 
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
-  async handle(update: TelegramUpdate, now = Date.now()): Promise<void> {
+  async handle(
+    update: TelegramUpdate,
+    now = Date.now(),
+    line: SharedLine = mainLine(this.bot),
+  ): Promise<void> {
+    const { api } = line
     const sender = senderOf(update)
     if (sender !== null) {
       await this.usernames.remember(sender.userId, sender.username)
     }
 
+    // Прежний бот ведёт в нового. Имя нового не узнали — работаем как обычно, а не молчим.
+    const newBot = line.former ? await this.bot.usernameOrNull() : null
+    const oldLink = newBot === null ? null : parseStart(update)
+    if (newBot !== null && oldLink !== null) {
+      await this.sayMoved(line, newBot, oldLink, oldLink.payload)
+      return
+    }
+
     // Опрос — первым: ответ на его вопрос не должен уйти в переписку. Остальное он не берёт.
-    if (await this.surveys.fromShared(update, new Date(now))) {
+    if (await this.surveys.fromShared(update, new Date(now), line)) {
       return
     }
 
     // Слова гостя заведению не стареют: накопленное за выкладку передаём целиком.
     const words = parseText(update)
     if (words !== null) {
-      await this.dialogs.fromShared(words)
+      await this.dialogs.fromShared(words, line, newBot !== null)
+      if (newBot !== null) {
+        await this.sayMoved(line, newBot, words)
+      }
       return
     }
 
@@ -184,9 +227,9 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     if (start !== null && welcome !== null) {
       try {
         if (welcome.url === null) {
-          await this.bot.api.sendMessage(start.chatId, welcome.text)
+          await api.sendMessage(start.chatId, welcome.text)
         } else {
-          await this.bot.api.sendMessageWithCard(start.chatId, welcome.text, {
+          await api.sendMessageWithCard(start.chatId, welcome.text, {
             text: 'Открыть карту',
             url: welcome.url,
           })
@@ -205,11 +248,11 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
       try {
         if (reply.approveData === null && card !== undefined) {
-          await this.bot.api.sendMessageWithCard(start.chatId, reply.text, card)
+          await api.sendMessageWithCard(start.chatId, reply.text, card)
         } else if (reply.approveData === null) {
-          await this.bot.api.sendMessage(start.chatId, reply.text)
+          await api.sendMessage(start.chatId, reply.text)
         } else {
-          await this.bot.api.sendMessageWithButton(start.chatId, reply.text, {
+          await api.sendMessageWithButton(start.chatId, reply.text, {
             text: reply.approveLabel,
             data: reply.approveData,
           })
@@ -233,9 +276,9 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     const { text, approved } = await this.login.approve(approval)
 
     try {
-      await this.bot.api.answerCallbackQuery(approval.callbackId)
+      await api.answerCallbackQuery(approval.callbackId)
       // Кнопку убираем вместе с вопросом: второе нажатие ни к чему.
-      await this.bot.api.editMessageText(
+      await api.editMessageText(
         approval.chatId,
         approval.messageId,
         text,
@@ -249,15 +292,32 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     }
   }
 
-  private async run(): Promise<void> {
+  private async sayMoved(
+    { api }: SharedLine,
+    newBot: string,
+    { chatId, locale }: { readonly chatId: string; readonly locale: string },
+    payload: string | null = null,
+  ): Promise<void> {
+    const { text, button } = movedMessage(newBot, locale, payload)
+    try {
+      await api.sendMessageWithLink(chatId, text, button)
+    } catch (error) {
+      this.logger.warn(
+        `Не удалось позвать гостя в нового бота: ${error instanceof Error ? error.message : 'неизвестно'}`,
+      )
+    }
+  }
+
+  private async run(line: SharedLine): Promise<void> {
     let offset: number | null = null
     let retry = RETRY_MIN_MS
 
-    this.logger.log('Разбор сообщений Telegram запущен')
+    const which = line.former ? ' (прежний бот)' : ''
+    this.logger.log(`Разбор сообщений Telegram запущен${which}`)
 
     while (this.running) {
       try {
-        const updates = await this.bot.api.getUpdates(offset, WAIT_SECONDS, this.stop.signal)
+        const updates = await line.api.getUpdates(offset, WAIT_SECONDS, this.stop.signal)
         retry = RETRY_MIN_MS
 
         for (const update of updates) {
@@ -266,7 +326,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
           offset = update.update_id + 1
 
           try {
-            await this.handle(update)
+            await this.handle(update, Date.now(), line)
           } catch (error) {
             this.logger.error(
               `Сообщение Telegram не разобрано: ${error instanceof Error ? error.message : 'неизвестно'}`,
@@ -279,7 +339,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
         }
 
         this.logger.warn(
-          `Разбор сообщений Telegram прерван: ${error instanceof Error ? error.message : 'неизвестно'}`,
+          `Разбор сообщений Telegram прерван${which}: ${error instanceof Error ? error.message : 'неизвестно'}`,
         )
         await this.pause(retry)
         retry = Math.min(retry * 2, RETRY_MAX_MS)

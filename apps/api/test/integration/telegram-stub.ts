@@ -11,6 +11,7 @@ interface Button {
   readonly text: string
   readonly callback_data?: string
   readonly web_app?: { readonly url: string }
+  readonly url?: string
 }
 
 export interface StubMessage {
@@ -39,6 +40,12 @@ export class TelegramStub {
   refuse: { method: string; reason: string } | null = null
   /** Между «Telegram принял» и нашим ответом: здесь тест роняет сервер или нажимает кнопку. */
   afterSend: ((message: StubMessage) => Promise<void> | void) | null = null
+  /** Имена ботов по ключу. Не назван — `guest_test_bot`. */
+  readonly names = new Map<string, string>()
+  /** «Начать» не нажимали: такому боту писать этому человеку нельзя. */
+  notStarted: (bot: string, chatId: string) => boolean = () => false
+  /** Все обращения по порядку. */
+  readonly calls: Array<{ readonly bot: string; readonly method: string }> = []
   private next = 1_000
   private updates = 1
 
@@ -105,6 +112,7 @@ export class TelegramStub {
     }
     const [, bot = '', method = ''] = match
     const body = JSON.parse(raw) as Body
+    this.calls.push({ bot, method })
     if (this.refuse?.method === method) {
       return Response.json({ ok: false, description: this.refuse.reason })
     }
@@ -123,8 +131,21 @@ export class TelegramStub {
 
     switch (method) {
       case 'getMe':
-        return Response.json({ ok: true, result: { id: 1, username: 'guest_test_bot' } })
+        return Response.json({
+          ok: true,
+          result: { id: 1, username: this.names.get(bot) ?? 'guest_test_bot' },
+        })
+      case 'getChat':
+        return this.notStarted(bot, chatId)
+          ? Response.json({ ok: false, description: 'Bad Request: chat not found' })
+          : Response.json({
+              ok: true,
+              result: { id: Number(chatId), type: 'private', username: `guest${chatId}` },
+            })
       case 'sendMessage': {
+        if (this.notStarted(bot, chatId)) {
+          return Response.json({ ok: false, description: 'Bad Request: chat not found' })
+        }
         const message: StubMessage = {
           bot,
           chatId,

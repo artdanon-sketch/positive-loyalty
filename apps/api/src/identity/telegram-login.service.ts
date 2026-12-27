@@ -15,9 +15,10 @@ import { PrismaService } from '../core/prisma.service'
 import { GuestAuthService } from './guest-auth.service'
 import { TelegramBotService } from './telegram-bot.service'
 import { TelegramUsernameService } from './telegram-username.service'
-import { verifyTelegramInitData } from './telegram-init-data'
+import { verifySharedInitData } from './shared-bots'
 import type { TelegramMiniAppUser } from './telegram-init-data'
-import { LOGIN_APPROVE_PREFIX } from './telegram-api'
+import { LOGIN_APPROVE_PREFIX, toLocale } from './telegram-api'
+import { movedMessage } from './telegram-moved'
 import { NEW_GUEST_WELCOME } from './telegram-welcome'
 import type { TelegramLoginApproval, TelegramStart } from './telegram-api'
 
@@ -483,9 +484,10 @@ export class TelegramLoginService {
    */
   async loginFromMiniApp(initData: string): Promise<GuestAuthResult> {
     let user: TelegramMiniAppUser
+    let former: boolean
 
     try {
-      user = verifyTelegramInitData(initData, getEnv().telegramBotToken)
+      ;({ user, former } = verifySharedInitData(initData))
     } catch (error) {
       // Наружу — один общий отказ: по тому, ЧЕМ именно плоха строка, подбирать
       // её было бы удобнее. Причина уходит в лог.
@@ -512,10 +514,20 @@ export class TelegramLoginService {
     // Из чата бота (кнопка приветствия, «Моя карта») чат уже есть — второе приветствие ни к чему.
     if (result.isNew && user.allowsWriteToPm && user.openedByLink) {
       // Вход не ждёт Telegram: приветствие — вежливость, а не условие входа.
-      void this.greet(user.id)
+      void this.greet(user, former)
     }
 
     return result
+  }
+
+  /** Карта открыта в прежнем боте — имя нового, чтобы позвать туда. Иначе null. */
+  async movedTo(initData: string): Promise<string | null> {
+    try {
+      return verifySharedInitData(initData).former ? await this.bot.usernameOrNull() : null
+    } catch {
+      // Подпись не сошлась — это скажет сам вход; звать некуда.
+      return null
+    }
   }
 
   /**
@@ -528,10 +540,19 @@ export class TelegramLoginService {
    * Telegram не бывает. И только если человек разрешил боту писать (`allows_write_to_pm`):
    * иначе Telegram сообщение не доставит.
    */
-  private async greet(telegramUserId: string): Promise<void> {
+  private async greet(
+    { id: telegramUserId, languageCode }: TelegramMiniAppUser,
+    former: boolean,
+  ): Promise<void> {
     const url = getEnv().guestAppUrl
 
     try {
+      // Пришёл по старому QR прежнего бота: написать ему может только он — и сразу зовёт в нового.
+      if (former) {
+        const { text, button } = movedMessage(await this.bot.username(), toLocale(languageCode))
+        await this.bot.former?.sendMessageWithLink(telegramUserId, text, button)
+        return
+      }
       if (url === '') {
         await this.bot.api.sendMessage(telegramUserId, NEW_GUEST_WELCOME)
       } else {

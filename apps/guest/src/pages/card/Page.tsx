@@ -11,6 +11,7 @@ import { CodeSheet } from './components/code-sheet'
 import { EarnedStrip } from './components/earned-strip'
 import { HeadButtons } from './components/head-buttons'
 import { InviteClaim } from './components/invite-claim'
+import { MovedBot } from './components/moved-bot'
 import { NeighbourGifts } from './components/neighbour-gifts'
 import { NewVenuesStrip } from './components/new-venues-strip'
 import { OrderLink } from './components/order-link'
@@ -76,6 +77,7 @@ function Home(): ReactElement {
 
       <div className={selected === null ? 'home-plain' : 'home-sheet'}>
         <InviteClaim onPartner={select} />
+        <MovedBot />
         <ActiveOrder />
 
         {trouble !== null ? (
