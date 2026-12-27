@@ -990,6 +990,7 @@
   border-radius: 28px;
 }
 
+.gate__row[data-count='4'] .gate__tile:nth-child(2),
 .gate__row[data-count='4'] .gate__tile:nth-child(3) {
   z-index: 1;
   margin-bottom: 14px;
