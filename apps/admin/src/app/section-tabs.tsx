@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../shared/auth/auth-context'
 import { useT } from '../shared/i18n'
-import { useVisitCardOn } from '../pages/visit-card/hooks'
+import { usePointsOn, useVisitCardOn } from '../pages/visit-card/hooks'
 import { openPage, pagesFor, SECTIONS } from './sections'
 import type { SectionKey } from './sections'
 
@@ -19,6 +19,7 @@ export function SectionTabs({ section }: { section: SectionKey }): ReactElement 
   const isOwner = useAuth().session?.subject.role === 'OWNER'
   const { pathname, search } = useLocation()
   const visitCard = useVisitCardOn(section === 'offers')
+  const points = usePointsOn(section === 'offers' || section === 'reports')
   const openRef = useRef<HTMLAnchorElement>(null)
 
   // На телефоне полоса длиннее экрана: открытая вкладка обязана быть видна.
@@ -35,7 +36,9 @@ export function SectionTabs({ section }: { section: SectionKey }): ReactElement 
   const pages =
     current === undefined
       ? []
-      : pagesFor(current, isOwner).filter((page) => page.visitCard !== true || visitCard)
+      : pagesFor(current, isOwner).filter(
+          (page) => (page.visitCard !== true || visitCard) && (page.points !== true || points),
+        )
 
   if (current === undefined || pages.length < 2) {
     return null

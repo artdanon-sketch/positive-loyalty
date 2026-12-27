@@ -73,7 +73,7 @@ export function VenueCard({
       <CodeSheet venueId={membership.tenantId} withPoints={withPoints} />
 
       {/* Обещанные приветственные — пока их не начислили (владелец 15.12.2026). */}
-      {welcomePending ? (
+      {withPoints && welcomePending ? (
         <p className="pay__welcome">
           🎁{' '}
           {t(
@@ -84,7 +84,7 @@ export function VenueCard({
         </p>
       ) : null}
 
-      {membership.expiring === null && !membership.isControlGroup ? null : (
+      {!withPoints || (membership.expiring === null && !membership.isControlGroup) ? null : (
         <p className="pay__meta">
           <ExpiryNote membership={membership} />
           {membership.isControlGroup ? (

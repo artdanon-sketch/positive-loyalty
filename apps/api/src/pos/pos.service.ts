@@ -1366,6 +1366,12 @@ export class PosService {
       posCounts: await this.prisma.forTenant(tenantId, async (tx) =>
         posCountsReceipts(tx, tenantId, cashierRules),
       ),
+      visitsOnly: await this.prisma.forTenant(
+        tenantId,
+        async (tx) =>
+          (await tx.visitCard.findUnique({ where: { tenantId }, select: { withPoints: true } }))
+            ?.withPoints === false,
+      ),
     }
   }
 

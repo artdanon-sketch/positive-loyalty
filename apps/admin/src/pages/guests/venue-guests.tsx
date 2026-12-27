@@ -5,6 +5,7 @@ import { useAuth } from '../../shared/auth/auth-context'
 import { useDebouncedValue } from '../../shared/hooks/use-debounced-value'
 import { useT } from '../../shared/i18n'
 import { useTags } from '../../shared/tags/hooks'
+import { usePointsOn } from '../visit-card/hooks'
 import { GuestBirthdays } from './components/guest-birthdays'
 import { GuestCard } from './components/guest-card'
 import { GuestExport } from './components/guest-export'
@@ -52,6 +53,7 @@ export function VenueGuests(): ReactElement {
   const search = useDebouncedValue(q.trim(), SEARCH_DELAY_MS)
   const tierOptions = useTierOptions(isOwner)
   const tagOptions = useTags()
+  const points = usePointsOn()
 
   // Страница помнит, к какому запросу относится: новый поиск или фильтр
   // начинается с первой страницы, а не с той, на которой листали прошлый.
@@ -145,7 +147,8 @@ export function VenueGuests(): ReactElement {
           <div id="guests-filters" hidden={!filtersOpen}>
             <GuestFiltersBar
               filters={filters}
-              tiers={tierOptions.data?.tiers ?? null}
+              tiers={points ? (tierOptions.data?.tiers ?? null) : null}
+              points={points}
               tags={tagOptions.data ?? null}
               onChange={setFilters}
             />
@@ -182,6 +185,7 @@ export function VenueGuests(): ReactElement {
                 rows={query.data.items}
                 selectedId={selectedId}
                 filters={filters}
+                points={points}
                 onOpen={openCard}
               />
 

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../../../shared/auth/auth-context'
 import { useT } from '../../../shared/i18n'
+import { usePointsOn } from '../../visit-card/hooks'
 import { useGuestCard } from '../hooks'
 import { BackButton } from './back-button'
 import { GiftForm } from './gift-form'
@@ -17,6 +18,7 @@ import { GuestSummary } from './guest-summary'
 import { GuestTagsForm } from './guest-tags-form'
 import { GuestTierForm } from './guest-tier-form'
 import { GuestTimeline } from './guest-timeline'
+import { GuestVisits } from './guest-visits'
 import { QueryState } from './query-state'
 
 /**
@@ -43,6 +45,7 @@ export function GuestCard({
   const t = useT()
   const card = useGuestCard(guestId)
   const isOwner = useAuth().session?.subject.role === 'OWNER'
+  const points = usePointsOn()
   // Из карточки сети приходят с выбранным делом: «подарить» или «баллы».
   const action = useSearchParams()[0].get('do')
   const backRef = useRef<HTMLButtonElement>(null)
@@ -82,18 +85,25 @@ export function GuestCard({
         <QueryState query={card} />
       ) : (
         <>
-          <GuestSummary card={card.data} />
+          <GuestSummary card={card.data} points={points} />
+          {points ? null : <GuestVisits membershipId={card.data.membershipId} />}
 
           {/* Раскрытая форма занимает всю строку под кнопками, остальные остаются на месте. */}
           <div className="profile__actions">
-            {isOwner ? (
+            {isOwner && points ? (
               <GuestPointsForm guestId={guestId} startsOpen={action === 'points'} />
             ) : null}
-            <GiftForm guestId={guestId} isMain={!isOwner} startsOpen={action === 'gift'} />
+            <GiftForm
+              guestId={guestId}
+              isMain={!isOwner || !points}
+              startsOpen={action === 'gift'}
+            />
             <Link className="button" to={`/reviews?tab=messages&dialog=${guestId}`}>
               {t('dialogs.write')}
             </Link>
-            {isOwner ? <GuestTierForm guestId={guestId} current={card.data.tier} /> : null}
+            {isOwner && points ? (
+              <GuestTierForm guestId={guestId} current={card.data.tier} />
+            ) : null}
           </div>
 
           <div className="profile__columns">
@@ -103,7 +113,7 @@ export function GuestCard({
               <GuestFavorites favorites={card.data.favorites ?? []} />
               <GuestOrders orders={card.data.orders ?? []} />
               <GuestFacts card={card.data} />
-              {isOwner ? <GuestReferralCash guestId={guestId} /> : null}
+              {isOwner && points ? <GuestReferralCash guestId={guestId} /> : null}
             </div>
             <GuestTimeline card={card.data} />
           </div>

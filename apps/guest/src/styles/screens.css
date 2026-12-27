@@ -3259,6 +3259,18 @@ a.savings {
   letter-spacing: -0.03em;
 }
 
+/* «5 из 9» — слово, а не число: мельче и без переноса. */
+.tile__balance--visits {
+  flex: none;
+  font-size: clamp(20px, 6vw, 26px);
+  white-space: nowrap;
+}
+
+.tile__gift {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
 /* Общие баллы: две плитки и сумма под ними — один блок, стыки почти прямые. */
 .shared-cards {
   display: grid;

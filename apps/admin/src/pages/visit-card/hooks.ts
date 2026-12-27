@@ -32,6 +32,13 @@ export function useAdminVisitCard(enabled = true): UseQueryResult<AdminVisitCard
 export const useVisitCardOn = (enabled: boolean): boolean =>
   useAdminVisitCard(enabled).data?.card != null
 
+/**
+ * Есть ли в заведении баллы. Пока ответа нет или сервер не ответил — «есть»: так у всех,
+ * кроме заведений с одной карточкой посещений.
+ */
+export const usePointsOn = (enabled = true): boolean =>
+  useAdminVisitCard(enabled).data?.card?.withPoints !== false
+
 export function useVisitActivity(): UseQueryResult<VisitActivity, Error> {
   const { authFetch } = useAuth()
 

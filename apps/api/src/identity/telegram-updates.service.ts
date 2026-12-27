@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common'
 import type { OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
+import { decodeTelegramStart } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
+import { VisitCardService } from '../core/visit-card.service'
 
 import { DialogBotService } from './dialog-bot.service'
 import { mainLine, type SharedLine } from './shared-bots'
@@ -58,6 +60,7 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     private readonly dialogs: DialogBotService,
     private readonly surveys: SurveyBotService,
     private readonly usernames: TelegramUsernameService,
+    private readonly visits: VisitCardService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -155,6 +158,16 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
     return url === '' ? undefined : { text: 'Открыть карту', url }
   }
 
+  /** Зовут ли в заведение без баллов. Не прочиталось — прежний текст: ответить важнее. */
+  private async withoutPoints(payload: string | null): Promise<boolean> {
+    const start = decodeTelegramStart(payload)
+    if (start === null) {
+      return false
+    }
+    const card = await this.visits.ofVenue(start.tenantId).catch(() => null)
+    return card?.withPoints === false
+  }
+
   /** Открыто для теста: разбор одного сообщения без соединения с Telegram. */
   async handle(
     update: TelegramUpdate,
@@ -194,7 +207,14 @@ export class TelegramUpdatesService implements OnApplicationBootstrap, OnModuleD
 
     // Приглашение друга или табличка (`t.me/<бот>?start=<заведение>_ref_<код>`): в базе
     // ничего не пишем — приглашение едет в адресе кнопки и принимается картой после входа.
-    const welcome = start === null ? null : inviteWelcome(start.payload, getEnv().guestAppUrl)
+    const welcome =
+      start === null
+        ? null
+        : inviteWelcome(
+            start.payload,
+            getEnv().guestAppUrl,
+            await this.withoutPoints(start.payload),
+          )
 
     // Накопленное, пока сервер был выключен. Выкладка длится секунды, и нажавший в них
     // «Запустить» обязан получить ответ; а старше попытки входа (пять минут) отвечать незачем.

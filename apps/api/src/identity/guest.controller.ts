@@ -140,7 +140,8 @@ export class GuestController {
       'partner=1 — отметка блогера у участия (partner): сборки до 173 её не знают. ' +
       'offers=1 — карточка спецпредложения у подарка (special): прежние сборки её не знают. ' +
       'shared=1 — у каких заведений баллы общие (sharedPoints): прежние сборки поля не знают. ' +
-      'intent=1 — выбор «Коплю / Трачу» (pointsIntent): прежние сборки поля не знают.',
+      'intent=1 — выбор «Коплю / Трачу» (pointsIntent): прежние сборки поля не знают. ' +
+      'visits=1 — карточка посещений у участия (visits): прежние сборки поля не знают.',
   })
   async wallet(
     @Query('detail') detail?: string,
@@ -148,6 +149,7 @@ export class GuestController {
     @Query('offers') offers?: string,
     @Query('shared') shared?: string,
     @Query('intent') intent?: string,
+    @Query('visits') visits?: string,
   ): Promise<GuestWallet> {
     return this.guestService.wallet(
       detail === '2' ? 2 : detail === '1' ? 1 : 0,
@@ -155,6 +157,7 @@ export class GuestController {
       offers === '1',
       shared === '1',
       intent === '1',
+      visits === '1',
     )
   }
 

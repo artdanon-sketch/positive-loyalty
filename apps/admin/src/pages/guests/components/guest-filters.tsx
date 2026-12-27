@@ -58,11 +58,14 @@ export function GuestFiltersBar({
   filters,
   tiers,
   tags,
+  points: hasPoints,
   onChange,
 }: {
   filters: GuestFilters
   tiers: TierSettings['tiers'] | null
   tags: readonly Tag[] | null
+  /** В заведении есть баллы. Нет — нет чеков и трат, и фильтров по ним тоже. */
+  points: boolean
   onChange: (next: GuestFilters) => void
 }): ReactElement {
   const t = useT()
@@ -145,11 +148,13 @@ export function GuestFiltersBar({
             onChange({ ...filters, sort: sort === 'recent' ? undefined : sort })
           }}
         >
-          {GuestSort.options.map((option) => (
-            <option key={option} value={option}>
-              {t(SORT_LABELS[option])}
-            </option>
-          ))}
+          {GuestSort.options
+            .filter((option) => hasPoints || option === 'recent' || option === 'visits')
+            .map((option) => (
+              <option key={option} value={option}>
+                {t(SORT_LABELS[option])}
+              </option>
+            ))}
         </select>
       </div>
 
@@ -246,32 +251,36 @@ export function GuestFiltersBar({
         },
       )}
 
-      {select(
-        'guests-filter-points',
-        'guests.filter.points',
-        encodeRange(points),
-        withCurrent(POINT_RANGES, points).map((range) => ({
-          value: encodeRange(range),
-          label: pointsLabel(range),
-        })),
-        (next) => {
-          const range = decodeRange(next)
-          onChange({ ...filters, pointsFrom: range.from, pointsTo: range.to })
-        },
-      )}
+      {hasPoints
+        ? select(
+            'guests-filter-points',
+            'guests.filter.points',
+            encodeRange(points),
+            withCurrent(POINT_RANGES, points).map((range) => ({
+              value: encodeRange(range),
+              label: pointsLabel(range),
+            })),
+            (next) => {
+              const range = decodeRange(next)
+              onChange({ ...filters, pointsFrom: range.from, pointsTo: range.to })
+            },
+          )
+        : null}
 
-      {select(
-        'guests-filter-spent',
-        'guests.filter.spent',
-        filters.spentFrom === undefined ? '' : String(filters.spentFrom),
-        spentOptions.map((amount) => ({
-          value: String(amount),
-          label: fill(t('guests.filter.range.from'), { from: formatBaht(amount) }),
-        })),
-        (next) => {
-          onChange({ ...filters, spentFrom: next === '' ? undefined : Number(next) })
-        },
-      )}
+      {hasPoints
+        ? select(
+            'guests-filter-spent',
+            'guests.filter.spent',
+            filters.spentFrom === undefined ? '' : String(filters.spentFrom),
+            spentOptions.map((amount) => ({
+              value: String(amount),
+              label: fill(t('guests.filter.range.from'), { from: formatBaht(amount) }),
+            })),
+            (next) => {
+              onChange({ ...filters, spentFrom: next === '' ? undefined : Number(next) })
+            },
+          )
+        : null}
 
       {select(
         'guests-filter-source',

@@ -15,7 +15,14 @@ const KEY = 'positive.guest.lastCard'
 const LastCard = z.object({
   owner: z.string(),
   at: z.number(),
-  venues: z.array(z.object({ name: z.string(), points: z.number() })),
+  venues: z.array(
+    z.object({
+      name: z.string(),
+      points: z.number(),
+      /** Заведение без баллов: вместо них — отметки. */
+      visits: z.object({ done: z.number(), needed: z.number() }).optional(),
+    }),
+  ),
   code: z.object({ value: z.string(), until: z.number() }).nullable(),
 })
 
@@ -68,7 +75,13 @@ export function lastCardKeeper(): {
     wallet: (wallet) => {
       write({
         at: Date.now(),
-        venues: wallet.memberships.map(({ brandName, points }) => ({ name: brandName, points })),
+        venues: wallet.memberships.map(({ brandName, points, visits }) => ({
+          name: brandName,
+          points,
+          ...(visits?.withPoints === false
+            ? { visits: { done: visits.done, needed: visits.needed } }
+            : {}),
+        })),
       })
     },
     code: (value, expiresIn) => {

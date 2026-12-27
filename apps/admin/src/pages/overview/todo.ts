@@ -49,6 +49,7 @@ export const adviceTodo = (
   isOwner: boolean,
   t: Translate,
   tp: TranslatePlural,
+  points = true,
 ): TodoItem => {
   switch (item.kind) {
     case 'PARTNERS_WAITING':
@@ -102,7 +103,7 @@ export const adviceTodo = (
         id: item.kind,
         icon: 'sleep',
         title: `${item.guests} ${tp('overview.advice.sleeping', item.guests)}`,
-        hint: t('overview.advice.sleeping.hint'),
+        hint: t(points ? 'overview.advice.sleeping.hint' : 'overview.advice.sleeping.hint.visits'),
         // Рассылка — право владельца. Менеджеру открываются сами гости.
         action: t(isOwner ? 'overview.todo.write' : 'overview.advice.sleeping.action'),
         to: isOwner ? '/reviews?tab=broadcasts&segment=sleeping' : '/guests?sleeping=30',

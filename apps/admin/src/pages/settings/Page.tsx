@@ -20,6 +20,7 @@ import { SecuritySettingsSection } from './components/security-settings'
 import { SettingsForm } from './components/settings-form'
 import { TagSettingsSection } from './components/tag-settings'
 import { TierSettingsSection } from './components/tier-settings'
+import { usePointsOn } from '../visit-card/hooks'
 import { useProgramSettings } from './hooks'
 
 /**
@@ -94,13 +95,26 @@ const ABOUT: Readonly<Record<SettingsSection, TranslationKey>> = {
   integration: 'settings.hub.integration.about',
 }
 
+/** Без баллов этих разделов нет, а у оставшихся другое описание: обещать нечего. */
+const POINTS_ONLY: readonly SettingsSection[] = ['referral', 'staffReward']
+
+const ABOUT_VISITS: Readonly<Partial<Record<SettingsSection, TranslationKey>>> = {
+  program: 'settings.hub.program.about.visits',
+  birthday: 'settings.hub.birthday.about.visits',
+}
+
 export function SettingsPage(): ReactElement {
   const t = useT()
   const settings = useProgramSettings()
   const [params, setParams] = useSearchParams()
 
+  const points = usePointsOn()
+  const sections = points ? SECTIONS : SECTIONS.filter((option) => !POINTS_ONLY.includes(option))
+  const about = (option: SettingsSection): string =>
+    t((points ? undefined : ABOUT_VISITS[option]) ?? ABOUT[option])
+
   const asked = params.get('section')
-  const section = SECTIONS.find((option) => option === asked) ?? null
+  const section = sections.find((option) => option === asked) ?? null
 
   const open = (next: SettingsSection | null): void => {
     setParams(next === null ? {} : { section: next }, { replace: false })
@@ -136,7 +150,7 @@ export function SettingsPage(): ReactElement {
     if (section === null) {
       return (
         <div className="hub">
-          {SECTIONS.map((option) => (
+          {sections.map((option) => (
             <button
               key={option}
               className="hub__card"
@@ -146,7 +160,7 @@ export function SettingsPage(): ReactElement {
               }}
             >
               <span className="hub__name">{t(NAME[option])}</span>
-              <span className="hub__about">{t(ABOUT[option])}</span>
+              <span className="hub__about">{about(option)}</span>
             </button>
           ))}
         </div>
@@ -168,15 +182,19 @@ export function SettingsPage(): ReactElement {
         {section === 'profile' ? <ProfileSettingsSection /> : null}
         {section === 'program' ? (
           <>
-            <SettingsForm initial={settings.data} />
-            <PointsNetworkSection />
-            <TierSettingsSection />
-            <DirectorySettingsSection />
+            <SettingsForm initial={settings.data} points={points} />
+            {points ? (
+              <>
+                <PointsNetworkSection />
+                <TierSettingsSection />
+              </>
+            ) : null}
+            <DirectorySettingsSection points={points} />
             <OrderLinkSettingsSection />
           </>
         ) : null}
         {section === 'referral' ? <ReferralSettingsSection /> : null}
-        {section === 'birthday' ? <BirthdaySettingsSection /> : null}
+        {section === 'birthday' ? <BirthdaySettingsSection points={points} /> : null}
         {section === 'staffReward' ? <StaffRewardSettingsSection /> : null}
         {section === 'sources' ? <ChannelSettingsSection /> : null}
         {section === 'tags' ? <TagSettingsSection /> : null}
@@ -194,7 +212,9 @@ export function SettingsPage(): ReactElement {
       <header className="page__head">
         <h1 className="page__title">{section === null ? t('settings.title') : t(NAME[section])}</h1>
         <p className="page__subtitle">
-          {section === null ? t('settings.subtitle') : t(ABOUT[section])}
+          {section === null
+            ? t(points ? 'settings.subtitle' : 'settings.subtitle.visits')
+            : about(section)}
         </p>
       </header>
 

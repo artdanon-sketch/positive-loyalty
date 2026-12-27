@@ -90,6 +90,17 @@ export const VisitCardSettings = z
 
 export type VisitCardSettings = z.infer<typeof VisitCardSettings>
 
+/** Что о карточке знают списки заведений: есть ли баллы и какое по счёту — в подарок. */
+export const VenueVisits = VisitCardSettings.omit({ countBy: true })
+export type VenueVisits = z.infer<typeof VenueVisits>
+
+/** Она же у участника: сколько отметок и готовых подарков. */
+export const WalletVisits = VenueVisits.extend({
+  done: z.number().int().nonnegative(),
+  gifts: z.number().int().nonnegative(),
+}).strict()
+export type WalletVisits = z.infer<typeof WalletVisits>
+
 /** Снимок услуги в отметке и подарке: переименование прошлого не меняет. */
 export const VisitItem = z
   .object({
@@ -163,6 +174,11 @@ export const PosVisitCard = z
     card: VisitCardSettings.nullable(),
     /** Только то, что отмечают: включённое и идущее в карточку. */
     services: z.array(VisitService),
+    /**
+     * Услуги прейскуранта, которые в карточку НЕ идут: мастер видит, почему скраба нет в списке.
+     * Поля нет — сервер старше кассы.
+     */
+    notCounted: z.array(VisitText).optional(),
   })
   .strict()
 

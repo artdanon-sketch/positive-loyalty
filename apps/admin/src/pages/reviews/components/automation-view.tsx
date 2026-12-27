@@ -8,6 +8,7 @@ import { fromGiftDraft, toGiftDraft } from '../../../shared/gift/gift-draft'
 import { GiftPicker } from '../../../shared/gift/gift-picker'
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
+import { usePointsOn } from '../../visit-card/hooks'
 import { useAutomation, useSaveAutomation } from '../automation-hooks'
 
 /**
@@ -62,6 +63,7 @@ const fromField = (kind: AutomationKind, value: string): number => {
 
 function RuleCard({ rule }: { rule: AutomationRule }): ReactElement {
   const t = useT()
+  const points = usePointsOn()
   const save = useSaveAutomation()
   const [threshold, setThreshold] = useState(() => toField(rule))
   const [text, setText] = useState(rule.text)
@@ -132,6 +134,7 @@ function RuleCard({ rule }: { rule: AutomationRule }): ReactElement {
         id={`automation-gift-${rule.kind}`}
         draft={giftDraft}
         problem={gift.ok ? null : gift.problem}
+        points={points}
         onChange={setGiftDraft}
       />
 

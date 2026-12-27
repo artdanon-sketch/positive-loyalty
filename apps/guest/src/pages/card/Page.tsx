@@ -37,6 +37,7 @@ import { otherSharedNames } from './shared-points'
 import { plainVouchers, venueSpecial } from './special-offers'
 import { SurveyCard } from './survey/survey-card'
 import { venueTone } from './venue-tone'
+import { hasPoints } from '../../shared/venue/visits'
 import { VisitCard } from './components/visit-card'
 
 /**
@@ -163,7 +164,8 @@ function SelectedVenue({
   const { face: page, data: terms } = useVenuePage(tenantId)
   const special = venueSpecial(vouchers, tenantId)
   const visits = useVisitCard(tenantId)
-  const withPoints = visits?.withPoints !== false
+  // Из кошелька — он уже здесь: по ответу карточки «0 баллов» успевали мелькнуть.
+  const withPoints = hasPoints(membership)
   // У спецпредложения своя карточка — плиткой и «От соседей» второй раз не показываем.
   const gifts = plainVouchers(useGiftsOnly(vouchers), special?.grantId)
   const own = gifts.filter((voucher) => voucher.tenantId === tenantId)
@@ -196,9 +198,13 @@ function SelectedVenue({
       <PromoCodeTile />
       <NeighbourGifts tenantId={tenantId} vouchers={gifts} />
       {own.length > 0 ? <VoucherTile vouchers={own} /> : null}
-      <RewardsList membership={membership} />
-      {/* Статус и друзья — про баллы. */}
-      {withPoints ? <VenuePerks membership={membership} terms={terms} /> : null}
+      {/* Подарки за баллы, статус и друзья — про баллы. */}
+      {withPoints ? (
+        <>
+          <RewardsList membership={membership} />
+          <VenuePerks membership={membership} terms={terms} />
+        </>
+      ) : null}
       {membership.partner === true ? <VenuePartner tenantId={tenantId} /> : null}
       <VenueAbout brandName={membership.brandName} page={page} />
       <VenueBotInviteButton tenantId={tenantId} available={membership.venueBot} />

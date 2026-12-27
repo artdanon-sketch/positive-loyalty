@@ -18,6 +18,7 @@ import { Rates } from '../card/components/venue-card'
 import { useSelectedVenue, useVenuePage, useWallet } from '../card/hooks'
 import { tierWays } from '../card/tier-ways'
 import { toneStyle, venueTone } from '../card/venue-tone'
+import { hasPoints } from '../../shared/venue/visits'
 
 /**
  * «Мой статус» и все статусы заведения (макет 4, владелец 16.12.2026). docs/02, раздел 2.16.
@@ -47,8 +48,12 @@ export function Page(): ReactElement {
     )
   }
 
-  // Открыли адрес без единого заведения — показывать нечего.
-  return selected === null ? <Navigate to="/" replace /> : <Status membership={selected} />
+  // Открыли адрес без единого заведения или там, где баллов нет, — показывать нечего.
+  return selected === null || !hasPoints(selected) ? (
+    <Navigate to="/" replace />
+  ) : (
+    <Status membership={selected} />
+  )
 }
 
 function Status({ membership }: { membership: WalletMembership }): ReactElement {

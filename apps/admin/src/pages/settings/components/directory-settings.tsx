@@ -10,7 +10,7 @@ import { useDirectorySettings, useSaveDirectorySettings } from '../hooks'
  * Выключено по умолчанию: список общий на всю сеть, и заведение попадает в него
  * только по решению владельца. Своя кнопка сохранения, как у соседних блоков.
  */
-export function DirectorySettingsSection(): ReactElement {
+export function DirectorySettingsSection({ points }: { points: boolean }): ReactElement {
   const t = useT()
   const settings = useDirectorySettings()
 
@@ -19,7 +19,7 @@ export function DirectorySettingsSection(): ReactElement {
       <h2 className="panel__title" id="directory-title">
         {t('directory.title')}
       </h2>
-      <p className="field__hint">{t('directory.hint')}</p>
+      <p className="field__hint">{t(points ? 'directory.hint' : 'directory.hint.visits')}</p>
 
       {settings.isPending ? (
         <p className="state__hint" role="status">

@@ -17,30 +17,18 @@ import { currentGuestId } from './current-guest'
  * ПОВТОРНАЯ ПОДПИСКА — ЭТО ОБНОВЛЕНИЕ. Браузер выдаёт тот же адрес, пока гость
  * не снёс приложение; заводить вторую строку значило бы слать ему два одинаковых
  * уведомления. Заодно снимается пометка «подписки больше нет»: гость вернулся.
+ *
+ * БРАУЗЕР — ЗА ВОШЕДШИМ ГОСТЕМ. Адрес у браузера один на всех, кто в нём входил, а строку
+ * прежнего гостя политика не покажет — переписывает её функция базы, как и телефон с APK.
  */
 @Injectable()
 export class GuestPushService {
   constructor(private readonly prisma: PrismaService) {}
 
   async subscribe(input: PushSubscribeInput): Promise<void> {
-    const guestId = currentGuestId()
-
-    await this.prisma.forGuest(guestId, async (tx) => {
-      await tx.pushSubscription.upsert({
-        where: { endpoint: input.endpoint },
-        create: {
-          guestId,
-          endpoint: input.endpoint,
-          p256dh: input.keys.p256dh,
-          auth: input.keys.auth,
-        },
-        update: {
-          guestId,
-          p256dh: input.keys.p256dh,
-          auth: input.keys.auth,
-          goneAt: null,
-        },
-      })
+    const { endpoint, keys } = input
+    await this.prisma.forGuest(currentGuestId(), async (tx) => {
+      await tx.$executeRaw`SELECT bind_push_subscription(${randomUUID()}::text, ${endpoint}::text, ${keys.p256dh}::text, ${keys.auth}::text)`
     })
   }
 

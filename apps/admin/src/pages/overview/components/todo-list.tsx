@@ -10,7 +10,13 @@ import { adviceTodo, birthdaysTodo, unansweredTodo } from '../todo'
 import { TodoGlyph } from './todo-icon'
 
 /** «Сделать сегодня»: что в списке и почему — в todo.ts. Дел нет — нет и блока. */
-export function TodoList({ advice }: { advice: readonly DashboardAdvice[] }): ReactElement | null {
+export function TodoList({
+  advice,
+  points = true,
+}: {
+  advice: readonly DashboardAdvice[]
+  points?: boolean
+}): ReactElement | null {
   const t = useT()
   const tp = useTPlural()
   const isOwner = useAuth().session?.subject.role === 'OWNER'
@@ -21,7 +27,7 @@ export function TodoList({ advice }: { advice: readonly DashboardAdvice[] }): Re
   const items = [
     ...unansweredTodo(unanswered, t, tp),
     ...birthdaysTodo(birthdays.data, t, tp),
-    ...advice.map((item) => adviceTodo(item, isOwner, t, tp)),
+    ...advice.map((item) => adviceTodo(item, isOwner, t, tp, points)),
   ]
 
   if (items.length === 0) {

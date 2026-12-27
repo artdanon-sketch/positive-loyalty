@@ -14,7 +14,12 @@ const KEY = ['guest', 'notices'] as const
  * Отдельно от «Уведомлений»: там разрешение этого устройства, здесь — выбор гостя на всех
  * устройствах и в Telegram. Сервер настройки не знает (старый) — блока нет.
  */
-export function PointsNotices(): ReactElement | null {
+export function PointsNotices({
+  points,
+}: {
+  /** false — у гостя только заведения без баллов: пишем об отметках. */
+  points: boolean
+}): ReactElement | null {
   const t = useT()
   const errorText = useErrorText()
   const { authGet, authPut } = useSession()
@@ -24,8 +29,12 @@ export function PointsNotices(): ReactElement | null {
     queryFn: () => authGet('/guest/me/notices', GuestNoticeSettings),
   })
   const save = useMutation({
-    mutationFn: (points: boolean) =>
-      authPut('/guest/me/notices', { points } satisfies GuestNoticeSettings, GuestNoticeSettings),
+    mutationFn: (next: boolean) =>
+      authPut(
+        '/guest/me/notices',
+        { points: next } satisfies GuestNoticeSettings,
+        GuestNoticeSettings,
+      ),
     onSuccess: (saved) => {
       queryClient.setQueryData(KEY, saved)
     },
@@ -40,9 +49,11 @@ export function PointsNotices(): ReactElement | null {
   return (
     <section className="install" aria-labelledby="points-notices-title">
       <h2 className="card__sectionTitle" id="points-notices-title">
-        {t('pointsNotices.title')}
+        {t(points ? 'pointsNotices.title' : 'pointsNotices.titleVisits')}
       </h2>
-      <p className="install__hint">{t(on ? 'pointsNotices.on' : 'pointsNotices.off')}</p>
+      <p className="install__hint">
+        {t(!on ? 'pointsNotices.off' : points ? 'pointsNotices.on' : 'pointsNotices.onVisits')}
+      </p>
       <button
         className={on ? 'install__button install__button--ghost' : 'install__button'}
         disabled={save.isPending}

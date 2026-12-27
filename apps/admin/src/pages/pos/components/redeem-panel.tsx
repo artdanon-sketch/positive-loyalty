@@ -38,7 +38,12 @@ const HINTS: Readonly<Record<string, TranslationKey>> = {
 /** Гость диктует код с пробелами и строчными буквами — касса принимает как есть. */
 const normalize = (value: string): string => value.replace(/\s+/g, '').toUpperCase()
 
-export function RedeemPanel(): ReactElement {
+export function RedeemPanel({
+  receipts = true,
+}: {
+  /** Без баллов чеков нет — и номера чека не спрашиваем. */
+  receipts?: boolean
+}): ReactElement {
   const t = useT()
   const redeem = useRedeemGrant()
 
@@ -122,19 +127,21 @@ export function RedeemPanel(): ReactElement {
           />
           <FieldError id="pos-redeem-code-error" text={codeError} />
         </label>
-        <label className="field">
-          <span className="field__label">{t('pos.redeem.receipt')}</span>
-          <input
-            className="field__input"
-            type="text"
-            autoComplete="off"
-            maxLength={64}
-            value={receipt}
-            onChange={(event) => {
-              setReceipt(event.target.value)
-            }}
-          />
-        </label>
+        {receipts ? (
+          <label className="field">
+            <span className="field__label">{t('pos.redeem.receipt')}</span>
+            <input
+              className="field__input"
+              type="text"
+              autoComplete="off"
+              maxLength={64}
+              value={receipt}
+              onChange={(event) => {
+                setReceipt(event.target.value)
+              }}
+            />
+          </label>
+        ) : null}
         <div className="pos__actions">
           <button
             className="button button--ghost"

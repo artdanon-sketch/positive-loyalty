@@ -18,16 +18,32 @@ import type { PushControls } from '../../../shared/push/use-push'
  * не спросит, и кнопка «включить» молча ничего не сделает. Вернуть разрешение
  * можно только в настройках браузера — так и пишем.
  */
-export function NotifyCard(): ReactElement {
+export function NotifyCard({
+  points,
+}: {
+  /** false — у гостя только заведения без баллов: обещаем сообщения об отметках. */
+  points: boolean
+}): ReactElement {
   // В APK Web Push нет: там уведомления идут через Firebase.
-  return isNativeApp() ? <NativeNotify /> : <WebNotify />
+  return isNativeApp() ? <NativeNotify points={points} /> : <WebNotify points={points} />
 }
 
-const WebNotify = (): ReactElement | null => <NotifyView push={usePush()} />
-const NativeNotify = (): ReactElement | null => <NotifyView push={useNativePush()} />
+const WebNotify = ({ points }: { points: boolean }): ReactElement | null => (
+  <NotifyView points={points} push={usePush()} />
+)
+const NativeNotify = ({ points }: { points: boolean }): ReactElement | null => (
+  <NotifyView points={points} push={useNativePush()} />
+)
 
-function NotifyView({ push }: { push: PushControls }): ReactElement | null {
+function NotifyView({
+  push,
+  points,
+}: {
+  push: PushControls
+  points: boolean
+}): ReactElement | null {
   const t = useT()
+  const hint = t(points ? 'notify.hint' : 'notify.hintVisits')
   const hasOrders = useHasOrders()
 
   if (push.state.kind === 'hidden') {
@@ -56,9 +72,7 @@ function NotifyView({ push }: { push: PushControls }): ReactElement | null {
         </>
       ) : (
         <>
-          <p className="install__hint">
-            {hasOrders ? `${t('notify.hint')} ${t('notify.ordersHint')}` : t('notify.hint')}
-          </p>
+          <p className="install__hint">{hasOrders ? `${hint} ${t('notify.ordersHint')}` : hint}</p>
           <button
             className="install__button"
             disabled={push.busy}

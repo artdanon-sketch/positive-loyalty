@@ -27,11 +27,19 @@ const PROBLEMS: Readonly<Record<BirthdayProblem, TranslationKey>> = {
 const same = (a: BirthdaySettings, b: BirthdaySettings): boolean =>
   JSON.stringify(a) === JSON.stringify(b)
 
-export function BirthdayForm({ initial }: { initial: BirthdaySettings }): ReactElement {
+export function BirthdayForm({
+  initial,
+  points,
+}: {
+  initial: BirthdaySettings
+  /** В заведении есть баллы. Нет — дарить можно только сертификат. */
+  points: boolean
+}): ReactElement {
   const t = useT()
   const save = useSaveBirthdaySettings()
   const certificates = useCertificates()
-  const [draft, setDraft] = useState<BirthdayDraft>(() => toBirthdayDraft(initial))
+  const [typed, setDraft] = useState<BirthdayDraft>(() => toBirthdayDraft(initial))
+  const draft: BirthdayDraft = points ? typed : { ...typed, kind: 'CERTIFICATE' }
 
   const active = (certificates.data ?? []).filter(
     (certificate) => certificate.isActive || certificate.id === draft.certificateId,
@@ -102,7 +110,7 @@ export function BirthdayForm({ initial }: { initial: BirthdaySettings }): ReactE
                   })
                 }}
               >
-                <option value="POINTS">{t('birthday.kind.POINTS')}</option>
+                {points ? <option value="POINTS">{t('birthday.kind.POINTS')}</option> : null}
                 <option value="CERTIFICATE">{t('birthday.kind.CERTIFICATE')}</option>
               </select>
             </div>

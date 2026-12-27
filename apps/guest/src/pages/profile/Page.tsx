@@ -5,6 +5,7 @@ import type { TranslationKey } from '../../shared/i18n/dictionaries'
 import { useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { useSession } from '../../shared/session/session-context'
+import { collectsPoints } from '../../shared/venue/visits'
 import { SkinPicker, ThemeToggle } from '../../shared/theme/theme-toggle'
 import { installedBuild } from '../../shared/update/app-update'
 import { CardLanguage } from '../card/components/card-language'
@@ -21,6 +22,7 @@ import {
 } from '../card/hooks'
 import { nameInitial } from '../card/venue-tone'
 import { releaseNativeDevice } from '../../shared/push/native-push'
+import { releaseWebPush } from '../../shared/push/web-push'
 import { useUnreadMessages } from '../messages/hooks'
 import { useGiftsOnly, usePromoCodes } from '../promo-codes/hooks'
 import { SavingsCard } from './savings-card'
@@ -53,6 +55,7 @@ export function Page(): ReactElement {
   const me = useMe()
   const logins = useLogins()
   const wallet = useWallet()
+  const points = collectsPoints(wallet.data?.memberships ?? [])
   const name = me.data?.displayName?.trim() ?? ''
   const gifts = useGiftsOnly(wallet.data?.vouchers ?? []).length
   // Ни одно заведение гостя не на кассе POSitive — вписать код некуда.
@@ -78,7 +81,7 @@ export function Page(): ReactElement {
         </span>
       </section>
 
-      <SavingsCard />
+      {points ? <SavingsCard /> : null}
 
       <section className="logins" aria-labelledby="logins-title">
         <h2 className="card__sectionTitle" id="logins-title">
@@ -129,8 +132,8 @@ export function Page(): ReactElement {
       </section>
 
       <InstallCard />
-      <NotifyCard />
-      <PointsNotices />
+      <NotifyCard points={points} />
+      <PointsNotices points={points} />
       <SurveyNotices />
 
       <details className="about">
@@ -148,8 +151,11 @@ export function Page(): ReactElement {
         type="button"
         onClick={() => {
           forgetSelectedVenue()
-          // Телефон отвязываем, пока сессия жива: иначе следующий хозяин получал бы чужие заказы.
-          void releaseNativeDevice(session.authPost).finally(session.signOut)
+          // Устройство отвязываем, пока сессия жива: иначе следующий хозяин получал бы чужое.
+          void Promise.all([
+            releaseNativeDevice(session.authPost),
+            releaseWebPush(session.authPost),
+          ]).finally(session.signOut)
         }}
       >
         {t('card.signOut')}

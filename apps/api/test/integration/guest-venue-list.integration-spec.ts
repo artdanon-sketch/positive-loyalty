@@ -130,6 +130,23 @@ describe('Список', () => {
     expect((await listFor(newcomer.guestId))?.points).toBeNull()
   })
 
+  it('КАРТОЧКА ПОСЕЩЕНИЙ: ЕСТЬ ЛИ БАЛЛЫ И КАКОЕ — В ПОДАРОК; НЕТ ЕЁ — NULL', async () => {
+    expect((await listFor(newcomer.guestId))?.visits).toBeNull()
+    await prisma.forTenant(venue, (tx) =>
+      tx.visitCard.create({ data: { tenantId: venue, withPoints: false } }),
+    )
+    try {
+      expect((await listFor(newcomer.guestId))?.visits).toEqual({
+        isActive: true,
+        needed: 9,
+        withPoints: false,
+      })
+    } finally {
+      // Владелец таблиц: у роли приложения права удалять карточку нет.
+      await prisma.visitCard.deleteMany({ where: { tenantId: venue } })
+    }
+  })
+
   it('АКЦИЯ — ТОЛЬКО ДЕЙСТВУЮЩАЯ СЕЙЧАС, ПО ЧАСАМ ЗАВЕДЕНИЯ', async () => {
     const id = await launch({ schedule: { timeWindow: { from: '08:00', to: '11:00' } } })
     const service = app.get(GuestVenueListService)

@@ -17,6 +17,8 @@ export interface SectionPage {
   readonly ownerOnly?: boolean
   /** Вкладка есть только у заведения с карточкой посещений: остальным она ни о чём. */
   readonly visitCard?: boolean
+  /** Экран только про баллы: заведению с одной карточкой посещений он ни о чём. */
+  readonly points?: boolean
 }
 
 export interface Section {
@@ -56,7 +58,7 @@ export const SECTIONS: readonly Section[] = [
     pages: [
       { to: '/offers', label: 'offers.tab.offers' },
       { to: '/offers?tab=certificates', label: 'offers.tab.certificates' },
-      { to: '/catalog', label: 'nav.catalog', ownerOnly: true },
+      { to: '/catalog', label: 'nav.catalog', ownerOnly: true, points: true },
       { to: '/visit-card', label: 'nav.visitCard', visitCard: true },
     ],
   },
@@ -67,11 +69,11 @@ export const SECTIONS: readonly Section[] = [
     pages: [
       { to: '/reports', label: 'reports.tab.customers' },
       { to: '/reports?tab=top', label: 'reports.tab.top' },
-      { to: '/reports?tab=operations', label: 'reports.tab.operations' },
+      { to: '/reports?tab=operations', label: 'reports.tab.operations', points: true },
       { to: '/reports?tab=rfm', label: 'reports.tab.rfm' },
       { to: '/reports?tab=staff', label: 'reports.tab.staff' },
       { to: '/reports?tab=channels', label: 'reports.tab.channels' },
-      { to: '/operations', label: 'nav.operations' },
+      { to: '/operations', label: 'nav.operations', points: true },
     ],
   },
   {
