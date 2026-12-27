@@ -134,10 +134,15 @@ export class VisitCardService {
         return { card: null, services: [] }
       }
       const services = await tx.visitService.findMany({
-        where: { tenantId, isActive: true, counts: true },
+        where: { tenantId, isActive: true },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       })
-      return { card: visitSettings(card), services: services.map(visitService) }
+      const all = services.map(visitService)
+      return {
+        card: visitSettings(card),
+        services: all.filter(({ counts }) => counts),
+        notCounted: all.filter(({ counts }) => !counts).map(({ name }) => name),
+      }
     })
   }
 

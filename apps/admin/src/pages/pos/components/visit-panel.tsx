@@ -11,14 +11,23 @@ import type { ReactElement } from 'react'
 
 import { fill } from '../../../shared/format/fill'
 import { formatBaht, formatShortDate, formatWhen } from '../../../shared/format/format'
+import { useAuth } from '../../../shared/auth/auth-context'
 import { useLocale, useT } from '../../../shared/i18n'
 import { newKey } from '../../../shared/ids/new-key'
 import { isNetworkFailure } from '../offline-queue'
+import { dismissArrivedOf, isUnsettled, waitingFor } from '../visit-queue'
 import { usePosConfig } from '../hooks'
-import { useRedeemVisitGift, useVisitGuest, useVisitMark, useVoidVisitMark } from '../visit-hooks'
+import {
+  useRedeemVisitGift,
+  useVisitGuest,
+  useVisitMark,
+  useVisitQueue,
+  useVoidVisitMark,
+} from '../visit-hooks'
 import { useWide } from '../use-wide'
 import { GuestTags } from './guest-tags'
 import { Problem } from './problem'
+import { MarkNews, WaitingMarkNote } from './waiting-marks'
 
 /**
  * Карточка посещений на кассе: отметить услугу, выдать подарок, отменить ошибку.
@@ -27,9 +36,9 @@ import { Problem } from './problem'
  * ДВА НАЖАТИЯ, а не одно: вариант услуги и большая кнопка со словами, что будет. Список
  * длинный, соседние кнопки близко — промах обошёлся бы гостю чужой отметкой.
  *
- * КЛЮЧ ПОВТОРА ЖИВЁТ ДО ОТВЕТА СЕРВЕРА — как у подарков (`gift-list.tsx`).
- *
- * БЕЗ СВЯЗИ НЕ ОТМЕЧАЕМ: подарок считает сервер, и мастер должен знать его сейчас.
+ * НЕТ ОТВЕТА — ОТМЕТКА ЖДЁТ НА ПЛАНШЕТЕ и уйдёт сама с тем же ключом (`visit-queue.ts`). Пока
+ * она ждёт, новых этому гостю не ставим: на месте услуг стоит она. Подарок без связи не
+ * выдаём — мастер должен знать сейчас, отдавать или нет; ключ выдачи живёт до ответа.
  */
 
 interface Choice {
@@ -57,6 +66,7 @@ export function VisitStep({
     <div className="till-grid">
       <VisitPanel
         membershipId={guest.membershipId}
+        guestName={guest.displayName}
         data={data}
         head={
           <>
@@ -76,10 +86,12 @@ export function VisitStep({
 
 export function VisitPanel({
   membershipId,
-  data: { card, services },
+  guestName,
+  data: { card, services, notCounted = [] },
   head,
 }: {
   membershipId: string
+  guestName: string | null
   data: PosVisitCard
   head?: ReactElement
 }): ReactElement | null {
@@ -87,63 +99,75 @@ export function VisitPanel({
   const locale = useLocale()
   const wide = useWide()
   const visits = useVisitGuest(membershipId)
-  const mark = useVisitMark(membershipId)
+  const mark = useVisitMark(membershipId, guestName)
   const redeem = useRedeemVisitGift(membershipId)
   const undo = useVoidVisitMark(membershipId)
+  const queue = useVisitQueue()
+  const session = useAuth().session
+  const waiting = waitingFor(queue, session?.subject.tenantId ?? '', membershipId)
   const [choice, setChoice] = useState<Choice | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  /** Начатое нажатие: что именно → ключ. Отказ сервера ключ стирает, обрыв связи — нет. */
+  /** Начатая выдача: подарок → ключ. Отказ сервера ключ стирает, обрыв связи — нет. */
   const keys = useRef(new Map<string, string>())
 
   const busy = mark.isPending || redeem.isPending || undo.isPending
-  const error = mark.error ?? redeem.error ?? undo.error
+  // Об отметке без ответа говорит `WaitingMarkNote`: она не «не получилось», а ждёт.
+  const error = (isUnsettled(mark.error) ? null : mark.error) ?? redeem.error ?? undo.error
 
-  const start = (action: string): string => {
-    const key = keys.current.get(action) ?? newKey()
-    keys.current.set(action, key)
+  const start = (): void => {
     setDone(null)
+    // Прошлая весть рядом с новым нажатием читалась бы как ответ на него.
+    dismissArrivedOf(membershipId)
     mark.reset()
     redeem.reset()
     undo.reset()
-    return key
   }
-  const settled =
-    (action: string) =>
-    (_result: unknown, failure: Error | null): void => {
-      if (failure === null) {
-        // Ответ принёс всю карточку: что дошло раньше, на ней уже видно.
-        keys.current.clear()
-      } else if (!isNetworkFailure(failure)) {
-        keys.current.delete(action)
-      }
-    }
 
   const submit = (picked: Choice): void => {
-    const action = `${picked.service.id}:${picked.option.key}`
+    const { service, option } = picked
+    start()
     mark.mutate(
-      { serviceId: picked.service.id, optionKey: picked.option.key, key: start(action) },
       {
-        onSuccess: ({ gift }) => {
+        serviceId: service.id,
+        optionKey: option.key,
+        item: { name: service.name, minutes: option.minutes, label: option.label },
+      },
+      {
+        // Дослаться могла прошлая отметка: называем ту, что дошла, а не ту, что нажали.
+        onSuccess: ({ gift, mark: { item } }) => {
           setChoice(null)
           setDone(
             gift === null
-              ? fill(t('pos.visits.marked'), { name: wordsOf(picked, locale) })
+              ? fill(t('pos.visits.marked'), { name: visitItemWords(item, locale) })
               : fill(t('pos.visits.earned'), { name: visitItemWords(gift.item, locale) }),
           )
         },
-        onSettled: settled(action),
+        // Отметка осталась ждать и дойдёт сама. Останься услуга выбранной, большая кнопка
+        // вернулась бы нажатой наготове — лишнее касание, лишний штамп.
+        onError: (failure) => {
+          if (isUnsettled(failure)) {
+            setChoice(null)
+          }
+        },
       },
     )
   }
 
   const give = (gift: PosVisitGuest['gifts'][number]): void => {
+    const key = keys.current.get(gift.id) ?? newKey()
+    keys.current.set(gift.id, key)
+    start()
     redeem.mutate(
-      { id: gift.id, key: start(gift.id) },
+      { id: gift.id, key },
       {
         onSuccess: ({ item }) => {
           setDone(fill(t('pos.visits.given'), { name: visitItemWords(item, locale) }))
         },
-        onSettled: settled(gift.id),
+        onSettled: (_result, failure) => {
+          if (failure === null || !isUnsettled(failure)) {
+            keys.current.delete(gift.id)
+          }
+        },
       },
     )
   }
@@ -176,11 +200,11 @@ export function VisitPanel({
       marks={guest.marks}
       busy={busy}
       onVoid={(id) => {
-        start(id)
-        keys.current.delete(id)
+        const before = guest.gifts.length
+        start()
         undo.mutate(id, {
-          onSuccess: () => {
-            setDone(t('pos.visits.voided'))
+          onSuccess: ({ gifts }) => {
+            setDone(t(gifts.length < before ? 'pos.visits.voidedGift' : 'pos.visits.voided'))
           },
         })
       }}
@@ -197,9 +221,10 @@ export function VisitPanel({
         </div>
         {error === null ? null : (
           <Problem title={t('pos.visits.failed')}>
-            {isNetworkFailure(error) ? t('pos.visits.offline') : error.message}
+            {isUnsettled(error) ? t('pos.visits.offline') : error.message}
           </Problem>
         )}
+        <MarkNews membershipId={membershipId} />
         {guest.gifts.map((gift) => (
           <ReadyGift
             key={gift.id}
@@ -215,7 +240,9 @@ export function VisitPanel({
       </div>
 
       <div className="till-grid__main">
-        {card?.isActive !== true ? (
+        {waiting?.unanswered === true ? (
+          <WaitingMarkNote mark={waiting} />
+        ) : card?.isActive !== true ? (
           <Problem tone="calm">{t('pos.visits.off')}</Problem>
         ) : services.length === 0 ? (
           <Problem tone="calm">{t('pos.visits.noServices')}</Problem>
@@ -255,6 +282,13 @@ export function VisitPanel({
                 </span>
               )}
             </button>
+            {notCounted.length === 0 ? null : (
+              <p className="visit-note">
+                {fill(t('pos.visits.notCounted'), {
+                  names: notCounted.map((name) => visitText(name, locale)).join(', '),
+                })}
+              </p>
+            )}
           </>
         )}
       </div>
@@ -386,6 +420,7 @@ function LastMarks({
           </li>
         ))}
       </ul>
+      <p className="visit-note">{t('pos.visits.voidRule')}</p>
     </section>
   )
 }

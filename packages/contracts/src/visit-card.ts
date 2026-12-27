@@ -174,6 +174,11 @@ export const PosVisitCard = z
     card: VisitCardSettings.nullable(),
     /** Только то, что отмечают: включённое и идущее в карточку. */
     services: z.array(VisitService),
+    /**
+     * Услуги прейскуранта, которые в карточку НЕ идут: мастер видит, почему скраба нет в списке.
+     * Поля нет — сервер старше кассы.
+     */
+    notCounted: z.array(VisitText).optional(),
   })
   .strict()
 

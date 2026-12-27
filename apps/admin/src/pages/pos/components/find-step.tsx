@@ -26,10 +26,13 @@ const lookupOf = (value: string): { code: string } | { phone: string } => {
 export function FindStep({
   onFound,
   onOffline,
+  offlineHint = false,
   aside,
 }: {
   onFound: (guest: PosGuest) => void
   onOffline: (phone: string) => void
+  /** Без баллов чек вслепую не примут: говорим, что отметки нет и что делать. */
+  offlineHint?: boolean
   /** Под камерой: последние операции. */
   aside: ReactNode
 }): ReactElement {
@@ -123,7 +126,9 @@ export function FindStep({
 
         {find.isError ? (
           <Problem title={t('pos.find.failed')}>
-            {isNetworkFailure(find.error) ? t('login.error.network') : find.error.message}
+            {!isNetworkFailure(find.error)
+              ? find.error.message
+              : t(offlineHint ? 'pos.visits.findOffline' : 'login.error.network')}
           </Problem>
         ) : null}
       </form>

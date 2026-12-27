@@ -301,6 +301,19 @@ describe('отметки и подарок', () => {
     expect((await state(venue)).done).toBe(0)
   })
 
+  it('касса получает только то, что отмечают, а скраб — отдельно, одним названием', async () => {
+    const venue = await openVenue()
+    const till = await http()
+      .get('/v1/pos/visit-card')
+      .set(...bearer(venue.master))
+      .expect(200)
+    const { services, notCounted } = PosVisitCard.parse(till.body)
+    expect(services.map(({ id }) => id)).not.toContain(venue.scrub)
+    expect(services.every(({ counts }) => counts)).toBe(true)
+    const scrub = await owner.visitService.findUniqueOrThrow({ where: { id: venue.scrub } })
+    expect(notCounted).toEqual([scrub.name])
+  })
+
   it('без баллов отметка считается визитом, отмена его снимает', async () => {
     const venue = await openVenue()
     const { guest } = await mark(venue, venue.thai)

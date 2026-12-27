@@ -10,6 +10,7 @@ import type { AuthContextValue } from '../../shared/auth/auth-context'
 import { LanguageProvider } from '../../shared/i18n'
 import { VisitPanel } from './components/visit-panel'
 import { useVisitCard, useVisitGuest, useVisitMark } from './visit-hooks'
+import { forgetWaitingForTests } from './visit-queue'
 
 const SERVICE = '00000000-0000-4000-8000-0000000000c1'
 const name = { ru: 'Тайский массаж', en: 'Thai massage', th: '' }
@@ -43,7 +44,9 @@ const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
     <AuthContext.Provider
       value={
         {
-          session: { subject: { tenantId: 'spa', staffId: 'nok', role: 'CASHIER' } },
+          session: {
+            subject: { tenantId: 'spa', staffId: 'nok', displayName: 'Nok', role: 'CASHIER' },
+          },
           authFetch,
         } as unknown as AuthContextValue
       }
@@ -65,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   window.localStorage.clear()
+  forgetWaitingForTests()
 })
 
 describe('Карточка посещений на кассе', () => {
@@ -72,28 +76,29 @@ describe('Карточка посещений на кассе', () => {
     authFetch.mockResolvedValueOnce(CARD)
     const first = renderHook(() => useVisitCard(), { wrapper })
     await waitFor(() => {
-      expect(first.result.current).toEqual(CARD)
+      expect(first.result.current.data).toEqual(CARD)
     })
     first.unmount()
 
     authFetch.mockRejectedValue(new TypeError('Failed to fetch'))
-    expect(renderHook(() => useVisitCard(), { wrapper }).result.current).toEqual(CARD)
+    expect(renderHook(() => useVisitCard(), { wrapper }).result.current.data).toEqual(CARD)
   })
 
   it('сервер адреса не знает — карточки нет, повторов нет', async () => {
     authFetch.mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'нет'))
     const { result } = renderHook(() => useVisitCard(), { wrapper })
     await waitFor(() => {
-      expect(authFetch).toHaveBeenCalledTimes(1)
+      expect(result.current.unknown).toBeNull()
     })
-    expect(result.current).toBeUndefined()
+    expect(authFetch).toHaveBeenCalledTimes(1)
+    expect(result.current.data).toBeUndefined()
   })
 
   it('ответ, запрошенный до отметки, свежий счёт не затирает', async () => {
     let late: (value: PosVisitGuest) => void = () => undefined
     authFetch.mockResolvedValueOnce(guest(2))
     const { result } = renderHook(
-      () => ({ card: useVisitGuest('anna'), mark: useVisitMark('anna') }),
+      () => ({ card: useVisitGuest('anna'), mark: useVisitMark('anna', 'Анна') }),
       { wrapper },
     )
     await waitFor(() => {
@@ -108,7 +113,11 @@ describe('Карточка посещений на кассе', () => {
     void result.current.card.refetch()
     authFetch.mockResolvedValueOnce({ guest: guest(3), gift: null, replayed: false })
     await act(() =>
-      result.current.mark.mutateAsync({ serviceId: SERVICE, optionKey: '60', key: 'k' }),
+      result.current.mark.mutateAsync({
+        serviceId: SERVICE,
+        optionKey: '60',
+        item: { name, minutes: 60, label: null },
+      }),
     )
     await act(async () => {
       late(guest(2))
@@ -133,7 +142,7 @@ describe('Карточка посещений на кассе', () => {
       }
       return Promise.resolve({ guest: guest(keys.length - 1), gift: null, replayed: false })
     })
-    render(<VisitPanel membershipId="anna" data={CARD} />, { wrapper })
+    render(<VisitPanel membershipId="anna" guestName="Анна" data={CARD} />, { wrapper })
 
     const press = async (): Promise<void> => {
       const go = await waitFor(() => {
@@ -149,8 +158,10 @@ describe('Карточка посещений на кассе', () => {
 
     await pick()
     await press()
-    await screen.findByRole('alert')
-    await press()
+    // На месте услуг — ждущая отметка: второй раз отметить негде, можно только дослать её.
+    const note = await screen.findByRole('alert')
+    expect(document.querySelector('.visit-go')).toBeNull()
+    fireEvent.click(note.querySelector('button')!)
     await waitFor(() => {
       expect(keys).toHaveLength(2)
     })

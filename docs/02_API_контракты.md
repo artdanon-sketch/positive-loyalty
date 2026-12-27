@@ -2642,7 +2642,7 @@ POST /v1/pos/promo-recipients/messages      { "guestId", "promoId", "attempt": 1
 
 | Адрес | Кто | Что |
 |---|---|---|
-| `GET /pos/visit-card` | кассир, менеджер, владелец | настройки и услуги, которые отмечают |
+| `GET /pos/visit-card` | кассир, менеджер, владелец | настройки, услуги, которые отмечают, и `notCounted` — названия тех, что в карточку не идут |
 | `GET /pos/visit-card/guests/{membershipId}` | они же | карточка гостя |
 | `POST /pos/visit-card/marks` | они же, `Idempotency-Key` | отметить |
 | `POST /pos/visit-card/marks/{id}/void` | они же | отменить; повтор ничего не меняет |
