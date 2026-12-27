@@ -15,6 +15,7 @@ import { telegramRefusal } from './guest-notifier.service'
 import { nightEnd } from './points-notice'
 import { PushService } from './push.service'
 import { asksQuestion, surveyMessage } from './survey-message'
+import { botMark, throughShared } from './shared-bots'
 import type { BotMessage, TelegramApi } from './telegram-api'
 import { TelegramApiFactory } from './telegram-api.factory'
 import { TelegramBotService } from './telegram-bot.service'
@@ -44,11 +45,8 @@ const TELL_AFTER_MS = 2 * 60 * 1000
 const TELL_FOR_MS = 24 * 60 * 60 * 1000
 
 type Channel =
-  | {
-      readonly kind: 'VENUE_BOT' | 'TELEGRAM'
-      readonly api: TelegramApi
-      readonly chatId: string
-    }
+  | { readonly kind: 'VENUE_BOT'; readonly api: TelegramApi; readonly chatId: string }
+  | { readonly kind: 'TELEGRAM'; readonly chatId: string }
   | { readonly kind: 'PUSH' }
 
 interface Venue {
@@ -61,7 +59,8 @@ interface Venue {
 type Skip = Exclude<SurveyDelivery, 'PENDING' | 'SENT' | 'FAILED' | 'SKIPPED_MERGED'>
 
 type Delivery =
-  | { readonly outcome: 'SENT'; readonly messageId: number | null }
+  /** `former` — ушло через прежнего общего бота (shared-bots.ts). */
+  | { readonly outcome: 'SENT'; readonly messageId: number | null; readonly former: boolean }
   /** Telegram точно не принял и просит подождать. */
   | { readonly outcome: 'LATER' }
   | { readonly outcome: 'FAILED'; readonly error: string }
@@ -200,7 +199,7 @@ export class SurveySendService {
             surveyId,
             tenantId,
             guestId: row.guestId,
-            bot: channel.kind === 'VENUE_BOT' ? tenantId : SHARED_BOT,
+            bot: channel.kind === 'VENUE_BOT' ? tenantId : botMark(SHARED_BOT, sent.former),
             messageId: sent.messageId,
             withoutGift,
           },
@@ -337,7 +336,7 @@ export class SurveySendService {
         select: { externalId: true },
       })
       if (identity !== null) {
-        return { kind: 'TELEGRAM', api: this.telegram.api, chatId: identity.externalId }
+        return { kind: 'TELEGRAM', chatId: identity.externalId }
       }
     }
     return (await this.push.reachable(tx, [guestId])).length > 0 ? { kind: 'PUSH' } : null
@@ -353,12 +352,17 @@ export class SurveySendService {
     if (channel.kind === 'PUSH') {
       const error = await this.push.sendToGuest(guestId, notice)
       return error === null
-        ? { outcome: 'SENT', messageId: null }
+        ? { outcome: 'SENT', messageId: null, former: false }
         : { outcome: 'FAILED', error: error.slice(0, 200) }
     }
 
     try {
-      return { outcome: 'SENT', messageId: await channel.api.sendRich(channel.chatId, message) }
+      const send = (api: TelegramApi) => api.sendRich(channel.chatId, message)
+      const { result: messageId, former } =
+        channel.kind === 'VENUE_BOT'
+          ? { result: await send(channel.api), former: false }
+          : await throughShared(this.telegram, send)
+      return { outcome: 'SENT', messageId, former }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       if (/too many requests/i.test(reason)) {

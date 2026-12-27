@@ -33,6 +33,7 @@
     "demo:sales": "node --env-file-if-exists=.env ./prisma/scripts/guard-destructive.mjs demo:sales && pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/test-sales.ts",
     "demo:venue": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/demo-venue.ts",
     "site:key": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/site-key.ts",
+    "telegram:moved": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/telegram-moved.ts",
     "telegram:usernames": "pnpm build:api && node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --experimental-strip-types prisma/telegram-usernames.ts",
     "db:studio": "prisma studio",
     "lint": "pnpm build:packages && eslint .",

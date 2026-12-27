@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { HealthResponse } from '@positive/contracts'
 
 import { getEnv } from '../common/config/env'
+import { sharedTokens } from '../identity/shared-bots'
 
 /**
  * Health-check: единственная бизнес-логика, которая пока есть у API.
@@ -28,7 +29,7 @@ export class HealthService {
         google: getEnv().googleClientId !== '',
         // Нет ключа бота — нет и входа через Telegram. Приложение читает это
         // поле и не рисует кнопку, которая заведомо не сработает.
-        telegram: getEnv().telegramBotToken !== '',
+        telegram: sharedTokens().main !== '',
         // Код подтверждения пока никуда не отправляется — канала доставки нет.
         // Вне production сервер отдаёт код в ответе, и вход по телефону работает
         // на стенде и в тестах; на боевой гость ждал бы SMS, которого не будет.

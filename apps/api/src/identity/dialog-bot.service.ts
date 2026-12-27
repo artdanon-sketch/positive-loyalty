@@ -8,6 +8,7 @@ import { SHARED_BOT, SurveyChatsService } from '../surveys/survey-chats.service'
 import { dialogTexts } from './dialog-texts'
 import { DialogService } from './dialog.service'
 import type { ReceiveResult } from './dialog.service'
+import { botMark, mainLine, type SharedLine } from './shared-bots'
 import type { TelegramApi, TelegramText } from './telegram-api'
 import { TelegramBotService } from './telegram-bot.service'
 
@@ -47,9 +48,21 @@ export class DialogBotService {
     private readonly surveys: SurveyChatsService,
   ) {}
 
-  /** Сообщение общему боту. */
-  async fromShared(message: TelegramText): Promise<void> {
-    const reply: Reply = (text) => this.bot.api.sendMessage(message.chatId, text)
+  /**
+   * Сообщение общему боту. `moved` — бот прежний, и следом он сам позовёт гостя в нового:
+   * звать ещё и в приложение незачем.
+   */
+  async fromShared(
+    message: TelegramText,
+    line: SharedLine = mainLine(this.bot),
+    moved = false,
+  ): Promise<void> {
+    const reply: Reply = (text) => line.api.sendMessage(message.chatId, text)
+    const pointToApp = async (to: TelegramText): Promise<void> => {
+      if (!moved) {
+        await this.pointToApp(to, line.api)
+      }
+    }
 
     await this.guarded(message.locale, reply, async () => {
       const identity = await this.prisma.guestIdentity.findFirst({
@@ -57,7 +70,7 @@ export class DialogBotService {
         select: { guestId: true },
       })
       if (identity === null) {
-        await this.pointToApp(message)
+        await pointToApp(message)
         return
       }
 
@@ -75,18 +88,18 @@ export class DialogBotService {
       }
 
       if (dialogs.length === 0 || (message.text !== null && COMMAND.test(message.text))) {
-        await this.pointToApp({ ...message, locale })
+        await pointToApp({ ...message, locale })
         return
       }
 
-      const target = await this.target(guestId, message, dialogs)
+      const target = await this.target(guestId, message, dialogs, line.former)
       if (target === null) {
         const recent = dialogs.filter((dialog) => dialog.recent)
         await reply(texts.which(names(recent.length === 0 ? dialogs : recent)))
         return
       }
 
-      await this.pass(target, guestId, message, 'shared', locale, reply)
+      await this.pass(target, guestId, message, botMark('shared', line.former), locale, reply)
     })
   }
 
@@ -140,7 +153,7 @@ export class DialogBotService {
     target: { readonly tenantId: string; readonly venue: string },
     guestId: string,
     message: TelegramText,
-    bot: 'shared' | 'venue',
+    bot: string,
     locale: string,
     reply: Reply,
   ): Promise<void> {
@@ -184,19 +197,20 @@ export class DialogBotService {
     guestId: string,
     message: TelegramText,
     dialogs: readonly Conversation[],
+    former: boolean,
   ): Promise<Conversation | null> {
     if (message.replyTo !== null) {
       const { replyTo } = message
       const origin = await this.prisma.forGuest(guestId, (tx) =>
         tx.guestDialogMessage.findFirst({
-          where: { guestId, telegramBot: 'SHARED', telegramMessageId: replyTo },
+          where: { guestId, telegramBot: botMark('SHARED', former), telegramMessageId: replyTo },
           select: { tenantId: true },
         }),
       )
       // Под опросом, который слов не ждал, — тому, от чьего имени он пришёл.
       const tenantId =
         origin?.tenantId ??
-        (await this.surveys.asked([guestId], SHARED_BOT, replyTo))?.chat.tenantId
+        (await this.surveys.asked([guestId], botMark(SHARED_BOT, former), replyTo))?.chat.tenantId
       // Ответил на рассылку или новость о заказе: чья она, мы не помним — не гадаем.
       return dialogs.find((dialog) => dialog.tenantId === tenantId) ?? null
     }
@@ -245,15 +259,15 @@ export class DialogBotService {
   }
 
   /** Писать некому: показываем, где в приложении написать заведению. */
-  private async pointToApp({ chatId, locale }: TelegramText): Promise<void> {
+  private async pointToApp({ chatId, locale }: TelegramText, api: TelegramApi): Promise<void> {
     const texts = dialogTexts(locale)
     const app = getEnv().guestAppUrl
 
     if (app === '') {
-      await this.bot.api.sendMessage(chatId, texts.nobody)
+      await api.sendMessage(chatId, texts.nobody)
       return
     }
-    await this.bot.api.sendMessageWithCard(chatId, texts.nobody, {
+    await api.sendMessageWithCard(chatId, texts.nobody, {
       text: texts.open,
       url: new URL('/messages', app).toString(),
     })

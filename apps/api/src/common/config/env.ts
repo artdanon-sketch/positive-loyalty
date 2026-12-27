@@ -119,6 +119,21 @@ const EnvSchema = z
       .optional(),
 
     /**
+     * Ключ НОВОГО бота гостей на время переезда (docs/02, раздел 1.3.4). Такой же секрет.
+     * Задан — основной он, а `TELEGRAM_BOT_TOKEN` становится прежним: ведёт гостей в нового
+     * и пишет тем, кто ещё не перешёл. Пусто — бот один, всё как раньше.
+     */
+    TELEGRAM_BOT_TOKEN_NEW: z
+      .string()
+      .trim()
+      // Очищенная, а не удалённая переменная — это откат, а не повод серверу не запуститься.
+      .regex(
+        /^(\d{5,}:[A-Za-z0-9_-]{30,})?$/,
+        'не похоже на ключ бота: ожидается «<число>:<строка>»',
+      )
+      .optional(),
+
+    /**
      * Адрес приложения гостя — тот, что открывается у гостя в браузере
      * и внутри Telegram.
      *
@@ -229,6 +244,7 @@ const EnvSchema = z
     databaseSslCa: raw.DATABASE_SSL_CA?.trim() === '' ? undefined : raw.DATABASE_SSL_CA,
     googleClientId: raw.GOOGLE_CLIENT_ID?.trim() ?? '',
     telegramBotToken: raw.TELEGRAM_BOT_TOKEN?.trim() ?? '',
+    telegramBotTokenNew: raw.TELEGRAM_BOT_TOKEN_NEW?.trim() ?? '',
     guestAppUrl: raw.GUEST_APP_URL?.trim() ?? '',
     publicApiUrl: raw.PUBLIC_API_URL?.trim().replace(/\/+$/, '') ?? '',
     positiveApiUrl: (

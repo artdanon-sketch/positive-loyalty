@@ -183,6 +183,7 @@ beforeAll(async () => {
     .useValue({
       enabled: true,
       api: telegram,
+      person: telegram.getPerson,
       username: () => Promise.resolve('BonusOK_bot'),
       usernameOrNull: () => Promise.resolve('BonusOK_bot'),
     })

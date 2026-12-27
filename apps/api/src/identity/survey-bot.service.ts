@@ -31,6 +31,7 @@ import {
   type SurveyButtonData,
   type SurveyScreen,
 } from './survey-message'
+import { botMark, mainLine, type SharedLine } from './shared-bots'
 import { parsePress, parseStart, parseText } from './telegram-api'
 import type {
   BotMessage,
@@ -77,16 +78,21 @@ export class SurveyBotService {
   ) {}
 
   /** Обновление общего бота. true — оно про опрос, дальше разбирать нечего. */
-  async fromShared(update: TelegramUpdate, now = new Date()): Promise<boolean> {
+  async fromShared(
+    update: TelegramUpdate,
+    now = new Date(),
+    { api, former }: SharedLine = mainLine(this.bot),
+  ): Promise<boolean> {
+    const line: Line = { bot: botMark(SHARED_BOT, former), api, tenantId: null }
     const start = parseStart(update)
     if (start !== null) {
       if (!looksLikeTestCode(start.payload)) {
         return false
       }
-      await this.startTest(start, start.payload, now)
+      await this.startTest(line, start, start.payload, now)
       return true
     }
-    return this.take({ bot: SHARED_BOT, api: this.bot.api, tenantId: null }, update)
+    return this.take(line, update)
   }
 
   /** Обновление бота заведения. */
@@ -404,7 +410,7 @@ export class SurveyBotService {
       marks: chat !== null && chat.position === step.question?.position ? chat.marks : [],
       withoutGift: withoutGift && asksQuestion(step, true),
       // Внутри бота заведения карта гостя не узнает: вход держится на ключе общего бота.
-      card: line.bot === SHARED_BOT && app !== '' ? app : null,
+      card: line.tenantId === null && app !== '' ? app : null,
     }
   }
 
@@ -460,9 +466,14 @@ export class SurveyBotService {
   }
 
   /** Сотрудник открыл ссылку «Отправить себе на пробу». */
-  private async startTest(start: TelegramStart, code: string, now: Date): Promise<void> {
+  private async startTest(
+    line: Line,
+    start: TelegramStart,
+    code: string,
+    now: Date,
+  ): Promise<void> {
     const { chatId } = start
-    const api = this.bot.api
+    const { api } = line
     const locale = surveyLocale(start.locale)
     const words = SURVEY_WORDS[locale]
     const say = async (message: BotMessage): Promise<void> => {
@@ -475,7 +486,6 @@ export class SurveyBotService {
         await say({ text: words.testExpired })
         return
       }
-      const line: Line = { bot: SHARED_BOT, api, tenantId: null }
       const [guestId] = await this.people(line, start)
       if (guestId === undefined) {
         const app = getEnv().guestAppUrl
@@ -486,7 +496,7 @@ export class SurveyBotService {
         return
       }
 
-      const key: ChatKey = { ...test, guestId, slot: 'TEST', bot: SHARED_BOT }
+      const key: ChatKey = { ...test, guestId, slot: 'TEST', bot: line.bot }
       const step = await this.tests.begin(key)
       if (step.question === null) {
         await say({ text: words.testExpired })

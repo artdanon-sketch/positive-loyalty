@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common'
 
-import { getEnv } from '../common/config/env'
-
+import { sharedTokens } from './shared-bots'
 import { TelegramApi } from './telegram-api'
+import type { TelegramPerson } from './telegram-api'
 
 /**
  * Один бот на всё приложение: и вход, и — в будущем — доставка кодов
@@ -13,6 +13,9 @@ import { TelegramApi } from './telegram-api'
  * из ключа, и Telegram отдаёт его сам. Лишняя переменная — это лишний шанс
  * ошибиться: разъехавшись с ключом, она дала бы ссылку на чужого бота,
  * причём внешне рабочую.
+ *
+ * НА ВРЕМЯ ПЕРЕЕЗДА БОТОВ ДВА (shared-bots.ts). Имя и `api` — всегда у основного: новые ссылки
+ * и QR ведут только в него.
  */
 @Injectable()
 export class TelegramBotService {
@@ -23,15 +26,26 @@ export class TelegramBotService {
 
   /** Ключ не задан — вход через Telegram выключен целиком, а не «наполовину». */
   get enabled(): boolean {
-    return getEnv().telegramBotToken !== ''
+    return sharedTokens().main !== ''
   }
 
   get api(): TelegramApi {
-    const token = getEnv().telegramBotToken
+    const token = sharedTokens().main
     if (token === '') {
       throw new Error('TELEGRAM_BOT_TOKEN не задан: обращаться к Telegram нечем')
     }
     return new TelegramApi(token)
+  }
+
+  /** Прежний бот, пока идёт переезд. null — бот один. */
+  get former(): TelegramApi | null {
+    const token = sharedTokens().former
+    return token === '' ? null : new TelegramApi(token)
+  }
+
+  /** Кто стоит за числовым id. Новый бот не знает тех, кто в нём не был, — их знает прежний. */
+  async person(userId: string): Promise<TelegramPerson | null> {
+    return (await this.api.getPerson(userId)) ?? (await this.former?.getPerson(userId)) ?? null
   }
 
   /**
