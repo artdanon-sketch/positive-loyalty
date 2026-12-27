@@ -7,6 +7,7 @@ import { TagIcon } from '../../../shared/icons'
 import { useSheet } from '../../../shared/sheet/use-sheet'
 import { OrderLink } from '../../card/components/order-link'
 import { useJoinFromList } from '../../card/hooks'
+import { visitsRule } from '../../../shared/venue/visits'
 import { distanceText, offerTitle, venueRateText } from '../venue-filter'
 import { KIND_LABEL, kindOf } from '../venue-kind'
 
@@ -146,9 +147,9 @@ function PerkLine({ venue }: { venue: ListedVenue }): ReactElement | null {
   const mine = venue.points !== null
 
   if (mine || venue.welcome === null) {
-    return venue.earnRate > 0 ? (
-      <p className="place__perk">{venueRateText(venue, t, format.percent)}</p>
-    ) : null
+    const text =
+      venue.earnRate > 0 ? venueRateText(venue, t, format.percent) : visitsRule(venue.visits, t)
+    return text === null ? null : <p className="place__perk">{text}</p>
   }
 
   const welcome = t(

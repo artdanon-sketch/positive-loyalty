@@ -8,6 +8,7 @@ import { APPS_URL } from '../../../shared/config/env'
 import { isNativeApp } from '../../../shared/config/platform'
 import { formatDateTime } from '../../../shared/format/format'
 import { useT } from '../../../shared/i18n'
+import { usePointsOn } from '../../visit-card/hooks'
 import { useInviteTablet, useRevokeTablet, useTablets } from '../hooks'
 
 /**
@@ -19,6 +20,7 @@ import { useInviteTablet, useRevokeTablet, useTablets } from '../hooks'
  */
 export function TabletsPanel(): ReactElement {
   const t = useT()
+  const points = usePointsOn()
   const tablets = useTablets()
   const invite = useInviteTablet()
   const revoke = useRevokeTablet()
@@ -73,7 +75,7 @@ export function TabletsPanel(): ReactElement {
       <h2 className="panel__title" id="tablets-title">
         {t('tablets.title')}
       </h2>
-      <p className="state__hint">{t('tablets.lead')}</p>
+      <p className="state__hint">{t(points ? 'tablets.lead' : 'tablets.lead.visits')}</p>
 
       <div className="tablets__row">
         <Link className="button button--primary" to="/pos">

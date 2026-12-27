@@ -23,7 +23,7 @@ const ROLE_LABEL: Readonly<Record<PosMe['role'], TranslationKey>> = {
   CASHIER: 'role.cashier',
 }
 
-export function ProfileTab(): ReactElement {
+export function ProfileTab({ points }: { points: boolean }): ReactElement {
   const t = useT()
   const me = usePosMe()
 
@@ -52,14 +52,18 @@ export function ProfileTab(): ReactElement {
 
       {stats === null ? null : (
         <dl className="pos__summary" aria-label={t('pos.profile.stats')}>
-          <div className="pos__row pos__row--accent">
-            <dt>{t('pos.profile.revenue')}</dt>
-            <dd>{formatBaht(stats.shiftRevenue)}</dd>
-          </div>
-          <div className="pos__row">
-            <dt>{t('pos.profile.checks')}</dt>
-            <dd>{stats.shiftCount}</dd>
-          </div>
+          {points ? (
+            <>
+              <div className="pos__row pos__row--accent">
+                <dt>{t('pos.profile.revenue')}</dt>
+                <dd>{formatBaht(stats.shiftRevenue)}</dd>
+              </div>
+              <div className="pos__row">
+                <dt>{t('pos.profile.checks')}</dt>
+                <dd>{stats.shiftCount}</dd>
+              </div>
+            </>
+          ) : null}
           <div className="pos__row">
             <dt>{t('pos.profile.rating')}</dt>
             <dd>

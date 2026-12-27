@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common'
-import { VisitItem } from '@positive/contracts'
+import { parseProgramConfig, VisitItem, withoutPointPromises } from '@positive/contracts'
 import type {
   AdminVisitCard,
   VisitActivity,
@@ -71,6 +71,7 @@ export class AdminVisitCardService {
       const before = await tx.visitCard.findUnique({ where: { tenantId } })
       if (!input.withPoints && before?.withPoints !== false) {
         await assertNoPoints(tx, tenantId)
+        await this.dropPointPromises(tx, tenantId, actorId)
       }
       await tx.visitCard.upsert({
         where: { tenantId },
@@ -90,6 +91,36 @@ export class AdminVisitCardService {
     })
 
     return this.card()
+  }
+
+  /** Баллов больше нет — нет и обещаний о них. Прежние правила остаются в журнале действий. */
+  private async dropPointPromises(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    actorId: string | null,
+  ): Promise<void> {
+    const { settings } = await tx.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+      select: { settings: true },
+    })
+    const before = parseProgramConfig(settings)
+    const after = withoutPointPromises(before)
+    await tx.tenant.update({
+      where: { id: tenantId },
+      data: { settings: { ...before, ...after } },
+    })
+    await this.audit.writeIn(tx, {
+      action: 'PROGRAM_CONFIG_CHANGED',
+      actorType: 'OWNER',
+      actorId,
+      tenantId,
+      entityType: 'Tenant',
+      entityId: tenantId,
+      oldValue: Object.fromEntries(
+        Object.keys(after).map((key) => [key, before[key as keyof typeof after]]),
+      ),
+      newValue: after,
+    })
   }
 
   async create(input: VisitServiceInput): Promise<VisitService> {

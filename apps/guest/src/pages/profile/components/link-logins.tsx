@@ -17,7 +17,8 @@ import { useFormat, useT } from '../../../shared/i18n/i18n-context'
 import type { TranslationKey } from '../../../shared/i18n/dictionaries'
 import { googleWorksHere } from '../../../shared/native/google-available'
 import { useSession } from '../../../shared/session/session-context'
-import { LOGINS_QUERY_KEY } from '../../card/hooks'
+import { hasPoints } from '../../../shared/venue/visits'
+import { LOGINS_QUERY_KEY, useVenueList } from '../../card/hooks'
 import { GoogleButton } from '../../signin/GoogleButton'
 import { NativeGoogleButton } from '../../signin/NativeGoogleButton'
 import { TelegramButton } from '../../signin/TelegramButton'
@@ -220,6 +221,13 @@ function MergeOffer({
   const t = useT()
   const format = useFormat()
   const [busy, setBusy] = useState(false)
+  // Из списка, а не из кошелька: в заведении может состоять только вторая карта.
+  const list = useVenueList()
+  // Пока он едет, нули не пишем: у салона они были бы неправдой.
+  const withPoints = ({ tenantId, total }: CardMergeOffer['venues'][number]): boolean => {
+    const listed = list.data?.items.find((venue) => venue.tenantId === tenantId)
+    return listed === undefined ? total > 0 || !list.isPending : hasPoints(listed)
+  }
 
   return (
     <section className="merge" aria-labelledby="merge-title">
@@ -236,10 +244,12 @@ function MergeOffer({
         {offer.venues.map((venue) => (
           <li className="merge__venue" key={venue.tenantId}>
             <span className="merge__name">{venue.venue}</span>
-            <span className="merge__sum">
-              {format.pointsNumber(venue.mine)} + {format.pointsNumber(venue.theirs)} ={' '}
-              <b>{format.pointsNumber(venue.total)}</b> {format.pointsUnit(venue.total)}
-            </span>
+            {withPoints(venue) ? (
+              <span className="merge__sum">
+                {format.pointsNumber(venue.mine)} + {format.pointsNumber(venue.theirs)} ={' '}
+                <b>{format.pointsNumber(venue.total)}</b> {format.pointsUnit(venue.total)}
+              </span>
+            ) : null}
           </li>
         ))}
       </ul>

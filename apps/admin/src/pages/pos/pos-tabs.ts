@@ -14,9 +14,10 @@ import type { PosConfig } from '@positive/contracts'
 
 export type PosTab = 'sale' | 'invite' | 'history' | 'profile'
 
-export const posTabs = (config: Partial<PosConfig>): PosTab[] => [
+/** Без баллов чеков нет — нет и их истории: отметки видны в карточке гостя. */
+export const posTabs = (config: Partial<PosConfig>, points = true): PosTab[] => [
   'sale',
   ...(config.allowInvite === true ? (['invite'] as const) : []),
-  ...(config.showOwnHistory === true ? (['history'] as const) : []),
+  ...(config.showOwnHistory === true && points ? (['history'] as const) : []),
   'profile',
 ]

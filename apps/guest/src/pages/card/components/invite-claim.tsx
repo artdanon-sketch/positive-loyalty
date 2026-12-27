@@ -41,7 +41,7 @@ export function InviteClaim({
   const { mutate, data, error, isPending, isIdle } = useClaimInvite()
   const format = useFormat()
   // Что получит сам друг — тем же ответом, что на экране входа (круг 3, В1).
-  const preview = useInvitePreview(invite?.kind === 'referral' ? invite : null)
+  const preview = useInvitePreview(invite)
 
   useEffect(() => {
     if (invite === null || started.current) {
@@ -64,8 +64,14 @@ export function InviteClaim({
   }
 
   // Друг ждёт баллов за первую покупку, табличке ждать нечего — и слова разные.
+  // И баллов — тоже, если в заведении их нет.
+  const noPoints = preview.data?.welcome === null && preview.data.earnRate === 0
   const joinedKey: TranslationKey =
-    invite.kind === 'channel' ? 'invite.claim.joinedChannel' : 'invite.claim.joined'
+    invite.kind !== 'channel'
+      ? 'invite.claim.joined'
+      : noPoints
+        ? 'invite.claim.joinedVisits'
+        : 'invite.claim.joinedChannel'
 
   const failed = error !== null
   const text = isPending

@@ -9,6 +9,8 @@ import { fill } from '../../shared/format/fill'
 import { useT, useTPlural } from '../../shared/i18n'
 import type { TranslationKey } from '../../shared/i18n'
 import { useNetwork } from '../../shared/network/use-network'
+import { Activity } from '../visit-card/components/activity'
+import { usePointsOn } from '../visit-card/hooks'
 import { DaysChart } from './components/days-chart'
 import { ErrorState } from './components/error-state'
 import { HoursChart } from './components/hours-chart'
@@ -47,7 +49,37 @@ export function OverviewPage(): ReactElement {
     )
   }
 
-  return network.showsAll ? <NetworkOverview /> : <VenueOverview />
+  return network.showsAll ? <NetworkOverview /> : <OneVenueOverview />
+}
+
+function OneVenueOverview(): ReactElement {
+  return usePointsOn() ? <VenueOverview /> : <VisitsOverview />
+}
+
+/** Заведение без баллов: чеков у него нет, и шесть чисел о них были бы нулями навсегда. */
+function VisitsOverview(): ReactElement {
+  const t = useT()
+  const isOwner = useAuth().session?.subject.role === 'OWNER'
+  const query = useVenueOverview('today')
+  const dashboard = useDashboard('30d')
+
+  return (
+    <section className="page overview" data-quiet-update="">
+      <header className="page__head">
+        <h1 className="page__title overview__headline">{t('overview.title')}</h1>
+        {query.data === undefined ? null : (
+          <p className="page__subtitle">
+            {fill(t('overview.totalGuests'), { n: query.data.totalGuests })}
+          </p>
+        )}
+      </header>
+      <NetworkEnds />
+      <TodoList advice={dashboard.data?.advice ?? []} points={false} />
+      {isOwner ? <SetupLine /> : null}
+      <Activity />
+      <ConnectAppLink />
+    </section>
+  )
 }
 
 function NetworkOverview(): ReactElement {

@@ -34,6 +34,12 @@ const CHANNEL =
   'Нажмите «Открыть карту» — входить отдельно не нужно.\n\n' +
   'Карта всегда здесь: этот чат и кнопка «Моя карта» внизу.'
 
+/** Заведение без баллов: копятся посещения, обещать баллы нечем. */
+const VISITS =
+  'Это ваша карта гостя BonusOK: отметки за посещения и подарки.\n\n' +
+  'Нажмите «Открыть карту» — входить отдельно не нужно.\n\n' +
+  'Карта всегда здесь: этот чат и кнопка «Моя карта» внизу.'
+
 const GIFT =
   'Вам подарили промокод в программе лояльности BonusOK.\n\n' +
   'Нажмите «Открыть карту» — промокод сам ляжет в «Мои промокоды».\n\n' +
@@ -48,7 +54,12 @@ export const NEW_GUEST_WELCOME =
  * Приветствие для `/start <параметр>`. null — параметр не приглашение и не табличка:
  * значит, это одноразовый код входа, его разбирает `TelegramLoginService.confirm`.
  */
-export function inviteWelcome(payload: string | null, cardUrl: string): TelegramWelcome | null {
+export function inviteWelcome(
+  payload: string | null,
+  cardUrl: string,
+  /** В этом заведении баллов нет — только карточка посещений. */
+  withoutPoints = false,
+): TelegramWelcome | null {
   const base = cardUrl.replace(/\/+$/, '')
 
   const gift = decodeGiftStart(payload)
@@ -64,7 +75,7 @@ export function inviteWelcome(payload: string | null, cardUrl: string): Telegram
   const key = start.kind === 'referral' ? 'ref' : 'src'
 
   return {
-    text: start.kind === 'referral' ? INVITED : CHANNEL,
+    text: withoutPoints ? VISITS : start.kind === 'referral' ? INVITED : CHANNEL,
     url:
       base === ''
         ? null

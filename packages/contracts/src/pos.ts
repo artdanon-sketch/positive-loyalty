@@ -81,6 +81,12 @@ export const PosConfig = z
      * откажет `POS_COUNTS_RECEIPTS`. Гость и подарки доступны.
      */
     posCounts: z.boolean().default(false),
+    /**
+     * Заведение без баллов: здесь отмечают услуги, суммы чека нет. То же говорит
+     * `/pos/visit-card`; второй источник нужен, чтобы сбой карточки не закрыл чек там, где
+     * баллы есть, и не открыл там, где их нет.
+     */
+    visitsOnly: z.boolean().default(false),
   })
   .strict()
 

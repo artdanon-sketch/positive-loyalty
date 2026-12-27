@@ -106,6 +106,19 @@ describe('Подписка браузера под positive_app', () => {
     expect(await receivers(endpoint)).toEqual([second.guestId])
   })
 
+  it('ПЕРВЫЙ ВЫШЕЛ, НЕ ОТПИСАВШИСЬ, — УСТРОЙСТВО ПЕРЕХОДИТ К СЛЕДУЮЩЕМУ ГОСТЮ', async () => {
+    const [first, second] = [await newGuest(), await newGuest()]
+    const endpoint = newEndpoint()
+    await first.subscribe(endpoint).expect(201)
+
+    await second.subscribe(endpoint, 'q').expect(201)
+    expect(await receivers(endpoint)).toEqual([second.guestId])
+
+    // Запоздалая отписка первого второго не задевает.
+    await first.unsubscribe(endpoint).expect(201)
+    expect(await receivers(endpoint)).toEqual([second.guestId])
+  })
+
   it('чужую подписку не снять, неизвестная — не ошибка, повтор — не ошибка', async () => {
     const [mine, stranger] = [await newGuest(), await newGuest()]
     const endpoint = newEndpoint()

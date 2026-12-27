@@ -3,10 +3,10 @@ import { PushConfig, PushSubscribed } from '@positive/contracts'
 
 import { useErrorText } from '../errors/error-text'
 import { useSession } from '../session/session-context'
-import { insideTelegram } from '../telegram/mini-app'
 
 import { keyToBytes, pushState, subscriptionBody } from './push-support'
 import type { PushState } from './push-support'
+import { webPushSupported as supported } from './web-push'
 
 /**
  * Уведомления в карте гостя. docs/02, раздел 2.10.
@@ -18,13 +18,6 @@ import type { PushState } from './push-support'
  * гость отклоняет не глядя — и вернуть его мы уже не сможем: браузер второй раз
  * не спрашивает. Одна попытка, и та в ответ на осознанное действие.
  */
-
-const supported = (): boolean =>
-  typeof window !== 'undefined' &&
-  'serviceWorker' in navigator &&
-  'PushManager' in window &&
-  'Notification' in window &&
-  !insideTelegram()
 
 export interface PushControls {
   readonly state: PushState

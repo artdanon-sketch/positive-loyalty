@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
+import { visitsCount } from '../venue/visits'
 import { useFormat, useT } from '../i18n/i18n-context'
 import { useSession } from '../session/session-context'
 import { useAppUpdate } from '../update/use-app-update'
@@ -194,7 +195,11 @@ function LastCard(): ReactElement | null {
         {card.venues.slice(0, 4).map((venue) => (
           <li key={venue.name}>
             <span>{venue.name}</span>
-            <b data-numeric="">{format.points(venue.points)}</b>
+            <b data-numeric="">
+              {venue.visits === undefined
+                ? format.points(venue.points)
+                : visitsCount(venue.visits, t)}
+            </b>
           </li>
         ))}
       </ul>

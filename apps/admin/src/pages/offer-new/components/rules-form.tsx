@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import { useT } from '../../../shared/i18n'
 import type { TranslationKey } from '../../../shared/i18n'
+import { usePointsOn } from '../../visit-card/hooks'
 import type { AudienceKind, DraftType, GiftKind, OfferDraft } from '../draft'
 import { AUDIENCE_LABELS, GIFT_LABELS, TYPE_LABELS, WEEKDAYS } from '../labels'
 
@@ -32,6 +33,7 @@ export function RulesForm({
   onChange: (next: OfferDraft) => void
 }): ReactElement {
   const t = useT()
+  const points = usePointsOn()
 
   const set = (patch: Partial<OfferDraft>): void => {
     onChange({ ...draft, ...patch })
@@ -67,7 +69,7 @@ export function RulesForm({
       <fieldset className="term-form__group">
         <legend className="field__label">{t('offerNew.field.type')}</legend>
         <div className="choice">
-          {TYPES.map((option) => (
+          {TYPES.filter((option) => points || option !== 'CASHBACK').map((option) => (
             <button
               key={option}
               className={

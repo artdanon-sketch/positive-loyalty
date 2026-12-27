@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetEnvCache } from '../common/config/env'
+import type { VisitCardService } from '../core/visit-card.service'
 
 import type { DialogBotService } from './dialog-bot.service'
 import type { SurveyBotService } from './survey-bot.service'
@@ -35,12 +36,14 @@ describe('Бот: ответ на вход', () => {
   }
   const login = { confirm: vi.fn(), approve: vi.fn() }
   const dialogs = { fromShared: vi.fn(() => Promise.resolve()) }
+  const ofVenue = vi.fn<VisitCardService['ofVenue']>(() => Promise.resolve(null))
   const updates = new TelegramUpdatesService(
     { enabled: true, api } as unknown as TelegramBotService,
     login as unknown as TelegramLoginService,
     dialogs as unknown as DialogBotService,
     { fromShared: () => Promise.resolve(false) } as unknown as SurveyBotService,
     { remember: vi.fn(() => Promise.resolve()) } as unknown as TelegramUsernameService,
+    { ofVenue } as unknown as VisitCardService,
   )
 
   beforeEach(() => {
@@ -95,6 +98,24 @@ describe('Бот: ответ на вход', () => {
     )
   })
 
+  it('ТАБЛИЧКА ЗАВЕДЕНИЯ БЕЗ БАЛЛОВ — БОТ ГОВОРИТ ПРО ОТМЕТКИ, А НЕ ПРО БАЛЛЫ', async () => {
+    const table = start('/start 3f6c8a52-6b1e-4d8f-9c2a-7e5b4d3c2a10_src_7KQ2MX4P')
+    await updates.handle(table, NOW)
+    ofVenue.mockResolvedValue({ isActive: true, needed: 9, withPoints: false })
+    await updates.handle(table, NOW)
+    // База не ответила — бот всё равно отвечает.
+    ofVenue.mockRejectedValue(new Error('нет базы'))
+    await updates.handle(table, NOW)
+
+    const texts = (api.sendMessageWithCard.mock.calls as unknown as string[][]).map(([, x]) => x)
+    expect(texts).toEqual([
+      expect.stringContaining('баллы и подарки'),
+      expect.stringContaining('отметки за посещения'),
+      expect.stringContaining('баллы и подарки'),
+    ])
+    expect(texts[1]).not.toContain('балл')
+  })
+
   it('НАЖАЛИ «ЗАПУСТИТЬ» ВО ВРЕМЯ ВЫКЛАДКИ — ОТВЕЧАЕМ; ПРОЛЕЖАЛО БОЛЬШЕ ПЯТИ МИНУТ — МОЛЧИМ', async () => {
     login.confirm.mockResolvedValue({ text: '?', approveData: 'login:abc', approveLabel: 'Это я' })
 
@@ -129,6 +150,7 @@ describe('Бот: запуск сервера', () => {
       {} as DialogBotService,
       {} as SurveyBotService,
       {} as TelegramUsernameService,
+      {} as VisitCardService,
     )
 
     updates.onApplicationBootstrap()

@@ -8,6 +8,7 @@ import { useT } from '../../shared/i18n/i18n-context'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import type { HistoryFilter } from '../card/card-api'
 import { useWallet } from '../card/hooks'
+import { hasPoints } from '../../shared/venue/visits'
 import { HistoryChunk } from './components/history-chunk'
 
 /**
@@ -53,7 +54,7 @@ export function Page(): ReactElement {
           }}
         >
           <option value="">{t('history.filter.allVenues')}</option>
-          {(wallet.data?.memberships ?? []).map((m) => (
+          {(wallet.data?.memberships ?? []).filter(hasPoints).map((m) => (
             <option key={m.tenantId} value={m.tenantId}>
               {m.brandName}
             </option>

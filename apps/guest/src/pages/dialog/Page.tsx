@@ -10,7 +10,7 @@ import { formatDateTime } from '../../shared/format/baht'
 import { useLocale, useT } from '../../shared/i18n/i18n-context'
 import { useGoBack } from '../../shared/navigation/go-back'
 import { ScreenHead } from '../../shared/navigation/screen-head'
-import { useNativePushSession } from '../../shared/push/use-native-push'
+import { usePushSession } from '../../shared/push/use-native-push'
 import { useDialog, useReadMessages, useSendMessage, useStopDialog } from '../messages/hooks'
 import { useVisibleBox } from '../order/use-visible-box'
 
@@ -36,7 +36,7 @@ function Dialog({ tenantId }: { tenantId: string }): ReactElement {
   const stop = useStopDialog(tenantId)
   const bodyRef = useRef<HTMLDivElement>(null)
   // Экран вне каркаса, а нажатие на уведомление должно работать и здесь.
-  useNativePushSession()
+  usePushSession()
 
   const latest = dialog.data?.pages[0]
   const messages = [...(dialog.data?.pages ?? [])].reverse().flatMap((page) => page.messages)

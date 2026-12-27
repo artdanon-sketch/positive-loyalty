@@ -16,6 +16,7 @@ import {
 } from './native-push'
 import { pushState } from './push-support'
 import type { PushControls } from './use-push'
+import { claimWebPush } from './web-push'
 
 /** Уведомления в APK: те же кнопки, что у Web Push, но через Firebase. */
 export function useNativePush(): PushControls {
@@ -103,15 +104,17 @@ export function useNativePush(): PushControls {
 
 /**
  * Пока гость вошёл: обновить токен (Firebase меняет его сам) и открыть нужный экран
- * по нажатию на уведомление. Не APK или уведомления выключены — ничего не делает.
+ * по нажатию на уведомление. В браузере — закрепить подписку за вошедшим. Уведомления
+ * выключены — ничего не делает.
  */
-export function useNativePushSession(): void {
+export function usePushSession(): void {
   const { authPost } = useSession()
   const navigate = useNavigate()
 
   useEffect(() => {
     const plugin = pushPlugin()
     if (plugin === null) {
+      claimWebPush(authPost).catch(() => undefined)
       return
     }
     const stop = listen(plugin, 'pushNotificationActionPerformed', (data) => {

@@ -1448,6 +1448,52 @@ describe('Страница заведения', () => {
     expect(seen.some((text) => text.includes('482 173'))).toBe(false)
   })
 
+  it('ВЫШЕЛ — УВЕДОМЛЕНИЯ ЭТОГО БРАУЗЕРА ЕМУ БОЛЬШЕ НЕ ИДУТ, ПОДПИСКА СНЯТА', async () => {
+    const unsubscribe = vi.fn(() => Promise.resolve(true))
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/abc'
+    const registration = {
+      pushManager: {
+        getSubscription: () =>
+          Promise.resolve({
+            endpoint,
+            unsubscribe,
+            toJSON: () => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } }),
+          }),
+      },
+    }
+    vi.stubGlobal('PushManager', class {})
+    vi.stubGlobal('Notification', { permission: 'granted' })
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        ready: Promise.resolve(registration),
+        getRegistration: () => Promise.resolve(registration),
+      },
+    })
+    try {
+      const claimed = vi.fn()
+      stubApi({
+        '/v1/guest/push/subscribe': () => {
+          claimed()
+          return json({ ok: true })
+        },
+        '/v1/guest/push/unsubscribe': () => json({ ok: true }),
+      })
+      render(<App />)
+      await signIn()
+      await waitFor(() => {
+        expect(claimed).toHaveBeenCalled()
+      })
+
+      await goTab('nav.profile')
+      fireEvent.click(await screen.findByRole('button', { name: t('card.signOut') }))
+      await screen.findByRole('heading', { level: 1, name: t('signin.title') })
+      expect(unsubscribe).toHaveBeenCalledOnce()
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
+  })
+
   it('МОЙ СТАТУС: ЛЕСТНИЦА ЗАВЕДЕНИЯ, ГДЕ Я И ЧТО ДАСТ СЛЕДУЮЩИЙ', async () => {
     stubApi({ [pageAt]: () => json(PAGE) })
     render(<App />)
@@ -1496,6 +1542,32 @@ describe('Ссылка источника', () => {
     // Табличка — не приглашение друга: принятия приглашения нет.
     expect(fetchCalls().some(([input]) => pathOf(input).includes('/referral/accept'))).toBe(false)
     expect(window.location.search).toBe('')
+  })
+
+  it('В ЗАВЕДЕНИИ НЕТ БАЛЛОВ — НИ НА ВХОДЕ, НИ ПОСЛЕ НЕГО ИХ НЕ ОБЕЩАЕМ', async () => {
+    window.history.replaceState(null, '', `/?venue=${KATA_ID}&src=tbr2k7qx`)
+    stubApi({
+      [`/v1/guest/venues/${KATA_ID}/invite-preview`]: () =>
+        json({
+          tenantId: KATA_ID,
+          brandName: 'Kata Beach Kitchen',
+          inviterName: null,
+          welcome: null,
+          mode: 'CASHBACK',
+          earnRate: 0,
+        }),
+      [`/v1/guest/venues/${KATA_ID}/join`]: () =>
+        json({ tenantId: KATA_ID, brandName: 'Kata Beach Kitchen', joined: true }),
+    })
+    render(<App />)
+    expect(await screen.findByText(t('gate.sub.plain'))).not.toHaveTextContent(/балл/i)
+
+    await signIn()
+    expect(
+      await screen.findByText(
+        t('invite.claim.joinedVisits').replace('{venue}', 'Kata Beach Kitchen'),
+      ),
+    ).toBeInTheDocument()
   })
 
   it('выключенная табличка — гость узнаёт, что ссылка не действует', async () => {
@@ -2187,16 +2259,43 @@ describe('QR для другого телефона', () => {
     expect(sheet.getByRole('img', { name: t('phoneQr.altBrowser') })).toBeVisible()
   })
 
+  const SALON_ID = '55555555-5555-4555-8555-555555555555'
+
   it('ВТОРАЯ КАРТА С БАЛЛАМИ: СНАЧАЛА «100 + 50 = 150», СЛИВАЕТСЯ ТОЛЬКО ПО КНОПКЕ', async () => {
     const offer = {
       state: 'PENDING',
       merge: {
-        venues: [{ tenantId: KATA_ID, venue: 'Kefir', mine: 10_000, theirs: 5_000, total: 15_000 }],
+        venues: [
+          { tenantId: KATA_ID, venue: 'Kefir', mine: 10_000, theirs: 5_000, total: 15_000 },
+          { tenantId: SALON_ID, venue: 'Hey Siri Massage', mine: 0, theirs: 0, total: 0 },
+        ],
       },
     }
     const linkBodies: unknown[] = []
     stubApi({
       ...bot,
+      '/v1/guest/venue-list': () =>
+        json({
+          items: [
+            {
+              tenantId: SALON_ID,
+              brandName: 'Hey Siri Massage',
+              brand: { color: null, logo: null, cover: null },
+              vertical: 'SPA',
+              category: null,
+              address: null,
+              point: null,
+              mode: 'CASHBACK',
+              earnRate: 0,
+              welcome: null,
+              orderUrl: null,
+              rating: null,
+              points: 0,
+              offer: null,
+              visits: { isActive: true, needed: 9, withPoints: false },
+            },
+          ],
+        }),
       '/v1/guest/logins/telegram/start': () =>
         json({
           requestId: '44444444-4444-4444-8444-444444444444',
@@ -2227,6 +2326,10 @@ describe('QR для другого телефона', () => {
       await sheet.findByRole('heading', { name: t('profile.merge.title') }, { timeout: 4_000 }),
     ).toBeVisible()
     expect(sheet.getByText('Kefir')).toBeVisible()
+    expect(sheet.getByText('100 + 50 =', { exact: false })).toBeVisible()
+    // Салон без баллов: складывать нечего — остаётся имя.
+    expect(sheet.getByText('Hey Siri Massage')).toBeVisible()
+    expect(sheet.queryByText('0 + 0 =', { exact: false })).not.toBeInTheDocument()
     expect(linkBodies).toEqual([expect.objectContaining({ merge: 'ask' })])
 
     fireEvent.click(sheet.getByRole('button', { name: t('profile.merge.confirm') }))
@@ -3079,7 +3182,8 @@ describe('«Заказать» и «От соседей»', () => {
     expect(
       fetchCalls().some(
         ([input]) =>
-          pathOf(input) === '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1&intent=1',
+          pathOf(input) ===
+          '/v1/guest/wallet?detail=2&partner=1&offers=1&shared=1&intent=1&visits=1',
       ),
     ).toBe(true)
   })

@@ -9,6 +9,7 @@ import { formatDate, formatPoints } from '../../../shared/format/format'
 import { fromGiftDraft } from '../../../shared/gift/gift-draft'
 import { GiftPicker } from '../../../shared/gift/gift-picker'
 import { useT } from '../../../shared/i18n'
+import { usePointsOn } from '../../visit-card/hooks'
 import {
   AUDIENCE_SEGMENTS,
   audienceOfSegment,
@@ -38,6 +39,7 @@ import { useBroadcastPreview, useBroadcasts, useCreateBroadcast } from '../broad
  */
 export function BroadcastsView(): ReactElement {
   const t = useT()
+  const points = usePointsOn()
   // Совет «36 гостей давно не были» приводит сюда с уже выбранной аудиторией.
   const [params] = useSearchParams()
   const [draft, setDraft] = useState<BroadcastDraft>(() => emptyDraft(params.get('segment')))
@@ -177,6 +179,7 @@ export function BroadcastsView(): ReactElement {
           id="broadcast-gift"
           draft={draft.gift}
           problem={gift.ok ? null : gift.problem}
+          points={points}
           onChange={(next) => {
             setDraft({ ...draft, gift: next })
           }}

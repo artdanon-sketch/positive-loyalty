@@ -4573,6 +4573,33 @@ form[aria-labelledby='catalog-form'] {
   gap: 8px;
 }
 
+.visit-note {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: var(--fs-secondary-lg);
+}
+
+.visit-queue {
+  display: grid;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+
+.visit-queue__done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.visit-queue__done .link-button {
+  flex-shrink: 0;
+}
+
+.problem .till-action {
+  margin-top: var(--sp-3);
+}
+
 .visit-sections {
   display: flex;
   flex-wrap: wrap;
