@@ -10,6 +10,7 @@ import type {
 
 import { useAuth } from '../../shared/auth/auth-context'
 import { newKey } from '../../shared/ids/new-key'
+import { usePosConfig } from './hooks'
 import {
   announceArrived,
   dropMark,
@@ -62,7 +63,8 @@ export interface VenueVisitCard {
  *
  * ОБРЫВ СВЯЗИ — НЕ «КАРТОЧКИ НЕТ». Иначе касса массажа, моргни Wi-Fi при открытии, спросила бы
  * сумму чека. Поэтому последний ответ помним на планшете, запрос повторяем, а пока не знаем —
- * так и говорим.
+ * так и говорим. Но сбой карточки не должен закрыть чек кассе с баллами: её узнаём ещё и по
+ * правилам кассы (`visitsOnly`).
  */
 export function useVisitCard(): VenueVisitCard {
   const { authFetch, session } = useAuth()
@@ -80,13 +82,17 @@ export function useVisitCard(): VenueVisitCard {
     initialDataUpdatedAt: 0,
     staleTime: 5 * 60 * 1000,
     networkMode: 'always',
+    refetchOnReconnect: true,
     retry: (count, error) => count < 3 && isUnsettled(error),
   })
+
+  const config = usePosConfig().data
+  const counted = config !== undefined && config.visitsOnly !== true
 
   return {
     data: query.data,
     unknown:
-      query.data !== undefined || (query.isError && !isUnsettled(query.error))
+      query.data !== undefined || counted || (query.isError && !isUnsettled(query.error))
         ? null
         : query.isFetching
           ? 'loading'
@@ -106,6 +112,7 @@ export function useVisitGuest(membershipId: string): UseQueryResult<PosVisitGues
     staleTime: 0,
     gcTime: 0,
     networkMode: 'always',
+    refetchOnReconnect: true,
   })
 }
 
@@ -265,8 +272,13 @@ export function useResendMarks(): void {
   const staffId = session?.subject.staffId
 
   useEffect(() => {
+    let stopped = false
     const resendOwn = async (): Promise<void> => {
       for (const mark of visitQueue().waiting) {
+        // Сменился мастер, пока ждали прошлый ответ: остальные ушли бы под его именем.
+        if (stopped) {
+          return
+        }
         if (
           mark.tenantId === tenantId &&
           mark.staffId === staffId &&
@@ -284,6 +296,7 @@ export function useResendMarks(): void {
     window.addEventListener('online', run)
     const timer = window.setInterval(run, RESEND_MS)
     return () => {
+      stopped = true
       window.removeEventListener('online', run)
       window.clearInterval(timer)
     }

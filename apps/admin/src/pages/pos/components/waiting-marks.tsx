@@ -4,6 +4,7 @@ import type { ReactElement } from 'react'
 
 import { useAuth } from '../../../shared/auth/auth-context'
 import { fill } from '../../../shared/format/fill'
+import { formatWhen } from '../../../shared/format/format'
 import { useLocale, useT } from '../../../shared/i18n'
 import { useSendWaiting, useVisitQueue } from '../visit-hooks'
 import { dismissArrived, dropMark } from '../visit-queue'
@@ -79,8 +80,12 @@ export function MarkNews({ membershipId }: { membershipId?: string }): ReactElem
   )
 }
 
-const wordsOf = ({ guestName, item }: WaitingMark, locale: string): string =>
-  [...(guestName === null ? [] : [guestName]), visitItemWords(item, locale)].join(' · ')
+const wordsOf = ({ guestName, item, at }: WaitingMark, locale: string): string =>
+  [
+    ...(guestName === null ? [] : [guestName]),
+    visitItemWords(item, locale),
+    formatWhen(new Date(at).toISOString()),
+  ].join(' · ')
 
 function Arrived({ item: { mark, gift } }: { item: ArrivedMark }): ReactElement {
   const t = useT()

@@ -3,11 +3,10 @@ import type { Server } from 'node:http'
 
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
-import { zonedMoment } from '@positive/contracts'
+import { PosConfig, PosVisitCard, zonedMoment } from '@positive/contracts'
 import type {
   GuestVisitCardResult,
   GuestWallet,
-  PosVisitCard,
   PosVisitGuest,
   VisitActivity,
   VisitMarkResult,
@@ -312,6 +311,25 @@ describe('отметки и подарок', () => {
     expect(services.every(({ counts }) => counts)).toBe(true)
     const scrub = await owner.visitService.findUniqueOrThrow({ where: { id: venue.scrub } })
     expect(notCounted).toEqual([scrub.name])
+
+    // То же самое правила кассы: без баллов суммы чека нет. С баллами — есть.
+    const visitsOnly = async (): Promise<boolean> => {
+      const answer = await http()
+        .get('/v1/pos/config')
+        .set(...bearer(venue.master))
+        .expect(200)
+      return PosConfig.parse(answer.body).visitsOnly
+    }
+    await owner.visitCard.update({
+      where: { tenantId: venue.tenantId },
+      data: { withPoints: false },
+    })
+    expect(await visitsOnly()).toBe(true)
+    await owner.visitCard.update({
+      where: { tenantId: venue.tenantId },
+      data: { withPoints: true },
+    })
+    expect(await visitsOnly()).toBe(false)
   })
 
   it('без баллов отметка считается визитом, отмена его снимает', async () => {

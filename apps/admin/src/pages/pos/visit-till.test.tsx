@@ -57,13 +57,22 @@ let online: boolean
 let hold: Promise<void> | null
 let card: () => Promise<PosVisitCard>
 let staffId: string
+let visitsOnly: boolean
 
 const guest = (): PosVisitGuest => ({
   needed: 9,
   done: 5 + marks.size,
   leader: null,
   gifts: [],
-  marks: [],
+  marks: [...marks.keys()].map((id) => ({
+    id,
+    item: {
+      ...{ serviceId: SERVICE, optionKey: '60', minutes: 60, label: null, price: 30_000 },
+      name: text('Тайский массаж'),
+    },
+    at: '2026-12-27T05:00:00.000Z',
+    canVoid: true,
+  })),
 })
 const lost = (): Promise<never> => Promise.reject(new TypeError('Failed to fetch'))
 
@@ -72,7 +81,7 @@ const authFetch = async (path: string, init?: RequestInit): Promise<unknown> => 
   if (path === '/pos/visit-card') return card()
   if (path.startsWith('/pos/guest?')) return ANNA
   if (path.startsWith('/pos/visit-card/guests/')) return guest()
-  if (path === '/pos/config') return { tags: [], posCounts: false, inviteEnabled: false }
+  if (path === '/pos/config') return { tags: [], posCounts: false, visitsOnly }
   if (path === '/pos/visit-card/marks') {
     const key = new Headers(init?.headers).get('Idempotency-Key') ?? ''
     const what = fate.shift() ?? 'ok'
@@ -143,6 +152,7 @@ beforeEach(() => {
   online = true
   hold = null
   staffId = 'nok'
+  visitsOnly = true
   card = () => Promise.resolve(CARD)
   window.localStorage.clear()
   window.localStorage.setItem('positive.admin.locale', 'ru')
@@ -185,6 +195,42 @@ describe('Касса без баллов: штамп', () => {
       come(CARD)
     })
     await counted('5 из 9')
+  })
+
+  it('телефон назвали раньше, чем узнали заведение, а связи нет — суммы чека всё равно нет', async () => {
+    let come: (value: PosVisitCard) => void = () => undefined
+    card = () =>
+      new Promise((resolve) => {
+        come = resolve
+      })
+    open()
+    await screen.findByLabelText(/6 цифр/)
+    online = false
+    fireEvent.change(document.querySelector('.till-input')!, { target: { value: '0812345678' } })
+    fireEvent.submit(document.querySelector('form.till-grid__main')!)
+    await waitFor(() => {
+      expect(document.querySelector('.till-input')).toBeNull()
+    })
+    expect(document.querySelector('.till-sum')).toBeNull()
+    act(() => {
+      come(CARD)
+    })
+    await screen.findByText('Отметка не поставлена')
+    expect(document.querySelector('.till-sum')).toBeNull()
+  })
+
+  it('у кассы с баллами сбой карточки чек не закрывает', async () => {
+    visitsOnly = false
+    card = () => Promise.reject(new ApiError(502, 'UNKNOWN', 'bad gateway'))
+    open()
+    await waitFor(() => {
+      expect(document.querySelector('.till-tabs')).not.toBeNull()
+    })
+    fireEvent.change(document.querySelector('.till-input')!, { target: { value: '482173' } })
+    fireEvent.submit(document.querySelector('form.till-grid__main')!)
+    await waitFor(() => {
+      expect(document.querySelector('.till-sum')).not.toBeNull()
+    })
   })
 
   it('двойное нажатие при медленной сети — один штамп; второй массаж потом поставить можно', async () => {
@@ -283,6 +329,89 @@ describe('Касса без баллов: штамп', () => {
     await screen.findByText(/nok/)
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(marks.size).toBe(0)
+  })
+
+  it('мастер сменился посреди досылки — вторая отметка под новым именем не уходит', async () => {
+    const mark = (key: string, membershipId: string) => ({
+      ...{ key, membershipId, tenantId: 'spa', staffId: 'nok', staffName: 'nok', at: Date.now() },
+      ...{ guestName: null, serviceId: SERVICE, optionKey: '60' },
+      item: { name: text('Тайский массаж'), minutes: 60, label: null },
+    })
+    window.localStorage.setItem(
+      'positive.pos.visit-marks',
+      JSON.stringify([mark('k1', 'anna'), mark('k2', 'boris')]),
+    )
+    let release: () => void = () => undefined
+    hold = new Promise((resolve) => {
+      release = resolve
+    })
+    const first = open()
+    await waitFor(() => {
+      expect(keys).toEqual(['k1'])
+    })
+    first.unmount()
+    staffId = 'mali'
+    open()
+    release()
+    await waitFor(() => {
+      expect(marks.size).toBe(1)
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(keys).toEqual(['k1'])
+  })
+
+  it('отметка ещё в пути, гостя открыли снова — вместо услуг она, второе нажатие не проглотить', async () => {
+    let release: () => void = () => undefined
+    hold = new Promise((resolve) => {
+      release = resolve
+    })
+    open()
+    await find()
+    await pick()
+    fireEvent.click(go())
+    await back()
+    await find()
+    await screen.findByText(/сохранена на этом устройстве/i)
+    expect(document.querySelector('.visit-go')).toBeNull()
+    release()
+    await counted('6 из 9')
+    expect(marks.size).toBe(1)
+    expect(screen.getAllByText(/Отметка поставлена/)).toHaveLength(1)
+  })
+
+  it('две вкладки: отметка соседней не затирается', async () => {
+    fate = ['not-sent']
+    open()
+    await find()
+    await pick()
+    fireEvent.click(go())
+    await screen.findByText(/сохранена на этом устройстве/i)
+    const store = 'positive.pos.visit-marks'
+    const [own] = JSON.parse(window.localStorage.getItem(store) ?? '[]') as { key: string }[]
+    window.localStorage.setItem(
+      store,
+      JSON.stringify([own, { ...own, key: 'other-tab', staffId: 'mali', membershipId: 'boris' }]),
+    )
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: store }))
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить сейчас' }))
+    await counted('6 из 9')
+    expect(window.localStorage.getItem(store)).toContain('other-tab')
+  })
+
+  it('отметка ждёт ответа — отменять нельзя: досылка потом сказала бы «поставлена»', async () => {
+    fate = ['answer-lost']
+    open()
+    await find()
+    await pick()
+    fireEvent.click(go())
+    await screen.findByText(/сохранена на этом устройстве/i)
+    hold = new Promise(() => undefined)
+    await back()
+    await find()
+    const undo = await screen.findByRole<HTMLButtonElement>('button', { name: 'Отменить' })
+    expect(undo.disabled).toBe(true)
   })
 
   it('сервер отказал — в очередь не кладём, причину показываем', async () => {

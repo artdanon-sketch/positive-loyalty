@@ -198,6 +198,17 @@ function SaleTab({
         />
       )
     case 'SALE_OFFLINE':
+      // Телефон назвали раньше, чем касса узнала, что это за заведение: ждём, а не забываем.
+      if (unknown !== null || visits?.card?.withPoints === false) {
+        return (
+          <VenueUnknown
+            failed={unknown !== 'loading'}
+            known={unknown === null}
+            onRetry={retry}
+            onBack={toFind}
+          />
+        )
+      }
       return (
         <OfflineSaleStep
           phone={stage.phone}
@@ -231,9 +242,8 @@ function SaleTab({
               setStage({ kind: 'SALE', guest })
             }}
             onOffline={(phone) => {
-              // Без баллов чека нет, и вслепую принимать нечего: гостя без связи не найти. Не знаем,
-              // что за заведение, — сумму тоже не спрашиваем.
-              if (unknown === null && visits?.card?.withPoints !== false) {
+              // Без баллов чека нет, и вслепую принимать нечего: гостя без связи не найти.
+              if (visits?.card?.withPoints !== false) {
                 setStage({ kind: 'SALE_OFFLINE', phone })
               }
             }}
@@ -248,10 +258,13 @@ function SaleTab({
 
 function VenueUnknown({
   failed,
+  known = false,
   onRetry,
   onBack,
 }: {
   failed: boolean
+  /** Узнали: баллов здесь нет, а гостя без связи не нашли — отметки нет. */
+  known?: boolean
   onRetry: () => void
   onBack: () => void
 }): ReactElement {
@@ -264,15 +277,17 @@ function VenueUnknown({
           ← {t('pos.sale.other')}
         </button>
         {failed ? (
-          <Problem title={t('pos.visits.venueUnknown')}>
-            {t('login.error.network')}
-            <button
-              className="till-action till-action--plain till-action--center"
-              type="button"
-              onClick={onRetry}
-            >
-              {t('common.retry')}
-            </button>
+          <Problem title={t(known ? 'pos.visits.refused' : 'pos.visits.venueUnknown')}>
+            {t(known ? 'pos.visits.findOffline' : 'login.error.network')}
+            {known ? null : (
+              <button
+                className="till-action till-action--plain till-action--center"
+                type="button"
+                onClick={onRetry}
+              >
+                {t('common.retry')}
+              </button>
+            )}
           </Problem>
         ) : (
           <p role="status">{t('common.loading')}</p>

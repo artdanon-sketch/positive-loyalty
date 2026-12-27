@@ -198,7 +198,8 @@ export function VisitPanel({
   const marks = (
     <LastMarks
       marks={guest.marks}
-      busy={busy}
+      // Ждущая может уже стоять в этом списке: отменишь её — а досылка скажет «поставлена».
+      busy={busy || waiting !== undefined}
       onVoid={(id) => {
         const before = guest.gifts.length
         start()
@@ -240,7 +241,8 @@ export function VisitPanel({
       </div>
 
       <div className="till-grid__main">
-        {waiting?.unanswered === true ? (
+        {/* Отправлена не отсюда и ещё в пути — тоже она: новое нажатие слилось бы с ней. */}
+        {waiting !== undefined && !mark.isPending ? (
           <WaitingMarkNote mark={waiting} />
         ) : card?.isActive !== true ? (
           <Problem tone="calm">{t('pos.visits.off')}</Problem>

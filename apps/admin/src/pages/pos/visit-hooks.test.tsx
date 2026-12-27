@@ -90,7 +90,7 @@ describe('Карточка посещений на кассе', () => {
     await waitFor(() => {
       expect(result.current.unknown).toBeNull()
     })
-    expect(authFetch).toHaveBeenCalledTimes(1)
+    expect(authFetch.mock.calls.filter(([path]) => path === '/pos/visit-card')).toHaveLength(1)
     expect(result.current.data).toBeUndefined()
   })
 

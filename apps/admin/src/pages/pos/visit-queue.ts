@@ -61,19 +61,34 @@ const isMark = (value: unknown): value is WaitingMark => {
   )
 }
 
-const load = (): readonly WaitingMark[] => {
+const stored = (): readonly WaitingMark[] => {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(STORE) ?? '[]')
-    return Array.isArray(parsed)
-      ? parsed.filter(isMark).map((mark) => ({ ...mark, unanswered: true as const }))
-      : []
+    return Array.isArray(parsed) ? parsed.filter(isMark) : []
   } catch {
     return []
   }
 }
 
+/** Программу закрыли с отметкой в пути — ответа уже не будет. */
+const load = (): readonly WaitingMark[] =>
+  stored().map((mark) => ({ ...mark, unanswered: true as const }))
+
 let state: VisitQueue | null = null
 const listeners = new Set<() => void>()
+const tell = (): void => {
+  for (const listener of listeners) {
+    listener()
+  }
+}
+
+// Касса открыта в двух вкладках: список один, иначе вкладка стёрла бы отметку соседней.
+window.addEventListener('storage', ({ key }) => {
+  if (key === STORE && state !== null) {
+    state = { ...state, waiting: stored() }
+    tell()
+  }
+})
 const flying = new Map<string, Promise<VisitMarkResult>>()
 
 export const visitQueue = (): VisitQueue => (state ??= { waiting: load(), arrived: [] })
@@ -92,9 +107,7 @@ const change = (next: Partial<VisitQueue>): void => {
   } catch {
     // Хранилище закрыто: до перезапуска программы отметка живёт в памяти.
   }
-  for (const listener of listeners) {
-    listener()
-  }
+  tell()
 }
 
 export const dropMark = (key: string): void => {
@@ -112,8 +125,10 @@ export const dismissArrivedOf = (membershipId: string): void => {
   }
 }
 
+/** Один ответ могут ждать двое — кнопка и таймер; весть всё равно одна. */
 export const announceArrived = (arrived: ArrivedMark): void => {
-  change({ arrived: [...visitQueue().arrived, arrived] })
+  const others = visitQueue().arrived.filter(({ mark }) => mark.key !== arrived.mark.key)
+  change({ arrived: [...others, arrived] })
 }
 
 const patch = (key: string, add: Partial<WaitingMark>): void => {

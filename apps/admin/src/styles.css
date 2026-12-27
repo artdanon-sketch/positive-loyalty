@@ -4592,6 +4592,10 @@ form[aria-labelledby='catalog-form'] {
   gap: var(--sp-3);
 }
 
+.visit-queue__done .link-button {
+  flex-shrink: 0;
+}
+
 .problem .till-action {
   margin-top: var(--sp-3);
 }
