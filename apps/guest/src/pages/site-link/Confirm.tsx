@@ -16,7 +16,7 @@ import { LinkHead, LinkOver } from './link-parts'
 import { useConfirmSiteLink, useDeclineSiteLink, useSiteLinkPeek } from './site-link-api'
 
 /**
- * `/link` — «Подключить карту к заказу?» (31.12.2026). docs/02, раздел 5.6.13. Гость уже вошёл: код взят
+ * `/link` — «Подключить карту к заказу?» (31.12.2026). docs/02, раздел 5.6.17. Гость уже вошёл: код взят
  * из памяти (`pending-site-link.ts`), куда его положили страница `/l/<код>`, программа или Telegram.
  *
  * Привязка — ТОЛЬКО по нажатию: сам экран ничего не подтверждает, даже если гость пришёл по ссылке.

@@ -3,7 +3,7 @@ import { decodeSiteLinkStart, SiteLinkCode } from '@positive/contracts'
 import { telegramStartParam } from '../telegram/mini-app'
 
 /**
- * Заявка «подключить карту к заказу на сайте», открытая до входа (31.12.2026). docs/02, раздел 5.6.13.
+ * Заявка «подключить карту к заказу на сайте», открытая до входа (31.12.2026). docs/02, раздел 5.6.17.
  *
  * Код приходит тремя путями: страница `/l/<код>` (камера, браузер), `?link=<код>` (программа:
  * `positive-loyalty://open?link=` → MainActivity открывает `/?link=`) и `start_param` `l_<код>` (Telegram).

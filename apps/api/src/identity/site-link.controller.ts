@@ -36,7 +36,7 @@ const badCode = (): BadRequestException =>
 
 /**
  * Гость подключает карту к заказу на сайте: QR или кнопка «Открыть BonusOK» → `/l/<код>`.
- * docs/02, раздел 5.6.13. Сайт со своей стороны — `integrations/site/link`.
+ * docs/02, раздел 5.6.17. Сайт со своей стороны — `integrations/site/link`.
  */
 @ApiTags('guest')
 @Controller('guest/site-link')

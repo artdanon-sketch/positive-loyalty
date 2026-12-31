@@ -24,7 +24,7 @@ import { SiteLinkService } from '../identity/site-link.service'
 
 /**
  * Сайт заведения заводит заявку «подключить карту к заказу» и опрашивает её. Зовёт сервер сайта
- * (edge-функция `bonus-code`) ключом `plsk_…`, не браузер гостя. docs/02, раздел 5.6.13.
+ * (edge-функция `bonus-code`) ключом `plsk_…`, не браузер гостя. docs/02, раздел 5.6.17.
  */
 @ApiTags('integrations')
 @Controller('integrations/site/link')

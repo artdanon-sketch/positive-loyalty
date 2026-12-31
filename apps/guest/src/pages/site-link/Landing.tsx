@@ -21,7 +21,7 @@ import { LinkHead, LinkOver } from './link-parts'
 import { androidSiteLinkUrl, telegramSiteLinkUrl, useSiteLinkPeek } from './site-link-api'
 
 /**
- * `/l/<код>` — сюда ведут QR и кнопка «Открыть BonusOK» на сайте (31.12.2026). docs/02, раздел 5.6.13.
+ * `/l/<код>` — сюда ведут QR и кнопка «Открыть BonusOK» на сайте (31.12.2026). docs/02, раздел 5.6.17.
  *
  * Камера телефона открывает ссылку в браузере всегда: у программы нет App Links. Поэтому здесь развилка
  * «Где у вас BonusOK?» — Telegram, программа (только Android), браузер. Выбор запоминается на телефоне:
