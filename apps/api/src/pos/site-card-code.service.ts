@@ -9,6 +9,7 @@ import { siteKeyFrom } from '../integrations/site-key'
 
 import { PosService } from './pos.service'
 import { maskName, pickSiteTenant, type SiteTenant } from './site-card-code'
+import { enrollInSiteTenants } from './site-enroll'
 
 export interface SiteCardGuest {
   membershipId: string
@@ -39,7 +40,11 @@ export class SiteCardCodeService {
     private readonly pos: PosService,
   ) {}
 
-  async resolve(authorization: string | undefined, code: string, venue?: string): Promise<SiteCardGuest> {
+  async resolve(
+    authorization: string | undefined,
+    code: string,
+    venue?: string,
+  ): Promise<SiteCardGuest> {
     const key = siteKeyFrom(authorization)
     const tenants =
       key === null
@@ -50,13 +55,28 @@ export class SiteCardCodeService {
     const tenant = pickSiteTenant(tenants, venue)
     if (tenant === null) {
       this.logger.warn('Код карты с сайта не принят: ключ не подошёл')
-      throw new UnauthorizedException({ error: { code: 'UNAUTHORIZED', message: 'Ключ сайта не принят' } })
+      throw new UnauthorizedException({
+        error: { code: 'UNAUTHORIZED', message: 'Ключ сайта не принят' },
+      })
     }
 
     // Отказы — те же, что у кассы: 404 «нет такого кода», 400 RATE_LIMITED.
     const guest = await TenantContext.run(
-      { tenantId: tenant.tenantId, actorId: null, role: 'SITE', guestId: null, requestId: randomUUID() },
+      {
+        tenantId: tenant.tenantId,
+        actorId: null,
+        role: 'SITE',
+        guestId: null,
+        requestId: randomUUID(),
+      },
       () => this.pos.findGuestByCardCode(code),
+    )
+
+    // Корзина ещё поменяется (Кефир → ThaiNuki): касса второй кухни должна найти того же гостя (site-enroll.ts).
+    await enrollInSiteTenants(
+      this.prisma,
+      guest.guestId,
+      tenants.map((t) => t.tenantId).filter((id) => id !== tenant.tenantId),
     )
 
     return {

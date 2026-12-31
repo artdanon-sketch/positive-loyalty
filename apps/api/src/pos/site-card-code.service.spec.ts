@@ -10,16 +10,36 @@ import { SiteCardCodeService } from './site-card-code.service'
 const KEY = `Bearer plsk_${'a'.repeat(43)}`
 
 function make(tenants: Array<{ tenantId: string; brandName: string }>) {
-  const prisma = { $queryRaw: vi.fn().mockResolvedValue(tenants) } as unknown as PrismaService
+  const enrolled: string[] = []
+  const tx = (tenantId: string) => ({
+    membership: {
+      findFirst: vi.fn().mockResolvedValue(null),
+      create: vi.fn(() => {
+        enrolled.push(tenantId)
+        return Promise.resolve({ id: `m-${tenantId}` })
+      }),
+    },
+  })
+  const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue(tenants),
+    forTenant: vi.fn(async (tenantId: string, fn: (t: unknown) => Promise<unknown>) =>
+      fn(tx(tenantId)),
+    ),
+  } as unknown as PrismaService
   const seen: Array<string | undefined> = []
   const pos = {
-    findGuestByCardCode: vi.fn(async (code: string) => {
+    findGuestByCardCode: vi.fn((code: string) => {
       seen.push(TenantContext.get()?.tenantId)
-      if (code !== '482173') throw new Error('not found')
-      return { membershipId: 'm-1', displayName: 'Анна Котова', points: 124000 }
+      if (code !== '482173') return Promise.reject(new Error('not found'))
+      return Promise.resolve({
+        membershipId: 'm-1',
+        guestId: 'g-1',
+        displayName: 'Анна Котова',
+        points: 124000,
+      })
     }),
   } as unknown as PosService
-  return { svc: new SiteCardCodeService(prisma, pos), prisma, seen }
+  return { svc: new SiteCardCodeService(prisma, pos), prisma, seen, enrolled }
 }
 
 describe('SiteCardCodeService', () => {
@@ -41,7 +61,21 @@ describe('SiteCardCodeService', () => {
     ])
     const got = await svc.resolve(KEY, '482173', 'kefir')
     expect(seen).toEqual(['t-kefir'])
-    expect(got).toEqual({ membershipId: 'm-1', name: 'Ан•• К.', points: 124000, venue: { id: 't-kefir', name: 'Kefir' } })
+    expect(got).toEqual({
+      membershipId: 'm-1',
+      name: 'Ан•• К.',
+      points: 124000,
+      venue: { id: 't-kefir', name: 'Kefir' },
+    })
+  })
+
+  it('КОРЗИНА ПОМЕНЯЕТСЯ: гость оформлен и во второй кухне сайта — её касса найдёт его по карте', async () => {
+    const { svc, enrolled } = make([
+      { tenantId: 't-thai', brandName: 'ThaiNuki' },
+      { tenantId: 't-kefir', brandName: 'Kefir' },
+    ])
+    await svc.resolve(KEY, '482173', 'kefir')
+    expect(enrolled).toEqual(['t-thai'])
   })
 
   it('отказ кассового поиска уходит наружу как есть', async () => {
