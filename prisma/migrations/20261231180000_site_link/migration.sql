@@ -110,7 +110,8 @@ BEGIN
     CREATE FUNCTION %1$I.site_link_peek(p_code_hash text)
     RETURNS TABLE (
       "status" text, "expiresAt" timestamp(3), "mark" text, "device" text,
-      "tenantId" text, "venueName" text, "venues" text[], "ordering" jsonb, "returnUrl" text
+      "tenantId" text, "venueName" text, "venues" text[], "ordering" jsonb, "returnUrl" text,
+      "tenantIds" text[]
     )
     LANGUAGE sql
     STABLE
@@ -127,7 +128,8 @@ BEGIN
           ORDER BY u.pos
         ),
         t.settings -> 'ordering',
-        l."returnUrl"
+        l."returnUrl",
+        k."tenantIds"
       FROM %1$I."SiteLink" l
       JOIN %1$I."SiteKey" k ON k.id = l."siteKeyId"
       JOIN %1$I."Tenant" t ON t.id = l."tenantId"

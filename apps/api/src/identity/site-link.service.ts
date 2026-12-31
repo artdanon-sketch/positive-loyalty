@@ -29,6 +29,7 @@ import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 import { siteKeyFrom } from '../integrations/site-key'
 import { maskName, pickSiteTenant, type SiteTenant } from '../pos/site-card-code'
+import { enrollInSiteTenants } from '../pos/site-enroll'
 
 import { currentGuestId } from './current-guest'
 import {
@@ -59,6 +60,8 @@ interface PeekRow {
   venues: string[]
   ordering: unknown
   returnUrl: string | null
+  /** Все заведения ключа сайта — гость оформляется в каждом (`site-enroll.ts`). Наружу не отдаётся. */
+  tenantIds: string[]
 }
 
 const UNAUTHORIZED = { error: { code: 'UNAUTHORIZED', message: 'Ключ сайта не принят' } }
@@ -205,6 +208,13 @@ export class SiteLinkService {
       const again = await this.find(code, who)
       this.assertWaiting(again.status === 'WAITING' ? 'EXPIRED' : again.status)
     }
+
+    // Корзина ещё поменяется (Кефир → ThaiNuki): касса второй кухни должна найти того же гостя.
+    await enrollInSiteTenants(
+      this.prisma,
+      guestId,
+      row.tenantIds.filter((id) => id !== row.tenantId),
+    )
 
     await this.audit.write({
       action: 'SITE_LINK_CONFIRMED',

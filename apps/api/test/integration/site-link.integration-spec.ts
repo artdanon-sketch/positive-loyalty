@@ -208,6 +208,27 @@ describe('Опрос и подтверждение', () => {
     expect((await confirm(evil.code).expect(200)).body).toMatchObject({ returnUrl: ORDER_URL })
   })
 
+  it('КОРЗИНА ПОМЕНЯЕТСЯ: после «Подключить» гость — участник обеих кухонь, касса второй найдёт его по карте', async () => {
+    const newcomer = await createMembershipFixture(prisma)
+    const link = await created({ device: 'phone', venue: 'kefir' })
+    await confirm(link.code, signGuestToken({ guestId: newcomer.guestId }, SECRET)).expect(200)
+    const card = (await poll(link.pollToken).expect(200)).body as { membershipId: string }
+
+    const both = await prisma.membership.findMany({
+      where: { guestId: newcomer.guestId, tenantId: { in: [guest.tenantId, second.tenantId] } },
+    })
+    expect(both.map((m) => m.tenantId).sort()).toEqual([guest.tenantId, second.tenantId].sort())
+
+    // Касса ThaiNuki получает карту Kefir (заказ стал только тайским) — membership_here находит гостя здесь.
+    const here = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${second.tenantId}, true)`
+      return tx.$queryRaw<
+        { membershipId: string }[]
+      >`SELECT "membershipId" FROM membership_here(${card.membershipId}::text)`
+    })
+    expect(here[0]?.membershipId).toBe(both.find((m) => m.tenantId === second.tenantId)?.id)
+  })
+
   it('ПОВТОР и ДВЕ ВКЛАДКИ: второе «Подключить» — 409, карта остаётся первой', async () => {
     const link = await created()
     const intruder = await createMembershipFixture(prisma)
