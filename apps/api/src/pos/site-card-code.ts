@@ -13,11 +13,19 @@ export interface SiteTenant {
  * участие и приветственные баллы — у заведения, поэтому оформляем там, чью еду гость заказывает.
  * Подсказки нет или имя не совпало — первое заведение ключа.
  */
-export function pickSiteTenant(tenants: readonly SiteTenant[], venue: string | undefined): SiteTenant | null {
+export function pickSiteTenant(
+  tenants: readonly SiteTenant[],
+  venue: string | undefined,
+): SiteTenant | null {
   if (tenants.length === 0) return null
   const want = (venue ?? '').toLowerCase().replace(/[^a-z]/g, '')
   if (want.length >= 3) {
-    const hit = tenants.find((t) => t.brandName.toLowerCase().replace(/[^a-z]/g, '').includes(want))
+    const hit = tenants.find((t) =>
+      t.brandName
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .includes(want),
+    )
     if (hit !== undefined) return hit
   }
   return tenants[0] ?? null
@@ -28,11 +36,14 @@ export function pickSiteTenant(tenants: readonly SiteTenant[], venue: string | u
  * кода видит любой, кто код угадал (CLAUDE.md, правило 5 — PII не наружу).
  */
 export function maskName(name: string | null | undefined): string | null {
-  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean)
+  const parts = String(name ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
   const first = parts[0]
   if (first === undefined) return null
   const chars = [...first]
-  const head = chars.length <= 2 ? chars[0] ?? '' : chars.slice(0, 2).join('')
+  const head = chars.length <= 2 ? (chars[0] ?? '') : chars.slice(0, 2).join('')
   const second = parts[1] === undefined ? '' : ` ${[...parts[1]][0] ?? ''}.`
   return `${head}••${second}`
 }
