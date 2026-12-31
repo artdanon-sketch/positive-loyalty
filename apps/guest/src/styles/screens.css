@@ -4376,7 +4376,7 @@ a.savings {
 .link__keep input {
   width: 20px;
   height: 20px;
-  accent-color: var(--accent-ink);
+  accent-color: var(--tx);
 }
 
 .link__note {
@@ -4444,6 +4444,7 @@ a.savings {
 
 .link__primary,
 .link__wide {
+  flex: none;
   width: 100%;
   min-height: 54px;
 }
