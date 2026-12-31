@@ -13,6 +13,8 @@ import { PosQueueController } from './pos-queue.controller'
 import { PosQueueService } from './pos-queue.service'
 import { PosController } from './pos.controller'
 import { PosService } from './pos.service'
+import { SiteCardCodeController } from './site-card-code.controller'
+import { SiteCardCodeService } from './site-card-code.service'
 import { PosVisitCardController } from './pos-visit-card.controller'
 
 @Module({
@@ -23,6 +25,7 @@ import { PosVisitCardController } from './pos-visit-card.controller'
     PosPartnersController,
     PosPromoRecipientsController,
     PosVisitCardController,
+    SiteCardCodeController,
   ],
   providers: [
     PosService,
@@ -31,6 +34,7 @@ import { PosVisitCardController } from './pos-visit-card.controller'
     PosDishesService,
     PosGrantsService,
     PosPartnersService,
+    SiteCardCodeService,
   ],
 })
 export class PosModule {}
