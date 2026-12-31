@@ -25,6 +25,7 @@ import {
 import { getEnv } from '../common/config/env'
 import { hashSecret } from '../common/crypto/hash-secret'
 import { AuditService } from '../core/audit.service'
+import { membershipPoints, pointsOf } from '../core/points-network'
 import { PrismaService } from '../core/prisma.service'
 import { isUniqueViolation } from '../core/random-code'
 import { siteKeyFrom } from '../integrations/site-key'
@@ -166,12 +167,18 @@ export class SiteLinkService {
       throw new UnauthorizedException(UNAUTHORIZED)
     }
     const confirmed = row.status === 'CONFIRMED' && row.membershipId !== null
+    // Баланс сети, а не участия: копил в Kefir, заказывает в ThaiNuki — сайт показал бы ноль.
+    const points = confirmed
+      ? await this.prisma.forTenant(row.venueId, (tx) =>
+          membershipPoints(tx, row.venueId, row.membershipId ?? ''),
+        )
+      : null
     return {
       status: row.status,
       expiresAt: row.expiresAt.toISOString(),
       membershipId: confirmed ? row.membershipId : null,
       name: confirmed ? maskName(row.name) : null,
-      points: confirmed ? (row.points ?? 0) : null,
+      points,
       venue: { id: row.venueId, name: row.venueName },
     }
   }
@@ -298,12 +305,17 @@ export class SiteLinkService {
           where: { tenantId, guestId },
           select: { id: true, pointsBalance: true },
         })
-        if (found !== null) return { id: found.id, points: found.pointsBalance, isNew: false }
+        if (found !== null) {
+          const points = await pointsOf(tx, guestId, found.pointsBalance)
+          return { id: found.id, points, isNew: false }
+        }
         const made = await tx.membership.create({
           data: { tenantId, guestId, source: 'ORGANIC' },
           select: { id: true, pointsBalance: true },
         })
-        return { id: made.id, points: made.pointsBalance, isNew: true }
+        // Новая карта в сети сразу видит общий остаток соседнего заведения.
+        const points = await pointsOf(tx, guestId, made.pointsBalance)
+        return { id: made.id, points, isNew: true }
       })
     try {
       return await attempt()
