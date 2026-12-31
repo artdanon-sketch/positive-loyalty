@@ -11,6 +11,8 @@ import { GuestJoinService } from './guest-join.service'
 import { GuestVenuesController } from './guest-venues.controller'
 import { GuestVenuesService } from './guest-venues.service'
 import { OrderTicketService } from './order-ticket.service'
+import { GuestSiteLinkController } from './site-link.controller'
+import { SiteLinkService } from './site-link.service'
 import { GuestInvitePreviewController, GuestReferralController } from './guest-referral.controller'
 import { GuestReferralService } from './guest-referral.service'
 import { GuestPartnerController } from './guest-partner.controller'
@@ -86,6 +88,7 @@ import { PromoRecipientService } from './promo-recipient.service'
     GuestInvitePreviewController,
     GuestJoinController,
     GuestVenuesController,
+    GuestSiteLinkController,
     VenueBrandController,
     GuestVenuePageController,
     GuestVisitCardController,
@@ -116,6 +119,7 @@ import { PromoRecipientService } from './promo-recipient.service'
     GuestVenueListService,
     VenueRatingService,
     OrderTicketService,
+    SiteLinkService,
     GuestReviewsService,
     TelegramApiFactory,
     VenueBotLinkService,
@@ -153,6 +157,7 @@ import { PromoRecipientService } from './promo-recipient.service'
   // Бот нужен рассылкам (AdminModule): канал доставки один и тот же, и заводить
   // второго клиента Telegram значило бы держать два разных представления о боте.
   exports: [
+    SiteLinkService,
     TelegramBotService,
     PushService,
     TelegramApiFactory,

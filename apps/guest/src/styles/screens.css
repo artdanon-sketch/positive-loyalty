@@ -4262,3 +4262,238 @@ a.savings {
   padding: 9px 0;
   border-top: 1px solid var(--line);
 }
+
+/* ── Заказ на сайте → карта (pages/site-link, 31.12.2026) ───────────────────
+   «Где у вас BonusOK?» и «Подключить карту к заказу?». Ширина и низ — как у первого экрана
+   (.gate); цвета — только токены, обе темы. */
+.link__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(18px, 4dvh, 32px) 22px 0;
+}
+
+.link__body--center {
+  align-items: center;
+  text-align: center;
+}
+
+.link__title {
+  margin: 0;
+  font-size: clamp(25px, 7.6vw, 31px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.link__sub {
+  margin: 0;
+  color: var(--tx-2);
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.link__who,
+.link__way {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surf);
+  color: var(--tx);
+  font: inherit;
+  text-align: start;
+}
+
+.link__way {
+  min-height: 70px;
+  cursor: pointer;
+}
+
+.link__ways {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.link__whoIcon,
+.link__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surf-2);
+  font-size: 22px;
+}
+
+.link__icon--tg {
+  background: var(--brand-telegram);
+  color: var(--brand-telegram-ink);
+}
+
+.link__icon--app svg {
+  width: 44px;
+  height: 44px;
+}
+
+.link__whoText,
+.link__wayText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.link__whoText b,
+.link__wayText b {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.link__whoText small,
+.link__wayText small {
+  color: var(--tx-2);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.link__keep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.link__keep input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--tx);
+}
+
+.link__note {
+  margin: 4px 0 0;
+  color: var(--tx-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.link__rows {
+  margin: 0;
+  padding: 2px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surf);
+}
+
+.link__rows div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.link__rows div:last-child {
+  border-bottom: 0;
+}
+
+.link__rows dt {
+  color: var(--tx-2);
+  font-size: 14px;
+}
+
+.link__rows dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: end;
+}
+
+.link__mark {
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+
+.link__gets {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--tint);
+  color: var(--tx-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.link__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.link__primary,
+.link__wide {
+  flex: none;
+  width: 100%;
+  min-height: 54px;
+}
+
+.link__badge {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: 18px auto 6px;
+  border-radius: 50%;
+  background: var(--surf-2);
+  font-size: 38px;
+}
+
+.link__badge--ok {
+  color: var(--good-ink);
+  font-weight: 800;
+}
+
+.link__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--grad);
+  color: var(--on-grad);
+  text-align: start;
+}
+
+.link__cardTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.link__cardGlyph svg {
+  width: 30px;
+  height: 30px;
+}
+
+.link__card b {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.link__card small {
+  opacity: 0.85;
+}

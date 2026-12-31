@@ -17,11 +17,14 @@ import { Page as ProfilePage } from '../pages/profile/Page'
 import { Page as PromoCodesPage } from '../pages/promo-codes/Page'
 import { Page as ScanPage } from '../pages/scan/Page'
 import { Page as SignInPage } from '../pages/signin/Page'
+import { Page as SiteLinkConfirmPage } from '../pages/site-link/Confirm'
+import { Page as SiteLinkLandingPage } from '../pages/site-link/Landing'
 import { Page as SpendPage } from '../pages/spend/Page'
 import { Page as StatusPage } from '../pages/status/Page'
 import { Page as VenuesPage } from '../pages/venues/Page'
 import { Trouble } from '../shared/errors/trouble'
 import { useSession } from '../shared/session/session-context'
+import { readSiteLink } from '../shared/site-link/pending-site-link'
 import { useT } from '../shared/i18n/i18n-context'
 import { useTelegramAutoLogin } from '../shared/telegram/use-telegram-auto-login'
 import { TelegramBack } from '../shared/telegram/telegram-back'
@@ -62,17 +65,37 @@ function RequireGuest({ children }: { children: ReactNode }): ReactElement {
   return <>{children}</>
 }
 
+/**
+ * Гость открыл заявку сайта до входа (Telegram, программа, вход в браузере) — после входа карта
+ * открывается не на главной, а на «Подключить карту к заказу?». Код живёт в localStorage 10 минут.
+ */
+function SiteLinkFirst({ children }: { children: ReactNode }): ReactElement {
+  return readSiteLink() === null ? <>{children}</> : <Navigate to="/link" replace />
+}
+
 export function AppRoutes(): ReactElement {
   return (
     <>
       <TelegramBack />
       <Routes>
         <Route path="/signin" element={<SignInPage />} />
+        {/* Заказ на сайте → карта: QR и кнопка ведут сюда без входа; подтверждает вошедший. */}
+        <Route path="/l/:code" element={<SiteLinkLandingPage />} />
+        <Route
+          path="/link"
+          element={
+            <RequireGuest>
+              <SiteLinkConfirmPage />
+            </RequireGuest>
+          }
+        />
         {/* Пять вкладок нижнего меню и вложенные экраны — внутри каркаса с меню. */}
         <Route
           element={
             <RequireGuest>
-              <AppShell />
+              <SiteLinkFirst>
+                <AppShell />
+              </SiteLinkFirst>
             </RequireGuest>
           }
         >

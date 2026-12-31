@@ -160,6 +160,7 @@ model Tenant {
   venueBotChats          VenueBotChat[]
   venueBotLinks          VenueBotLink[]
   orderTickets           OrderTicket[]
+  siteLinks              SiteLink[]
   guestOrders            GuestOrder[]
   receiptDishes          ReceiptDishes[]
   guestOrderNotices      GuestOrderNotice[]
@@ -248,6 +249,7 @@ model Guest {
   venueBotChats     VenueBotChat[]
   venueBotLinks     VenueBotLink[]
   orderTickets      OrderTicket[]
+  siteLinks         SiteLink[]
   orders            GuestOrder[]
   receiptDishes     ReceiptDishes[]
   orderNotices      GuestOrderNotice[]
@@ -351,6 +353,7 @@ model Membership {
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   ledgerEntries LedgerEntry[]
   previews      TransactionPreview[]
+  siteLinks     SiteLink[]
   guestTags     GuestTag[]
   referredBy    Membership?          @relation("MembershipReferrals", fields: [referredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
   referrals     Membership[]         @relation("MembershipReferrals")
@@ -1732,6 +1735,7 @@ model SiteKey {
   tenantIds String[]
   createdAt DateTime  @default(now())
   revokedAt DateTime?
+  links     SiteLink[]
 }
 
 model VenueBotChat {
@@ -2469,7 +2473,7 @@ model NewsView {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Партнёры-блогеры. docs/02, разделы 3.11 и 5.6.13 · контракт POSitive ↔ Loyalty v1.
+// Партнёры-блогеры. docs/02, разделы 3.11 и 5.6.17 · контракт POSitive ↔ Loyalty v1.
 //
 // Блогер приводит гостей, POSitive шлёт продажи по его промокоду, здесь блогер
 // получает ставку. Деньги — только дописываются (PartnerEntry, append-only), как
@@ -3073,4 +3077,39 @@ model VisitGift {
 
   @@index([membershipId, state])
   @@index([tenantId, createdAt])
+}
+
+/// Заявка «подключить карту BonusOK к заказу на сайте» — по QR и по кнопке (31.12.2026,
+/// docs/02, раздел 5.6.17). Живёт 5 минут, подтверждается один раз вошедшим гостем.
+///
+/// Роли приложения таблица закрыта целиком, как SiteKey: сайт и гость ходят только через
+/// функции SECURITY DEFINER site_link_* (миграция 20261231180000_site_link).
+/// status: WAITING → CONFIRMED | DECLINED; «устарела» не пишется, а считается по expiresAt.
+model SiteLink {
+  id           String    @id @default(uuid())
+  siteKeyId    String
+  tenantId     String
+  /// SHA-256 кода из QR. Сам код не хранится.
+  codeHash     String    @unique
+  /// SHA-256 секрета опроса, который знает только сервер сайта.
+  pollHash     String    @unique
+  /// Знак сверки «K7» — тот же на экране сайта и на телефоне.
+  mark         String
+  /// pc | phone — куда вернуть гостя после «Подключить».
+  device       String
+  /// Сайт, с которого заказ, — туда «Вернуться к заказу». Проверен по адресам заказа заведений ключа.
+  returnUrl    String?
+  status       String    @default("WAITING")
+  guestId      String?
+  membershipId String?
+  expiresAt    DateTime
+  decidedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  siteKey    SiteKey     @relation(fields: [siteKeyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  guest      Guest?      @relation(fields: [guestId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership Membership? @relation(fields: [membershipId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([expiresAt])
 }

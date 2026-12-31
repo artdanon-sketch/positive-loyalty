@@ -38,4 +38,12 @@ describe('Сканер: что прочитали', () => {
     expect(classifyScan('WIFI:S:guest;;')).toEqual({ kind: 'unknown' })
     expect(classifyScan('K7MXP2Q0')).toEqual({ kind: 'unknown' })
   })
+  it('QR сайта «подключить карту к заказу» — заявка, а не «код не наш»', () => {
+    const code = 'AbCdEfGhIjKlMnOpQr_-12'
+    expect(classifyScan(`https://positive-guest.pages.dev/l/${code}`)).toEqual({
+      kind: 'site',
+      code,
+    })
+    expect(classifyScan('https://positive-guest.pages.dev/l/short')).toEqual({ kind: 'unknown' })
+  })
 })
