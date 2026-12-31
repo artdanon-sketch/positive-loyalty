@@ -94,7 +94,13 @@ beforeAll(async () => {
     where: { id: guest.tenantId },
     data: { brandName: 'Kefir', settings: { ordering: { mode: 'EXTERNAL_LINK', url: ORDER_URL } } },
   })
-  await prisma.tenant.update({ where: { id: second.tenantId }, data: { brandName: 'ThaiNuki' } })
+  await prisma.tenant.update({
+    where: { id: second.tenantId },
+    data: {
+      brandName: 'ThaiNuki',
+      settings: { ordering: { mode: 'EXTERNAL_LINK', url: 'https://thainuki.example/' } },
+    },
+  })
 
   guestToken = signGuestToken({ guestId: guest.guestId }, SECRET)
   // Ключ сайта на два заведения — как thainuki.asia: Kefir и ThaiNuki.
@@ -180,6 +186,26 @@ describe('Опрос и подтверждение', () => {
       },
     })
     expect(audit).toBeGreaterThanOrEqual(1)
+  })
+
+  it('ВОЗВРАТ НА СВОЙ САЙТ: адрес сайта заказа принимается, только если он — адрес заказа заведения ключа', async () => {
+    // Корзина на thainuki.example, а больше еды Кефира — заявка на Kefir, но вернуть надо на thainuki.example.
+    const own = await created({
+      device: 'phone',
+      venue: 'kefir',
+      returnTo: 'https://thainuki.example/',
+    })
+    expect((await confirm(own.code).expect(200)).body).toMatchObject({
+      returnUrl: 'https://thainuki.example/',
+    })
+
+    // Чужой адрес — не перенаправляем туда, а возвращаем на адрес заведения заявки.
+    const evil = await created({
+      device: 'phone',
+      venue: 'kefir',
+      returnTo: 'https://evil.example/',
+    })
+    expect((await confirm(evil.code).expect(200)).body).toMatchObject({ returnUrl: ORDER_URL })
   })
 
   it('ПОВТОР и ДВЕ ВКЛАДКИ: второе «Подключить» — 409, карта остаётся первой', async () => {

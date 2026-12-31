@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useT } from '../../shared/i18n/i18n-context'
 import { rememberInvite } from '../../shared/invite/pending-invite'
+import { rememberSiteLink } from '../../shared/site-link/pending-site-link'
 import { ScreenHead } from '../../shared/navigation/screen-head'
 import { telegramCanScan, telegramScan } from '../../shared/telegram/mini-app'
 import { rememberSelectedVenue } from '../card/hooks'
@@ -44,7 +45,10 @@ export function Page(): ReactElement {
 
   const handle = (raw: string): void => {
     const result = classifyScan(raw)
-    if (result.kind === 'link') {
+    if (result.kind === 'site') {
+      rememberSiteLink(result.code)
+      void navigate('/link', { replace: true })
+    } else if (result.kind === 'link') {
       rememberInvite(result.invite)
       void navigate('/', { replace: true })
     } else if (result.kind === 'code') {

@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common'
 import {
+  OrderUrl,
   orderUrlFrom,
   SITE_LINK_TTL_SECONDS,
   type CreateSiteLinkInput,
@@ -57,6 +58,7 @@ interface PeekRow {
   venueName: string
   venues: string[]
   ordering: unknown
+  returnUrl: string | null
 }
 
 const UNAUTHORIZED = { error: { code: 'UNAUTHORIZED', message: 'Ключ сайта не принят' } }
@@ -124,11 +126,12 @@ export class SiteLinkService {
     }
     const pollToken = newSiteLinkPollToken()
     const mark = newSiteLinkMark()
+    const returnUrl = await this.returnOf(tenants, input.returnTo)
 
     const rows = await this.prisma.$queryRaw<{ expiresAt: Date }[]>`
       SELECT * FROM site_link_create(
         ${keyHash}::text, ${tenant.tenantId}::text, ${hashSecret(code)}::text, ${hashSecret(pollToken)}::text,
-        ${mark}::text, ${input.device}::text, ${SITE_LINK_TTL_SECONDS}::integer
+        ${mark}::text, ${input.device}::text, ${SITE_LINK_TTL_SECONDS}::integer, ${returnUrl}::text
       )
     `
     const row = rows[0]
@@ -218,7 +221,7 @@ export class SiteLinkService {
       device: row.device,
       points: membership.points,
       venue: { id: row.tenantId, name: row.venueName },
-      returnUrl: orderUrlFrom(row.ordering),
+      returnUrl: row.returnUrl ?? orderUrlFrom(row.ordering),
     }
   }
 
@@ -228,6 +231,28 @@ export class SiteLinkService {
     if (row.status !== 'WAITING') return { status: row.status }
     await this.prisma.$queryRaw`SELECT * FROM site_link_decline(${hashSecret(code)}::text)`
     return { status: 'DECLINED' }
+  }
+
+  /**
+   * Куда вернуть гостя: сайт, с которого заказ, — если его адрес совпадает с адресом заказа одного из заведений
+   * ключа (настройка «Заказать»). Чужой адрес — null, и вернём на адрес заведения заявки: открытым
+   * перенаправлением ссылка BonusOK не станет.
+   */
+  private async returnOf(
+    tenants: readonly SiteTenant[],
+    returnTo: string | undefined,
+  ): Promise<string | null> {
+    const asked = OrderUrl.safeParse(returnTo ?? '')
+    if (!asked.success) return null
+    const origin = new URL(asked.data).origin
+    for (const tenant of tenants) {
+      const settings = await this.prisma.forTenant(tenant.tenantId, (tx) =>
+        tx.tenant.findUnique({ where: { id: tenant.tenantId }, select: { settings: true } }),
+      )
+      const own = orderUrlFrom((settings?.settings as { ordering?: unknown } | null)?.ordering)
+      if (own !== null && new URL(own).origin === origin) return asked.data
+    }
+    return null
   }
 
   private async find(code: string, who: string): Promise<PeekRow> {

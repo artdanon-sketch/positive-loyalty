@@ -50,6 +50,12 @@ export const CreateSiteLinkInput = z
     /** Кухня заказа: `kefir` / `thainuki` — в каком заведении ключа оформить участие. */
     venue: z.string().max(40).optional(),
     device: SiteLinkDevice,
+    /**
+     * Адрес сайта, с которого заказ (`location.origin + '/'`). Один ключ обслуживает kefir.asia и thainuki.asia,
+     * а корзина живёт в хранилище своего домена: вернуть гостя надо туда, откуда пришёл. Принимается, только
+     * если совпадает с адресом заказа одного из заведений ключа; иначе — адрес заведения заявки.
+     */
+    returnTo: z.string().max(300).optional(),
   })
   .strict()
 export type CreateSiteLinkInput = z.infer<typeof CreateSiteLinkInput>

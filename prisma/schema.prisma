@@ -3097,6 +3097,8 @@ model SiteLink {
   mark         String
   /// pc | phone — куда вернуть гостя после «Подключить».
   device       String
+  /// Сайт, с которого заказ, — туда «Вернуться к заказу». Проверен по адресам заказа заведений ключа.
+  returnUrl    String?
   status       String    @default("WAITING")
   guestId      String?
   membershipId String?

@@ -24,6 +24,8 @@ CREATE TABLE "SiteLink" (
   "pollHash"     TEXT NOT NULL UNIQUE,
   "mark"         TEXT NOT NULL,
   "device"       TEXT NOT NULL CHECK ("device" IN ('pc', 'phone')),
+  -- Сайт, с которого заказ: туда «Вернуться к заказу». Проверен API по адресам заказа заведений ключа.
+  "returnUrl"    TEXT,
   "status"       TEXT NOT NULL DEFAULT 'WAITING' CHECK ("status" IN ('WAITING', 'CONFIRMED', 'DECLINED')),
   "guestId"      TEXT REFERENCES "Guest"("id") ON DELETE RESTRICT ON UPDATE RESTRICT,
   "membershipId" TEXT REFERENCES "Membership"("id") ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -52,7 +54,7 @@ BEGIN
   EXECUTE format($fmt$
     CREATE FUNCTION %1$I.site_link_create(
       p_key_hash text, p_tenant_id text, p_code_hash text, p_poll_hash text,
-      p_mark text, p_device text, p_ttl_seconds integer
+      p_mark text, p_device text, p_ttl_seconds integer, p_return_url text
     )
     RETURNS TABLE ("expiresAt" timestamp(3))
     LANGUAGE sql
@@ -60,8 +62,8 @@ BEGIN
     SECURITY DEFINER
     SET search_path = ''
     AS $body$
-      INSERT INTO %1$I."SiteLink" ("id", "siteKeyId", "tenantId", "codeHash", "pollHash", "mark", "device", "expiresAt")
-      SELECT gen_random_uuid()::text, k.id, p_tenant_id, p_code_hash, p_poll_hash, p_mark, p_device,
+      INSERT INTO %1$I."SiteLink" ("id", "siteKeyId", "tenantId", "codeHash", "pollHash", "mark", "device", "returnUrl", "expiresAt")
+      SELECT gen_random_uuid()::text, k.id, p_tenant_id, p_code_hash, p_poll_hash, p_mark, p_device, p_return_url,
              (now() AT TIME ZONE 'UTC') + make_interval(secs => p_ttl_seconds)
       FROM %1$I."SiteKey" k
       WHERE k."keyHash" = p_key_hash
@@ -108,7 +110,7 @@ BEGIN
     CREATE FUNCTION %1$I.site_link_peek(p_code_hash text)
     RETURNS TABLE (
       "status" text, "expiresAt" timestamp(3), "mark" text, "device" text,
-      "tenantId" text, "venueName" text, "venues" text[], "ordering" jsonb
+      "tenantId" text, "venueName" text, "venues" text[], "ordering" jsonb, "returnUrl" text
     )
     LANGUAGE sql
     STABLE
@@ -124,7 +126,8 @@ BEGIN
           JOIN %1$I."Tenant" tt ON tt.id = u.tid
           ORDER BY u.pos
         ),
-        t.settings -> 'ordering'
+        t.settings -> 'ordering',
+        l."returnUrl"
       FROM %1$I."SiteLink" l
       JOIN %1$I."SiteKey" k ON k.id = l."siteKeyId"
       JOIN %1$I."Tenant" t ON t.id = l."tenantId"
@@ -174,12 +177,12 @@ BEGIN
     $body$
   $fmt$, target_schema);
 
-  EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_create(text, text, text, text, text, text, integer) FROM PUBLIC', target_schema);
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_create(text, text, text, text, text, text, integer, text) FROM PUBLIC', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_poll(text, text) FROM PUBLIC', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_peek(text) FROM PUBLIC', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_confirm(text, text, text) FROM PUBLIC', target_schema);
   EXECUTE format('REVOKE ALL ON FUNCTION %I.site_link_decline(text) FROM PUBLIC', target_schema);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.site_link_create(text, text, text, text, text, text, integer) TO positive_app', target_schema);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.site_link_create(text, text, text, text, text, text, integer, text) TO positive_app', target_schema);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.site_link_poll(text, text) TO positive_app', target_schema);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.site_link_peek(text) TO positive_app', target_schema);
   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.site_link_confirm(text, text, text) TO positive_app', target_schema);

@@ -9,6 +9,7 @@ import { isNativeApp } from '../../shared/config/platform'
 import { useFormat, useT } from '../../shared/i18n/i18n-context'
 import { LanguageSwitch } from '../../shared/i18n/language-switch'
 import { clearSiteLink, readSiteLink } from '../../shared/site-link/pending-site-link'
+import { openExternal } from '../../shared/native/open-external'
 import { insideTelegram, telegramOpenLink } from '../../shared/telegram/mini-app'
 
 import { LinkHead, LinkOver } from './link-parts'
@@ -120,8 +121,13 @@ function Done({ result }: { result: SiteLinkConfirmed }): ReactElement {
   const phone = result.device === 'phone' && result.returnUrl !== null
   const back = (): void => {
     if (result.returnUrl === null) return
-    // В Telegram — во внешний браузер, где осталась вкладка сайта; в программе и в браузере — переходом.
+    // Telegram — во внешний браузер, где осталась вкладка сайта; программа — тем же путём, что «Заказать»
+    // (вкладка Chrome с его хранилищем: там корзина), а не переходом WebView самой программы; браузер — переходом.
     if (insideTelegram() && telegramOpenLink(result.returnUrl)) return
+    if (isNativeApp()) {
+      void openExternal(result.returnUrl)
+      return
+    }
     window.location.assign(result.returnUrl)
   }
 

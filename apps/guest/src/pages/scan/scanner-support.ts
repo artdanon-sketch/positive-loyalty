@@ -1,4 +1,4 @@
-import { HumanCode } from '@positive/contracts'
+import { HumanCode, siteLinkCodeFromUrl } from '@positive/contracts'
 
 import { publicCardUrl } from '../../shared/config/public-url'
 import { inviteFromLink } from '../../shared/invite/pending-invite'
@@ -28,11 +28,18 @@ export const getDetector = (): BarcodeDetectorConstructor | undefined =>
  */
 export type ScanResult =
   | { kind: 'link'; invite: PendingInvite }
+  /** QR сайта заведения «подключить карту к заказу» (`/l/<код>`, 31.12.2026). */
+  | { kind: 'site'; code: string }
   | { kind: 'code'; code: string }
   | { kind: 'own' }
   | { kind: 'unknown' }
 
 export function classifyScan(raw: string): ScanResult {
+  // Гость с программой наводит на QR сайта её же сканер, а не камеру телефона.
+  const site = /^https?:\/\//i.test(raw.trim()) ? siteLinkCodeFromUrl(raw.trim()) : null
+  if (site !== null) {
+    return { kind: 'site', code: site }
+  }
   const invite = inviteFromLink(raw)
   if (invite !== null) {
     return { kind: 'link', invite }
