@@ -8,17 +8,22 @@ import type {
   GuestWallet,
   PointsNetworkReport,
   PointsNetworkState,
+  SiteLinkConfirmed,
+  SiteLinkCreated,
+  SiteLinkPoll,
 } from '@positive/contracts'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { AppModule } from '../../src/app.module'
+import { hashSecret } from '../../src/common/crypto/hash-secret'
 import { signAccessToken, signGuestToken } from '../../src/common/tenant/access-token'
 import { reconcileMembershipBalance } from '../../src/core/balance'
 import { InsufficientBalanceError } from '../../src/core/ledger.errors'
 import { LedgerService } from '../../src/core/ledger.service'
 import { PrismaService } from '../../src/core/prisma.service'
 import { TelegramBotService } from '../../src/identity/telegram-bot.service'
+import { newSiteKey } from '../../src/integrations/site-key'
 
 import { createMembershipFixture } from './ledger-test-context'
 
@@ -142,6 +147,7 @@ const local = async (membershipId: string) =>
 
 beforeAll(async () => {
   process.env['ACCESS_TOKEN_SECRET'] = SECRET
+  process.env['GUEST_APP_URL'] = 'https://guest.example'
   const ownerUrl = process.env['DATABASE_URL']
   const appUrl = process.env['DATABASE_URL_TEST_APP_ROLE']
   if (appUrl === undefined) {
@@ -301,6 +307,52 @@ describe('Единая сеть баллов', () => {
     expect(sharedAt(thai.tenantId)).toBe(sharedAt(kefir.tenantId))
     expect(sharedAt(other.tenantId)).toBeNull()
     expect(wallet.totalPoints).toBe(1_250)
+  })
+
+  it('ЗАКАЗ С САЙТА THAINUKI, БАЛЛЫ НАКОПЛЕНЫ В KEFIR — ГОСТЬ И САЙТ ВИДЯТ СУММУ СЕТИ', async () => {
+    const person = randomUUID()
+    const kefir = await openVenue(person, 'Kefir')
+    const thai = await openVenue(person, 'ThaiNuki')
+    await enable(kefir, [kefir.tenantId, thai.tenantId]).expect(200)
+    const siteKey = newSiteKey()
+    await owner.siteKey.create({
+      data: {
+        name: `site-${randomUUID()}`,
+        keyHash: hashSecret(siteKey),
+        tenantIds: [kefir.tenantId, thai.tenantId],
+      },
+    })
+    const guestId = await newGuest()
+    await give(kefir, await join(guestId, kefir), 32_077)
+
+    // Первый раз карты ThaiNuki ещё нет, второй — уже есть: ноль показывали оба пути.
+    for (let round = 0; round < 2; round += 1) {
+      const created = (
+        await http()
+          .post('/v1/integrations/site/link')
+          .set(...bearer(siteKey))
+          .send({ venue: 'thainuki', device: 'pc' })
+          .expect(200)
+      ).body as SiteLinkCreated
+      const confirmed = (
+        await http()
+          .post('/v1/guest/site-link/confirm')
+          .set(...bearer(signGuestToken({ guestId }, SECRET)))
+          .send({ code: created.code })
+          .expect(200)
+      ).body as SiteLinkConfirmed
+      expect(confirmed.venue.id).toBe(thai.tenantId)
+      expect(confirmed.points).toBe(32_077)
+
+      const poll = (
+        await http()
+          .post('/v1/integrations/site/link/poll')
+          .set(...bearer(siteKey))
+          .send({ pollToken: created.pollToken })
+          .expect(200)
+      ).body as SiteLinkPoll
+      expect(poll.points).toBe(32_077)
+    }
   })
 
   it('ЧУЖОЕ ЗАВЕДЕНИЕ, МЕНЕДЖЕР, ВХОД НЕ ИЗ POSIK — НЕ ВКЛЮЧАЮТ', async () => {
